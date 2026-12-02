@@ -11,7 +11,9 @@ export const browserFiles = ["tests/taskPayloadEditor.browser.mjs", "tests/edito
   "tests/taskNavigation.browser.mjs", "tests/taskTextFiles.browser.mjs", "tests/leseTaskHost.browser.mjs"];
 const baseUrl = "http://127.0.0.1:3217";
 const execute = promisify(execFile);
-const failureCodes = new Set(["build-missing", "chrome-unavailable", "playwright-install-failed", "playwright-unavailable",
+const failureCodes = new Set(["build-missing", "chrome-unavailable", "chrome-lookup-timeout", "chrome-lookup-failed",
+  "chrome-version-timeout", "chrome-version-failed", "chrome-version-invalid", "chrome-version-too-old",
+  "playwright-install-failed", "playwright-unavailable",
   "port-unavailable", "server-readiness-failed", "server-exited", "test-failed", "test-timeout", "cleanup-failed",
   "child-failed", "child-timeout", "child-start-failed", "canceled", "platform-unsupported", "unexpected"]);
 const failure = code => Error(code);
@@ -30,6 +32,30 @@ export function createOwnedStarter(owned, isCanceled, spawnChild = startOwned) {
     owned.add(child);
     return child;
   };
+}
+
+// A fixed stage/reason identifies a failed probe without exposing the command,
+// executable path, raw output or exception text. These remain single attempts.
+export async function probeChrome(environment, ensureActive, executeChild = execute) {
+  const classify = (phase, error) => failure(`chrome-${phase}-${
+    error?.killed === true && error?.signal === "SIGTERM" && error?.code !== "ERR_CHILD_PROCESS_STDIO_MAXBUFFER"
+      ? "timeout" : "failed"}`);
+  ensureActive();
+  let chrome = environment.CYANREX_CHROMIUM_PATH;
+  if (chrome === undefined) {
+    try { chrome = (await executeChild("which", ["google-chrome"], { timeout: 3_000, env: environment })).stdout.trim(); }
+    catch (error) { throw classify("lookup", error); }
+  }
+  ensureActive();
+  if (!path.isAbsolute(chrome)) throw failure("chrome-lookup-failed");
+  let stdout;
+  try { ({ stdout } = await executeChild(chrome, ["--version"], { timeout: 3_000, env: environment })); }
+  catch (error) { throw classify("version", error); }
+  ensureActive();
+  const major = stdout.match(/(?:Chrome(?: for Testing)?|Chromium)\s+(\d+)\./)?.[1];
+  if (!major) throw failure("chrome-version-invalid");
+  if (Number(major) < 146) throw failure("chrome-version-too-old");
+  return { chrome, major };
 }
 
 // Only groups created here are signaled: Next, the single test invocation and
@@ -104,18 +130,7 @@ async function prepare(root, owned, start, ensureActive) {
   } catch { throw failure("build-missing"); }
   ensureActive();
   await freePort();
-  let chrome, major;
-  try {
-    ensureActive();
-    chrome = environment.CYANREX_CHROMIUM_PATH
-      ?? (await execute("which", ["google-chrome"], { timeout: 3_000, env: environment })).stdout.trim();
-    ensureActive();
-    if (!path.isAbsolute(chrome)) throw failure("chrome-unavailable");
-    const { stdout } = await execute(chrome, ["--version"], { timeout: 3_000, env: environment });
-    major = stdout.match(/(?:Chrome(?: for Testing)?|Chromium)\s+(\d+)\./)?.[1];
-    if (!major || Number(major) < 146) throw failure("chrome-unavailable");
-  } catch (error) { throw failure(safeFailureCode(error) === "canceled" ? "canceled" : "chrome-unavailable"); }
-  ensureActive();
+  const { chrome, major } = await probeChrome(environment, ensureActive);
   let temporary, module = process.env.CYANREX_PLAYWRIGHT_MODULE;
   try {
     if (!module) {
