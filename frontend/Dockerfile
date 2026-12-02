@@ -3,6 +3,7 @@ FROM ${NODE_IMAGE} AS deps
 ARG NPM_REGISTRY=https://registry.npmjs.org
 WORKDIR /app
 COPY package.json package-lock.json ./
+COPY vendor/lese/leselang-bridge-0.1.0.tgz ./vendor/lese/
 COPY scripts ./scripts
 RUN npm config set registry "$NPM_REGISTRY" && npm ci
 

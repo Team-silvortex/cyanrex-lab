@@ -191,7 +191,7 @@ compilation; consult its explicit lists rather than assuming `cargo test` covers
 | OTP source format | `test-durable-otp-schema.sh`: four exact SQL cases | Genuine schema 1 rejected unchanged, malformed schema-2 column/default/constraints refused, fresh registration/bootstrap at -1 and hit-proven initialization faults; no migration test or claim |
 | Operator provisioning | `provision_cli_tdd`, `provision_postgres_tdd` | Read-only plan, target-bound apply, private enrollment delivery, lost acknowledgement and cancellation; no live configuration adoption |
 | Generic Task, Artifact and Review | Explicit storage runners below; their default Rust tests | Exact revisions/digests, Task/outbox atomicity, immutable file boundaries, private ownership, Review history, current Session checks |
-| Local task payload and editor | `test:editor-languages`, `test:task-payload-browser`, `test:multi-language-editor-browser` | Optional payloads, accepted content/revisions, import/export, stale edits, model disposal and forbidden network writes |
+| Local task payload and editor | `test:editor-languages`, `test:task-payload-browser`, `test:multi-language-editor-browser` | Optional payloads, import/export, stale edits, model disposal and forbidden network writes. The payload suite includes the Lese browser check below. |
 | DOMPurify and generated Monaco assets | `frontendDependencySecurity` common guards, default `test:tooling`, explicit `test:dompurify-browser` | Locked copies and overrides → exact vendor replacement → new chunk references → the sanitizer actually used by Monaco; dependency audit and deployed behavior remain separate |
 | Internal Task content metadata | Rust `task_content_contract_tdd`, `task_content_binding_tdd` | Strict object shape, scalar/item limits, exact ordered pins, supplied owner/bytes/digest consistency; pure default tests, not storage or Session authorization |
 | Large-file manifest and streaming core | Default `file_transfer_tdd`, private Unix source-check units and `fileTransfer` common inventory guards; [boundary](large-file-core.md) | Strict bounded metadata, real chunk/whole digests, exact EOF, fixed IO buffers, partial-output/IO faults and preopened regular-file checks; not private staging, durable progress, quota, authenticated transfer, benchmark or desktop interoperability |
@@ -722,6 +722,12 @@ npm --prefix frontend run test:task-payload-browser
 npm --prefix frontend run test:multi-language-editor-browser
 npm --prefix frontend run test:editor-intelligence-browser
 ```
+
+Run `npm --prefix frontend run test:lese-task-browser` to isolate the Lese
+cases. Use a browser with Wasm JSPI. The tests compare the page with its
+downloaded draft JSON and delay an actual Wasm Effect while navigating
+away and returning. After a new grant, they release the old call and
+inspect the replacement draft before submitting a fresh task.
 
 The payload helper uses real pages and Monaco, permits only mocked identity/unread reads, and rejects
 payload network writes and WebSockets. This is useful proof of local-only behavior, not a server-save
