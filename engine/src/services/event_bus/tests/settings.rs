@@ -15,8 +15,11 @@ async fn confirmed_settings_distinguish_invalid_storage_and_intentional_memory()
             .unwrap_err(),
         EventMutationError::Unconfirmed
     );
-    assert_eq!(invalid.history.read().await["alice"].len(), 80);
-    assert_eq!(invalid.unread.read().await["alice"], 80);
+    assert_eq!(
+        invalid.history.for_user("alice").read().await["alice"].len(),
+        80
+    );
+    assert_eq!(invalid.unread.for_user("alice").read().await["alice"], 80);
     assert_eq!(invalid.settings.read().await["alice"].max_records, 500);
     let bus = memory_bus();
     assert_eq!(
@@ -44,7 +47,7 @@ async fn confirmed_settings_distinguish_invalid_storage_and_intentional_memory()
         sequences(&bus.snapshot_for_user("alice").await),
         (30..80).collect::<Vec<_>>()
     );
-    assert_eq!(bus.unread.read().await["alice"], 50);
+    assert_eq!(bus.unread.for_user("alice").read().await["alice"], 50);
 }
 
 #[tokio::test]
@@ -79,8 +82,11 @@ async fn confirmed_settings_cancelled_memory_publication_and_admission_leave_sta
     drop(admission);
     let _admission = bus.mutation_admission("alice").await;
     assert_eq!(bus.settings.read().await["alice"].max_records, 500);
-    assert_eq!(bus.history.read().await["alice"].len(), 80);
-    assert_eq!(bus.unread.read().await["alice"], 80);
+    assert_eq!(
+        bus.history.for_user("alice").read().await["alice"].len(),
+        80
+    );
+    assert_eq!(bus.unread.for_user("alice").read().await["alice"], 80);
     assert_eq!(bus.drop_new_count_cache.read().await["alice"].0, 80);
     assert_eq!(bus.drop_new_admitted.read().await["alice"], 80);
 }

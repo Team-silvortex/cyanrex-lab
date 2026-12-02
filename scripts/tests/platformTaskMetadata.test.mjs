@@ -82,7 +82,10 @@ test("the editor preserves default metadata PUT and gates fixed Task-bound POST 
   assert.equal([...transport.matchAll(/\bfetch\(/g)].length, 1);
   assert.match(source, /import \{ platformRequest \} from '\.\/request\.js'/);
   assert.ok(source.includes('const publishing = descriptor.kind === "publish"'));
-  assert.ok(source.includes('platformRequest(`/platform/v1/tasks/${descriptor.task_id}/${publishing ? "text-artifacts" : "content"}`, publishing ? "POST" : "PUT",'));
+  assert.ok(source.includes('const path = emptyCreate ? "/platform/v1/tasks"'));
+  assert.ok(source.includes('`/platform/v1/tasks/${descriptor.task_id}/${publishing ? "text-artifacts" : "content"}`'));
+  assert.ok(source.includes('platformRequest(path, publishing || emptyCreate ? "POST" : "PUT",'));
+  assert.ok(source.includes('async function write(descriptor, onDenial, emptyCreate = false)'));
   assert.equal([...source.matchAll(/\bplatformRequest\(/g)].length, 1);
   for (const value of ['const bodyEnabled = document.body.dataset.taskTextPublication === "enabled"',
     'const textChanged = () => bodyEnabled &&', 'if (!bodyEnabled || !textChanged()) return;',
@@ -133,7 +136,7 @@ test("metadata confirmation fences the exact target and freezes terminal attempt
     assert.ok(html.includes(`id="${id}"`), id);
   for (const value of ["const terminal = () => attempt !== null", "staged = { descriptor, generation, baseline }",
     "selected.generation !== generation || selected.baseline !== baseline", "attempt = selected.descriptor",
-    'observe("pending", "metaPending")', 'byId("cancel-save-metadata").focus()',
+    'observe("pending", emptyCreate ? "createPending" : "metaPending")', 'byId("cancel-save-metadata").focus()',
     "parseMetadataSaved(response.raw, selected.baseline, selected.descriptor)",
     "contents: selected.baseline.contents", 'observe("saved", "metaSaved")',
     '"conflict" : "unknown"', "save.disabled = busy || !isActive() || quarantined || !editing || !dirty || terminal()"])
@@ -230,7 +233,8 @@ test("twelve mocked Chrome cases and one distinct original-storage selector are 
   assert.ok(bootstrap.includes("Platform browser runtime: Node %s; %s"));
   assert.ok(bootstrap.includes("node --test scripts/tests/platformMetadataCdp.browser.mjs"));
   const runners = ["session-ui-browser", "task-reader-browser", "task-metadata-browser",
-    "task-body-browser", "browser-session", "browser-tasks", "browser-task-metadata", "browser-task-body"].map(name => `test-platform-${name}.sh`);
+    "task-create-browser", "task-body-browser", "task-first-body-browser", "task-append-body-browser", "browser-session", "browser-tasks", "browser-task-metadata",
+    "browser-task-create", "browser-task-body", "browser-task-first-body", "browser-task-append-body"].map(name => `test-platform-${name}.sh`);
   assert.deepEqual([...bootstrap.matchAll(/^bash scripts\/(test-platform-[\w-]+\.sh)$/gm)].map(match => match[1]).sort(), runners.sort());
   const bodyBrowser = await read("scripts/tests/platformTaskBody.browser.mjs");
   for (const value of ["absent, disabled or unrecognized host capability", "never publishes bodies",

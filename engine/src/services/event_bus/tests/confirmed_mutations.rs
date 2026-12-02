@@ -37,15 +37,15 @@ async fn confirmed_mutations_distinguish_bad_configuration_and_validate_before_s
             Err(EventMutationError::InvalidFilters)
         );
     }
-    assert_eq!(bus.history.read().await["alice"].len(), 4);
-    assert_eq!(bus.unread.read().await["alice"], 4);
+    assert_eq!(bus.history.for_user("alice").read().await["alice"].len(), 4);
+    assert_eq!(bus.unread.for_user("alice").read().await["alice"], 4);
 }
 
 #[tokio::test]
 async fn confirmed_memory_mutation_cancellation_does_not_split_cache_publication() {
     let bus = memory_bus();
     publish_range(&bus, "alice", 0..4).await;
-    let unread = bus.unread.write().await;
+    let unread = bus.unread.for_user("alice").write().await;
     assert!(tokio::time::timeout(
         StdDuration::from_millis(50),
         bus.acknowledge_all_read_for_user("alice")
@@ -74,8 +74,8 @@ async fn confirmed_memory_mutation_cancellation_does_not_split_cache_publication
     assert_eq!(admitted["alice"], 4);
     drop(admitted);
     assert_eq!(bus.drop_new_count_cache.read().await["alice"].0, 4);
-    assert_eq!(bus.history.read().await["alice"].len(), 4);
-    assert_eq!(bus.unread.read().await["alice"], 4);
+    assert_eq!(bus.history.for_user("alice").read().await["alice"].len(), 4);
+    assert_eq!(bus.unread.for_user("alice").read().await["alice"], 4);
     let deleted = bus
         .delete_user_events_confirmed(
             "alice",
@@ -87,7 +87,7 @@ async fn confirmed_memory_mutation_cancellation_does_not_split_cache_publication
         .await
         .unwrap();
     assert_eq!(deleted, 2);
-    assert_eq!(bus.unread.read().await["alice"], 2);
+    assert_eq!(bus.unread.for_user("alice").read().await["alice"], 2);
     assert!(!bus.drop_new_admitted.read().await.contains_key("alice"));
     assert!(!bus.drop_new_count_cache.read().await.contains_key("alice"));
 }
@@ -109,6 +109,6 @@ async fn confirmed_mutation_admission_deadline_does_not_dispatch_later() {
     assert_eq!(deleted, Err(EventMutationError::Unconfirmed));
     drop(admission);
     let _admission = bus.mutation_admission("alice").await;
-    assert_eq!(bus.history.read().await["alice"].len(), 4);
-    assert_eq!(bus.unread.read().await["alice"], 4);
+    assert_eq!(bus.history.for_user("alice").read().await["alice"].len(), 4);
+    assert_eq!(bus.unread.for_user("alice").read().await["alice"], 4);
 }

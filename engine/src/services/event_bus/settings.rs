@@ -101,8 +101,8 @@ impl EventBus {
         // Obtain every lock before changing anything. The memory-only path is cancellable;
         // an admitted SQL worker instead retains owner admission until publication completes.
         let mut cache = self.settings.write().await;
-        let mut history = self.history.write().await;
-        let mut unread = self.unread.write().await;
+        let mut history = self.history.for_user(username).write().await;
+        let mut unread = self.unread.for_user(username).write().await;
         let mut capacity = self.drop_new_count_cache.write().await;
         let mut admitted = self.drop_new_admitted.write().await;
         cache.insert(username.to_owned(), settings);

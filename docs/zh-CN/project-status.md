@@ -1,8 +1,8 @@
 # 项目进度状态
 
-核对日期：**2026-11-13**。产品版本为 **0.6.8**，公共 API 兼容基线仍为 **0.3.0**。
+核对日期：**2026-12-02**。产品版本为 **0.6.9**，公共 API 兼容基线仍为 **0.3.0**。
 0.6.5 在 0.6.4 文本发布／Session 页显示信息保存上增加 Task 绑定连接器、严格 HTTP 及默认关闭的
-`--task-text-publication`；本轮见[0.6.8 报告](../../reports/releases/0.6.8/README.md)，旧制品和分日期证据保留原范围。
+`--task-text-publication`；本轮见[0.6.9 报告](../../reports/releases/0.6.9/README.md)，旧制品和分日期证据保留原范围。
 0.6.6 的 Session 页正文切片复用该开关和 `--session-ui`；限定隔离 TLS 结果见下文，不等于部署验收。
 
 Cyanrex 是自部署的**合作与教学平台**。Task 描述要完成的工作；代码只是可选 payload，
@@ -116,8 +116,15 @@ mock API 用例；2026-11-13 独立明文 SQL／浏览器已通过自然登录�
 独立 PUT 200，另核 Artifact head／revision／outbox／文件 `0400`／摘要及 Task 修订／outbox。
 冲突／撤销均在首 POST 停止且无新写入；新增真实 503-after-prefix 用例已核首 Artifact 保留、
 第二请求无新字节且 Task 不换版，401-after-prefix 也通过；两条原 Session／正文 TLS 选择亦在独立容器通过。
-不接 Task 创建／Run、正常 Next 草稿／SDK、新 API 或权限；Cookie 不按端口隔离，本机旧 NSS
+不接 Run、正常 Next 草稿／SDK、新 API 或权限；Cookie 不按端口隔离，本机旧 NSS
 仍正确拒绝原账号 TLS，隔离入口不改宿主信任且已确认 SQL 停止；真实迟到确认／BFCache、DNS／局域网仍未验收。
+
+**Unreleased：**可选 Session 页新增[空手动 Task 创建](platform-task-create-connection.md)。
+显式标题／ID 预览默认聚焦取消，确认仅发送一次已有集合 POST；只有严格 201 才确认空 Draft 创建。
+成功仅显示元数据行，显式 GET 后才启用编辑；双开关页可另行[添加一份文本](platform-text-artifact-connection.md)，
+非空时保留原前缀 pins／字节，一次 POST 201 后独立 PUT 200，不要求代码／Run。
+未知尝试不重试，本地丢弃不清除已观察的 workspace／owner 比较值，也不证明回滚。
+正常 Next.js／SDK 创建、更多载荷管理、恢复和实际局域网验收仍独立。
 
 配置与准确契约从[平台专题索引](reference-index.md)进入。
 [回环宿主](platform-loopback-host.md)、[TLS 宿主](platform-loopback-tls-host.md)

@@ -201,10 +201,16 @@ async fn postgres_failed_settings_update_preserves_memory_and_previous_policy() 
         // Retained memory intentionally mirrors an earlier durable batch, without queueing new work.
         f.bus
             .history
+            .for_user("alice")
             .write()
             .await
             .insert("alice".into(), (0..80).map(|n| event("alice", n)).collect());
-        f.bus.unread.write().await.insert("alice".into(), 80);
+        f.bus
+            .unread
+            .for_user("alice")
+            .write()
+            .await
+            .insert("alice".into(), 80);
         sqlx::query("ALTER TABLE event_user_settings ADD CHECK (max_records > 50)")
             .execute(&f.pool)
             .await
@@ -218,8 +224,11 @@ async fn postgres_failed_settings_update_preserves_memory_and_previous_policy() 
         f.drain().await;
         assert!(task.await.unwrap().is_err());
         assert_eq!(f.bus.settings_for_user("alice").await.max_records, 100);
-        assert_eq!(f.bus.history.read().await["alice"].len(), 80);
-        assert_eq!(f.bus.unread.read().await["alice"], 80);
+        assert_eq!(
+            f.bus.history.for_user("alice").read().await["alice"].len(),
+            80
+        );
+        assert_eq!(f.bus.unread.for_user("alice").read().await["alice"], 80);
         assert!(f.bus.active_pool().is_some());
     })
     .await;

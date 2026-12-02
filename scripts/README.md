@@ -51,6 +51,23 @@ fixtures or build-cache cleanup targets. The script catalogue below retains indi
   empty manual Draft creation, original bindings, narrow write permissions, final Session checks,
   conflicts/unknown outcomes and HTTP/actual host admission. Requires explicit `CYANREX_TEST_DATABASE_URL`;
   see [the create boundary](../docs/en/platform-task-create-connection.md). No payload publication or browser saving.
+- `test-platform-task-create-browser.sh`: fourteen explicit mocked Chrome cases for the optional
+  Session page's title-only empty Task creation, one-shot confirmation, strict 201, retained local
+  comparison pins, terminal uncertainty, lifecycle/denial isolation and five-language touch layout.
+- `test-platform-browser-task-create.sh`: one exact disposable SQL/plain-host browser selector for
+  natural Cookie login, Cancel/no writes, owner-private empty creation/outbox, unchanged Artifacts,
+  explicit fresh reopening and revoked-Session refusal. Requires the explicit test database and
+  browser tools; does not establish TLS, normal-app/SDK, payload attachment or deployment acceptance.
+- `test-platform-task-first-body-browser.sh`: twelve explicit mocked Chrome cases for adding exactly
+  one optional text to an explicitly read empty Draft; dual flags, Cancel/no writes, separate strict
+  Artifact/Task confirmations, terminal partial outcomes, quarantine and five-language touch layout.
+- `test-platform-browser-task-first-body.sh`: two exact disposable plain SQL/browser selectors for
+  first-text publication/replacement and revoked PUT with retained Artifact/unchanged empty Task.
+  Actual SQL queues distinguish confirmed Artifact from pending Task; no extra grants or TLS/LAN acceptance.
+- `test-platform-task-append-body-browser.sh`: explicit mocked Chrome cases for one new final text on
+  an opened nonempty Draft, unchanged/read-only prefix, exact one-POST/one-PUT review, limits and no replay.
+- `test-platform-browser-task-append-body.sh`: two exact disposable plain SQL/browser selectors for
+  append success and Session-revoked PUT, preserving old pins/bytes/files and independently confirmed outcomes.
 - `test-platform-task-replace-connection.sh`: ten exact disposable PostgreSQL cases for manual Draft
   manifest replacement, expected revisions, original bindings, exact old/new owned text, current authority,
   deferred faults and HTTP/actual host admission. Requires explicit `CYANREX_TEST_DATABASE_URL`;
@@ -406,6 +423,28 @@ fixtures or build-cache cleanup targets. The script catalogue below retains indi
   Never overwrites an existing output directory. Requires Linux GNU `time`, Cargo, Node, and Clang.
   This is not an HTTP, PostgreSQL, kernel/eBPF, or remote-Agent end-to-end benchmark.
   Verify measurement helpers with `cargo test --manifest-path engine/Cargo.toml --release --locked --example mainline_bench`.
+- `check-event-bus-performance.mjs <new-output-directory>`: the scheduled performance gate. Builds the
+  reviewed baseline source and current Engine in release mode, injecting the **same current benchmark
+  harness** into both. Uses one host/toolchain/runtime configuration and alternates baseline/current
+  order across five paired rounds. Each run prefills every owner's history to capacity, then warms up
+  before measuring 2,000,000 events per round (ten times the legacy event count); no database or
+  subscribers are involved. This is not end-to-end or durable-write latency.
+  - Each source builds in its own newly created empty Cargo target/build directory; cached benchmark
+    artifacts are rejected. Only these owned temporary build directories are removed afterward;
+    existing Cargo caches, frozen binaries and measurement reports remain intact.
+  - `perf-baseline/event-bus-release-profile.json` pins the reviewed source ref, workload, runtime workers,
+    repeat count and unchanged throughput/p50/p95/p99 limits. Updating the baseline is an explicit review,
+    not automatic acceptance of a failing run. The old single-line JSON baseline remains historical.
+  - Writes raw samples, per-run-percentile medians/ranges, source/harness/binary hashes, dirty-source status
+    and compiler/host metadata to `result.json`; it does not pool percentiles into a synthetic request distribution.
+    Inspect recorded durations and ranges: a faster implementation can still finish a run in under a second.
+  - Rejects partial/failed runs, mismatched measurement contracts, legacy baseline JSON and existing output
+    directories. No retries, database fallback or implicit network fetch of a missing baseline ref.
+  - Supports `CYANREX_BENCH_BASELINE_REF`, `EVENTS`, `USERS`, `CONCURRENCY`, `PAYLOAD_SIZE`, `MAX_RECORDS`,
+    `WORKERS`, `REPEATS` (each numeric key has the `CYANREX_BENCH_` prefix) and the four threshold variables below.
+    `CYANREX_BENCH_OFFLINE=1` additionally requires Cargo's existing offline dependency cache.
+  - Example: `CYANREX_BENCH_OFFLINE=1 node scripts/check-event-bus-performance.mjs .run/perf/event-bus-reviewed-01`.
+    Use a new output directory for each run; do not compare release results directly with the legacy debug JSON.
 - `bench-event-bus.sh`: run the legacy local event-bus throughput benchmark (debug build, empty initial
   history, no subscribers). Its publication metrics do not establish durable database throughput;
   `--verify` can observe the in-memory fallback, so it is not proof of successful persistence.
@@ -437,10 +476,11 @@ fixtures or build-cache cleanup targets. The script catalogue below retains indi
   - supported keys: `EVENTS`, `USERS`, `CONCURRENCY`, `PAYLOAD_SIZE`,
     `MAX_RECORDS`, `POLICY`, `BROADCAST_BUFFER`, `VERIFY_TIMEOUT`, `DATABASE_URL`
   - output default: `scripts/bench-event-bus-compare-<timestamp>.jsonl`
-- `perf-regression-check.sh`: run a benchmark in JSON mode, append result to JSONL history,
+- `perf-regression-check.sh`: legacy single-run/debug comparison, no longer the scheduled CI gate.
+  Run a benchmark in JSON mode, append result to JSONL history,
   and optionally compare against a baseline JSON with threshold checks.
   - outputs throughput/p50/p95/p99 latency deltas
-  - supports CI-friendly fail-fast thresholds through environment variables:
+  - supports fail-fast thresholds through environment variables:
     - `CYANREX_BENCH_MIN_THROUGHPUT_DELTA_PCT` (default `-5`, minimum throughput delta)
     - `CYANREX_BENCH_MAX_P50_INCREASE_PCT` (default `15`)
     - `CYANREX_BENCH_MAX_P95_INCREASE_PCT` (default `20`)
@@ -453,7 +493,7 @@ fixtures or build-cache cleanup targets. The script catalogue below retains indi
   - run this after the system reaches steady-state baseline conditions and commit the output file.
 - `perf-baseline/perf-thresholds.env`: baseline path and threshold presets for local regression runs.
 
-Common workflow:
+Legacy JSON workflow (not the paired release gate):
 
 ```bash
 # 1) generate baseline
@@ -463,7 +503,7 @@ Common workflow:
 set -a; source scripts/perf-baseline/perf-thresholds.env; set +a
 ./scripts/perf-regression-check.sh
 
-# 3) run with stricter thresholds
+# 3) run with custom thresholds
 CYANREX_BENCH_MIN_THROUGHPUT_DELTA_PCT=-10 \
 CYANREX_BENCH_MAX_P99_INCREASE_PCT=40 \
 ./scripts/perf-regression-check.sh

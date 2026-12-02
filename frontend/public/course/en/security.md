@@ -250,6 +250,31 @@ untrusted networks or treat application roles as kernel isolation.
 
 ## General platform security boundaries
 
+**Unreleased empty-Task page creation** reuses the existing current-Session collection POST, without
+new schema, grant or identity API. Confirmation freezes one ID/title and defaults to Cancel. Strict
+201 validates the empty manual Draft and previously observed Session-context workspace/owner pins;
+the receipt is not a fresh GET or reusable authority. Unknown attempts remain terminal, local discard
+cannot erase known pins or establish rollback, and a replacement Task may duplicate committed work.
+Denial/context changes quarantine private DOM without cross-Session restoration. Thirteen fixed
+assets, five locales, existing transport budgets and explicit reopening remain separate from
+normal-app/SDK saving, sharing, Run and deployed acceptance.
+
+**Unreleased first-text action** separately accepts exactly one new text only on a complete empty
+manual-Draft GET baseline, behind both UI/publication flags. Existing nonempty-slot and metadata-only
+contracts stay closed. One original-baseline Task-bound POST must confirm the Artifact before the
+original-revision PUT can confirm the Task; even empty text cannot skip publication. No API/grant or
+generated planner changes. Failure can retain an unattached Artifact, never implies whole-plan rollback,
+and does not enable automatic retry, deletion or adopting later reads. New manual intentions after
+explicit discard may leave additional unattached Artifacts; there is no idempotency/recovery claim.
+
+**Unreleased append action** is separate from fixed-slot republishing: a complete nonempty manual
+Draft read plus exactly one new final text, only when every old label/text is unchanged. The shared
+planner checks old text hashes, preserves exact prefix references, rejects new IDs colliding with old
+Artifact/revision IDs and applies the full-draft budget before dispatch. Only one new Artifact counts
+as confirmed; retained references are not receipts for this attempt. One POST/201 and a separately
+confirmed PUT/200 retain the same current-Session and expected-revision authority. Earlier items are
+read-only while appending. No API/grant, automatic replay, cleanup, atomicity or recovery is added.
+
 | Surface | Current guarantee | Not a guarantee |
 |---|---|---|
 | Local task payload editor | Bounded text/JSON, parent-owned revisions and target-bound confirmations | Persistence, server identity, execution safety or isolated JS/TS workers |

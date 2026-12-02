@@ -7,7 +7,7 @@ async fn cancelled_retention_update_never_splits_settings_history_and_unread() {
         .await
         .unwrap();
     publish_range(&bus, "alice", 0..80).await;
-    let unread = bus.unread.read().await;
+    let unread = bus.unread.for_user("alice").read().await;
     let writer = bus.clone();
     let task = tokio::spawn(async move {
         writer
@@ -21,7 +21,10 @@ async fn cancelled_retention_update_never_splits_settings_history_and_unread() {
     assert!(task.await.unwrap_err().is_cancelled());
     drop(unread);
     assert_eq!(bus.settings_for_user("alice").await.max_records, 100);
-    assert_eq!(bus.history.read().await["alice"].len(), 80);
+    assert_eq!(
+        bus.history.for_user("alice").read().await["alice"].len(),
+        80
+    );
     assert_eq!(bus.unread_count_for_user("alice").await, 80);
 }
 
@@ -29,7 +32,7 @@ async fn cancelled_retention_update_never_splits_settings_history_and_unread() {
 async fn cancelled_replacement_never_splits_history_and_unread() {
     let bus = memory_bus();
     publish_range(&bus, "alice", 0..8).await;
-    let unread = bus.unread.read().await;
+    let unread = bus.unread.for_user("alice").read().await;
     let writer = bus.clone();
     let task = tokio::spawn(async move {
         writer
@@ -178,7 +181,7 @@ async fn cancelled_publish_waiting_for_capacity_lock_keeps_memory_and_reservatio
         publisher.publish(event("alice", 99)).await;
     });
     tokio::time::timeout(StdDuration::from_secs(2), async {
-        while bus.history.try_write().is_ok() {
+        while bus.history.for_user("alice").try_write().is_ok() {
             tokio::task::yield_now().await;
         }
     })
@@ -190,19 +193,26 @@ async fn cancelled_publish_waiting_for_capacity_lock_keeps_memory_and_reservatio
     drop(capacity);
     assert!(bus
         .history
+        .for_user("alice")
         .read()
         .await
         .get("alice")
         .is_none_or(VecDeque::is_empty));
     assert_eq!(
-        bus.unread.read().await.get("alice").copied().unwrap_or(0),
+        bus.unread
+            .for_user("alice")
+            .read()
+            .await
+            .get("alice")
+            .copied()
+            .unwrap_or(0),
         0
     );
     assert_eq!(receiver.len(), 0);
     publish_range(&bus, "alice", 100..103).await;
     assert_eq!(receiver.len(), 2);
     assert_eq!(bus.drop_new_admitted.read().await["alice"], 50);
-    assert_eq!(bus.history.read().await["alice"].len(), 2);
-    assert_eq!(bus.unread.read().await["alice"], 2);
+    assert_eq!(bus.history.for_user("alice").read().await["alice"].len(), 2);
+    assert_eq!(bus.unread.for_user("alice").read().await["alice"], 2);
     assert!(bus.active_pool().is_some());
 }

@@ -77,8 +77,8 @@ async fn read_failure(path: &'static str) {
         with_fixture_timeout(StdDuration::from_secs(30), move |mut f| async move {
             seed(&mut f).await;
             if cold {
-                f.bus.history.write().await.clear();
-                f.bus.unread.write().await.clear();
+                f.bus.history.clear().await;
+                f.bus.unread.clear().await;
             }
             let (app, alice, bob) = router(&f.bus).await;
             sqlx::query("ALTER TABLE event_records RENAME TO unavailable_records")

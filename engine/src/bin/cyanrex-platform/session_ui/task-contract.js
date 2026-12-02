@@ -298,3 +298,46 @@ export function parseMetadataSaved(raw, snapshot, descriptor) {
     return Object.freeze({ schema_version: 1, task: result, manifest: content });
   });
 }
+
+function createCheck(action) {
+  try { return action(); } catch { throw new Error("taskCreate.invalid"); }
+}
+
+function createDescriptor(value) {
+  const input = record(value, ["task_id", "body", "workspace", "owner"]);
+  const body = record(input.body, ["schema_version", "task_id", "title"]);
+  const taskId = uuid(input.task_id);
+  if (body.schema_version !== 1 || uuid(body.task_id) !== taskId) invalid();
+  const selectedScope = input.workspace === null ? null : workspace(input.workspace);
+  const selectedOwner = input.owner === null ? null : record(input.owner, ["authority_id", "principal_id"]);
+  const owner = selectedOwner === null ? null : Object.freeze({
+    authority_id: uuid(selectedOwner.authority_id), principal_id: uuid(selectedOwner.principal_id),
+  });
+  if (selectedScope && owner && selectedScope.authority_id !== owner.authority_id) invalid();
+  return Object.freeze({ task_id: taskId,
+    body: Object.freeze({ schema_version: 1, task_id: taskId, title: title(body.title) }),
+    workspace: selectedScope, owner });
+}
+
+/** One supplied ID/title, with optional previously checked comparisons. No ID or authority is issued. */
+export function prepareEmptyTaskCreate(taskId, taskTitle, selectedScope = null, selectedOwner = null) {
+  return createCheck(() => createDescriptor({ task_id: taskId,
+    body: { schema_version: 1, task_id: taskId, title: taskTitle }, workspace: selectedScope, owner: selectedOwner }));
+}
+
+/** Exact empty-create receipt only. Caller still requires HTTP 201 and the current Session/UI epoch. */
+export function parseEmptyTaskCreated(raw, descriptor) {
+  return createCheck(() => {
+    const expected = createDescriptor(descriptor);
+    const input = record(decode(raw, INDEX_BYTES), ["schema_version", "task", "manifest"]);
+    if (input.schema_version !== 1) invalid();
+    const result = task(input.task), content = manifest(input.manifest, result.reference.workspace);
+    if (result.reference.task_id !== expected.task_id || result.title !== expected.body.title
+      || content.title !== expected.body.title || result.status !== "draft" || result.revision !== 1
+      || result.input_refs.length !== 0 || content.payload.length !== 0
+      || result.created_at !== result.updated_at
+      || (expected.workspace !== null && !same(result.reference.workspace, expected.workspace))
+      || (expected.owner !== null && !same(result.owner, expected.owner))) invalid();
+    return Object.freeze({ schema_version: 1, task: result, manifest: content });
+  });
+}

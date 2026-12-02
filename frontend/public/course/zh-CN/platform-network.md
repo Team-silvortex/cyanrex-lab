@@ -29,6 +29,11 @@ SQL／文件核验，冲突／撤销首 POST 拒绝且无新写入。新增真�
 保留确认前缀且 Task 不变；两条原 Session／正文 TLS 选择亦在隔离容器通过且确认 SQL 停止。
 真实迟到确认／BFCache 和局域网仍未验收；本轮不新增版本。
 
+**Unreleased 私人 Task 扩展：**显式空创建 → 显式 GET → 首份文本；或非空 GET → 不变前缀加一份
+本地尾文本 → 仅一次新 POST／201 → 原修订 PUT／200。[受限追加计划](platform-text-artifact-connection.md)
+保留旧显示信息、字节、pins 与顺序，进度只计新 Artifact，追加期间旧项只读。仍是十三资源／
+四模块图、当前 Session 和独立事务结果；不接正常应用／SDK、共享、任意删除／重排、自动恢复或部署。
+
 0.6.3 收录的[原生 TLS 回环分支](platform-loopback-tls-host.md)，将宿主扩展为私有证书／密钥 →
 有界握手 → 原 HTTP Session 路由与 Secure Cookie，不增加局域网／DNS 监听、公共资源路由
 或浏览器工作流。

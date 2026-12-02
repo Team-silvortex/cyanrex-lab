@@ -87,7 +87,7 @@ async fn postgres_mark_read_failure_preserves_unread_and_can_be_retried() {
             StatusCode::UNAUTHORIZED
         );
         unconfirmed(post(&app, "/events/mark-read", &alice).await).await;
-        assert_eq!(f.bus.unread.read().await["alice"], 4);
+        assert_eq!(f.bus.unread.for_user("alice").read().await["alice"], 4);
         assert!(
             f.bus.active_pool().is_some(),
             "a definite query error is retryable"
@@ -106,7 +106,7 @@ async fn postgres_mark_read_failure_preserves_unread_and_can_be_retried() {
         );
         assert_eq!(unread_sql(&f, "alice").await, 0);
         assert_eq!(unread_sql(&f, "bob").await, 2);
-        assert_eq!(f.bus.unread.read().await["alice"], 0);
+        assert_eq!(f.bus.unread.for_user("alice").read().await["alice"], 0);
     })
     .await;
 }
@@ -127,14 +127,14 @@ async fn postgres_delete_failure_preserves_history_and_can_be_retried() {
             unconfirmed(post(&app, path, &alice).await).await;
             assert_eq!(
                 sequences(
-                    &f.bus.history.read().await["alice"]
+                    &f.bus.history.for_user("alice").read().await["alice"]
                         .iter()
                         .cloned()
                         .collect::<Vec<_>>()
                 ),
                 vec![0, 1, 2, 3]
             );
-            assert_eq!(f.bus.unread.read().await["alice"], 4);
+            assert_eq!(f.bus.unread.for_user("alice").read().await["alice"], 4);
             assert!(f.bus.active_pool().is_some());
             sqlx::query("ALTER TABLE unavailable_records RENAME TO event_records")
                 .execute(&f.pool)
@@ -167,8 +167,11 @@ async fn postgres_mutations_reject_latched_fallback_without_memory_changes() {
             "/events/delete",
         ] {
             unconfirmed(post(&app, path, &alice).await).await;
-            assert_eq!(f.bus.history.read().await["alice"].len(), 4);
-            assert_eq!(f.bus.unread.read().await["alice"], 4);
+            assert_eq!(
+                f.bus.history.for_user("alice").read().await["alice"].len(),
+                4
+            );
+            assert_eq!(f.bus.unread.for_user("alice").read().await["alice"], 4);
         }
         assert_eq!(f.count("alice").await, 4);
         assert_eq!(unread_sql(&f, "alice").await, 4);
@@ -189,8 +192,11 @@ async fn postgres_failed_mutation_barrier_does_not_acknowledge_volatile_changes(
         f.bus.publish(rejected).await;
         for path in ["/events/mark-read", "/events/delete"] {
             unconfirmed(post(&app, path, &alice).await).await;
-            assert_eq!(f.bus.history.read().await["alice"].len(), 5);
-            assert_eq!(f.bus.unread.read().await["alice"], 5);
+            assert_eq!(
+                f.bus.history.for_user("alice").read().await["alice"].len(),
+                5
+            );
+            assert_eq!(f.bus.unread.for_user("alice").read().await["alice"], 5);
         }
         assert!(f.bus.active_pool().is_none());
         assert_eq!(f.count("alice").await, 4);
@@ -205,7 +211,7 @@ async fn postgres_mutation_wait_deadline_does_not_claim_rollback_or_success() {
     for path in ["/events/mark-read", "/events/delete"] {
         with_http(move |f, app, alice, _| async move {
             // SQL may commit before local publication. The caller's deadline is not rollback.
-            let unread = f.bus.unread.write().await;
+            let unread = f.bus.unread.for_user("alice").write().await;
             let response =
                 tokio::time::timeout(StdDuration::from_secs(12), post(&app, path, &alice)).await;
             drop(unread);
@@ -214,7 +220,7 @@ async fn postgres_mutation_wait_deadline_does_not_claim_rollback_or_success() {
                 tokio::time::timeout(StdDuration::from_secs(2), f.bus.mutation_admission("alice"))
                     .await
                     .unwrap();
-            assert_eq!(f.bus.unread.read().await["alice"], 0);
+            assert_eq!(f.bus.unread.for_user("alice").read().await["alice"], 0);
             if path.ends_with("delete") {
                 assert_eq!(f.count("alice").await, 0);
             } else {
@@ -279,7 +285,7 @@ async fn postgres_cancelled_confirmed_mutation_finishes_before_later_publication
                 .unwrap()
                 .unwrap());
             assert_eq!(unread_sql(&f, "alice").await, 1);
-            assert_eq!(f.bus.unread.read().await["alice"], 1);
+            assert_eq!(f.bus.unread.for_user("alice").read().await["alice"], 1);
             assert_eq!(
                 f.count("alice").await,
                 if path.ends_with("delete") { 1 } else { 5 }
@@ -311,8 +317,11 @@ async fn postgres_mutation_sql_timeout_never_falls_back_to_memory_success() {
                     .await
                     .unwrap();
             assert!(f.bus.active_pool().is_none());
-            assert_eq!(f.bus.unread.read().await["alice"], 4);
-            assert_eq!(f.bus.history.read().await["alice"].len(), 4);
+            assert_eq!(f.bus.unread.for_user("alice").read().await["alice"], 4);
+            assert_eq!(
+                f.bus.history.for_user("alice").read().await["alice"].len(),
+                4
+            );
             drop(admission);
             blocker.rollback().await.unwrap();
             // The server may have received the statement: deliberately do not claim SQL rollback.
@@ -338,8 +347,11 @@ async fn postgres_mutation_schema_failure_preserves_memory_and_recovers() {
         let (app, alice, _) = super::reads::router(&f.bus).await;
         for path in ["/events/mark-read", "/events/delete"] {
             unconfirmed(post(&app, path, &alice).await).await;
-            assert_eq!(f.bus.unread.read().await["alice"], 4);
-            assert_eq!(f.bus.history.read().await["alice"].len(), 4);
+            assert_eq!(f.bus.unread.for_user("alice").read().await["alice"], 4);
+            assert_eq!(
+                f.bus.history.for_user("alice").read().await["alice"].len(),
+                4
+            );
             assert!(f.bus.active_pool().is_some());
         }
         sqlx::query("ALTER TABLE event_records RENAME COLUMN unavailable_read TO is_read")
@@ -380,8 +392,8 @@ async fn postgres_confirmed_cold_delete_counts_sql_rows_and_preserves_read_flags
         .await;
         publish_range(&f.bus, "alice", 4..8).await;
         // The HTTP deletion's own barrier must flush these pending publications.
-        f.bus.history.write().await.clear();
-        f.bus.unread.write().await.clear();
+        f.bus.history.clear().await;
+        f.bus.unread.clear().await;
         f.bus
             .drop_new_admitted
             .write()

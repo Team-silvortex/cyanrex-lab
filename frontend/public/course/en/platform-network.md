@@ -27,6 +27,13 @@ Separate real second-POST 503/401 cases retain the confirmed prefix with no Task
 exact SQL/file/UI checks. Both original Session/body TLS selectors also passed in an isolated worker,
 with confirmed SQL shutdown. Late-ACK/BFCache and Cookie-safe deployment remain separate.
 
+**Unreleased private Task extension:** explicit empty creation → explicit GET → first text, or
+nonempty GET → unchanged prefix + one local tail → only one new POST/201 → original-revision PUT/200.
+The [bounded append planner](platform-text-artifact-connection.md) preserves old labels, bytes, pins
+and order; progress counts only the new Artifact. Prior items are read-only during append. The same
+thirteen assets/four-module graph, current Session and independent transaction outcomes remain;
+normal-app/SDK, sharing, arbitrary removal/reorder, automatic recovery and deployment are not connected.
+
 The [native TLS loopback branch](platform-loopback-tls-host.md), included in 0.6.3, extends that host with
 private certificate/key → bounded handshake → the same HTTP Session routes and Secure Cookie.
 It adds no LAN/DNS listener, public resource routes or browser workflow.

@@ -23,6 +23,7 @@ mod deletion;
 mod drop_new;
 mod event_bus_schema;
 mod mutations;
+mod owner_shards;
 mod persistence;
 #[cfg(test)]
 mod read_bench;
@@ -33,6 +34,7 @@ mod subscriptions;
 mod tests;
 
 pub(crate) use confirmed_mutations::EventMutationError;
+use owner_shards::UserShardedMap;
 pub(crate) use reads::EventReadError;
 pub(crate) use subscriptions::{UserEventSubscription, UserFanout};
 
@@ -43,8 +45,8 @@ const DB_PERSIST_DROP_NEW_COUNT_TTL: StdDuration = StdDuration::from_secs(1);
 pub struct EventBus {
     sender: broadcast::Sender<Event>,
     user_fanout: UserFanout,
-    history: Arc<RwLock<HashMap<String, VecDeque<Event>>>>,
-    unread: Arc<RwLock<HashMap<String, usize>>>,
+    history: Arc<UserShardedMap<VecDeque<Event>>>,
+    unread: Arc<UserShardedMap<usize>>,
     settings: Arc<RwLock<HashMap<String, UserEventSettings>>>,
     db_pool: Option<PgPool>,
     db_configured: bool,
@@ -52,7 +54,7 @@ pub struct EventBus {
     db_disabled: Arc<AtomicBool>,
     // Only producer clones retain a sender; the writer removes its own handle on entry.
     persist_sender: Option<mpsc::Sender<event_bus_db::PersistMessage>>,
-    mutation_gates: Arc<std::sync::Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>>,
+    mutation_gates: Arc<std::sync::RwLock<HashMap<String, Arc<tokio::sync::Mutex<()>>>>>,
     drop_new_count_cache: Arc<RwLock<HashMap<String, (usize, Instant)>>>,
     // Durable baseline plus admitted, possibly still queued publications. Unlike the writer's
     // SQL count cache, this cannot expire while accepted events are awaiting persistence.
@@ -128,15 +130,15 @@ impl EventBus {
         let bus = Self {
             sender,
             user_fanout: UserFanout::new(buffer),
-            history: Arc::new(RwLock::new(HashMap::new())),
-            unread: Arc::new(RwLock::new(HashMap::new())),
+            history: Arc::new(UserShardedMap::new()),
+            unread: Arc::new(UserShardedMap::new()),
             settings: Arc::new(RwLock::new(HashMap::new())),
             db_pool,
             db_configured,
             schema_ready: Arc::new(OnceCell::new()),
             db_disabled: Arc::new(AtomicBool::new(false)),
             persist_sender: Some(persist_sender),
-            mutation_gates: Arc::new(std::sync::Mutex::new(HashMap::new())),
+            mutation_gates: Arc::new(std::sync::RwLock::new(HashMap::new())),
             drop_new_count_cache: Arc::new(RwLock::new(HashMap::new())),
             drop_new_admitted: Arc::new(RwLock::new(HashMap::new())),
         };
@@ -165,7 +167,7 @@ impl EventBus {
         }
 
         {
-            let mut history = self.history.write().await;
+            let mut history = self.history.for_user(&event.username).write().await;
             let bucket = history.entry(event.username.clone()).or_default();
             if user_settings.overflow_policy == EventOverflowPolicy::DropNew
                 && bucket.len() >= max_records
@@ -173,7 +175,7 @@ impl EventBus {
                 return;
             }
             // Publish history and its unread suffix together, in the same lock order as deletion.
-            let mut unread = self.unread.write().await;
+            let mut unread = self.unread.for_user(&event.username).write().await;
             let mut admitted = if durable_count.is_some() {
                 Some(self.drop_new_admitted.write().await)
             } else {
@@ -271,7 +273,7 @@ impl EventBus {
         filters: EventQueryFilters<'_>,
     ) -> Vec<Event> {
         let max_records = self.settings_for_user(username).await.max_records.max(1);
-        let history = self.history.read().await;
+        let history = self.history.for_user(username).read().await;
         history
             .get(username)
             .map(|events| {
@@ -302,7 +304,7 @@ impl EventBus {
             }
         }
 
-        let unread = self.unread.read().await;
+        let unread = self.unread.for_user(username).read().await;
         unread.get(username).copied().unwrap_or(0)
     }
 
@@ -347,13 +349,16 @@ impl EventBus {
     }
 
     pub(crate) fn active_pool(&self) -> Option<&PgPool> {
+        // Volatile buses need neither fallback-policy lookup nor its process-wide env lock.
+        // Configured-but-invalid storage remains authoritative_pool's fallible boundary.
+        let pool = self.db_pool.as_ref()?;
         if !crate::config::db_fallback_enabled() {
             return None;
         }
         if self.db_disabled.load(Ordering::Relaxed) {
             None
         } else {
-            self.db_pool.as_ref()
+            Some(pool)
         }
     }
 

@@ -75,7 +75,7 @@ impl EventBus {
                         .bind(&username).execute(pool).await.map(|_| ())
                 }).await.map_err(storage_error)?;
             }
-            let mut unread = bus.unread.write().await;
+            let mut unread = bus.unread.for_user(&username).write().await;
             if pool.is_some() { bus.authoritative_pool().map_err(|_| EventMutationError::Unconfirmed)?; }
             unread.insert(username, 0);
             Ok(())

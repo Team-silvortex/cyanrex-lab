@@ -30,7 +30,7 @@ test("content-save snapshots all inputs before local hashing and exposes no chec
   assert.match(source, /this\.#state = "pending";\s*return this\.#step/);
   assert.match(source, /this\.#state = "stopped"; this\.#reason = "invalid_confirmation"/);
   assert.deepEqual([...source.matchAll(/export (?:async )?function (\w+)\(/g)].map(match => match[1]),
-    ["prepareTaskContentSave", "prepareTaskBoundContentSave"]);
+    ["prepareTaskContentSave", "prepareTaskBoundContentSave", "prepareTaskBoundTextAppend"]);
   assert.doesNotMatch(source, /export class|restore|resume|retry|adopt|clearDirty|setDirty/);
   const contract = code(await read("frontend/src/features/tasks/taskSaveContract.ts"));
   for (const value of ["Object.getOwnPropertyDescriptors", "Number.isSafeInteger", 'input.definition !== null',
@@ -41,7 +41,7 @@ test("content-save snapshots all inputs before local hashing and exposes no chec
 
 test("executable content-save matrix is selected by the frontend gate and CI", async () => {
   const script = JSON.parse(await read("frontend/package.json")).scripts["test:task-content-save"];
-  assert.equal(script, "node --experimental-strip-types --test tests/taskContentSave.test.mjs tests/taskBoundContentSave.test.mjs");
+  assert.equal(script, "node --experimental-strip-types --test tests/taskContentSave.test.mjs tests/taskBoundContentSave.test.mjs tests/taskBoundTextAppend.test.mjs");
   assert.match(await read("scripts/quality-gate.sh"), /npm --prefix "\$PROJECT_ROOT\/frontend" run test:task-content-save/);
   assert.match(await read(".github/workflows/ci.yml"), /npm run test:editor-languages && npm run test:task-content-save/);
   const tests = await read("frontend/tests/taskContentSave.test.mjs");
@@ -51,6 +51,9 @@ test("executable content-save matrix is selected by the frontend gate and CI", a
   const bound = await read("frontend/tests/taskBoundContentSave.test.mjs");
   for (const value of ["prepareTaskBoundContentSave", "task-bound-content-save.json", "expected", "invalid_confirmation"])
     assert.ok(bound.includes(value), value);
+  const appended = await read("frontend/tests/taskBoundTextAppend.test.mjs");
+  for (const value of ["prepareTaskBoundTextAppend", "confirmedArtifacts", "8MiB", "31-item", "prefix", "invalid_confirmation"])
+    assert.ok(appended.includes(value), value);
 });
 
 test("bilingual content-save boundaries stay reachable and do not claim a connected browser", async () => {

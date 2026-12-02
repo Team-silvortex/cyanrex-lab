@@ -1,11 +1,35 @@
 # 原绑定平台空任务创建
 
 **源码 0.6.3 已收录**：依据[宿主提案 3](https://github.com/Team-silvortex/cyanrex-lab/issues/3)，
-独立低权限平台宿主现在可以创建所有者私有的空白手动 Task。最小后端链路为：创建空白 Draft →
+独立低权限平台宿主可创建所有者私有的空白手动 Task。最小后端链路为：创建空白 Draft →
 [列出私人元数据](platform-task-index-connection.md) → [重开已存任务](platform-task-content-connection.md)。
 代码是可选 payload，不要求编辑器、评估或 Run。独立[Draft 清单换版](platform-task-replace-connection.md)
-现可修改标题或已有本人准确文本引用。本空创建命令不发布 Artifact；独立[原绑定文本发布](platform-text-artifact-connection.md)
-现由宿主显式接入。浏览器保存仍未接通，原教学认证和本地草稿路径不变。
+可修改标题或已有本人准确文本引用。本空创建命令不发布 Artifact；独立[原绑定文本发布](platform-text-artifact-connection.md)
+由宿主显式接入。原教学认证和正常 Next.js 本地草稿路径不变。
+
+## Unreleased：Session 页显式新建空 Task
+
+显式以 `--session-ui` 启动的宿主现在提供“新建空 Task”：仅填写本页内存中的标题，
+不要求代码、payload、编辑器语言或 Run。查看创建时冻结一个新 Task UUID 和准确的非空标题，
+确认框显示目标并默认聚焦取消；取消不发请求。确认只通过原专用 Cookie／Origin 传输发送一次
+有界集合 POST，不需要文本发布开关、新 API、schema 或数据库权限。
+
+只有 HTTP **201** 加完整、严格的原始字节空创建回执才确认创建。重复／转义键、ID／标题不符、
+非 Draft、修订非 1、非空引用／payload 或额外字段均失败关闭。页面当前 Session 上下文已观察过的
+workspace／owner 比较值在本地丢弃草稿后仍保留；首次尚无观察时，真实 actor 仍由既有 Session
+事务决定，页面不会臆造 owner 或新权限。
+
+成功只增加一条元数据记录，不冒充新内容读取。用户显式点击该记录，才经当前 Session GET 重开并
+启用编辑。创建不会自动串联 GET、Artifact 发布、PUT、Run 或重试。显式 GET 后，双开关宿主可
+另行[添加首份文本](platform-text-artifact-connection.md)；更多载荷管理及正常 Next.js／SDK 创建仍独立。
+
+等待中、畸形、冲突或丢失回复保留不可重放的本页尝试。丢弃仅忘记本地工作，不证明服务端回滚；
+创建可能已经提交，盲目再建可能重复。Session 拒绝或上下文变化立即隐藏并隔离私人 DOM，检查或
+恢复 Session 不能复活旧尝试，不写浏览器持久存储。
+
+请求仍限 64 KiB，回复限 128 KiB／4,096 帧，复用十秒浏览器等待；这不是服务端回滚期限。
+仍是十三个静态资源、五语言。Mock Chrome 与真实 SQL／浏览器证据分别选择：
+`scripts/test-platform-task-create-browser.sh`、`scripts/test-platform-browser-task-create.sh`。
 
 ## 严格的空任务契约
 

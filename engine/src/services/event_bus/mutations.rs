@@ -18,7 +18,7 @@ impl EventBus {
                     bus.disable_db("mark read schema initialization failed");
                 }
             }
-            bus.unread.write().await.insert(username, 0);
+            bus.unread.for_user(&username).write().await.insert(username, 0);
         }).await;
     }
 
@@ -44,8 +44,8 @@ impl EventBus {
                     return;
                 }
             }
-            let mut history = bus.history.write().await;
-            let mut unread = bus.unread.write().await;
+            let mut history = bus.history.for_user(&username).write().await;
+            let mut unread = bus.unread.for_user(&username).write().await;
             let mut capacity = bus.drop_new_count_cache.write().await;
             let mut admitted = bus.drop_new_admitted.write().await;
             history.insert(username.clone(), events.into());

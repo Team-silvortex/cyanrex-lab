@@ -1,0 +1,284 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-02",
+  "product_version": "0.6.8",
+  "public_api_baseline": "0.3.0",
+  "base_commit": "77ed225d366991a5f8862b82c58be8f22f10c695",
+  "branch": "main",
+  "candidate_uncommitted": true,
+  "scope": "Dedicated Session UI: a previously opened empty manual Draft can explicitly add exactly its first optional text, with separately confirmed Artifact publication and Task replacement.",
+  "preserved_prior_work": "Pre-existing uncommitted EventBus performance and empty-Task creation changes are retained. Their earlier evidence remains historical; this slice adds no new performance or remote-CI claim.",
+  "entry": {
+    "flags": [
+      "--task-text-publication",
+      "--session-ui"
+    ],
+    "enabled_by_default": false,
+    "static_assets": 13,
+    "locales": [
+      "en",
+      "zh-CN",
+      "es",
+      "ja",
+      "ko"
+    ],
+    "new_endpoints": 0,
+    "new_storage_schemas": 0,
+    "new_database_grants": 0,
+    "shared_typescript_planner_changed": false,
+    "generated_assets_changed": false,
+    "nonempty_tasks_allow_append": false
+  },
+  "checks": {
+    "first_text_contract": {
+      "passed": 28,
+      "failed": 0,
+      "skipped": 0,
+      "included_in_common_gate": true,
+      "scope": "Pure frozen descriptors and receipt agreement; no HTTP status, authentication, actual dispatch or COMMIT provenance is established by these tests.",
+      "log": "/tmp/cyanrex-task-first-body-contract-final.log",
+      "log_sha256": "0bc8b1d6e4c6ff48d7ef061c2ab6f5fb4c18e3343af1119ae38cf52e912b4770"
+    },
+    "mocked_chrome": {
+      "passed": 75,
+      "failed": 0,
+      "skipped": 0,
+      "new_first_text_cases": 12,
+      "prior_regression_cases": 63,
+      "suites": [
+        {
+          "name": "platformTaskFirstBody",
+          "passed": 12,
+          "failed": 0,
+          "skipped": 0,
+          "log": "/tmp/cyanrex-task-first-body-browser-tjR6Ai/platformTaskFirstBody.final.tap",
+          "sha256": "7295276ead71316e38db31132d61f36f87ed9f0b4af87a2916347de17c0d5638"
+        },
+        {
+          "name": "platformTaskCreate",
+          "passed": 14,
+          "failed": 0,
+          "skipped": 0,
+          "log": "/tmp/cyanrex-task-first-body-browser-tjR6Ai/platformTaskCreate.final.tap",
+          "sha256": "86dcb7024b9491bb13e06a9c702356f11daaf638ea403aef3d3502900380131f"
+        },
+        {
+          "name": "platformTaskBody",
+          "passed": 13,
+          "failed": 0,
+          "skipped": 0,
+          "log": "/tmp/cyanrex-task-first-body-browser-tjR6Ai/platformTaskBody.final.tap",
+          "sha256": "aa20ea7443e05e9d787da0d8d446029c584f8e3109a99ce256e70eed650fb485"
+        },
+        {
+          "name": "platformTaskMetadata",
+          "passed": 12,
+          "failed": 0,
+          "skipped": 0,
+          "log": "/tmp/cyanrex-task-first-body-browser-tjR6Ai/platformTaskMetadata.final.tap",
+          "sha256": "5bc0ed8ad6316e78ca894e8e47912e79a78b4459f49da787fecc1972306e5e82"
+        },
+        {
+          "name": "platformTasks",
+          "passed": 12,
+          "failed": 0,
+          "skipped": 0,
+          "log": "/tmp/cyanrex-task-first-body-browser-tjR6Ai/platformTasks.final.tap",
+          "sha256": "ad1c206cfa01d76264b09daf42d01c860f4a432e9d7dc6e66c536d220b3fd3b6"
+        },
+        {
+          "name": "platformSessionUi",
+          "passed": 12,
+          "failed": 0,
+          "skipped": 0,
+          "log": "/tmp/cyanrex-task-first-body-browser-tjR6Ai/platformSessionUi.final.tap",
+          "sha256": "97dc6132221fc9e1379b1e6623cdefd1f9e8b75a5fd93e7e90b522f5ab1b5f26"
+        }
+      ],
+      "new_suite_isolated_contexts": 45,
+      "context_count_is_not_additional_test_count": true,
+      "scope": "Actual Chrome with original production assets/CSP and owned mock HTTP APIs. No window.fetch replacement for the create-ACK gate; earlier fixture allowlists remain unchanged. This is not SQL authority, file persistence or real BFCache evidence."
+    },
+    "real_postgres_browser": {
+      "command": "bash scripts/test-platform-browser-task-first-body.sh",
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0,
+      "retries": 0,
+      "cases": [
+        {
+          "selector": "behavior::postgres_platform_browser_task_first_body_plain_confirms_artifact_then_empty_task_replacement",
+          "duration_seconds": 5.58
+        },
+        {
+          "selector": "behavior::postgres_platform_browser_task_first_body_plain_revoked_put_retains_artifact_and_empty_task",
+          "duration_seconds": 4.86
+        }
+      ],
+      "versions": {
+        "postgres": "16.15",
+        "node": "24.21.0",
+        "chrome": "158.0.8127.36",
+        "playwright": "1.62.1"
+      },
+      "checks": [
+        "Natural password/TOTP login and dedicated HttpOnly/SameSite Cookie; no Cookie injection, API fulfillment or TLS bypass.",
+        "Explicit empty Task GET then Edit/Add; local title/filename/language/text changes and review Cancel cause no SQL/file writes.",
+        "One Task-bound POST freezes the full original empty baseline and original title; strict 201 separately confirms exact allocated Artifact IDs/digest/length/owner.",
+        "Actual PostgreSQL lock queues distinguish the first publication backend from the pending PUT backend; while PUT waits on Session, Artifact is committed and Task remains empty revision 1.",
+        "With the original valid Session released, one expected-revision PUT confirms revision 2, exact new manifest/ref and Task outbox, followed by an explicit content GET.",
+        "Revoking that exact Session before releasing the pending PUT produces real 401, retains the exact private Artifact, and leaves empty Task/outbox unchanged.",
+        "Prior Artifact rows/events/files, other Tasks and immutable resources remain exact. Existing role grants are rechecked, not expanded."
+      ],
+      "application_database_used": false,
+      "exclusive_socket_only_cluster_stopped": true,
+      "final_other_clients": 0,
+      "final_waiting_locks": 0,
+      "final_prepared_transactions": 0,
+      "final_databases": [
+        "postgres",
+        "template0",
+        "template1"
+      ],
+      "generated_final_cluster_data_removed_mib": 55,
+      "log": "/tmp/cyanrex-first-body-real.rOjTNQ/sql-browser-final.log",
+      "log_sha256": "8309919d0d8613b72cf57a26394673494d8937f18ecd8d227902d39a8540e7eb",
+      "cleanup_log": "/tmp/cyanrex-first-body-real.rOjTNQ/cleanup-final.log",
+      "cleanup_log_sha256": "8510bb7095771d3afc3d8ea4d26f19545b8b3ed27b4d58d7057f21e0488d58f3"
+    },
+    "ui_regression": {
+      "problem": "Changing a display filename left the selected payload option showing its old name.",
+      "red_log": "/tmp/cyanrex-task-first-body-browser-tjR6Ai/filename-option.red.chrome.tap",
+      "green_log": "/tmp/cyanrex-task-first-body-browser-tjR6Ai/filename-option.green.chrome.tap",
+      "fixed": "Update the selected option textContent in place without rebuilding inputs, moving focus or changing body bytes.",
+      "included_in_twelve_new_cases": true
+    },
+    "visual": {
+      "inspected": true,
+      "desktop": "English, 1180x1050 viewport",
+      "mobile": "Simplified Chinese, 360x940 viewport",
+      "horizontal_overflow_or_control_occlusion": false,
+      "confirmation_initial_focus": "cancel-save-metadata",
+      "filename_label_matches_local_input": true,
+      "qa_api_writes": 0,
+      "log": "/tmp/cyanrex-task-first-body-browser-tjR6Ai/visual-qa.final.json",
+      "log_sha256": "da552919e95de26f9cacb08ba5dee7ec0471cbf6ed86b0182724dd73d906f13a"
+    },
+    "independent_ui_review": {
+      "blocking_findings": 0,
+      "scope": "First-text admission, create-ACK versus GET baseline, empty-body publication, double-click/terminal/quarantine guards and explicitly unconfirmed Artifact/Task outcomes."
+    },
+    "full_gate": {
+      "command": "./scripts/quality-gate.sh --no-npm-install",
+      "exit_code": 0,
+      "dependency_install_skipped": true,
+      "application_database_environment_unset": true,
+      "common": {
+        "suites": 1,
+        "tests": 972,
+        "passed": 972,
+        "failed": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "rust": {
+        "suites": 178,
+        "passed": 2220,
+        "failed": 0,
+        "ignored": 1131,
+        "compiler_warnings": 0
+      },
+      "frontend": {
+        "production_build_passed": true,
+        "type_check_passed": true,
+        "suites": 16,
+        "tests": 323,
+        "passed": 323,
+        "failed": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "sdk": {
+        "type_check_and_package_check_passed": true,
+        "suites": 2,
+        "tests": 42,
+        "passed": 42,
+        "failed": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "production_npm_audits": [
+        {
+          "directory": "/home/chiharukiryu/cdev/cyanrex-lab/frontend",
+          "vulnerabilities": {
+            "info": 0,
+            "low": 0,
+            "moderate": 0,
+            "high": 0,
+            "critical": 0,
+            "total": 0
+          }
+        },
+        {
+          "directory": "/home/chiharukiryu/cdev/cyanrex-lab/sdk-js",
+          "vulnerabilities": {
+            "info": 0,
+            "low": 0,
+            "moderate": 0,
+            "high": 0,
+            "critical": 0,
+            "total": 0
+          }
+        }
+      ],
+      "scope": "Local default quality gate, not --security and not remote CI. Environment-dependent Rust cases listed as ignored remain unexecuted here; the two new real SQL/Chrome selectors are recorded separately.",
+      "log": "/tmp/cyanrex-task-first-body-quality-gate-final.log",
+      "log_sha256": "e93f1df614a9ae2f65edf52100ea21cfa3984ed1380b472a8a8c3538dd04fea4"
+    },
+    "rust_format": {
+      "passed": true,
+      "included_in_full_gate": true
+    }
+  },
+  "source_sha256": {
+    "engine/src/bin/cyanrex-platform/session_ui/app.js": "c8b59ebb97e623c7513ac1b2ae5630a763bd5738492111baed0b39369434b1c2",
+    "engine/src/bin/cyanrex-platform/session_ui/body-contract.js": "b872867c0e86fbf7045accd7f430217aa1206aee9bc55153a9378e97e4155ac5",
+    "engine/src/bin/cyanrex-platform/session_ui/index.html": "c3d016b963c625763f0fc0c82dd2b34c23c8fb2950eeddfca132be765aedd0d4",
+    "engine/src/bin/cyanrex-platform/session_ui/labels.js": "c7cf006edee8ddd3ece2badd9f348a9f8d236be17375e5bb9fcaa60e241d8602",
+    "engine/src/bin/cyanrex-platform/session_ui/request.js": "2bd018fa848dbba60fa65777cf6e50175cc38b91f173f1e38a2806be603abe5a",
+    "engine/src/bin/cyanrex-platform/session_ui/style.css": "ce44164ba5a0a1525d7c5cdabb8c6f44c932aaa957443f5831f19a55a617acab",
+    "engine/src/bin/cyanrex-platform/session_ui/task-contract.js": "762d11d620515c60a18ec4294ecb0938a33bf4aa56af0b3332c4267c86271638",
+    "engine/src/bin/cyanrex-platform/session_ui/task-edit.js": "633b8c7630700861a868ee3f70e81930077d7ba2f1b1681c0fc832de14fd78c3",
+    "engine/src/bin/cyanrex-platform/session_ui/task-save/taskContentSave.js": "667eebe1aff1bf41c7e0e9878be1a28186b384d5ca31571eb6b747cd7c00c394",
+    "engine/src/bin/cyanrex-platform/session_ui/task-save/taskDraft.js": "d06ae02b0a6ad71c53ef93c03ec5a964bd48f4774736aeef8a9fbc1016f523ca",
+    "engine/src/bin/cyanrex-platform/session_ui/task-save/taskPayloadLanguage.js": "83aef467132a8743fecd7193f3074ac0b22ca84a03e5922797bb846371c58f1f",
+    "engine/src/bin/cyanrex-platform/session_ui/task-save/taskSaveContract.js": "d72a01a273de91c6d4c87a623eb2019398a1a1dae471315cc3a30c5462508eb4",
+    "engine/src/bin/cyanrex-platform/session_ui/tasks.js": "572b4b73200649d340b2706de927aae269941d40af5c2f97fa4a9f0fb3f43018",
+    "engine/tests/platform_browser_task_first_body/behavior.rs": "d28fae7c40f85aba500bbe0e30e3b431a7a926f7110b1dfb061e7633cffa275a",
+    "engine/tests/platform_browser_task_first_body/browser.mjs": "cf8676648a10db7e49699f3a98ab726034229e9c87b764aa097065be3928bc02",
+    "engine/tests/platform_browser_task_first_body/process.rs": "b3be1e5521988959fc005f79888979881e039ef7c0e22ab9bafeb386f83b4337",
+    "engine/tests/platform_browser_task_first_body/storage.rs": "8240a1495bc632f800747f6f1695f5cbd490f7f3942fa44eb5d6fb1a982f7936",
+    "engine/tests/platform_browser_task_first_body/waits.rs": "44fedbbaf2759ad762822a02e4f3a37556cca5bf2d2462f14b63c143744c7a8c",
+    "engine/tests/platform_browser_task_first_body_tdd.rs": "0d09c398b0392c260211739c7cf181bbf7605371383f9c4ffaff7f9754de7827",
+    "scripts/test-platform-browser-ci.sh": "fcf5fb759be11de8f294183fc23b378913472083ce5aeaa79bac0c280b0aced1",
+    "scripts/test-platform-browser-task-first-body.sh": "f04051344a33ebcab616c3eba7954555e8c019e459030e6be79482b186ad1bd5",
+    "scripts/test-platform-task-first-body-browser.sh": "c8e319df6a20af6b609c2e3954e10f98a6730f90494303b1acd1d06114dd457f",
+    "scripts/tests/platformTaskFirstBody.browser.mjs": "b3aa12920d2cb24a6a385c06c286aa10d9fd403eadd0c61b5ec1f9f5bc0eca98",
+    "scripts/tests/platformTaskFirstBody.test.mjs": "eb46de6c1351e261e320612919d4d1ee58c94ee8f7ed4b270c2164bf0573e838",
+    "scripts/tests/platformTaskFirstBody/browserFixture.mjs": "56a4b8aa85390b99d0ba09c729821f880cd29d131409cd82b40a037b1be3e61e",
+    "scripts/tests/platformTaskFirstBody/createBrowserFixture.mjs": "3a1971fc7ffc1fb12f947aa2d444eafd0143dfc4edfa11e2839d0f1cfc7c7b0a",
+    "scripts/tests/platformTaskFirstBodyContract.test.mjs": "fa4dd41a21c7cc819c3e438c75d90d3a592c4c3f3bc508b54f61d29bf85fb2bf",
+    "scripts/tests/platformTaskMetadata.test.mjs": "22dbaf50c1434f848d9e14c52411c7e45614b503c44b2d91e69f64fa68c7be93"
+  },
+  "limitations": [
+    "Only the explicit default-off dedicated Session page is connected. Normal Next.js local drafts, public SDK integration, sharing/reviewer grants and Run remain separate.",
+    "Only empty manual Drafts can add exactly their first text. Nonempty Drafts remain fixed-slot; arbitrary append, removal, reorder, imports and user-supplied Artifact references are not added.",
+    "A creation 201 is metadata, never the editable content baseline. After successful saving the shown text is the submitted local copy, not a fresh read until an explicit GET.",
+    "The plan uses two distinct transactions. An Artifact can remain unattached after failed/unknown Task replacement; no whole-plan atomicity, rollback, cleanup or recovery is claimed.",
+    "Unknown attempts never automatically replay. An explicit new manual intention after discard uses fresh IDs and may create another unattached Artifact if an earlier publication committed; there is no idempotency guarantee.",
+    "New textarea input follows browser newline normalization. Existing fixed-slot CRLF preservation remains separate; the new UI does not preserve CRLF that never entered its draft.",
+    "The new real selections are plain loopback only. No new TLS-browser, physical Android, real BFCache/late-COMMIT-ACK, protected-LAN, federation discovery, traversal, relay or deployed acceptance is claimed.",
+    "Local gates and CI wiring do not establish remote CI success. No commit, push, version/tag change, issue/PR mutation or deployment was performed.",
+    "Detailed local evidence paths are temporary. This record retains scoped results and hashes without credentials, Cookie values, private response bodies or traces."
+  ]
+}

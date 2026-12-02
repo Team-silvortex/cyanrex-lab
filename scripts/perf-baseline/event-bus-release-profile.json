@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "baseline_ref": "77ed225d366991a5f8862b82c58be8f22f10c695",
+  "events": 2000000,
+  "users": 8,
+  "concurrency": 32,
+  "payload_size": 128,
+  "max_records": 20000,
+  "broadcast_buffer": 1024,
+  "runtime_workers": 4,
+  "warmup_events": 10000,
+  "repeats": 5,
+  "thresholds": { "throughput": -5, "p50": 15, "p95": 20, "p99": 30 }
+}

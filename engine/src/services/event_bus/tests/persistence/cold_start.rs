@@ -24,7 +24,7 @@ impl Fixture {
         self.bus.db_disabled.store(false, Ordering::Relaxed);
         self.bus.ensure_schema().await.unwrap();
         self.reopen();
-        assert!(self.bus.history.read().await.is_empty());
+        assert!(self.bus.history.is_empty().await);
     }
 }
 
@@ -39,11 +39,20 @@ async fn postgres_cold_full_drop_new_rejects_before_memory_unread_and_broadcast(
         let admitted = f
             .bus
             .history
+            .for_user("alice")
             .read()
             .await
             .get("alice")
             .map_or(0, VecDeque::len);
-        let unread = f.bus.unread.read().await.get("alice").copied().unwrap_or(0);
+        let unread = f
+            .bus
+            .unread
+            .for_user("alice")
+            .read()
+            .await
+            .get("alice")
+            .copied()
+            .unwrap_or(0);
         let queued = f.receiver.as_ref().unwrap().len();
         f.drain().await;
         assert_eq!(f.count("alice").await, 50);
@@ -114,7 +123,7 @@ async fn postgres_cold_drop_new_concurrent_clones_share_admission_and_owner_isol
             worker.await.unwrap();
         }
         publish_range(&f.bus, "bob", 0..2).await;
-        let admitted = f.bus.history.read().await["alice"].len();
+        let admitted = f.bus.history.for_user("alice").read().await["alice"].len();
         f.drain().await;
         assert_eq!(admitted, 10);
         assert_eq!(f.count("alice").await, 50);
@@ -226,13 +235,13 @@ async fn postgres_cancelled_cold_drop_new_admission_does_not_lose_capacity() {
             "cold admission must consult durable capacity before publishing"
         );
 
-        let unread = f.bus.unread.read().await;
+        let unread = f.bus.unread.for_user("alice").read().await;
         let bus = f.bus.clone();
         let publication = tokio::spawn(async move {
             bus.publish(event("alice", 99)).await;
         });
         tokio::time::timeout(StdDuration::from_secs(2), async {
-            while f.bus.history.try_write().is_ok() {
+            while f.bus.history.for_user("alice").try_write().is_ok() {
                 tokio::task::yield_now().await;
             }
         })
@@ -300,6 +309,7 @@ async fn postgres_cold_drop_new_count_failure_latches_memory_until_restart() {
         assert!(f
             .bus
             .history
+            .for_user("alice")
             .read()
             .await
             .get("alice")

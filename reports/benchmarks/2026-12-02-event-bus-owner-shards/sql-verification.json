@@ -1,0 +1,60 @@
+{
+  "candidate": "final-owner-shards-plus-shared-admission-and-memory-pool-early-return",
+  "source": {
+    "files": 30,
+    "sha256Before": "1b98b4359c90adbfbbee18ad0154dc9674a0766a0494aecef8a0988c8594042c",
+    "sha256After": "1b98b4359c90adbfbbee18ad0154dc9674a0766a0494aecef8a0988c8594042c",
+    "unchanged": true
+  },
+  "postgres": {
+    "version": "16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)",
+    "exclusiveTemporaryCluster": true,
+    "tcpListeners": false,
+    "privateUnixSocketPermissions": "0700",
+    "applicationDatabaseUsed": false,
+    "deploymentDatabaseUrlUnset": true,
+    "dbFallback": "true",
+    "remainingDatabases": [
+      "postgres",
+      "template0",
+      "template1"
+    ],
+    "nonBuiltinManagementRoles": 1,
+    "remainingNonSystemSchemas": [
+      "public"
+    ],
+    "otherClients": 0,
+    "otherClientLocks": 0
+  },
+  "tests": {
+    "persistence": {
+      "selection": "services::event_bus::tests::persistence::",
+      "passed": 51,
+      "failed": 0,
+      "ignored": 0,
+      "seconds": 153.03,
+      "log": "final-candidate-persistence-sql.log",
+      "testNamesSha256": "05c4d6d611d025eaccc65c313d29e6c729086ac1d80bf617f5f8417b89f4e09e"
+    },
+    "deletion": {
+      "selection": "services::event_bus::tests::deletion::postgres_filtered_delete_preserves_uncached_rows_and_read_flags",
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0,
+      "seconds": 0.02,
+      "log": "final-candidate-deletion-sql.log",
+      "testNamesSha256": "fe97d78c79817a6ba5a7ba4edc30fb19a2ff1c7f596eb0c97c9d292a848fa783"
+    },
+    "totalPassed": 52,
+    "totalFailed": 0,
+    "totalIgnored": 0,
+    "manualBenchmarksSelected": false
+  },
+  "shutdown": {
+    "ownedPid": 2167273,
+    "pidAlive": false,
+    "postmasterPidFileExists": false,
+    "socketExists": false,
+    "clusterRetained": true
+  }
+}

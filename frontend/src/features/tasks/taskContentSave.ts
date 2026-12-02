@@ -1,7 +1,7 @@
 /** Pure one-shot save planner. Supplied response agreement is not commit provenance. */
 import { parseTaskDraft, serializeTaskDraft, type TaskDraft } from "./taskDraft";
 import * as contract from "./taskSaveContract";
-import type { Allocation, ArtifactReference, Baseline, DraftGuard, Manifest } from "./taskSaveContract";
+import type { Allocation, ArtifactReference, Baseline, Binding, DraftGuard, Manifest } from "./taskSaveContract";
 
 export type SaveStopReason = "cancelled" | "conflict" | "unconfirmed" | "rejected" | "stale";
 export type ContentSaveStep = Readonly<{
@@ -46,14 +46,16 @@ class Attempt<P extends Publish> implements TaskContentSaveAttempt<P | Replaceme
   #guard: DraftGuard;
   #items: readonly PlannedItem<P>[];
   #publicationTitle: string;
+  #retained: readonly Binding[];
   #references: ArtifactReference[] = [];
   #step: P | ReplacementStep | null = null;
   #state: ContentSaveProgress["state"] = "ready";
   #reason: ContentSaveProgress["reason"] = null;
 
-  constructor(draft: TaskDraft, baseline: Baseline, guard: DraftGuard, items: readonly PlannedItem<P>[], title: string) {
+  constructor(draft: TaskDraft, baseline: Baseline, guard: DraftGuard, items: readonly PlannedItem<P>[], title: string, retained: readonly Binding[] = []) {
     this.#draft = draft; this.#baseline = baseline; this.#guard = guard; this.#items = items;
     this.#publicationTitle = title;
+    this.#retained = retained;
   }
   #current(value: DraftGuard): boolean {
     try { if (contract.same(contract.guard(value), this.#guard)) return true; } catch { /* stop closed */ }
@@ -69,8 +71,8 @@ class Attempt<P extends Publish> implements TaskContentSaveAttempt<P | Replaceme
       this.#step = this.#items[index].step;
     } else {
       const manifest = contract.manifest({ schema_version: 1, title: this.#draft.title,
-        payload: this.#draft.payload.map((item, position) => ({ kind: "text", filename: item.filename,
-          language: item.language, artifact: this.#references[position] })) });
+        payload: [...this.#retained, ...this.#draft.payload.slice(this.#retained.length).map((item, position) => ({ kind: "text", filename: item.filename,
+          language: item.language, artifact: this.#references[position] }))] });
       const body = Object.freeze({ schema_version: 1 as const,
         expected_revision: this.#baseline.task.revision, manifest });
       if (encoder.encode(JSON.stringify(body)).length > 64 * 1024) return contract.invalid();
@@ -146,6 +148,50 @@ export async function prepareTaskBoundContentSave(
         expected: original, ...allocation, text: source.payload[index].text }) }),
     title: (_source, original) => original.task.title,
   });
+}
+
+/** Append exactly one text item to a nonempty manual Draft, retaining all original bindings.
+ * The complete local prefix must match the original labels and immutable byte digests.
+ * Only the new item is published; retained references never count as confirmed publications.
+ */
+export async function prepareTaskBoundTextAppend(
+  draft: TaskDraft, baseline: Baseline, guard: DraftGuard, allocations: readonly Allocation[],
+): Promise<TaskBoundContentSaveAttempt> {
+  try { return await prepareAppend(draft, baseline, guard, allocations); }
+  catch { return contract.invalid(); }
+}
+
+async function prepareAppend(
+  draft: TaskDraft, baseline: Baseline, guard: DraftGuard, allocations: readonly Allocation[],
+): Promise<TaskBoundContentSaveAttempt> {
+  // Freeze the complete caller input before hashing any original or appended text.
+  const frozenDraft = parseTaskDraft(encoder.encode(serializeTaskDraft(draft)));
+  contract.title(frozenDraft.title);
+  const original = contract.baseline(baseline), selected = contract.guard(guard);
+  const targets = contract.list(allocations).map(contract.allocation), prefix = original.manifest.payload;
+  if (prefix.length < 1 || prefix.length >= 32 || frozenDraft.payload.length !== prefix.length + 1
+    || targets.length !== 1 || original.task.revision === Number.MAX_SAFE_INTEGER) return contract.invalid();
+  const occupied = new Set(prefix.flatMap(item => [item.artifact.artifact_id, item.artifact.revision_id]));
+  if (occupied.has(targets[0].artifact_id) || occupied.has(targets[0].revision_id)) return contract.invalid();
+  for (const [index, binding] of prefix.entries()) {
+    if (frozenDraft.payload[index].filename !== binding.filename
+      || frozenDraft.payload[index].language !== binding.language) return contract.invalid();
+  }
+  const tail = frozenDraft.payload[prefix.length];
+  const step: TaskBoundPublicationStep = Object.freeze({ kind: "publish", index: 0,
+    task_id: original.task.reference.task_id, body: Object.freeze({ schema_version: 1,
+      expected: original, ...targets[0], text: tail.text }) });
+  if (encoder.encode(JSON.stringify(step.body)).length > 2 * 1024 * 1024) return contract.invalid();
+  let planned: PlannedItem<TaskBoundPublicationStep> | null = null;
+  for (const [index, item] of frozenDraft.payload.entries()) {
+    const bytes = encoder.encode(item.text), hash = await crypto.subtle.digest("SHA-256", bytes);
+    const digest = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
+    if (index < prefix.length) {
+      if (digest !== prefix[index].artifact.sha256) return contract.invalid();
+    } else planned = Object.freeze({ step, byteLength: bytes.length, digest });
+  }
+  if (planned === null) return contract.invalid();
+  return new Attempt(frozenDraft, original, selected, Object.freeze([planned]), original.task.title, prefix);
 }
 
 async function prepare<P extends Publish>(

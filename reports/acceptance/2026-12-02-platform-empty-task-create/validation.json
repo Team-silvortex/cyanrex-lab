@@ -1,0 +1,178 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-02",
+  "product_version": "0.6.8",
+  "public_api_baseline": "0.3.0",
+  "base_commit": "77ed225d366991a5f8862b82c58be8f22f10c695",
+  "branch": "main",
+  "candidate_uncommitted": true,
+  "scope": "Optional dedicated Session UI: explicit private empty manual Task creation, strict 201 receipt, then an explicit current-Session GET before editing.",
+  "preserved_prior_work": "The pre-existing uncommitted EventBus owner-sharding/performance work is retained; this slice does not rerun or extend its performance claims.",
+  "entry": {
+    "flag": "--session-ui",
+    "enabled_by_default": false,
+    "static_assets": 13,
+    "locales": [
+      "en",
+      "zh-CN",
+      "es",
+      "ja",
+      "ko"
+    ],
+    "new_endpoints": 0,
+    "new_storage_schemas": 0,
+    "new_database_grants": 0,
+    "payload_required": false,
+    "run_required": false
+  },
+  "checks": {
+    "pure_contract_and_transport": {
+      "focused_passed": 111,
+      "new_create_contract_cases": 13,
+      "new_collection_transport_cases": 6,
+      "failed": 0,
+      "skipped": 0,
+      "included_in_common_gate": true,
+      "log": "/tmp/cyanrex-empty-task-contract.dIpB6N/regression.log"
+    },
+    "mocked_chrome": {
+      "passed": 63,
+      "failed": 0,
+      "skipped": 0,
+      "suites": {
+        "task_create": 14,
+        "task_metadata": 12,
+        "task_body": 13,
+        "task_reader": 12,
+        "session_ui": 12
+      },
+      "create_fixture_count": 41,
+      "fixture_count_is_not_additional_test_count": true,
+      "scope": "Real Chrome and production assets/CSP, MOCKED Engine replies; not server authorization, SQL COMMIT or deployed acceptance.",
+      "log_directory": "/tmp/cyanrex-task-create-browser-vHBloU",
+      "log_suffix": ".layout-final.tap"
+    },
+    "real_postgres_browser": {
+      "command": "bash scripts/test-platform-browser-task-create.sh",
+      "selector": "behavior::postgres_platform_browser_task_create_plain_empty_draft_reopen_and_revocation",
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0,
+      "duration_seconds": 4.27,
+      "retries": 0,
+      "postgres": "16.15",
+      "node": "24.21.0",
+      "chrome": "158.0.8127.36",
+      "playwright": "1.62.1",
+      "checks": [
+        "Natural password/TOTP login and dedicated HttpOnly Cookie; no Cookie injection or API fulfillment.",
+        "Review Cancel sends zero POSTs and changes neither Task rows nor outbox.",
+        "One confirmed POST creates a private manual Draft revision 1 with no payload/Artifact/Run; exact owner, Task head and outbox checked.",
+        "Strict creation receipt adds only metadata; a separate explicit GET enables editing.",
+        "Session revocation rejects the next creation; no corresponding Task or outbox row appears.",
+        "Prior immutable rows and files stay unchanged; no Artifact business write or Task UPDATE/DELETE permission was added."
+      ],
+      "application_database_used": false,
+      "exclusive_socket_only_cluster_stopped": true,
+      "final_other_clients": 0,
+      "final_databases": [
+        "postgres",
+        "template0",
+        "template1"
+      ],
+      "generated_cluster_data_removed_mib": 39,
+      "log": "/tmp/cyanrex-empty-task-final-pg16.OBMEpP/sql-browser-final.log",
+      "log_sha256": "c51f4fa507b5b4961421d39a29c8f397c9b24c8434e16d0c3b58de9abeb6901f",
+      "cleanup_log": "/tmp/cyanrex-empty-task-final-pg16.OBMEpP/cleanup.log"
+    },
+    "visual": {
+      "inspected": true,
+      "desktop": "English, 1180x1050 viewport",
+      "mobile": "Simplified Chinese, 360x940 viewport",
+      "creation_shows_only_title_and_review": true,
+      "existing_payload_fields_restore_after_explicit_get_and_edit": true,
+      "horizontal_overflow_or_control_occlusion": false,
+      "confirmation_initial_focus": "cancel-save-metadata",
+      "log": "/tmp/cyanrex-task-create-browser-vHBloU/visual-qa.layout-final.json",
+      "log_sha256": "5f69322da3a9921d8f094a116b2d0de02cf2dee04470995b45b25c83adc57b0e"
+    },
+    "independent_review": {
+      "findings_remaining": 0,
+      "fixes_verified": [
+        "Previously observed workspace/owner comparisons survive local discard, detail/list clearing and repeated creation; only Session-context invalidation clears them.",
+        "Empty/Unicode-whitespace-only title disables review.",
+        "Strict 201 never substitutes for a fresh content GET; unknown attempts are terminal and never replayed."
+      ]
+    },
+    "full_gate": {
+      "command": "./scripts/quality-gate.sh --no-npm-install",
+      "exit_code": 0,
+      "log": "/tmp/cyanrex-task-create-KHBgsZ/quality-gate-final-ui.log",
+      "log_sha256": "1e746c52a67ff2996adbbf10e67396699a5f647004105a3afec0b9bf3c00e3ea",
+      "common_node_passed": 940,
+      "rust": {
+        "suites": 177,
+        "passed": 2220,
+        "failed": 0,
+        "ignored": 1129,
+        "warnings": 0
+      },
+      "frontend_node_passed": 323,
+      "sdk_node_passed": 42,
+      "node_failed": 0,
+      "node_skipped": 0,
+      "production_audits": [
+        {
+          "target": "frontend",
+          "vulnerabilities": 0
+        },
+        {
+          "target": "sdk-js",
+          "vulnerabilities": 0
+        }
+      ],
+      "file_length_version_course_openapi_and_tool_checks_passed": true,
+      "frontend_build_and_typecheck_passed": true,
+      "sdk_build_typecheck_and_package_passed": true,
+      "dev_and_test_debug": 0,
+      "build_jobs": 2,
+      "cargo_locked": true,
+      "cargo_offline": true,
+      "application_database_environment_unset": true
+    },
+    "rust_format": "passed",
+    "git_diff_check": "passed"
+  },
+  "source_sha256": {
+    "engine/src/bin/cyanrex-platform/session_ui/index.html": "42960111540bb336e7d9a2287e232f0d231729ea4b10d110f07cc9852b4d843c",
+    "engine/src/bin/cyanrex-platform/session_ui/labels.js": "e686698fefbcff9e3390caffc5e79a88963702bf6fab97e782b777b5ae40caf6",
+    "engine/src/bin/cyanrex-platform/session_ui/request.js": "2bd018fa848dbba60fa65777cf6e50175cc38b91f173f1e38a2806be603abe5a",
+    "engine/src/bin/cyanrex-platform/session_ui/task-contract.js": "762d11d620515c60a18ec4294ecb0938a33bf4aa56af0b3332c4267c86271638",
+    "engine/src/bin/cyanrex-platform/session_ui/task-edit.js": "fd0b8b7142be6b67518d3caf7b3c3767dcd2f0de5c1c8cfe8d5c7dd75eb3d8b7",
+    "engine/src/bin/cyanrex-platform/session_ui/tasks.js": "572b4b73200649d340b2706de927aae269941d40af5c2f97fa4a9f0fb3f43018",
+    "engine/tests/platform_browser_task_create/behavior.rs": "16f9c7f3c5687c3c2ab9fc62889d6d58c56a6aac5e5f0ed506e6bb90e3bbe1c1",
+    "engine/tests/platform_browser_task_create/browser.mjs": "bd479a957337565fd8a5ad22e4d85900558ae70824b479ad09cbfd20923e5db8",
+    "engine/tests/platform_browser_task_create/fixture.rs": "7ead39d6615f46f9fd893455193888e7161441511b4c30edbdb449bcf66e5124",
+    "engine/tests/platform_browser_task_create/process.rs": "ebdca0749130549514b2057936681ec3ad9785259f56ad9ba7be17a3bcb4cf70",
+    "engine/tests/platform_browser_task_create_tdd.rs": "a207cf964945f88a9b861868a56ee28c665aa0b671da20649bd62d63648184a4",
+    "scripts/test-platform-browser-ci.sh": "82c2931dfb2a71f2fc4f1ebccd07166efe33a01ff4538b6ba50cf9de9a10aafe",
+    "scripts/test-platform-browser-task-create.sh": "ecdda15148715cb41a9e8c0039a8b3264ed5c2e8bb590d0df5e93cefafbb6d96",
+    "scripts/test-platform-task-create-browser.sh": "eefa16d468723652b79bcd84f84fc88f0c93b90b2deef84fa39d0a4fb622276e",
+    "scripts/tests/platformTaskCreate.browser.mjs": "791355b7ad5021f8009fc0627a06a53195d01ad928e061a8c2911c53cd8047a1",
+    "scripts/tests/platformTaskCreate/browserFixture.mjs": "28be8121ca8bdfe83b55d0ae6990836a667a8c5b30a0154ea38d1741a56c5a66",
+    "scripts/tests/platformTaskCreateContract.test.mjs": "6f5e02fbb008972f63caae1bafaf8fbb59bdde991902d64b4f9462825426b835",
+    "scripts/tests/platformTaskCreateRequest.test.mjs": "b6f7a6c737ffa3070b9af9f105abe06a31fef9d4a80ba9be16bd21fa1ef0538c",
+    "scripts/tests/platformTaskCreation.test.mjs": "09de60cb665e707c796d9bded69c057f8999148c9c1a9206f7b238e297dd02fe",
+    "scripts/tests/platformTaskMetadata.test.mjs": "f989945085effdadc44c1e4a11235def46da8c819b975170c642cfe6e6c0a7c9"
+  },
+  "limitations": [
+    "Only the explicit default-off Session UI is connected; normal Next.js local drafts and the public SDK remain separate.",
+    "This creates empty manual Drafts, not new payload slots, Runs, sharing/reviewer grants or generic collaboration permissions.",
+    "Previously observed scope/owner values are consistency comparisons, not authentication or authorization grants.",
+    "Timeout, disconnect, malformed reply or conflict remains unconfirmed; local discard does not prove rollback and a new creation may duplicate already committed work.",
+    "No automatic retry, recovery, cross-Session restoration, browser persistence or background publication was added.",
+    "The actual browser/SQL selection is plain loopback; no new TLS-browser, Android-device, LAN, federation discovery, traversal or relay deployment acceptance is claimed.",
+    "Local verification is not remote CI acceptance. No version/tag change, commit, push, issue/PR mutation or deployment was performed.",
+    "Detailed local logs and screenshots are temporary paths; the summarized results and source hashes are retained here without credentials, Cookie values, private response bodies or traces."
+  ]
+}

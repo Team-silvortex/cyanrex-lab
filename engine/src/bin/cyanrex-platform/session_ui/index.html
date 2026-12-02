@@ -87,6 +87,7 @@
       <div class="task-actions">
         <button id="load-tasks" type="button" class="secondary" data-i18n="tasksLoad" disabled>Load first page</button>
         <button id="next-tasks" type="button" class="secondary" data-i18n="tasksNext" disabled>Next page</button>
+        <button id="new-task" type="button" class="secondary" data-i18n="createStart" disabled>New empty Task</button>
       </div>
       <p id="task-read-state" data-state="idle" role="status" aria-live="polite" data-i18n="tasksIdle">Check your platform session before loading private tasks.</p>
       <ul id="task-list" class="task-list" aria-labelledby="tasks-title"></ul>
@@ -104,6 +105,7 @@
       <p id="task-edit-state" data-state="clean" data-i18n="metaClean" role="status" aria-live="polite">Metadata editing has not started.</p>
       <section id="task-metadata-editor" class="task-content" hidden>
         <div class="field"><label for="task-edit-title" data-i18n="metaTitle">Task title</label><input id="task-edit-title" maxlength="256" disabled></div>
+        <button id="add-first-task-text" type="button" class="secondary" data-i18n="bodyAddFirst" hidden disabled>Add first text content</button>
         <div class="field"><label for="task-edit-item" data-i18n="metaItem">Existing payload</label><select id="task-edit-item" disabled></select></div>
         <div class="field"><label for="task-edit-filename" data-i18n="metaFilename">Display filename</label><input id="task-edit-filename" maxlength="128" disabled></div>
         <div class="field"><label for="task-edit-language" data-i18n="metaLanguage">Inert language hint</label><input id="task-edit-language" maxlength="64" autocapitalize="none" spellcheck="false" disabled></div>

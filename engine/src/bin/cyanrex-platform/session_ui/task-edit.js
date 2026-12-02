@@ -1,11 +1,13 @@
-import { prepareMetadataSave, parseMetadataSaved } from './task-contract.js';
+import { prepareMetadataSave, parseMetadataSaved, prepareEmptyTaskCreate, parseEmptyTaskCreated } from './task-contract.js';
 import { platformRequest } from './request.js';
-import { prepareBodySave, decodeSaveReceipt, editTextareaText } from './body-contract.js';
+import { prepareBodySave, prepareFirstBodySave, prepareBodyAppend, decodeSaveReceipt, editTextareaText } from './body-contract.js';
 
-// One page-memory editor. Only the trusted host's explicit capability enables fixed-slot body saves.
-export function createMetadataEditor({ run, isActive, sessionRejected, label, onSaved }) {
+// One page-memory editor. Body saving and bounded appending require the host's explicit capability.
+export function createMetadataEditor({ run, isActive, sessionRejected, label, onSaved, onCreateStart, onCreated }) {
   const byId = id => document.getElementById(id);
   const start = byId("edit-task"), panel = byId("task-metadata-editor"), state = byId("task-edit-state");
+  const create = byId("new-task");
+  const addFirst = byId("add-first-task-text");
   const title = byId("task-edit-title"), item = byId("task-edit-item");
   const filename = byId("task-edit-filename"), language = byId("task-edit-language");
   const save = byId("save-task-metadata"), discard = byId("discard-task-edit");
@@ -14,6 +16,7 @@ export function createMetadataEditor({ run, isActive, sessionRejected, label, on
   const bodyEnabled = document.body.dataset.taskTextPublication === "enabled";
   let texts = null, bodyProgress = null, reviewFocus = false;
   let baseline = null, draft = null, attempt = null, staged = null, departure = null;
+  let creating = false, createContext = null;
   let busy = true, editing = false, dirty = false, quarantined = false, generation = 0;
   let phase = "clean", stateKey = "metaClean", controller = null, collectingDenial = false;
   const held = () => dirty || attempt !== null || quarantined;
@@ -21,6 +24,18 @@ export function createMetadataEditor({ run, isActive, sessionRejected, label, on
   const copy = value => ({ title: value.title,
     items: value.payload.map(binding => ({ filename: binding.filename, language: binding.language })) });
   const textChanged = () => bodyEnabled && Boolean(texts?.some((value, index) => value !== baseline?.contents[index]?.text));
+  const firstBodyAvailable = () => bodyEnabled && editing && !creating && !quarantined
+    && Boolean(baseline && baseline.task.status === "draft" && baseline.manifest.payload.length === 0)
+    && draft?.items.length === 0;
+  const appendBodyAvailable = () => bodyEnabled && editing && !creating && !quarantined
+    && Boolean(baseline && baseline.task.status === "draft" && baseline.manifest.payload.length > 0
+      && baseline.manifest.payload.length < 32 && draft?.items.length === baseline.manifest.payload.length);
+  const prefixUnchanged = () => Boolean(draft && texts && baseline && baseline.manifest.payload.every((binding, index) =>
+    draft.items[index]?.filename === binding.filename && draft.items[index]?.language === binding.language
+    && texts[index] === baseline.contents[index]?.text));
+  const appending = () => Boolean(baseline && baseline.manifest.payload.length > 0
+    && draft?.items.length === baseline.manifest.payload.length + 1);
+  const retainedSlot = () => appending() && item.selectedIndex >= 0 && item.selectedIndex < baseline.manifest.payload.length;
   const bodyGuard = () => Object.freeze({ generation, revision: baseline.task.revision, contextEpoch: generation });
   function localLabel(id, key) {
     const node = byId(id); node.dataset.i18n = key; node.textContent = label(key);
@@ -46,20 +61,31 @@ export function createMetadataEditor({ run, isActive, sessionRejected, label, on
       localLabel("tasks-text-boundary", "bodyBoundary");
       localLabel("platform-footer", "bodyFooter");
     }
-    byId("task-text-editor").hidden = !bodyEnabled || !editing || quarantined;
+    create.disabled = busy || !isActive();
+    localLabel("add-first-task-text", baseline?.manifest.payload.length ? "bodyAddText" : "bodyAddFirst");
+    addFirst.hidden = !firstBodyAvailable() && !appendBodyAvailable();
+    addFirst.disabled = busy || !isActive() || terminal() || !prefixUnchanged()
+      || (!firstBodyAvailable() && !appendBodyAvailable());
+    localLabel("save-task-metadata", creating ? "createReview" : bodyEnabled ? "bodySave" : "metaSave");
+    localLabel("confirm-save-metadata", creating ? "createConfirm" : "metaConfirm");
+    for (const field of [item, filename, language]) field.parentElement.hidden = creating;
+    byId("tasks-text-boundary").hidden = creating;
+    byId("task-text-editor").hidden = creating || !bodyEnabled || !editing || quarantined;
     start.hidden = editing && !quarantined;
     start.disabled = busy || !isActive() || !baseline || baseline.task.status !== "draft" || held();
     panel.hidden = !editing || quarantined;
     discard.hidden = !editing && !held();
     discard.disabled = busy;
     for (const field of [title, item, filename, language]) field.disabled = busy || !isActive() || quarantined;
-    title.readOnly = terminal(); filename.readOnly = terminal(); language.readOnly = terminal();
+    title.readOnly = terminal();
+    filename.readOnly = terminal() || retainedSlot(); language.readOnly = terminal() || retainedSlot();
     item.disabled ||= !draft?.items.length;
     filename.disabled ||= !draft?.items.length;
     language.disabled ||= !draft?.items.length;
     text.disabled = !bodyEnabled || busy || !isActive() || quarantined || !draft?.items.length;
-    text.readOnly = terminal();
+    text.readOnly = terminal() || retainedSlot();
     save.disabled = busy || !isActive() || quarantined || !editing || !dirty || terminal();
+    save.disabled ||= creating && !/[^\p{White_Space}]/u.test(draft?.title || "");
     for (const id of ["confirm-save-metadata", "cancel-save-metadata", "confirm-task-leave", "cancel-task-leave"])
       byId(id).disabled = busy;
     showProgress();
@@ -83,6 +109,7 @@ export function createMetadataEditor({ run, isActive, sessionRejected, label, on
     attempt?.stop?.("cancelled");
     closeDialogs(); emptyDom();
     if (!keepBaseline) baseline = null;
+    creating = false; createContext = null;
     draft = null; texts = null; attempt = null; editing = false; dirty = false; quarantined = false;
     observe("clean", "metaClean"); controls();
   }
@@ -98,9 +125,9 @@ export function createMetadataEditor({ run, isActive, sessionRejected, label, on
     baseline = null; editing = false; quarantined = true;
     observe("quarantined", "metaQuarantined"); controls();
   }
-  function renderDraft() {
+  function renderDraft(selectedIndex = null) {
     if (!draft || quarantined) return;
-    const selected = Math.max(0, item.selectedIndex);
+    const selected = Math.max(0, selectedIndex ?? item.selectedIndex);
     title.value = draft.title;
     item.replaceChildren();
     draft.items.forEach((binding, index) => {
@@ -117,19 +144,22 @@ export function createMetadataEditor({ run, isActive, sessionRejected, label, on
     controls();
   }
   function inputChanged() {
-    if (!baseline || !draft || quarantined || busy || terminal() || !editing) return;
+    if ((!baseline && !creating) || !draft || quarantined || busy || terminal() || !editing) return;
     draft.title = title.value;
     const selected = draft.items[item.selectedIndex];
-    if (selected) { selected.filename = filename.value; selected.language = language.value; }
+    if (selected && !retainedSlot()) {
+      selected.filename = filename.value; selected.language = language.value;
+      item.selectedOptions[0].textContent = `${item.selectedIndex + 1}. ${selected.filename}`;
+    }
     generation++;
-    dirty = JSON.stringify(draft) !== JSON.stringify(copy(baseline.manifest)) || textChanged();
+    dirty = creating || JSON.stringify(draft) !== JSON.stringify(copy(baseline.manifest)) || textChanged();
     bodyProgress = null;
-    if (!terminal()) observe(dirty ? "dirty" : "clean", dirty ? "metaDirty" : "metaClean");
+    if (!terminal()) observe(dirty ? "dirty" : "clean", creating ? "createDraft" : dirty ? "metaDirty" : "metaClean");
     controls();
   }
   for (const field of [title, filename, language]) field.addEventListener("input", inputChanged);
   text.addEventListener("input", () => {
-    if (!bodyEnabled || busy || terminal() || quarantined || !editing || !texts || item.selectedIndex < 0) return;
+    if (!bodyEnabled || busy || terminal() || quarantined || !editing || !texts || item.selectedIndex < 0 || retainedSlot()) return;
     texts[item.selectedIndex] = editTextareaText(texts[item.selectedIndex], text.value);
     inputChanged();
   });
@@ -138,9 +168,14 @@ export function createMetadataEditor({ run, isActive, sessionRejected, label, on
     const selected = draft.items[item.selectedIndex];
     filename.value = selected?.filename || ""; language.value = selected?.language || "";
     text.value = texts?.[item.selectedIndex] || "";
+    controls();
   });
 
   function target() {
+    if (creating && !quarantined) {
+      const id = attempt?.task_id || staged?.descriptor?.task_id;
+      return `${draft?.title || ""}${id ? ` · ${id}` : ""}`;
+    }
     return !baseline || quarantined ? label("metaLockedTarget")
       : `${baseline.task.title} · ${baseline.task.reference.task_id} · ${label("taskRevision")} ${baseline.task.revision}`;
   }
@@ -149,8 +184,8 @@ export function createMetadataEditor({ run, isActive, sessionRejected, label, on
     if (!held()) { action(); return; }
     departure = { generation, action };
     byId("task-leave-target").textContent = target();
-    byId("task-leave-warning").textContent = label(terminal() || quarantined ? "metaLeaveUnknown"
-      : bodyEnabled ? "bodyLeaveDirty" : "metaLeaveDirty");
+    byId("task-leave-warning").textContent = creating && (terminal() || quarantined) ? label("createLeaveUnknown")
+      : label(terminal() || quarantined ? "metaLeaveUnknown" : bodyEnabled && !creating ? "bodyLeaveDirty" : "metaLeaveDirty");
     byId("task-leave-action").textContent = label(reason === "logout" ? "metaLeaveLogout"
       : reason === "login" ? "metaLeaveLogin" : "metaLeaveAction");
     leaving.showModal(); byId("cancel-task-leave").focus();
@@ -177,6 +212,26 @@ export function createMetadataEditor({ run, isActive, sessionRejected, label, on
     texts = bodyEnabled ? baseline.contents.map(item => item.text) : null;
     observe("clean", "metaClean"); renderDraft(); title.focus();
   });
+  addFirst.addEventListener("click", () => {
+    if (busy || !isActive() || terminal() || (!firstBodyAvailable() && !appendBodyAvailable())
+      || !prefixUnchanged() || confirmation.open || leaving.open) return;
+    const count = draft.items.length;
+    draft.items.push({ filename: count ? `notes-${count + 1}.txt` : "notes.txt", language: "plaintext" });
+    texts.push(""); generation++; dirty = true; bodyProgress = null;
+    observe("dirty", "metaDirty"); renderDraft(count); text.focus();
+  });
+  create.addEventListener("click", () => {
+    if (busy || !isActive()) return;
+    leave(() => {
+      // Preserve any already observed scope/owner before clearing the old read view. Neither
+      // this hint nor the new UUID is authority; the existing Session transaction owns creation.
+      const context = onCreateStart();
+      reset(); creating = true; createContext = context;
+      draft = { title: "", items: [] }; texts = null;
+      editing = true; dirty = true;
+      observe("dirty", "createDraft"); renderDraft(); title.focus();
+    });
+  });
 
   const ws = "[\\x20\\x09\\x0a\\x0d]*";
   const field = (key, value) => `"${key}"${ws}:${ws}${value}`;
@@ -184,11 +239,13 @@ export function createMetadataEditor({ run, isActive, sessionRejected, label, on
   const conflict = new RegExp(`^${ws}${object(field("schema_version", "1"), field("error",
     object(field("code", '"(?:conflict|stale_revision|invalid_transition)"'), field("outcome", '"unconfirmed"'))))}${ws}$`);
 
-  async function write(descriptor, onDenial) {
+  async function write(descriptor, onDenial, emptyCreate = false) {
     const own = new AbortController(); controller = own;
     const publishing = descriptor.kind === "publish";
+    const path = emptyCreate ? "/platform/v1/tasks"
+      : `/platform/v1/tasks/${descriptor.task_id}/${publishing ? "text-artifacts" : "content"}`;
     try {
-      return await platformRequest(`/platform/v1/tasks/${descriptor.task_id}/${publishing ? "text-artifacts" : "content"}`, publishing ? "POST" : "PUT", {
+      return await platformRequest(path, publishing || emptyCreate ? "POST" : "PUT", {
         signal: own.signal, body: JSON.stringify(descriptor.body), onDenied: onDenial,
       });
     } finally {
@@ -198,19 +255,22 @@ export function createMetadataEditor({ run, isActive, sessionRejected, label, on
 
   function reviewBody() {
     if (!bodyEnabled || !textChanged()) return;
-    const selected = { baseline, generation, guard: bodyGuard(),
+    const selected = { baseline, generation, guard: bodyGuard(), appending: appending(),
       edits: Object.freeze({ title: draft.title, items: Object.freeze(draft.items.map((binding, index) =>
         Object.freeze({ ...binding, text: texts[index] }))) }) };
     void run(async parentCurrent => {
       const current = () => parentCurrent() && generation === selected.generation
         && baseline === selected.baseline && isActive() && !quarantined;
       try {
-        const allocations = selected.edits.items.map(() => ({ artifact_id: crypto.randomUUID(), revision_id: crypto.randomUUID() }));
-        const plan = await prepareBodySave(selected.baseline, selected.edits, selected.guard, allocations);
+        const publications = selected.appending ? selected.edits.items.slice(-1) : selected.edits.items;
+        const allocations = publications.map(() => ({ artifact_id: crypto.randomUUID(), revision_id: crypto.randomUUID() }));
+        const prepare = selected.appending ? prepareBodyAppend
+          : selected.baseline.manifest.payload.length === 0 ? prepareFirstBodySave : prepareBodySave;
+        const plan = await prepare(selected.baseline, selected.edits, selected.guard, allocations);
         if (!current()) { plan.stop("stale"); return; }
         staged = { ...selected, plan };
         localLabel("metadata-save-title", "bodyConfirmTitle");
-        localLabel("task-save-description", "bodyConfirmDescription");
+        localLabel("task-save-description", selected.appending ? "bodyAppendConfirmDescription" : "bodyConfirmDescription");
         byId("metadata-save-target").textContent = target();
         byId("metadata-save-summary").textContent = `${label("metaTitle")}: ${selected.edits.title}\n`
           + selected.edits.items.map((binding, index) => `${index + 1}. ${binding.filename} · ${binding.language} · ${new TextEncoder().encode(binding.text).length} B`).join("\n");
@@ -277,6 +337,19 @@ export function createMetadataEditor({ run, isActive, sessionRejected, label, on
 
   save.addEventListener("click", () => {
     if (busy || !isActive() || !editing || !dirty || terminal() || quarantined || confirmation.open) return;
+    if (creating) {
+      try {
+        const descriptor = prepareEmptyTaskCreate(crypto.randomUUID(), draft.title,
+          createContext?.workspace ?? null, createContext?.owner ?? null);
+        staged = { descriptor, generation, baseline, creating: true };
+        localLabel("metadata-save-title", "createConfirmTitle");
+        localLabel("task-save-description", "createConfirmDescription");
+        byId("metadata-save-target").textContent = target();
+        byId("metadata-save-summary").textContent = `${label("metaTitle")}: ${descriptor.body.title}`;
+        confirmation.showModal(); byId("cancel-save-metadata").focus();
+      } catch { observe("invalid-local", "metaInvalid"); controls(); }
+      return;
+    }
     if (textChanged()) { reviewBody(); return; }
     try {
       const descriptor = prepareMetadataSave(baseline, draft);
@@ -299,11 +372,13 @@ export function createMetadataEditor({ run, isActive, sessionRejected, label, on
     if (selected.generation !== generation || selected.baseline !== baseline) return;
     if (selected.plan) { void run(parentCurrent => saveBody(selected, parentCurrent)); return; }
     void run(async parentCurrent => {
+      const emptyCreate = selected.creating === true;
       // Mark pending before fetch. A failed/lost/late response never re-arms this descriptor.
       attempt = selected.descriptor;
-      observe("pending", "metaPending"); controls();
+      observe("pending", emptyCreate ? "createPending" : "metaPending"); controls();
       const current = () => parentCurrent() && generation === selected.generation
-        && baseline === selected.baseline && attempt === selected.descriptor && !quarantined && isActive();
+        && baseline === selected.baseline && creating === emptyCreate
+        && attempt === selected.descriptor && !quarantined && isActive();
       let deniedGeneration = null;
       try {
         const response = await write(selected.descriptor, status => {
@@ -312,7 +387,7 @@ export function createMetadataEditor({ run, isActive, sessionRejected, label, on
           try { sessionRejected({ status, raw: "" }); }
           finally { collectingDenial = false; }
           deniedGeneration = generation;
-        });
+        }, emptyCreate);
         if (deniedGeneration !== null) {
           // A complete canonical 401 may refine Session status, never restore the buffer or
           // apply a save. Page lifecycle/discard/new context invalidates this permission too.
@@ -324,7 +399,12 @@ export function createMetadataEditor({ run, isActive, sessionRejected, label, on
           if (!quarantined && attempt === selected.descriptor) { observe("unknown", "metaUnknown"); controls(); }
           return;
         }
-        if (response.status === 200) {
+        if (emptyCreate && response.status === 201) {
+          const receipt = parseEmptyTaskCreated(response.raw, selected.descriptor);
+          if (!current()) return;
+          // The strict 201 is a creation receipt, not a current content GET. Reopening stays explicit.
+          reset(); observe("created", "createSaved"); onCreated(receipt);
+        } else if (!emptyCreate && response.status === 200) {
           const receipt = parseMetadataSaved(response.raw, selected.baseline, selected.descriptor);
           if (!current()) return;
           const snapshot = Object.freeze({ ...receipt, contents: selected.baseline.contents });

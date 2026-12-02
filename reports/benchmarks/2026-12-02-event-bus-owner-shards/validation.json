@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "date": "2026-12-02",
+  "product_version": "0.6.8",
+  "baseline_commit": "77ed225d366991a5f8862b82c58be8f22f10c695",
+  "candidate_base_commit": "77ed225d366991a5f8862b82c58be8f22f10c695",
+  "candidate_uncommitted": true,
+  "performance": {
+    "report": "result.json",
+    "report_sha256": "1c33b8d209bf675dda5577f7f19cf0c62cced241a6de429db0e05dca9a0c6492",
+    "passed": true,
+    "pairs": 5,
+    "events_per_sample": 2000000,
+    "independently_rechecked_source_inputs": 1738,
+    "baseline_and_candidate_binaries_differ": true,
+    "both_cargo_artifacts_fresh": false,
+    "isolated_build_directories_cleaned": true,
+    "old_regression_limits_unchanged": true,
+    "p50_median_delta_percent": -88.29770062656827,
+    "p95_median_delta_percent": -85.07027455857286,
+    "p99_median_delta_percent": -82.64439603001695,
+    "throughput_median_delta_percent": 589.7873183531814
+  },
+  "checks": {
+    "rust": {
+      "command": "cargo test --manifest-path engine/Cargo.toml --locked --offline",
+      "exit_code": 0,
+      "suites": 176,
+      "passed": 2220,
+      "failed": 0,
+      "ignored": 1128,
+      "database_environment_unset": true,
+      "dev_and_test_debug": 0,
+      "build_jobs": 2
+    },
+    "postgres": {
+      "report": "sql-verification.json",
+      "passed": 52,
+      "failed": 0,
+      "ignored": 0,
+      "exclusive_temporary_cluster_stopped": true,
+      "application_database_used": false
+    },
+    "common_and_frontend": {
+      "command": "./scripts/quality-gate.sh --frontend-only --no-npm-install",
+      "exit_code": 0,
+      "common_node_tests_passed": 918,
+      "frontend_node_tests_passed": 323,
+      "failed": 0,
+      "frontend_build_and_typecheck_passed": true,
+      "file_length_version_course_openapi_and_tool_checks_passed": true
+    },
+    "sdk": {
+      "command": "npm --prefix sdk-js run check",
+      "exit_code": 0,
+      "node_tests_passed": 42,
+      "failed": 0
+    },
+    "rust_format": "passed",
+    "git_diff_check": "passed",
+    "frontend_production_audit_vulnerabilities": 0,
+    "sdk_production_audit_vulnerabilities": 0
+  },
+  "discarded_measurement": {
+    "used_for_conclusions": false,
+    "reason": "The initial shared-target run reused the baseline executable for the candidate. Raw records and an invalidation sidecar were retained separately; only the new empty-target run is accepted here."
+  },
+  "limitations": [
+    "Local Rust 1.95.0, Node 24.21.0, release, 4 runtime workers, 8 owners, 32 publishing tasks, 128-byte payload, full 20000-record histories, memory backend and no subscribers.",
+    "Per-run percentile medians are compared, not pooled request percentiles. Candidate sample durations were 0.591 to 1.036 seconds and showed substantial variation.",
+    "SQL regressions verify semantics, not durable throughput. These measurements do not establish SQL, WebSocket or platform end-to-end latency.",
+    "The unique trigger of the old remote performance fluctuation remains unproven; no unpublished change has remote CI acceptance.",
+    "Source changes are local only. No commit, push, version change, tag change or deployment was performed."
+  ]
+}

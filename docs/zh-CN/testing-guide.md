@@ -466,18 +466,46 @@ GET 或忽略 loadingFailed；八项全部通过，原 55 项 Chrome、真实显
 bash scripts/test-platform-session-ui-browser.sh
 bash scripts/test-platform-task-reader-browser.sh
 bash scripts/test-platform-task-metadata-browser.sh
+bash scripts/test-platform-task-create-browser.sh
 bash scripts/test-platform-task-body-browser.sh
+bash scripts/test-platform-task-first-body-browser.sh
+bash scripts/test-platform-task-append-body-browser.sh
 # 另需显式一次性 PostgreSQL URL、OpenSSL 和 certutil：
 bash scripts/test-platform-browser-session.sh
 # 只读 Task 路径使用真实明文宿主，不证明 TLS 浏览器验收：
 bash scripts/test-platform-browser-tasks.sh
 bash scripts/test-platform-browser-task-metadata.sh
+bash scripts/test-platform-browser-task-create.sh
 bash scripts/test-platform-browser-task-body.sh
+bash scripts/test-platform-browser-task-first-body.sh
+bash scripts/test-platform-browser-task-append-body.sh
 ```
 
 Session UI runner 使用真实 Chrome、生产资源与 CSP，但 **Session API 为 mock**，检查确认锁、
 有界响应、未知结果不重放写入、五语言和 360px 触控布局。恢复事件由合成的 persisted
 `pagehide/pageshow` 触发，不代表真实 BFCache 导航验收；空帧及迟到响应用例明确使用 fetch 替身。
+
+空创建 runner 精确选择 14 条 mock Chrome 用例：默认取消、准确一次集合 POST、严格空 Draft 回执、
+本地丢弃后仍保留已知 workspace／owner、终态未知结果、拒绝／生命周期隔离和五语言 360px 布局。
+这些不证明 SQL 权限或真实 BFCache。独立真实明文 SQL／浏览器选择使用自然密码／TOTP／Cookie，
+核取消零写入、准确 owner／Task head／outbox 且 Artifact 不变、显式新 GET 后才编辑、Session
+撤销后拒绝创建；不证明 TLS、新 payload 槽位、重放／恢复或部署验收。
+首份文本 mock runner 独立选择 12 条 Chrome 用例：仅已显式读取的空手动 Draft 可在双开关下
+添加恰好一项本地文本。取消零写，空正文也须 POST 201 后独立 PUT 200；覆盖原基线／原标题、
+准确提交字节、未知前缀不重放、拒绝／生命周期隔离、非空兼容及五语 360px 控件，不证明 SQL 权限。
+独立 `platform_browser_task_first_body_tdd` runner 精确选择两条明文 SQL／浏览器用例：首项保存成功，
+及 PUT 前 Session 撤销。两者通过真实 SQL 锁队列观察已确认 Artifact、仍为空且修订 1 的 Task，
+以及不同 backend 的实际 PUT 等待 Session 行；放行有效 Session 才能 PUT 200，撤销则为 401，
+Artifact 保留而 Task／outbox 不变。复用旧正文角色、自然 Cookie 登录与独立行／文件预言，
+不增加权限、不代表 TLS／局域网／BFCache 验收。
+
+追加 mock runner 独立覆盖非空读取基线的一份新尾文本：旧前缀不变才准入、旧项只读、31→32／
+32 拒绝、取消及仅一次新发布后独立换版。`taskBoundTextAppend.test.mjs` 进入正常前端内容保存
+门禁，`platformTaskBodyAppendContract.test.mjs` 进入公共检查；这些给定值契约不提供授权。
+独立 `platform_browser_task_append_body_tdd` runner 精确选择成功及 PUT 等待时 Session 撤销，
+使用原 SQL 队列、旧 Artifact 行／文件／pins 不变与准确的新 Artifact／Task 独立结果预言。
+不增加权限或重试，也不代表 TLS、真实 BFCache、正常应用接入或部署验收。
+
 Session SQL runner 精确选择两条 ignored 用例：真实明文／原生 TLS 浏览器登录、Cookie 回读、取消与
 确认退出，独立核对 Session／OTP／账号以及 Task／Artifact 资源不变。明文用例另注入真实的
 退出删除权限失败，检查 Cookie／Session 保留；手动检查状态后仍须再次显式确认退出。

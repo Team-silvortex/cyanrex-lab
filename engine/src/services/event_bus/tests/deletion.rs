@@ -56,7 +56,7 @@ async fn cancelled_deletion_never_splits_history_and_unread() {
     let bus = memory_bus();
     publish_range(&bus, "alice", 0..8).await;
     for category in [Some("kernel"), None] {
-        let unread = bus.unread.read().await;
+        let unread = bus.unread.for_user("alice").read().await;
         let writer = bus.clone();
         let task = tokio::spawn(async move {
             writer
@@ -64,7 +64,7 @@ async fn cancelled_deletion_never_splits_history_and_unread() {
                 .await
         });
         tokio::time::timeout(StdDuration::from_secs(5), async {
-            while bus.history.try_read().is_ok() {
+            while bus.history.for_user("alice").try_read().is_ok() {
                 tokio::task::yield_now().await;
             }
         })
@@ -171,12 +171,12 @@ async fn postgres_filtered_delete_preserves_uncached_rows_and_read_flags() {
         .collect::<Vec<_>>();
     let disabled = bus.db_disabled.load(Ordering::Relaxed);
     let cached = sequences(
-        &bus.history.read().await["alice"]
+        &bus.history.for_user("alice").read().await["alice"]
             .iter()
             .cloned()
             .collect::<Vec<_>>(),
     );
-    let unread = bus.unread.read().await["alice"];
+    let unread = bus.unread.for_user("alice").read().await["alice"];
     worker.abort();
     let _ = worker.await;
     pool.close().await;

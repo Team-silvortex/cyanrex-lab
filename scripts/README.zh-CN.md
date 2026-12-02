@@ -47,6 +47,20 @@ Cyanrex 的开发、验证、运维和分发工具，覆盖现有教学运行时
   原绑定、窄写权限、最终会话检查、冲突／未知结果及 HTTP／实际宿主准入。须显式提供
   `CYANREX_TEST_DATABASE_URL`，详见[创建边界](../docs/zh-CN/platform-task-create-connection.md)，
   不发布载荷或接通浏览器保存。
+- `test-platform-task-create-browser.sh`：十四条显式 mock Chrome 用例，覆盖可选 Session 页的
+  标题式空 Task 创建、一次确认、严格 201、本地比较值保留、终态不确定、生命周期／拒绝隔离及五语触控布局。
+- `test-platform-browser-task-create.sh`：一条准确的一次性 SQL／明文宿主浏览器选择，验证自然
+  Cookie 登录、取消零写、本人空 Task／outbox、Artifact 不变、显式新读取重开及 Session 撤销拒绝。
+  需要显式测试库和浏览器工具，不证明 TLS、正常应用／SDK、payload 绑定或部署验收。
+- `test-platform-task-first-body-browser.sh`：十二条显式 mock Chrome 用例，覆盖已读取空 Draft 的
+  恰好一项可选文本、双开关、取消零写、独立 Artifact／Task 回执、终态前缀／隔离及五语触控布局。
+- `test-platform-browser-task-first-body.sh`：两条准确一次性明文 SQL／浏览器选择，覆盖首份文本
+  发布／换版，以及 PUT 撤销后的 Artifact 保留／空 Task 不变；真实 SQL 队列区分确认与等待，
+  不增加权限、不代表 TLS／局域网验收。
+- `test-platform-task-append-body-browser.sh`：显式 mock Chrome 用例，覆盖非空已打开 Draft 的
+  一份新尾文本、旧前缀不变／只读、一次 POST／一次 PUT 预览、上限和不可重放结果。
+- `test-platform-browser-task-append-body.sh`：两条准确一次性明文 SQL／浏览器选择，覆盖追加成功及
+  Session 撤销后的 PUT 拒绝，保留旧 pins／字节／文件并独立确认各阶段结果。
 - `test-platform-task-replace-connection.sh`：十条准确一次性 PostgreSQL 用例，覆盖手动 Draft
   清单换版、预期修订、原绑定、准确旧／新本人文本、当前授权、延期故障及 HTTP／真实宿主准入。
   须显式提供 `CYANREX_TEST_DATABASE_URL`，详见[换版边界](../docs/zh-CN/platform-task-replace-connection.md)，
@@ -359,6 +373,25 @@ Cyanrex 的开发、验证、运维和分发工具，覆盖现有教学运行时
   directory。要求 Linux GNU `time`、Cargo、Node 和 Clang。不是 HTTP、PostgreSQL、kernel/eBPF
   或 remote-Agent 端到端 benchmark。
   用 `cargo test --manifest-path engine/Cargo.toml --release --locked --example mainline_bench` 验证 measurement helper。
+- `check-event-bus-performance.mjs <new-output-directory>`：定时性能门禁。同机、同编译器、同运行时参数
+  分别构建审核过的 baseline 源码和当前 Engine 的 release 二进制，两者注入**完全相同的当前测量器**。
+  默认交替 baseline/current 顺序跑五对；每次先将各用户历史预填至容量上限，再预热并计量
+  2,000,000 条事件（为旧默认计量数量的十倍）。
+  不接数据库、没有订阅者，不代表端到端或持久化完成延迟。
+  - 两侧分别使用新建的独占空 Cargo target／build 目录，拒绝复用缓存中的 benchmark 产物。
+    结束后只清理本次创建的临时构建目录，保留已有 Cargo 缓存、冻结二进制及测量报告。
+  - `perf-baseline/event-bus-release-profile.json` 固定经审核的源码 ref、负载、工作线程、轮数和原有
+    throughput/p50/p95/p99 阈值。更新基线需要明确审核，不会自动接受失败结果；旧单行 JSON 基线保留为历史。
+  - `result.json` 保存原始样本、各轮分位数的中位数／范围、源码／测量器／二进制 hash、未提交源码状态
+    及编译器／主机信息；不会把多轮分位数冒充合并请求样本的分位数。
+    应检查已记录的时长和范围：更快的实现仍可能在一秒内完成一轮。
+  - 缺失事件、进程失败、口径不符、旧 JSON 基线或输出目录已存在均失败；不重试、不回退数据库，
+    也不隐式联网获取缺失的 baseline ref。
+  - 支持 `CYANREX_BENCH_BASELINE_REF`、`EVENTS`、`USERS`、`CONCURRENCY`、`PAYLOAD_SIZE`、`MAX_RECORDS`、
+    `WORKERS`、`REPEATS`（各数值项同样加 `CYANREX_BENCH_` 前缀）及下列四项阈值变量。
+    `CYANREX_BENCH_OFFLINE=1` 另要求已有 Cargo 离线依赖缓存。
+  - 示例：`CYANREX_BENCH_OFFLINE=1 node scripts/check-event-bus-performance.mjs .run/perf/event-bus-reviewed-01`。
+    每次选择新目录，不能把 release 结果直接与旧 debug JSON 比较。
 - `bench-event-bus.sh`：运行 legacy local event-bus throughput benchmark（debug build、空初始
   history、无 subscriber）。发布指标不证明持久数据库 throughput；`--verify` 可能观察到
   in-memory fallback，所以不证明持久化成功。
@@ -390,10 +423,10 @@ Cyanrex 的开发、验证、运维和分发工具，覆盖现有教学运行时
   - 支持的 key：`EVENTS`、`USERS`、`CONCURRENCY`、`PAYLOAD_SIZE`、
     `MAX_RECORDS`、`POLICY`、`BROADCAST_BUFFER`、`VERIFY_TIMEOUT`、`DATABASE_URL`
   - 默认输出：`scripts/bench-event-bus-compare-<timestamp>.jsonl`
-- `perf-regression-check.sh`：以 JSON 模式运行 benchmark，向 JSONL history 追加结果，
+- `perf-regression-check.sh`：旧的单轮 debug 对照，不再用于定时 CI 门禁。以 JSON 模式运行 benchmark，向 JSONL history 追加结果，
   并可选地通过阈值检查与 baseline JSON 比较。
   - 输出 throughput/p50/p95/p99 latency 差异
-  - 通过环境变量支持适合 CI 的 fail-fast 阈值：
+  - 通过环境变量支持 fail-fast 阈值：
     - `CYANREX_BENCH_MIN_THROUGHPUT_DELTA_PCT`（默认 `-5`，最低 throughput 差异）
     - `CYANREX_BENCH_MAX_P50_INCREASE_PCT`（默认 `15`）
     - `CYANREX_BENCH_MAX_P95_INCREASE_PCT`（默认 `20`）
@@ -406,7 +439,7 @@ Cyanrex 的开发、验证、运维和分发工具，覆盖现有教学运行时
   - 在系统达到稳定基线条件后运行，并提交输出文件。
 - `perf-baseline/perf-thresholds.env`：本地回归运行的 baseline 路径和阈值预设。
 
-常见流程：
+旧 JSON 流程（不是成对 release 门禁）：
 
 ```bash
 # 1) generate baseline
@@ -416,7 +449,7 @@ Cyanrex 的开发、验证、运维和分发工具，覆盖现有教学运行时
 set -a; source scripts/perf-baseline/perf-thresholds.env; set +a
 ./scripts/perf-regression-check.sh
 
-# 3) run with stricter thresholds
+# 3) run with custom thresholds
 CYANREX_BENCH_MIN_THROUGHPUT_DELTA_PCT=-10 \
 CYANREX_BENCH_MAX_P99_INCREASE_PCT=40 \
 ./scripts/perf-regression-check.sh

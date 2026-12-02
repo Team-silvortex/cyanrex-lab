@@ -2,7 +2,7 @@ import { parseIndex, parseContent } from './task-contract.js';
 import { createMetadataEditor } from './task-edit.js';
 import { platformRequest } from './request.js';
 
-// Owner-private read view; the separate editor alone owns metadata PUT and unsaved work.
+// Owner-private read view; the separate editor owns creation, metadata PUT and unsaved work.
 export function createTaskReader({ run, isActive, sessionRejected, label }) {
   const byId = id => document.getElementById(id);
   const load = byId("load-tasks"), next = byId("next-tasks"), list = byId("task-list");
@@ -10,14 +10,38 @@ export function createTaskReader({ run, isActive, sessionRejected, label }) {
   const metadata = byId("task-content-metadata"), select = byId("task-payload-select"), text = byId("task-text");
   let busy = true, generation = 0, controller = null, entries = [], cursor = null, scope = null;
   let snapshot = null, stateKey = "tasksIdle";
+  let knownWorkspace = null, knownOwner = null;
   const editor = createMetadataEditor({ run, isActive, sessionRejected, label, onSaved(value, bodySaved = false) {
+    remember(value.task);
     snapshot = value;
     entries = entries.map(entry => entry.reference.task_id !== value.task.reference.task_id ? entry
       : Object.freeze({ reference: value.task.reference, revision: value.task.revision, title: value.task.title,
         status: value.task.status, definition_ref: null, updated_at: value.task.updated_at,
         payload_items: value.manifest.payload.length }));
     renderList(); renderDetail(); observe("opened", bodySaved ? "bodyCachedContent" : "metaCachedContent");
+  }, onCreateStart() {
+    const context = Object.freeze({ workspace: knownWorkspace || scope, owner: knownOwner });
+    generation++; controller?.abort(); controller = null;
+    clearDetail(); clearList(); observe("idle", "tasksIdle");
+    return context;
+  }, onCreated(value) {
+    // A confirmed empty-create receipt supplies one metadata row only. The user must still
+    // explicitly reopen it through the current-Session GET before any editing is enabled.
+    remember(value.task);
+    scope = value.task.reference.workspace; cursor = null;
+    entries = [Object.freeze({ reference: value.task.reference, revision: value.task.revision,
+      title: value.task.title, status: value.task.status, definition_ref: null,
+      updated_at: value.task.updated_at, payload_items: 0 })];
+    renderList(); observe("created", "createSaved");
   } });
+
+  function remember(task) {
+    // These are consistency pins within this Session context, not a principal lookup/grant.
+    // Navigation and local discard cannot erase them; only clear() invalidates the context.
+    if ((knownWorkspace && JSON.stringify(task.reference.workspace) !== JSON.stringify(knownWorkspace))
+      || (knownOwner && JSON.stringify(task.owner) !== JSON.stringify(knownOwner))) throw new Error("taskRead.invalid");
+    knownWorkspace = task.reference.workspace; knownOwner = task.owner;
+  }
 
   function controls() {
     load.disabled = busy || !isActive();
@@ -52,6 +76,7 @@ export function createTaskReader({ run, isActive, sessionRejected, label }) {
     controller = null;
     clearDetail();
     clearList();
+    knownWorkspace = null; knownOwner = null;
     observe("idle", "tasksIdle");
     controls();
   }
@@ -124,7 +149,7 @@ export function createTaskReader({ run, isActive, sessionRejected, label }) {
 
   function loadPage(after = null) {
     if (busy || !isActive()) return;
-    const expectedScope = after ? scope : null;
+    const expectedScope = after ? scope : knownWorkspace;
     void run(async parentCurrent => {
       const epoch = ++generation;
       const current = () => parentCurrent() && generation === epoch && isActive();
@@ -138,6 +163,7 @@ export function createTaskReader({ run, isActive, sessionRejected, label }) {
         if (!current()) return;
         entries = page.entries;
         scope = expectedScope || entries[0]?.reference.workspace || null;
+        if (scope) knownWorkspace = scope;
         cursor = page.next_after?.task_id || null;
         renderList();
         observe(entries.length ? "listed" : "empty", entries.length ? "tasksListed" : "tasksEmptyList");
@@ -160,6 +186,7 @@ export function createTaskReader({ run, isActive, sessionRejected, label }) {
         if (!current() || rejectResponse(response)) return;
         const value = await parseContent(response.raw, entry, selectedScope);
         if (!current()) return;
+        remember(value.task);
         snapshot = value;
         editor.acceptSnapshot(value);
         renderDetail();

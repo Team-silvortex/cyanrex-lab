@@ -13,13 +13,25 @@ impl EventBus {
         &self,
         username: &str,
     ) -> tokio::sync::OwnedMutexGuard<()> {
-        let gate = self
-            .mutation_gates
-            .lock()
-            .expect("event admission registry poisoned")
-            .entry(username.to_owned())
-            .or_insert_with(|| Arc::new(tokio::sync::Mutex::new(())))
-            .clone();
+        let cached = {
+            let registry = self
+                .mutation_gates
+                .read()
+                .expect("event admission registry poisoned");
+            registry.get(username).cloned()
+        };
+        let gate = cached.unwrap_or_else(|| {
+            let mut registry = self
+                .mutation_gates
+                .write()
+                .expect("event admission registry poisoned");
+            registry
+                .entry(username.to_owned())
+                .or_insert_with(|| Arc::new(tokio::sync::Mutex::new(())))
+                .clone()
+        });
+        // Drop both synchronous registry guards before awaiting owner admission. A cold
+        // concurrent owner uses the entry winner's gate; warmed owners need no key allocation.
         gate.lock_owned().await
     }
 

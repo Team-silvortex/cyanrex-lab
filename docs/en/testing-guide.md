@@ -531,19 +531,54 @@ the earlier remote failure's unique cause. The probe is mandatory in the existin
 bash scripts/test-platform-session-ui-browser.sh
 bash scripts/test-platform-task-reader-browser.sh
 bash scripts/test-platform-task-metadata-browser.sh
+bash scripts/test-platform-task-create-browser.sh
 bash scripts/test-platform-task-body-browser.sh
+bash scripts/test-platform-task-first-body-browser.sh
+bash scripts/test-platform-task-append-body-browser.sh
 # Also requires the explicit disposable PostgreSQL URL, OpenSSL and certutil:
 bash scripts/test-platform-browser-session.sh
 # Read-only Task path uses the real plain host; it does not establish TLS-browser acceptance:
 bash scripts/test-platform-browser-tasks.sh
 bash scripts/test-platform-browser-task-metadata.sh
+bash scripts/test-platform-browser-task-create.sh
 bash scripts/test-platform-browser-task-body.sh
+bash scripts/test-platform-browser-task-first-body.sh
+bash scripts/test-platform-browser-task-append-body.sh
 ```
 
 The Session UI runner uses real Chrome and production assets/CSP with **mock Session APIs**. It checks
 locked confirmation, bounded responses, unknown outcomes/no write replay, five languages and 360px
 touch layout. Recovery events are synthetic persisted `pagehide/pageshow`, not actual BFCache
 navigation acceptance; the empty-frame and late-response cases explicitly substitute fetch.
+
+The empty-creation runner selects 14 mocked Chrome cases: Cancel-focused confirmation, exact one-shot
+collection POST, strict empty-Draft receipts, preserved known workspace/owner across local discard,
+terminal unknown outcomes, denial/lifecycle quarantine and all five locales at 360px. These are not
+SQL permission or real BFCache evidence. Its separate real plain-host SQL/browser selector uses
+natural password/TOTP/Cookies, Cancel/no writes, exact created owner/head/outbox with no Artifact
+changes, explicit fresh GET before editing, and revoked-Session refusal. It does not establish TLS,
+new payload slots, replay/recovery or deployment acceptance.
+The first-text mock runner selects 12 Chrome cases independently from the original suites: only an
+explicitly read empty manual Draft can add exactly one local text, behind both capability flags.
+Cancel sends no writes; even empty text needs strict POST 201 then independent PUT 200. Cases retain
+original title/baseline/pins, exact submitted bytes, unknown-prefix/no-replay and denial/lifecycle
+quarantine, nonempty-slot compatibility and five-language 360px controls. Mock replies do not prove SQL.
+Its separate `platform_browser_task_first_body_tdd` runner selects two exact plain SQL/browser cases:
+successful first publication/replacement and Session revocation before PUT. Both use real SQL lock
+queues to observe a confirmed Artifact with Task still empty revision 1 while the actual different
+PUT backend waits on the Session row. Only releasing the valid Session permits PUT 200; revocation
+returns 401 with the exact Artifact retained and Task/outbox unchanged. They reuse the old body role
+without extra grants, natural Cookie login and independent file/row oracles; no TLS/LAN/BFCache acceptance.
+
+The append mock runner separately exercises one final text on a nonempty read baseline: unchanged
+prefix admission, read-only earlier items, 31→32/32 refusal, Cancel and only one new publication before
+the independent replacement. `taskBoundTextAppend.test.mjs` joins the normal frontend content-save gate;
+`platformTaskBodyAppendContract.test.mjs` joins common checks. These supplied-value contracts are not
+authorization. The separate `platform_browser_task_append_body_tdd` runner selects success and
+revoked-Session pending PUT cases, using original SQL queues, unchanged old Artifact rows/files/pins,
+and exact independent new-Artifact/Task outcomes. It adds no grants or retry, and does not establish
+TLS, actual BFCache, normal-app integration or deployed acceptance.
+
 The Session SQL runner selects two exact ignored cases: actual plain and native-TLS browser login,
 Cookie round trip, cancel/confirmed logout, independent Session/OTP/account checks and unchanged
 Task/Artifact resources. The plain case also injects a real denied-delete logout, checks retained

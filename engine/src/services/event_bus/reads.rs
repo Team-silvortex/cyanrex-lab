@@ -82,7 +82,7 @@ impl EventBus {
                 let count: i64 = row.try_get("count")?;
                 Ok(count.max(0) as usize)
             } else {
-                Ok(self.unread.read().await.get(username).copied().unwrap_or(0))
+                Ok(self.unread.for_user(username).read().await.get(username).copied().unwrap_or(0))
             }
         }).await
     }

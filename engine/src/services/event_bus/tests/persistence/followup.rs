@@ -113,7 +113,7 @@ async fn postgres_trim_failure_rolls_back_settings_and_preserves_retained_rows()
         assert_eq!(maximum, 100);
         assert_eq!(f.bus.settings_for_user("alice").await.max_records, 100);
         assert_eq!(f.count("alice").await, 80);
-        assert_eq!(f.bus.history.read().await["alice"].len(), 80);
+        assert_eq!(f.bus.history.for_user("alice").read().await["alice"].len(), 80);
         assert!(f.bus.active_pool().is_some());
     }).await;
 }
@@ -185,7 +185,7 @@ async fn postgres_cancelled_admitted_settings_finish_before_later_publications()
         later.await.unwrap();
         let completed = f.bus.mutation_admission("alice").await;
         assert_eq!(f.bus.settings_for_user("alice").await.max_records, 50);
-        assert_eq!(f.bus.history.read().await["alice"].len(), 50);
+        assert_eq!(f.bus.history.for_user("alice").read().await["alice"].len(), 50);
         assert_eq!(f.count("alice").await, 50);
         drop(completed);
     }).await;

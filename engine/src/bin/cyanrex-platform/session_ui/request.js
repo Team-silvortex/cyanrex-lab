@@ -19,6 +19,8 @@ function profile(path, method, body) {
     return { bytes: 4096, frames: 4096 };
   if (path === '/platform/v1/session/login' && method === 'POST' && typeof body === 'string'
     && encoder.encode(body).length <= 32 * 1024) return { bytes: 4096, frames: 4096 };
+  if (path === '/platform/v1/tasks' && method === 'POST' && typeof body === 'string'
+    && encoder.encode(body).length <= 64 * 1024) return { bytes: 128 * 1024, frames: 4096 };
   const index = indexPath.exec(path);
   if (index && index[1] !== ZERO && method === 'GET' && body === undefined)
     return { bytes: 128 * 1024, frames: 16_384 };

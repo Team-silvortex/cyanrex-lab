@@ -155,8 +155,13 @@ and a ten-second browser waiting bound. Parsing is not preempted by that timer. 
 duplicate/escaped keys and unsafe numbers; exact scope/revision/ordered pins and local SHA-256 must
 match before display. Decoded content remains at most 32 items of 256 KiB each. Task 401/403, a new
 Session check, confirmed-logout dispatch and pagehide clear old private data; epoch checks discard
-late replies. Task creation and execution are not connected; the normal Next.js local draft editor
+late replies. Task execution is not connected; the normal Next.js local draft editor
 and SDK remain separate. No authentication API or database grant is added.
+
+**Unreleased:** the same optional page now supports explicit [empty manual Task creation](platform-task-create-connection.md#unreleased-explicit-empty-creation-in-the-session-page).
+Review freezes a new ID/title; Cancel sends nothing and strict 201 confirms only creation metadata.
+The new row requires an explicit GET before editing. Code/payload/Run are optional, no text-publication
+flag is needed, and uncertainty retains a terminal attempt rather than retrying or adopting a Task.
 
 The **0.6.4 metadata-save slice** lets the owner explicitly edit only an existing manual Draft's
 title and existing payload display filenames/language hints. Artifact pins, order, bytes and item count
@@ -178,7 +183,7 @@ review, it publishes **every existing slot in order**, each against the same com
 Task/manifest baseline. Each strict HTTP 201 Artifact receipt must match its allocated IDs, bytes,
 owner/scope and the **original Task title**. Only after all receipts does one manifest PUT use the
 original expected revision, edited title/labels and new ordered pins; strict HTTP 200 confirms that Task step.
-Slots cannot be added, removed or reordered. The local draft stays within 32 × 256 KiB and 8 MiB
+Existing slots cannot be added, removed or reordered by that path. The local draft stays within 32 × 256 KiB and 8 MiB
 including JSON metadata/escaping. Unchanged slots retain exact CRLF bytes; textarea edits retain
 unchanged prefixes/suffixes, including mixed endings. Metadata-only changes still issue one PUT and no POST.
 
@@ -187,6 +192,12 @@ steps, retries, adoption, deletion or restoration. Confirmed Artifact prefixes r
 Task confirmation. Success combines the confirmed metadata with the frozen submitted text; it is
 not a fresh content reread. The generated planner is shared with the local TS contract
 [without hand-maintained duplication](task-draft-publication.md#unreleased-browser-side-existing-draft-save-attempt).
+
+**Unreleased:** an explicitly reopened empty manual Draft can [add its first text item](platform-text-artifact-connection.md).
+The same two flags, Cancel-focused review and separate POST 201/PUT 200 confirmations apply, including
+empty text. Creation metadata alone never enables this action. Nonempty Drafts can separately append
+one final text with unchanged old labels/bytes/pins, up to 32 items; earlier items become read-only
+during append. No arbitrary removal/reorder, new endpoint/grant, retry/recovery or execution is introduced.
 
 ## Shutdown and failure
 

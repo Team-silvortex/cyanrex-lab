@@ -210,6 +210,48 @@ index, content, create, replace, publish, task_publish)` 在原八条路由上�
 可能仍未挂接 Task。十三个编译资源包括旧八个、`body-contract.js` 及四个生成的 `task-save/*.js` 镜像。
 它们复用纯计划器和严格回执 decoder，不接正常 Next 草稿、SDK、Cookie 安全部署、DNS 或局域网。
 
+## Unreleased：为空 Draft 添加首份文本
+
+[创建空 Task](platform-task-create-connection.md) 后，须显式通过当前 Session GET 重开，进入
+“编辑草稿内容”再选择“添加首份文本内容”。宿主必须同时启用 `--task-text-publication` 和
+`--session-ui`。此操作只在页面内存新增一项，默认 `notes.txt`／`plaintext`／空正文，可编辑
+文件显示名、惰性语言提示、任务标题和正文。笔记、说明与代码同样有效，不要求领域定义、评估或 Run。
+
+独立入口只接受完整的空手动 Draft 读取快照与恰好一项新文本；创建 201 不能冒充该读取。
+非空 Draft 可使用原固定槽编辑或下述独立受限追加；仍不接受删除、重排或用户提供的 Artifact 引用。
+元数据编辑仍不能改变项数或正文，未启用发布的宿主没有回退路径。
+
+默认聚焦取消的预览会在派发前冻结原空基线和分配 ID。即使正文为空，也须先经一次 Task 绑定
+POST／严格 **201** 确认 Artifact，再按原预期修订 PUT 清单并独立取得严格 **200** Task 回执。
+Artifact 沿用原 Task 标题；修改后的标题／显示信息只属于后续清单，第二步确认后才报告任务完成。
+复用不变的共享计划器和原始回执 decoder，准确校验摘要／长度／owner／scope；不新增端点、Schema、
+数据库权限、生成计划器或默认启动行为。
+
+每项仍限 256 KiB UTF-8，复用既有可移植草稿／请求／响应预算。新 textarea 输入遵循浏览器换行，
+不声称保留从未进入草稿的 CRLF；既有固定槽编辑仍保留原字节规则。未知、冲突、拒绝或上下文变化
+会停止计划，不重放、清理或收编后续观察；PUT 失败时已确认的 Artifact 可仍未挂接。
+成功显示此次提交的本地副本，不是新 GET。Mock Chrome 与独立明文 SQL／浏览器分别选择：
+`scripts/test-platform-task-first-body-browser.sh`、`scripts/test-platform-browser-task-first-body.sh`。
+正常 Next.js／SDK、更多载荷管理与真实局域网／TLS 部署验收仍独立。
+
+## Unreleased：保留旧内容，追加一份文本
+
+已显式打开、具有 1–31 份文本的手动 Draft，可在同一双开关编辑器中选择“追加一份文本”。
+原文件显示名、语言提示和准确正文必须保持不变；已有修改须先保存或明确丢弃，不能与追加混合。
+页面自动选中新尾项，默认 `notes-N.txt`／`plaintext`／空正文；可改任务标题和新项，旧项仍可
+选择查看但只读。每次保存只允许追加一份；32 项上限、删除、重排、批量导入及外部引用仍封闭。
+
+预览默认取消，并明确说明旧前缀保留、只发布最后的新项。追加计划在首次异步摘要前冻结完整
+草稿、原基线、代次和一次 ID 分配，验证旧显示信息与正文摘要，保留准确旧 pins／顺序，并继续
+约束 32 项、每份 256 KiB 和包含 JSON 转义的整体 8 MiB。只有新项发生一次原基线 POST／严格
+201，再以原修订 PUT 保留前缀加新引用，并独立取得严格 200；进度只计本次新确认的 Artifact。
+
+发布与换版仍是两个事务，PUT 失败或未知可能留下未挂接的新 Artifact，不能据此重试、删除或
+推断整链回滚。原工厂保持兼容；共享 TS 计划器增加显式追加入口，沿用原四模块生成资源图，
+不增加端点、Schema、权限、启动默认或公共 SDK。Mock Chrome 与真实明文 SQL／浏览器分别运行
+`scripts/test-platform-task-append-body-browser.sh`、`scripts/test-platform-browser-task-append-body.sh`。
+这些核验不代表正常应用接入、TLS／局域网部署、持久恢复或实体 Android 验收。
+
 ## 原文件与真实任务额度
 
 Writer 继承保留的原目录描述符，检查可见的 no-follow 根，不收编重新打开的可接受目录。

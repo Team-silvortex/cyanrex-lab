@@ -7,7 +7,38 @@ small backend chain: create an empty Draft → [list private metadata](platform-
 no editor, assessment or Run is required. Separate [Draft manifest replacement](platform-task-replace-connection.md)
 now changes a title or existing exact owned text references. This empty-create command publishes no
 Artifacts; separate [retained text publication](platform-text-artifact-connection.md) is now explicitly
-hosted. This does not connect browser saving or change existing teaching authentication or local drafts.
+hosted. Existing teaching authentication and normal Next.js local drafts remain separate.
+
+## Unreleased: explicit empty creation in the Session page
+
+On a host explicitly started with `--session-ui`, **New empty Task** opens a page-memory title draft.
+Code, payload, an editor language and a Run are not required. Review freezes one fresh Task UUID and
+the exact nonblank title; the confirmation shows that target and defaults to Cancel. Cancel sends
+nothing. Confirmation sends exactly one bounded collection POST through the existing dedicated
+Cookie/Origin transport. This needs no text-publication flag, new API, schema or database grant.
+
+Only HTTP **201** and the complete strict original-byte empty-create receipt confirm creation.
+Duplicate/escaped keys, mismatched ID/title, non-Draft state, revision other than one, nonempty
+references/payload or unexpected fields fail closed. Previously observed workspace/owner comparisons
+stay pinned within the page's Session context, including across local draft discard. With no previous
+observation, the server's existing Session transaction still determines the actor; the page invents
+neither an owner nor a new grant.
+
+Success adds one metadata row, not a fresh content snapshot. Click that row explicitly to perform
+the existing current-Session GET before editing. No GET, Artifact publication, PUT, Run or retry is
+automatically chained to creation. After the explicit GET, a dual-flag host can separately
+[add the empty Draft's first text](platform-text-artifact-connection.md). Broader payload management
+and normal Next.js/SDK creation remain separate.
+
+Pending, malformed, conflicting or lost replies retain a terminal page-local attempt. Discarding
+it only forgets local work: creation may already have committed, and blindly creating another Task
+can duplicate work. Session denial/context changes hide and quarantine private DOM; checking or
+restoring a Session cannot revive the attempt. Nothing is stored in browser persistence.
+
+The request remains at most 64 KiB; replies use 128 KiB/4,096 frames and the existing ten-second
+browser wait. These are not server rollback deadlines. The thirteen static assets and five languages
+remain unchanged in number. Mocked Chrome and real SQL/browser evidence are distinct selections:
+`scripts/test-platform-task-create-browser.sh` and `scripts/test-platform-browser-task-create.sh`.
 
 ## Strict empty-create contract
 

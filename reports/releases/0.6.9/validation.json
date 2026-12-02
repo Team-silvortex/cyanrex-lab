@@ -1,0 +1,248 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-02",
+  "product_version": "0.6.9",
+  "public_api_compatibility_baseline": "0.3.0",
+  "previous_release": "v0.6.8",
+  "base_commit": "77ed225d366991a5f8862b82c58be8f22f10c695",
+  "snapshot_scope": "Local validation before the version commit and annotated tag. The immutable tag identifies the final release tree; publication and remote CI are verified separately.",
+  "versions": {
+    "node": "24.21.0",
+    "rust": "1.95.0",
+    "cargo": "1.95.0",
+    "postgres": "16.15",
+    "chrome": "158.0.8127.36",
+    "playwright": "1.62.1"
+  },
+  "checks": {
+    "final_common_and_format": {
+      "command": "./scripts/quality-gate.sh --format-only --no-npm-install",
+      "exit_code": 0,
+      "common_tests_passed": 983,
+      "rust_format_passed": true,
+      "evidence": {
+        "path": "/tmp/cyanrex-0.6.9-final-common-format.log",
+        "sha256": "314c9248540f1c358b890833babc677548254ddf9b43a544389ec96b6a44b800"
+      }
+    },
+    "full_local_gate": {
+      "command": "./scripts/quality-gate.sh --no-npm-install",
+      "exit_code": 0,
+      "product_version": "0.6.9",
+      "dependencies_install_skipped": true,
+      "application_database_environment_unset": true,
+      "cargo_locked_offline": true,
+      "debug_information": 0,
+      "build_jobs": 2,
+      "common": {
+        "groups": 1,
+        "tests": 983,
+        "passed": 983,
+        "failed": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "rust": {
+        "groups": 179,
+        "passed": 2220,
+        "failed": 0,
+        "ignored": 1133,
+        "compiler_warnings": 0,
+        "format_passed": true
+      },
+      "frontend": {
+        "build_and_typecheck_passed": true,
+        "next_version": "15.5.29",
+        "groups": 16,
+        "tests": 344,
+        "passed": 344,
+        "failed": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "sdk": {
+        "build_typecheck_and_package_smoke_passed": true,
+        "groups": 2,
+        "tests": 42,
+        "passed": 42,
+        "failed": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "production_npm_audits": [
+        {
+          "directory": "/home/chiharukiryu/cdev/cyanrex-lab/frontend",
+          "vulnerabilities": {
+            "info": 0,
+            "low": 0,
+            "moderate": 0,
+            "high": 0,
+            "critical": 0,
+            "total": 0
+          }
+        },
+        {
+          "directory": "/home/chiharukiryu/cdev/cyanrex-lab/sdk-js",
+          "vulnerabilities": {
+            "info": 0,
+            "low": 0,
+            "moderate": 0,
+            "high": 0,
+            "critical": 0,
+            "total": 0
+          }
+        }
+      ],
+      "evidence": {
+        "path": "/tmp/cyanrex-0.6.9-quality-gate.log",
+        "sha256": "db6bd95bc3f759889de1c0349337388b72daed4efd859e897542f5b323ffe82d"
+      }
+    },
+    "real_sql_browser": {
+      "product_version": "0.6.9",
+      "passed": 5,
+      "failed": 0,
+      "ignored": 0,
+      "test_retries": 0,
+      "selections": [
+        {
+          "path": "/tmp/cyanrex-release-069-real.2gtmJx/sql-browser-create.log",
+          "sha256": "ba3b25832e9d6c580c5224e37d842cfba0da4d2e71ef7cbe5f661a099a76447d",
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0,
+          "selectors": [
+            "behavior::postgres_platform_browser_task_create_plain_empty_draft_reopen_and_revocation"
+          ]
+        },
+        {
+          "path": "/tmp/cyanrex-release-069-real.2gtmJx/sql-browser-first-body.log",
+          "sha256": "7e2a234f17f1b7d3991dfab98bd8f62b5e6a274aa8bb681af69f79fd7ca93c30",
+          "passed": 2,
+          "failed": 0,
+          "ignored": 0,
+          "selectors": [
+            "behavior::postgres_platform_browser_task_first_body_plain_confirms_artifact_then_empty_task_replacement",
+            "behavior::postgres_platform_browser_task_first_body_plain_revoked_put_retains_artifact_and_empty_task"
+          ]
+        },
+        {
+          "path": "/tmp/cyanrex-release-069-real.2gtmJx/sql-browser-append-body.log",
+          "sha256": "aebed18bae35339423f7e7e589cd3ec161a7e3072a5d3ba34a75eec825a12526",
+          "passed": 2,
+          "failed": 0,
+          "ignored": 0,
+          "selectors": [
+            "behavior::postgres_platform_browser_task_append_body_plain_preserves_prefix_and_confirms_one_append",
+            "behavior::postgres_platform_browser_task_append_body_plain_revoked_put_preserves_prefix_and_new_artifact"
+          ]
+        }
+      ],
+      "source_stable_before_and_after": true,
+      "scope": "Actual unprivileged plain-loopback host, natural password/TOTP/dedicated Cookies, existing role profile and independent SQL/file assertions. No HTTP fixture fulfillment, Cookie injection or certificate bypass.",
+      "durations_seconds": {
+        "empty_creation": 3.62,
+        "first_text_success": 3.39,
+        "first_text_revoked_put": 3.08,
+        "append_success": 3.3,
+        "append_revoked_put": 3.13
+      },
+      "initial_environment_refusal": "The sandbox denied the owned PostgreSQL Unix bind before any selector ran; approved local-test permissions were used for the subsequent actual run. No testcase was retried or assertion relaxed.",
+      "cleanup": {
+        "application_database_used": false,
+        "owned_socket_only_cluster": true,
+        "tcp_disabled": true,
+        "remaining_databases_before_stop": [
+          "postgres",
+          "template0",
+          "template1"
+        ],
+        "remaining_roles_before_stop": [
+          "cyanrex_release_069_admin"
+        ],
+        "waiting_locks_before_stop": 0,
+        "prepared_transactions_before_stop": 0,
+        "other_backends_including_background_before_stop": 5,
+        "client_only_count_before_stop": null,
+        "client_count_limitation": "The SQL field was labelled other_clients but counted all other pg_stat_activity backends, including background processes. It proves neither five client leaks nor zero clients.",
+        "normal_shutdown_confirmed": true,
+        "recorded_owned_postgres_pids_absent_after_stop": true,
+        "owned_data_and_socket_absent_after_stop": true,
+        "generated_data_removed_mib": 55,
+        "logs_retained": true,
+        "scope_evidence": {
+          "path": "/tmp/cyanrex-release-069-real.2gtmJx/cleanup-scope.txt",
+          "sha256": "cb1e8a23fc96c61eab2da4cb6a131245507a56d2721d520cf2a4b74ad1e3f825"
+        }
+      },
+      "other_evidence": [
+        {
+          "path": "/tmp/cyanrex-release-069-real.2gtmJx/cleanup.log",
+          "sha256": "66425de158136d6a9594d0de378c15474350716375f78e21d0d7b6af9970089f"
+        },
+        {
+          "path": "/tmp/cyanrex-release-069-real.2gtmJx/sandbox-start-denied.log",
+          "sha256": "072bdd374cf4acca521b5f507cda71baccaba16e1ebc37c9bcecf8f3f5f1fd02"
+        },
+        {
+          "path": "/tmp/cyanrex-release-069-real.2gtmJx/sandbox-server-denied.log",
+          "sha256": "92ab12e01375a4a679938da0d91f28183f0e0111dc4f875158834025adccf865"
+        },
+        {
+          "path": "/tmp/cyanrex-release-069-real.2gtmJx/source-after.log",
+          "sha256": "1f46b06a04a7e9688d7e6f5d819831c3ebfc5fc6bc25ae7c857f4cba6b6c6e5e"
+        },
+        {
+          "path": "/tmp/cyanrex-release-069-real.2gtmJx/versions-and-source-after-permission.log",
+          "sha256": "4ffa9082d7a492a2f1b7fade39b706da0c26dfa0e13e4174017e487eebf04167"
+        }
+      ]
+    },
+    "prior_mocked_chrome": {
+      "candidate_product_version": "0.6.8",
+      "passed": 87,
+      "failed": 0,
+      "skipped": 0,
+      "rerun_for_version_bump": false,
+      "unchanged_runtime_and_shared_planner_files": {
+        "prior_candidate_product_version": "0.6.8",
+        "unchanged_runtime_or_planner_files": 17,
+        "matched": true
+      },
+      "scope": "Historical owned HTTP MOCK responses and viewport checks, not actual authorization, SQL/File persistence, physical Android or real BFCache."
+    }
+  },
+  "historical_records_preserved": [
+    {
+      "path": "reports/acceptance/2026-12-02-platform-empty-task-create/validation.json",
+      "sha256": "748de885e80afb1e0fe3a9272e60bf9b685cb5ef7a093e2566e7a1b785087d3c",
+      "product_version": "0.6.8"
+    },
+    {
+      "path": "reports/acceptance/2026-12-02-platform-first-task-text/validation.json",
+      "sha256": "3cc88282f25447e2809b113e672315a8a6d7dc3bce5bd34426608425c8ef20c8",
+      "product_version": "0.6.8"
+    },
+    {
+      "path": "reports/acceptance/2026-12-02-platform-task-text-append/validation.json",
+      "sha256": "b7ed453c703e356ac7aba6bfdb718395ea73672de203bdc2b112b9a513fee5e3",
+      "product_version": "0.6.8"
+    },
+    {
+      "path": "reports/benchmarks/2026-12-02-event-bus-owner-shards/validation.json",
+      "sha256": "7465f19459882b5c4f0b116cb6dfa95d9f275eda5267d1b998818c12df4e0c76",
+      "product_version": "0.6.8"
+    }
+  ],
+  "limitations": [
+    "Default Rust ignored cases are not passes; the five real selections above are explicit and independent.",
+    "Historical benchmark measurements are memory-only, same-host release-profile results, not SQL/WebSocket/platform end-to-end latency; benchmarks were not rerun for the metadata bump.",
+    "No new federation/netns, TLS-browser, late-ACK/BFCache, protected-LAN, physical Android or deployed acceptance is claimed.",
+    "Default quality checks include management/package-verifier fixtures, not actual offline image builds, extracted-package/kernel smoke or installed services.",
+    "This default gate is not a fresh live RustSec audit. Production npm audits retain their original thresholds; no audit exceptions or graph upgrades were introduced by the version bump.",
+    "Private Task UI remains default-off and separate from normal Next.js drafts/public SDK saving, sharing/reviewer grants and generic Run. Confirmed Artifact and Task outcomes remain distinct; no retry/recovery or whole-plan atomicity is added.",
+    "No application DB, host account, HOME/NSS, system trust or host LAN was changed. Only owned generated test data was removed and can be recreated.",
+    "No raw logs, traces, Cookie values, credentials or private response bodies are included. Detailed local evidence paths are temporary.",
+    "Remote CI and release-package validation run after publication and have separate status. A source tag does not create a GitHub Release, publish npm packages or deploy a service."
+  ]
+}

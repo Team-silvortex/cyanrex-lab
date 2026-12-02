@@ -5,8 +5,49 @@ All notable changes to Cyanrex Lab are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.6.9] - 2026-12-02
+
+This patch connects explicit empty Task creation, first-text publication and one-item text append in
+the default-off private Session UI, retaining old content and independently confirmed Artifact/Task
+outcomes. It also improves unrelated-owner EventBus contention and release-profile performance
+measurement, and includes the earlier Quinn/Next dependency security fixes. Code and Run stay optional;
+normal-app/SDK saving, sharing, recovery and live federation/deployment remain separate.
+See [local release validation](reports/releases/0.6.9/README.md).
+
+### Added
+
+- Extend the dual-flag Session editor to append exactly one text to an opened nonempty manual Draft.
+  Preserve unchanged old labels, bytes, order and Artifact pins; publish only the new final item, then
+  separately confirm Task replacement. Keep full-draft budgets, Cancel-focused review and terminal
+  partial/unknown outcomes. No removal/reorder, new API/schema/grant, retry or normal-app/SDK cutover.
+- Let an explicitly reopened empty manual Draft add its first optional text payload in the dual-flag
+  Session UI. Review defaults to Cancel; one Task-bound POST/strict 201 precedes an independent
+  original-revision PUT/strict 200, including empty text. Reuse the unchanged shared planner, receipt
+  validation, terminal partial/unknown outcomes and private DOM quarantine. The separate bounded
+  append path above does not enable arbitrary removal/reorder, new API/schema/grant, Run or normal-app/SDK cutover.
+  Add strict pure contracts, five-language controls and separate mocked Chrome/real plain SQL-browser coverage.
+- Add explicit empty manual Task creation to the optional Session page: title-only, Cancel-focused
+  review, one strict collection POST/201 receipt and an explicit GET before editing. Preserve observed
+  Session-context workspace/owner comparisons across local discard, terminal unknown outcomes and
+  denial quarantine. Code, payload and Run remain optional; no new API, schema, grant or startup mode.
+  Add five-language controls, strict contract/transport and mocked Chrome regressions, with a separate
+  real plain-host SQL/browser selector. Normal Next.js/SDK creation and broader payload attachment stay separate.
+
 ### Fixed
 
+- Synchronize the selected payload label immediately when its display filename changes, without
+  rebuilding text inputs or losing local content. Cover rename and language-switch behavior in Chrome.
+- Reduce unrelated-owner EventBus history/unread contention with bounded owner-hash shards, preserving
+  owner admission, complete owner keys, cancellation atomicity and persistence barriers. Share warmed
+  admission-registry reads without key allocation and skip fallback-policy lookup on memory-only buses.
+  Add isolation, collision, cold-admission and blocked-owner progress regressions without changing
+  database or authorization behavior.
+- Replace scheduled single-run debug/old-JSON performance comparisons with same-host paired release
+  measurements, isolated empty build directories, prefilled histories, warmup, alternating rounds and
+  source/toolchain metadata. Preserve the existing regression limits and reject failed, partial or
+  incompatible measurements without retries.
+  [Local paired results](reports/benchmarks/2026-12-02-event-bus-owner-shards/result.json) cover the
+  memory-only publication workload, not durable or platform end-to-end acceptance.
 - Update locked `quinn-proto` to 0.11.19 and `quinn-udp` to 0.5.16 for
   RUSTSEC-2026-0523, RUSTSEC-2026-0524 and RUSTSEC-2026-0538. Add offline regression guards
   for both UDP patched ranges without enabling HTTP/3, adding audit exceptions or changing release tags.
@@ -1758,7 +1799,8 @@ cross-user collaboration. The frozen public API compatibility baseline remains 0
 The canonical package metadata advanced directly from `0.2.9` to `0.3.1`. Version `0.3.0` identifies
 the frozen API compatibility snapshot only; it was not a package release and must not be tagged.
 
-[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.6.8...HEAD
+[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.6.9...HEAD
+[0.6.9]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.6.8...v0.6.9
 [0.6.8]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.6.7...v0.6.8
 [0.6.7]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.6.6...v0.6.7
 [0.6.6]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.6.5...v0.6.6

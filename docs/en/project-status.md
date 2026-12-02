@@ -1,9 +1,9 @@
 # Project status
 
-Reviewed **2026-11-13**. Product version is **0.6.8**; the public API compatibility baseline remains
+Reviewed **2026-12-02**. Product version is **0.6.9**; the public API compatibility baseline remains
 **0.3.0**. Fixed-slot Session-page body saving requires both default-off publication/UI flags;
 the scoped plain/prefix/isolated-TLS results below are not late-ACK/BFCache or deployed acceptance. See the
-[0.6.8 report](../../reports/releases/0.6.8/README.md); earlier artifacts and dated evidence retain their scope.
+[0.6.9 report](../../reports/releases/0.6.9/README.md); earlier artifacts and dated evidence retain their scope.
 
 Cyanrex is a self-hosted **collaboration and teaching platform**. A Task describes work; code is
 one optional payload, not the organizing center. Notes, configuration and code can use the text
@@ -24,10 +24,9 @@ Three application paths coexist. They are not interchangeable authentication or 
 | Local Task editor | Optional text payload, controlled editors, reviewed import and local JSON export | Page-memory drafts; no generic server save, autosave or browser persistence |
 | Explicit platform host | Linux plain/native-TLS loopback, limited Sessions/private Tasks, metadata saves and dual-flag fixed-slot body saving | Original provisioned storage; scoped plain SQL/browser check, no normal-app/SDK cutover or LAN listener |
 
-Additional Rust stores, HTTP adapters, draft-publication helpers and file-delivery components can be
-composed explicitly. Their availability does not mean that the normal application mounts them.
-The [architecture map](architecture-map.md) owns module responsibilities; the
-[platform network](platform-network.md) identifies connected and missing feature edges.
+Additional Rust stores, HTTP adapters, draft-publication helpers and file-delivery components require
+explicit composition; their existence does not mount them in the normal application. See the
+[architecture map](architecture-map.md) for responsibilities and [platform network](platform-network.md) for missing edges.
 
 ### Teaching and deployment
 
@@ -108,17 +107,19 @@ manual-Draft title/display-label save preserves pins/order/bytes/count: one 64 K
 metadata ACK (128 KiB/4,096 frames), not a fresh text read. Save/dirty/unknown leave dialogs default Cancel.
 Ten seconds bounds waiting, not parsing/server work. Denial/context changes/pagehide clear private DOM
 and quarantine local work without cross-Session restore/replay; explicit discard is required to continue.
-Both publication/UI flags enable the fixed-slot body editor included in 0.6.6. Changed text publishes every
-existing slot in order against the original full baseline; strict 201 confirms original-title Artifacts,
-then the original-revision PUT and strict 200 confirm the edited title/labels/new refs. Metadata-only
-changes retain one PUT/no POST. CRLF and unchanged edit prefixes/suffixes stay exact; 32 × 256 KiB/8 MiB
-draft limits apply. Closed plans preserve prefixes without retry/adoption/deletion/restoration; normal
-Next drafts/SDK, Task creation/Run and new APIs/grants remain absent. Plain save and second-POST 503-prefix checks passed.
-The 401-prefix check and both original isolated Session/body TLS selectors also passed; host-account legacy NSS still correctly refuses.
+Both publication/UI flags enable the 0.6.6 fixed-slot body editor: ordered publication uses the original
+full baseline; strict 201 confirms original-title Artifacts, then original-revision PUT/strict 200 confirms
+title/labels/new refs. Metadata-only changes use one PUT/no POST. CRLF, unchanged prefixes/suffixes and
+32 × 256 KiB/8 MiB limits remain exact. Closed plans preserve prefixes without retry/adoption/deletion/restoration.
+Plain save, 503/401-prefix and isolated Session/body TLS checks passed; host-account legacy NSS refuses.
 
-For setup and exact contracts, start at the [platform references](reference-index.md).
-The [loopback guide](platform-loopback-host.md), [TLS guide](platform-loopback-tls-host.md) and
-[replacement guide](platform-task-replace-connection.md) describe operational and transaction limits.
+**0.6.9:** [empty Task creation](platform-task-create-connection.md) is title-only; strict 201 is metadata, not a fresh read.
+After an explicit GET, the dual-flag page can [add one text](platform-text-artifact-connection.md), retaining nonempty old pins: one POST 201, then one PUT 200.
+Unknown attempts do not retry; local discard retains known workspace/owner comparisons, not rollback. Code/Run are not required.
+Normal Next.js/SDK creation, broader payload management, Run, recovery and deployed-LAN acceptance remain separate.
+
+For setup and exact contracts, see the [platform references](reference-index.md), [loopback guide](platform-loopback-host.md),
+[TLS guide](platform-loopback-tls-host.md) and [replacement guide](platform-task-replace-connection.md).
 
 ## Collaboration foundations
 
@@ -315,6 +316,5 @@ does not rewrite those runs as new release checks.
 | [October 8–11 validation](history/project-status-validation-2026-10-08-11.md) | Former lines 239–1046: dated release and implementation records |
 | [October 7 and earlier validation](history/project-status-validation-2026-10-07-and-earlier.md) | Former lines 1047–2000: earlier evidence and the then-current roadmap |
 
-The [reference index](reference-index.md) lists the full topical catalogue. Use the
-[documentation index](README.md) for role-based entry points and the current architecture/network
-views for implementation navigation rather than treating a historical snapshot as current scope.
+The [reference index](reference-index.md) lists all topics; the [documentation index](README.md) supplies
+role-based entry points. Use current architecture/network views, not historical snapshots, for implementation navigation.

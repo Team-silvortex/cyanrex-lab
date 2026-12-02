@@ -40,8 +40,14 @@ node --test scripts/tests/platformRequestCdp.browser.mjs
 bash scripts/test-platform-session-ui-browser.sh
 bash scripts/test-platform-task-reader-browser.sh
 bash scripts/test-platform-task-metadata-browser.sh
+bash scripts/test-platform-task-create-browser.sh
 bash scripts/test-platform-task-body-browser.sh
+bash scripts/test-platform-task-first-body-browser.sh
+bash scripts/test-platform-task-append-body-browser.sh
 bash scripts/test-platform-browser-session.sh
 bash scripts/test-platform-browser-tasks.sh
 bash scripts/test-platform-browser-task-metadata.sh
+bash scripts/test-platform-browser-task-create.sh
 bash scripts/test-platform-browser-task-body.sh
+bash scripts/test-platform-browser-task-first-body.sh
+bash scripts/test-platform-browser-task-append-body.sh

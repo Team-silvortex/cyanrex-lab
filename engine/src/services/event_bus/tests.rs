@@ -3,9 +3,11 @@ use crate::models::event::{EventCategory, EventSeverity};
 use serde_json::json;
 use tokio::sync::broadcast::error::TryRecvError;
 
+mod admission;
 mod confirmed_mutations;
 mod deletion;
 mod lifecycle;
+mod owner_shards;
 mod persistence;
 mod reads;
 mod retention;
@@ -62,14 +64,14 @@ async fn steady_state_eviction_does_not_grow_or_relocate_retained_events() {
     bus.replace_user_events("alice", (0..50).map(|seq| event("alice", seq)).collect())
         .await;
     let (capacity, retained_address) = {
-        let history = bus.history.read().await;
+        let history = bus.history.for_user("alice").read().await;
         let bucket = &history["alice"];
         (bucket.capacity(), &bucket[25] as *const Event as usize)
     };
 
     bus.publish(event("alice", 50)).await;
 
-    let history = bus.history.read().await;
+    let history = bus.history.for_user("alice").read().await;
     let bucket = &history["alice"];
     assert_eq!(bucket.len(), 50);
     // White-box cost regression: no growth or survivor shifting on steady-state eviction.

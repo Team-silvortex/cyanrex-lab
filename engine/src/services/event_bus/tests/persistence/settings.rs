@@ -136,8 +136,8 @@ async fn postgres_settings_write_failure_is_private_and_atomic() {
             assert_eq!(sql_settings(&f, "alice").await, (100, "drop_oldest".into()));
             assert_eq!(f.count("alice").await, 80);
             assert_eq!(f.bus.settings.read().await["alice"].max_records, 100);
-            assert_eq!(f.bus.history.read().await["alice"].len(), 80);
-            assert_eq!(f.bus.unread.read().await["alice"], 80);
+            assert_eq!(f.bus.history.for_user("alice").read().await["alice"].len(), 80);
+            assert_eq!(f.bus.unread.for_user("alice").read().await["alice"], 80);
             assert!(f.bus.active_pool().is_some());
             let repair = if trim_failure { "DROP TRIGGER reject_trim ON event_records" }
                 else { "ALTER TABLE event_user_settings DROP CONSTRAINT reject_fixture_settings" };
@@ -161,8 +161,11 @@ async fn postgres_settings_prior_fallback_does_not_publish_or_trim_memory() {
         unavailable(request(&app, "GET", &alice, json!(null)).await, false).await;
         unavailable(request(&app, "POST", &alice, update()).await, true).await;
         assert_eq!(f.bus.settings.read().await["alice"].max_records, 100);
-        assert_eq!(f.bus.history.read().await["alice"].len(), 80);
-        assert_eq!(f.bus.unread.read().await["alice"], 80);
+        assert_eq!(
+            f.bus.history.for_user("alice").read().await["alice"].len(),
+            80
+        );
+        assert_eq!(f.bus.unread.for_user("alice").read().await["alice"], 80);
         assert_eq!(sql_settings(&f, "alice").await, (100, "drop_oldest".into()));
         assert_eq!(f.count("alice").await, 80);
     })
@@ -182,8 +185,11 @@ async fn postgres_settings_failed_barrier_cannot_publish_or_trim_policy() {
         f.bus.publish(rejected).await;
         unavailable(request(&app, "POST", &alice, update()).await, true).await;
         assert_eq!(f.bus.settings.read().await["alice"].max_records, 100);
-        assert_eq!(f.bus.history.read().await["alice"].len(), 81);
-        assert_eq!(f.bus.unread.read().await["alice"], 81);
+        assert_eq!(
+            f.bus.history.for_user("alice").read().await["alice"].len(),
+            81
+        );
+        assert_eq!(f.bus.unread.for_user("alice").read().await["alice"], 81);
         assert_eq!(f.count("alice").await, 80);
         assert_eq!(sql_settings(&f, "alice").await, (100, "drop_oldest".into()));
         assert!(f.bus.active_pool().is_none());
@@ -236,8 +242,11 @@ async fn postgres_settings_commit_wait_is_bounded_without_claiming_rollback() {
                 .unwrap();
         assert_eq!(sql_settings(&f, "alice").await, (50, "drop_new".into()));
         assert_eq!(f.bus.settings.read().await["alice"].max_records, 50);
-        assert_eq!(f.bus.history.read().await["alice"].len(), 50);
-        assert_eq!(f.bus.unread.read().await["alice"], 50);
+        assert_eq!(
+            f.bus.history.for_user("alice").read().await["alice"].len(),
+            50
+        );
+        assert_eq!(f.bus.unread.for_user("alice").read().await["alice"], 50);
         assert_eq!(f.count("alice").await, 50);
     })
     .await;
@@ -327,7 +336,10 @@ async fn postgres_settings_cancelled_update_orders_later_events_under_new_policy
             sequences(&f.bus.snapshot_for_user("alice").await),
             (30..80).collect::<Vec<_>>()
         );
-        assert_eq!(f.bus.history.read().await["alice"].len(), 50);
+        assert_eq!(
+            f.bus.history.for_user("alice").read().await["alice"].len(),
+            50
+        );
         assert_eq!(f.count("alice").await, 50);
         assert_eq!(f.count("bob").await, 3);
         assert_eq!(sql_settings(&f, "bob").await, (500, "drop_oldest".into()));
@@ -363,8 +375,11 @@ async fn postgres_settings_sql_timeout_preserves_uncommitted_policy_and_history(
         assert_eq!(sql_settings(&f, "alice").await, (100, "drop_oldest".into()));
         assert_eq!(f.count("alice").await, 80);
         assert_eq!(f.bus.settings.read().await["alice"].max_records, 100);
-        assert_eq!(f.bus.history.read().await["alice"].len(), 80);
-        assert_eq!(f.bus.unread.read().await["alice"], 80);
+        assert_eq!(
+            f.bus.history.for_user("alice").read().await["alice"].len(),
+            80
+        );
+        assert_eq!(f.bus.unread.for_user("alice").read().await["alice"], 80);
         assert!(f.bus.active_pool().is_none());
         drop(admission);
     })
@@ -385,7 +400,7 @@ async fn postgres_settings_success_reloads_and_preserves_read_flags_and_capacity
         f.bus.drop_new_admitted.write().await.insert("alice".into(), 999);
         f.bus.drop_new_count_cache.write().await.insert("alice".into(), (999, Instant::now()));
         assert_eq!(body(request(&app, "POST", &alice, update()).await, StatusCode::OK).await["settings"], update());
-        assert_eq!(f.bus.unread.read().await["alice"], 20);
+        assert_eq!(f.bus.unread.for_user("alice").read().await["alice"], 20);
         assert!(!f.bus.drop_new_admitted.read().await.contains_key("alice"));
         assert!(!f.bus.drop_new_count_cache.read().await.contains_key("alice"));
         let row = sqlx::query("SELECT count(*) FILTER (WHERE is_read) AS read, count(*) FILTER (WHERE NOT is_read) AS unread FROM event_records WHERE username='alice'").fetch_one(&f.pool).await.unwrap();

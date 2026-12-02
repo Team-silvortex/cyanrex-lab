@@ -243,6 +243,59 @@ publications then the independent Task update, exact Artifact metadata/events/fi
 after first-POST conflict/revocation. Additional real prefix and isolated TLS checks are recorded below;
 late-ACK/BFCache and deployment acceptance remain absent.
 
+## Unreleased: first text for an empty Draft
+
+After [empty creation](platform-task-create-connection.md), explicitly reopen the Task through its
+current-Session GET, enter **Edit Draft content**, then choose **Add first text content**. Both
+`--task-text-publication` and `--session-ui` must be enabled. This adds one page-memory item with
+`notes.txt`, `plaintext` and empty text; the filename, inert language hint, title and text can be edited.
+Notes and instructions are as valid as code; no domain definition, assessment or Run is required.
+
+This narrow action accepts only a complete empty manual-Draft read and exactly one new item. A create
+201 is not that read. Nonempty Drafts use either the existing fixed-slot editor or the separately
+bounded append action below, never removal, reordering or supplied Artifact references. Metadata-only editing cannot change
+item count or bytes, and publication-disabled hosts offer no fallback.
+
+Cancel-focused review freezes the original empty baseline and allocated IDs before dispatch. Even an
+empty string needs one Task-bound POST and strict **201** Artifact receipt; then one PUT uses the
+original expected revision and requires a separate strict **200** Task receipt. The Artifact title is
+the original Task title; edited title/labels belong to the later manifest. Only that second confirmation
+reports Task completion. The unchanged shared planner and raw decoder enforce digest/length/owner/scope
+and exact receipt agreement. No endpoint, schema, grant, generated planner or startup default changes.
+
+One item remains bounded to 256 KiB UTF-8 and the existing portable-draft/request/reply limits. New
+textarea input uses the browser's line endings; this is not a promise to preserve CRLF never supplied
+to the draft. Existing fixed-slot edits retain their original-byte preservation rules. Unknown/conflict,
+denial or context changes stop without replay, cleanup or adopting a later observation; a confirmed
+Artifact may remain unattached if PUT fails. Displayed saved text is the submitted copy, not a fresh GET.
+The mocked Chrome runner and independent plain SQL/browser runner are selected separately:
+`scripts/test-platform-task-first-body-browser.sh`, `scripts/test-platform-browser-task-first-body.sh`.
+Normal Next.js/SDK integration, broader payload management and deployed-LAN/TLS acceptance remain separate.
+
+## Unreleased: append one text without republishing existing content
+
+An explicitly opened manual Draft with 1–31 existing text items can choose **Add one text item** in
+the same dual-flag editor. Existing filenames, language hints and exact text must first be unchanged;
+save or explicitly discard other edits before combining them with an append. The new last item is
+selected automatically, with `notes-N.txt`, `plaintext` and empty text. The Task title and new item can
+be edited, while earlier items remain selectable but read-only. Only one local append is allowed per
+save; 32 items, removal, reordering, bulk import and supplied Artifact references remain closed.
+
+Review defaults to Cancel and explicitly distinguishes the retained prefix from the new final item.
+The append planner freezes the complete draft, original baseline, guard and one allocation before
+hashing. It checks unchanged prefix labels and text digests, retains exact old pins/order, and enforces
+the existing 32-item, 256 KiB-per-text and 8 MiB portable-draft limits, including JSON escaping.
+Only the final item is published: one original-baseline POST/strict 201, then one original-revision
+PUT/strict 200 with the retained prefix plus the new reference. Progress counts only this new Artifact.
+
+Publication and replacement remain separate transactions. A failed or unknown PUT may leave the new
+Artifact unattached and the original Task unchanged; no automatic retry, deletion or rollback is added.
+The original factories stay compatible. The additive shared TS planner uses the same generated
+four-module asset graph; routes, storage schemas, grants, startup defaults and the public SDK are unchanged.
+Mocked Chrome and real plain SQL/browser checks are selected separately by
+`scripts/test-platform-task-append-body-browser.sh` and `scripts/test-platform-browser-task-append-body.sh`.
+These are not normal-app integration, TLS/LAN deployment, durable recovery or physical Android acceptance.
+
 ## Original files and worker ownership
 
 The writer inherits the retained original directory descriptor. It checks the visible no-follow
