@@ -5,6 +5,24 @@ All notable changes to Cyanrex Lab are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Integrate the pinned Lese registered Wasm host with the local Task draft. Explicit page consent
+  permits only changing its title and adding one blank text item; verify rendered controls against
+  the draft model and fence old effects on revocation, replacement and navigation. This is not
+  server saving, arbitrary execution, a model-provider connection or platform Session authority.
+
+### Fixed
+
+- Upgrade locked `url` to 2.5.9 (and its required `form_urlencoded` 1.2.3) for
+  [RUSTSEC-2026-0592](https://rustsec.org/advisories/RUSTSEC-2026-0592.html), preventing nested
+  `blob:` origins from overflowing the stack. Add an offline security floor without audit exceptions;
+  the product version and existing release tags remain unchanged.
+- Run the existing Task payload suite, including real Lese Wasm lifecycle checks, in frontend CI
+  after the production build. Bound tooling, loopback service and owned-process cleanup without
+  testcase retries or trust changes. Check notification-runner selection directly instead of requiring
+  an unrelated fixed workflow line count.
+
 ## [0.6.9] - 2026-12-02
 
 This patch connects explicit empty Task creation, first-text publication and one-item text append in

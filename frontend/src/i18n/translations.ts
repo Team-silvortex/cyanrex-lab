@@ -5,6 +5,7 @@ import { ko } from "./locales/ko";
 import { koSharedTranslation } from "./locales/koShared";
 import { zhCN } from "./locales/zh_cn";
 import { taskDraftMessages } from "./locales/taskDraft";
+import { draftAgentMessages } from "./locales/draftAgent";
 import { aiAgentMessages } from "./locales/aiAgents";
 import { editorIntelligenceMessages } from "./locales/editorIntelligence";
 import { runtimeTextMessages } from "./locales/runtimeText";
@@ -34,9 +35,9 @@ function withHelperDiagnostics(base: TranslationDict, locale: Locale): Translati
 }
 
 export const translations: Record<Locale, TranslationDict> = {
-  "zh-CN": { ...withHelperDiagnostics(zhCN, "zh-CN"), taskDraft: taskDraftMessages["zh-CN"], aiAgents: aiAgentMessages["zh-CN"], editorIntelligence: editorIntelligenceMessages["zh-CN"], runtimeText: runtimeTextMessages["zh-CN"] },
-  en: { ...withHelperDiagnostics(en, "en"), taskDraft: taskDraftMessages.en, aiAgents: aiAgentMessages.en, editorIntelligence: editorIntelligenceMessages.en, runtimeText: runtimeTextMessages.en },
-  es: { ...withHelperDiagnostics(es, "es"), taskDraft: taskDraftMessages.es, aiAgents: aiAgentMessages.es, editorIntelligence: editorIntelligenceMessages.es, runtimeText: runtimeTextMessages.es },
-  ja: { ...withHelperDiagnostics(ja, "ja"), taskDraft: taskDraftMessages.ja, aiAgents: aiAgentMessages.ja, editorIntelligence: editorIntelligenceMessages.ja, runtimeText: runtimeTextMessages.ja },
-  ko: withHelperDiagnostics({ ...ko, ...koSharedTranslation }, "ko"),
+  "zh-CN": { ...withHelperDiagnostics(zhCN, "zh-CN"), taskDraft: taskDraftMessages["zh-CN"], aiAgents: aiAgentMessages["zh-CN"], editorIntelligence: editorIntelligenceMessages["zh-CN"], runtimeText: runtimeTextMessages["zh-CN"], draftAgent: draftAgentMessages["zh-CN"] },
+  en: { ...withHelperDiagnostics(en, "en"), taskDraft: taskDraftMessages.en, aiAgents: aiAgentMessages.en, editorIntelligence: editorIntelligenceMessages.en, runtimeText: runtimeTextMessages.en, draftAgent: draftAgentMessages["en"] },
+  es: { ...withHelperDiagnostics(es, "es"), taskDraft: taskDraftMessages.es, aiAgents: aiAgentMessages.es, editorIntelligence: editorIntelligenceMessages.es, runtimeText: runtimeTextMessages.es, draftAgent: draftAgentMessages["es"] },
+  ja: { ...withHelperDiagnostics(ja, "ja"), taskDraft: taskDraftMessages.ja, aiAgents: aiAgentMessages.ja, editorIntelligence: editorIntelligenceMessages.ja, runtimeText: runtimeTextMessages.ja, draftAgent: draftAgentMessages["ja"] },
+  ko: { ...withHelperDiagnostics({ ...ko, ...koSharedTranslation }, "ko"), draftAgent: draftAgentMessages.ko },
 };

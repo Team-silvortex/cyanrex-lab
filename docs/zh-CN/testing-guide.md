@@ -170,7 +170,7 @@ Rust 公告审计，前端/SDK 检查也包含生产依赖的 npm 审计。因�
 | OTP 来源格式 | `test-durable-otp-schema.sh`：四条准确 SQL | 真实 Schema 1 原样拒绝、Schema 2 列/默认值/约束损坏拒绝、注册/初始化水位 -1 及命中证明的初始化故障；不测试或宣称存量迁移 |
 | 运维初始化 | `provision_cli_tdd`、`provision_postgres_tdd` | 只读计划、目标绑定 apply、私密配置交付、确认丢失与取消；不收编现有配置 |
 | 通用 Task、Artifact 与 Review | 下方显式存储 runner 及对应默认 Rust 测试 | 精确修订/摘要、Task/outbox 原子性、不可变文件边界、私人所有权、Review 历史、当前 Session 检查 |
-| 本地任务 payload 与编辑器 | `test:editor-languages`、`test:task-payload-browser`、`test:multi-language-editor-browser` | 可选 payload、已接受内容/修订、导入导出、过期编辑、模型释放与禁止网络写入 |
+| 本地任务 payload 与编辑器 | `test:editor-languages`、`test:task-payload-browser`、`test:multi-language-editor-browser` | 可选 payload、导入导出、过期编辑、模型释放与禁止网络写入。payload 套件也包含下述 Lese 浏览器验收。 |
 | DOMPurify 与生成的 Monaco 资源 | `frontendDependencySecurity` 公共守卫、默认 `test:tooling`、显式 `test:dompurify-browser` | 锁定副本和 override → 精确替换第三方代码 → 新 chunk 引用 → Monaco 实际使用的清理器；依赖审计与部署行为另行验证 |
 | 内部任务内容元数据 | Rust `task_content_contract_tdd`、`task_content_binding_tdd` | 严格对象结构、字段/数量上限、有序准确引用、给定所有者/字节/摘要一致性；默认纯测试，不验证存储或 Session 授权 |
 | 大文件清单及流式核心 | 默认 `file_transfer_tdd`、私有 Unix 来源检查单元及 `fileTransfer` 公共库存守卫；[边界](large-file-core.md) | 严格有界元数据、真实分块/整文件摘要、精确流结束、固定缓冲、部分输出/IO 故障及预开普通文件检查；不验收私有暂存、持久进度、配额、认证传输、基准或桌面互通 |
@@ -659,6 +659,17 @@ npm --prefix frontend run test:task-payload-browser
 npm --prefix frontend run test:multi-language-editor-browser
 npm --prefix frontend run test:editor-intelligence-browser
 ```
+
+用 `npm --prefix frontend run test:lese-task-browser` 可单独运行 Lese 验收，
+需要支持 Wasm JSPI 的浏览器。测试对照页面与下载的草稿 JSON，在实际 Wasm Effect
+交付前切换路由。返回页面并重新授权后释放旧调用，先检查新草稿，再提交新任务。
+
+前端 CI 在生产构建后通过 `bash scripts/test-frontend-task-browser-ci.sh` 执行完整 Task payload
+浏览器套件。包装器要求已有支持 JSPI 的 Chrome，在独占临时目录固定安装官方 Playwright 1.62.1，
+只启动并清理自己的回环 Next 服务，不重试测试，也不改变账号信任。本地可显式提供
+`CYANREX_PLAYWRIGHT_MODULE`（版本 1.62.1）与 `CYANREX_CHROMIUM_PATH` 复用工具。
+Lese 用例还会悬挂真实 Effect，分别撤销授权、进行同代人工修改和整稿替换，确认旧操作不能改写当前草稿。
+这些夹具不代表服务端保存或认证验收。
 
 payload helper 使用真实页面和 Monaco，仅允许模拟的身份/未读读取，拒绝 payload 网络写入及
 WebSocket。这证明本地行为边界，不是服务端保存测试。其它浏览器套件会模拟认证、课堂、学习、事件、

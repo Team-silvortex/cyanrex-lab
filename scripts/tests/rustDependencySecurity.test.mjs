@@ -18,6 +18,7 @@ const floors = [
     advisories: ["RUSTSEC-2026-0538"] },
   { name: "rustls-webpki", floor: [0, 103, 16], advisories: ["RUSTSEC-2026-0382"] },
   { name: "webpki-roots", floor: [1, 0, 10], advisories: ["RUSTSEC-2026-0381"] },
+  { name: "url", floor: [2, 5, 9], advisories: ["RUSTSEC-2026-0592"] },
 ];
 
 function compareVersions(left, right) {

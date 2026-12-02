@@ -51,16 +51,23 @@ export function useTaskDraftController(t: (key: string, vars?: Record<string, st
     if (!mounted.current || signal.aborted || revision.current !== expected) throw new Error(t("taskDraft.stale"));
   };
   const changeTitle = (title: string) => {
-    if (!mounted.current || safety.isBusy()) return;
-    try { commit(updateTaskTitle(draftRef.current, title)); }
-    catch (error) { setNotice(errorKey(error)); }
+    if (!mounted.current || safety.isBusy()) return false;
+    try { commit(updateTaskTitle(draftRef.current, title)); return true; }
+    catch (error) { setNotice(errorKey(error)); return false; }
   };
   const addText = () => {
-    if (!mounted.current || safety.isBusy()) return;
+    if (!mounted.current || safety.isBusy()) return false;
     try {
       const item = createTextPayloadItem(localItemId());
       commit(addPayloadItem(draftRef.current, item)); choose(item.id);
-    } catch (error) { setNotice(errorKey(error)); }
+      return true;
+    } catch (error) { setNotice(errorKey(error)); return false; }
+  };
+  // A grant captures one generation. Read the synchronous model ref even
+  // when React has not yet re-rendered a replacement or an intervening edit.
+  const readGrantedDraft = () => {
+    if (!mounted.current || generation !== generationRef.current || safety.isBusy()) throw new Error("taskDraft.stale");
+    return draftRef.current;
   };
   const changeItem = (id: string, ownerGeneration: number, expectedRevision: number,
     patch: Partial<Pick<TextPayloadItem, "filename" | "language" | "text">>) => {
@@ -167,6 +174,6 @@ export function useTaskDraftController(t: (key: string, vars?: Record<string, st
 
   return {
     draft, generation, selectedId, selected, dirty, notice, busy: safety.busy, dialog: safety.dialog,
-    changeTitle, addText, changeItem, removeText, reset, importDraft, importFiles, exportDraft, selectItem,
+    readGrantedDraft, changeTitle, addText, changeItem, removeText, reset, importDraft, importFiles, exportDraft, selectItem,
   };
 }

@@ -9,6 +9,21 @@ const strip = source => source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\
 const compact = source => strip(source).replace(/\s+/g, "");
 const directory = "engine/src/bin/cyanrex-platform/serve_loopback";
 
+function assertNotificationCiSelection(workflow) {
+  assert.equal(workflow.split("bash scripts/test-platform-loopback-tls-host.sh").length - 1, 1,
+    "keep one explicit host runner for notification SQL selections");
+  assert.doesNotMatch(workflow, /(?:run:|cargo test)[^\n]*(?:--notify-systemd|platform_notify_defaults_tdd)/,
+    "extend the existing host runner, not a duplicate notification CI invocation");
+}
+
+test("notification CI inventory admits unrelated steps but rejects duplicate notification selections", async () => {
+  const workflow = await read(".github/workflows/ci.yml");
+  assertNotificationCiSelection(`${workflow}\n# unrelated frontend build check\n`);
+  assert.throws(() => assertNotificationCiSelection(`${workflow}\nrun: bash scripts/test-platform-loopback-tls-host.sh\n`));
+  assert.throws(() => assertNotificationCiSelection(`${workflow}\nrun: cargo test --test platform_notify_defaults_tdd\n`));
+  assert.throws(() => assertNotificationCiSelection(workflow.replace("bash scripts/test-platform-loopback-tls-host.sh", "true")));
+});
+
 // These are wiring inventories, not receipt, supervisor activation or deployment evidence.
 test("supervisor notification remains an explicit ordered serve suffix without changing diagnostic shapes", async () => {
   const main = await read("engine/src/bin/cyanrex-platform/main.rs");
@@ -89,8 +104,7 @@ test("notification documentation separates manual integration, kernel send and s
     for (const file of ["platform-loopback-host.md", "platform-loopback-tls-host.md", "testing-guide.md"])
       await assertDocumentationReference(`docs/${locale}/${file}`, `docs/${locale}/platform-host-notifications.md`);
   }
-  assert.equal((await read(".github/workflows/ci.yml")).trimEnd().split("\n").length, 600,
-    "extend the existing explicit runner instead of adding a duplicate CI step");
+  assertNotificationCiSelection(await read(".github/workflows/ci.yml"));
 });
 
 test("default notification probes use owned real IPC while SQL selections stay explicit", async () => {

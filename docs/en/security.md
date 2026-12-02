@@ -978,6 +978,10 @@ After class:
   known version floors; live audit checks for additional advisories.
 - There are currently no accepted advisory exceptions. The former `rsa`/`sqlx-mysql` dependency
   chain is no longer in the lockfile.
+- The post-0.6.9 CI follow-up requires [url 2.5.9](https://rustsec.org/advisories/RUSTSEC-2026-0592.html)
+  for the nested `blob:` origin stack-overflow fix, together with its required `form_urlencoded` 1.2.3.
+  The offline floor complements live audit; it neither changes URL admission/TLS policy nor patches
+  existing 0.6.9 artifacts or running deployments. No advisory exception is added.
 - Each accepted advisory has a review deadline and must be re-evaluated before it expires.
 
 ### DOMPurify and Monaco asset hardening in 0.5.3

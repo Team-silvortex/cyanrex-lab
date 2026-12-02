@@ -85,6 +85,22 @@ There is no browser-storage persistence, autosave or recovery history. Browser e
 explicit in-page link confirmations help prevent accidental loss, but do not cover all programmatic
 or history navigation, session changes, browser crashes or restoration. Download important work first.
 
+## Use Lese on the current draft
+
+Grant access in the Lese panel on `/tasks/new`, enter a title, then run the
+task. The offline agent reads the page's task declaration and generates a
+Lese program that changes the title and adds one blank text item. It checks
+the rendered title and item list against the draft controller and verifies
+that the count increased by one. **Download task draft** provides an
+independent JSON readback. Compilation and execution use WebAssembly JS
+Promise Integration (JSPI) in the browser.
+
+The grant belongs to the current draft. Revoking it, leaving the page or
+replacing the draft retires that grant. An edit already applied can remain
+in the original draft. Returning to the page requires a fresh grant and a
+new submission. This workflow edits page memory. Creating or saving a
+server Task uses a separate interface.
+
 ## Local services and isolation limits
 
 Monaco assets and workers load from `/monaco/vs`, with no CDN fallback. Language tools do not request

@@ -17,12 +17,14 @@ function section(source, start, end) {
 
 // Structural ownership checks complement the existing actual browser regressions. They
 // do not establish persistence, server authorization, or runtime isolation.
-test("Task draft view owns only rendering and native file input handles, not mutable draft authority", async () => {
+test("Task draft view owns only rendering and mounted DOM handles, not mutable draft authority", async () => {
   const view = codeOnly(await read(viewPath));
   assert.match(view, /import\s*\{\s*useTaskDraftController\s*\}\s*from\s*["']\.\/useTaskDraftController["']/);
   assert.match(view, /useTaskDraftController\s*\(\s*t\s*\)/);
-  assert.equal([...view.matchAll(/\buseRef\s*</g)].length, 2);
-  for (const name of ["upload", "textFiles"]) assert.match(view, new RegExp(`const\\s+${name}\\s*=\\s*useRef<HTMLInputElement>\\(null\\)`));
+  const handles = { upload: "HTMLInputElement", textFiles: "HTMLInputElement", titleField: "HTMLInputElement",
+    addButton: "HTMLButtonElement", payloadList: "HTMLUListElement" };
+  assert.equal([...view.matchAll(/\buseRef\s*</g)].length, Object.keys(handles).length);
+  for (const [name, type] of Object.entries(handles)) assert.match(view, new RegExp(`const\\s+${name}\\s*=\\s*useRef<${type}>\\(null\\)`));
   assert.doesNotMatch(view, /\b(?:useState|useEffect|useConfirmedAction|useDraftWarning|draftRef|revision|generationRef|selectedRef|mounted|safety|choose|commit|checkReviewed|setDraft|setDirty|setNotice|setSelectedId|setGeneration)\b/);
   assert.doesNotMatch(view, /\b(?:updateTaskTitle|createTaskDraft|createTextPayloadItem|addPayloadItem|updatePayloadItem|removePayloadItem|parseTaskDraft|serializeTaskDraft|preflightTextFiles|importTextFiles)\b/);
   assert.match(view, /MAX_TASK_PAYLOAD_ITEMS[\s\S]*?from\s*["']\.\/taskDraft["']/);
@@ -81,7 +83,11 @@ test("controller exposes only render data and bounded operations, with selection
   assert.ok(returned, "one explicit final controller return surface");
   const entries = returned.split(",").map(entry => entry.trim()).filter(Boolean);
   const names = entries.map(entry => entry.split(":")[0].trim()).sort();
-  assert.deepEqual(names, ["draft", "generation", "selectedId", "selected", "dirty", "notice", "busy", "dialog", ...operations].sort());
+  assert.deepEqual(names, ["draft", "generation", "selectedId", "selected", "dirty", "notice", "busy", "dialog", "readGrantedDraft", ...operations].sort());
+  const readGranted = section(controller, "const readGrantedDraft =", "const changeItem =");
+  for (const guard of ["!mounted.current", "generation !== generationRef.current", "safety.isBusy()", "return draftRef.current;"]) {
+    assert.ok(readGranted.includes(guard), guard);
+  }
   assert.ok(entries.includes("busy: safety.busy") && entries.includes("dialog: safety.dialog"));
   assert.doesNotMatch(returned, /\.\.\.|\b(?:draftRef|revision|generationRef|selectedRef|mounted|safety)\s*(?:,|$)|\b(?:set\w+|choose|commit|checkReviewed)\b/);
   const selected = controller.match(/const\s+selectItem\s*=\s*\([^)]*\)\s*=>\s*\{([^{}]*)\}/)?.[1] ?? "";
