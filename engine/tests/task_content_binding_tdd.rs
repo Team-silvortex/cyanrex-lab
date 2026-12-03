@@ -1,6 +1,6 @@
-use chrono::{TimeZone, Utc};
 use cyanrex_engine::{
     models::collaboration::*, services::task_content::validate_task_content_snapshot,
+    timestamp::UtcTimestamp,
 };
 use sha2::{Digest, Sha256};
 
@@ -42,7 +42,7 @@ fn content(index: u128, bytes: &[u8]) -> ArtifactContent {
             title: "Content".into(),
             media_type: "text/plain".into(),
             byte_length: bytes.len() as u64,
-            created_at: Utc.timestamp_opt(0, 0).unwrap(),
+            created_at: cyanrex_engine::timestamp::UtcTimestamp::from_unix_parts(0, 0).unwrap(),
         },
         bytes: bytes.to_vec(),
     }
@@ -79,8 +79,8 @@ fn task(manifest: &TaskContentManifest) -> TaskSnapshot {
         input_refs: manifest.input_refs(),
         status: TaskStatus::Draft,
         revision: 1.try_into().unwrap(),
-        created_at: Utc.timestamp_opt(0, 0).unwrap(),
-        updated_at: Utc.timestamp_opt(0, 0).unwrap(),
+        created_at: UtcTimestamp::from_unix_parts(0, 0).unwrap(),
+        updated_at: UtcTimestamp::from_unix_parts(0, 0).unwrap(),
     }
 }
 

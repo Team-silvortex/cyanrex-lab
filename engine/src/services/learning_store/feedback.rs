@@ -1,5 +1,6 @@
-use super::{sanitize_username, sqlx, Arc, LearningStore, Row, Utc, Uuid};
+use super::{sanitize_username, sqlx, Arc, LearningStore, Row, Uuid};
 use crate::models::learning::{LabTeacherFeedback, SaveTeacherFeedbackRequest};
+use crate::timestamp::UtcTimestamp;
 
 #[cfg(test)]
 #[path = "feedback_tests.rs"]
@@ -37,7 +38,7 @@ impl LearningStore {
                 .expected_revision
                 .checked_add(1)
                 .ok_or(InvalidInput("feedback revision limit reached"))?,
-            updated_at: Utc::now(),
+            updated_at: UtcTimestamp::now(),
         };
 
         if let Some(pool) = self.active_pool() {
@@ -103,15 +104,16 @@ impl LearningStore {
 
 pub(super) fn decode_feedback(
     row: &crate::sqlx_compat::postgres::PgRow,
-) -> Option<LabTeacherFeedback> {
-    let revision: i64 = row.get("teacher_feedback_revision");
+) -> Result<Option<LabTeacherFeedback>, sqlx::Error> {
+    let revision: i64 = row.try_get("teacher_feedback_revision")?;
     if revision == 0 {
-        return None;
+        return Ok(None);
     }
-    Some(LabTeacherFeedback {
-        reviewer: row.get::<Option<String>, _>("teacher_feedback_reviewer")?,
-        comment: row.get::<Option<String>, _>("teacher_feedback_comment")?,
-        revision: u32::try_from(revision).ok()?,
-        updated_at: row.get::<Option<chrono::DateTime<Utc>>, _>("teacher_feedback_updated_at")?,
-    })
+    let revision = u32::try_from(revision).map_err(|error| sqlx::Error::Decode(Box::new(error)))?;
+    Ok(Some(LabTeacherFeedback {
+        reviewer: row.try_get("teacher_feedback_reviewer")?,
+        comment: row.try_get("teacher_feedback_comment")?,
+        revision,
+        updated_at: row.try_get("teacher_feedback_updated_at")?,
+    }))
 }

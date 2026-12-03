@@ -137,6 +137,57 @@ Other timestamp paths are not thereby proven safe. It changes no dependencies, s
 version, live cutover or public interface, and rewrites no stored data. The new timestamp regression
 inventory is separate from the historical C1-K execution evidence below.
 
+### Unreleased policy-audit type migration
+
+The later proposal #5 slice changes only policy-audit `recorded_at` decoding to `UtcTimestamp` and
+its six range bindings to the equivalent owned maximum. Reconciliation's policy-history reader is
+one of those paths; that policy-only slice did not change identity-audit or retirement decoding.
+The existing finite/max SQL projection, complete sequence/state history and `PolicyHistoryMismatch`
+classification are unchanged. This reads the same TIMESTAMPTZ microseconds, without row rewriting,
+new chronology/freshness rules, partial reports or authorization changes. Database-generated policy
+recording time remains `DEFAULT NOW()`. No schema, Session-clock cutover, deployment or new passing
+evidence is implied; the dated registry guards and C1-K results retain their original scope.
+
+### Unreleased identity-audit type migration
+
+The next slice changes only `LegacyIdentityAuditEntry.recorded_at` decoding and its six maximum
+bindings to `UtcTimestamp`. The identity-history reader retains finite/max SQL projection, complete
+sequence/state continuity and exact `IdentityHistoryMismatch` errors without partial reports or
+rewriting rows. Database recording time and TIMESTAMPTZ microseconds remain. That recorded-time-only
+slice did not change `retired_at`; its validity flag and the distinction between NULL and corrupt
+non-null retirement are unchanged. This adds no clock-order/freshness rule, lifecycle
+authority, schema, Session-clock cutover or new passing evidence.
+
+### Unreleased nullable retirement migration
+
+The separate retirement slice changes current `StoredLegacyIdentity.retired_at` and the same value
+inside before/after JSONB to `Option<UtcTimestamp>`. The reconciliation reader's equivalent owned
+maximum retains its original CASE and `valid_retired_at`: a real NULL remains unretired and invalid
+non-null time remains `InvalidIdentity`. Whole JSON/history equality still preserves nanoseconds/raw
+leaps rather than flattening them to SQL microseconds to hide mismatches. No rows are rewritten,
+filtered or repaired; sequence/state continuity, source-account and current-manager checks remain.
+The runtime writer keeps one statement-time sample and repeated retirement keeps its old value;
+this adds no native clock, ordering rule, schema or partial consistent report.
+
+### Unreleased read-only observation-time migration
+
+The next proposal #5 slice changes public Rust `AuthorityReconciliation.observed_at` from
+`DateTime<Utc>` to `UtcTimestamp`, plus the schema verifier's result and the source reader's cutoff
+and equivalent maximum binding. The existing `clock_timestamp()` is still sampled once in the
+namespace-check query, at the same point in the READ ONLY REPEATABLE READ transaction; that exact
+value is passed to the source cutoff and report. No native/default-now clock replaces it.
+
+The report remains Serialize-only. Constructed Rust values use checked `parse_wire`/`from_unix_parts`
+and `unix_seconds`/`subsec_nanoseconds`; successful CLI JSON retains UTC AutoSi output and full value
+equality. Pure nanosecond/raw-leap vectors describe constructed values, not database clock precision
+or a report-deserialization contract. Actual observation time uses checked TIMESTAMPTZ decoding.
+Session expiry still returns only SQL booleans after the same finite/maximum checks and
+`expires_at <= observed_at` comparison; invalid results remain `InvalidSource`. Namespace/schema,
+budgets, complete history and current-manager checks are unchanged. This read-only slice changes
+neither live Session/OTP/shared authorization clocks nor final commit checks, schemas or stored rows.
+`reconciliation_timestamp_tdd` covers pure report serialization/equality; explicit SQL and CLI
+selectors remain separate from those public-value checks and from historical passing evidence.
+
 ## Failure interpretation and recovery boundary
 
 | Code family | Meaning and response |

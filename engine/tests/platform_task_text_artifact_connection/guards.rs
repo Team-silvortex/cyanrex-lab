@@ -164,11 +164,13 @@ async fn postgres_platform_task_text_artifact_stale_tampered_status_and_revoked_
                         TaskStoreError::InvalidInput.into()
                     }
                     "created-at" => {
-                        expected.task.created_at -= chrono::Duration::seconds(1);
+                        expected.task.created_at -=
+                            cyanrex_engine::timestamp::TimestampSpan::seconds(1);
                         TaskStoreError::InvalidInput.into()
                     }
                     "updated-at" => {
-                        expected.task.updated_at += chrono::Duration::seconds(1);
+                        expected.task.updated_at +=
+                            cyanrex_engine::timestamp::TimestampSpan::seconds(1);
                         TaskStoreError::InvalidInput.into()
                     }
                     "ready" => {

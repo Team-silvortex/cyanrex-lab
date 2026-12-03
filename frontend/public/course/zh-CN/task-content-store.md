@@ -113,3 +113,12 @@ Schema 编号与旧已绑定 JSON 编码不变，不改写记录或迁移。新�
 HTTP 接到已有会话目录内容工作区。不把直接存储调用当成授权、不放宽完整定义相等，也不改
 Schema 3。手动 HTTP 和 C2-P–W 仍只支持手动任务；目录路由同样未挂载，不签发 Session、
 不自动合并、不接浏览器保存，也不迁移。
+
+## 未发布的自有 Task 时间
+
+独立的 [Task 时间迁移](task-instance-store.md#未发布的自有时间类型迁移) 也覆盖 schema 3 既有创建、
+替换和转态路径。Rust Task 字段改为 `UtcTimestamp`；Task 快照和 outbox 仍保留完整 JSON 纳秒／
+原始闰秒，与脚本 TIMESTAMPTZ 存储不同。读取不重写旧拼法，更新保留创建时间；不新增时间顺序
+规则、模式提升、schema 或清单转换。完整 Task／清单／事件相等、期望修订、旧新 Artifact 核验与
+最终当前 Session 授权不变。`task_content_store/timestamps.rs` 两条显式 SQL 回归将原 runner
+从 21 扩至 23 条；这是库存，不是已执行或部署验收。

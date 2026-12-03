@@ -1,4 +1,5 @@
 use super::*;
+use crate::timestamp::UtcTimestamp;
 use sqlx_postgres::PgRow;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,7 +23,7 @@ pub struct LegacyIdentityAuditEntry {
     pub request_digest: Option<Sha256Digest>,
     pub before: Option<StoredLegacyIdentity>,
     pub after: StoredLegacyIdentity,
-    pub recorded_at: DateTime<Utc>,
+    pub recorded_at: UtcTimestamp,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -168,7 +169,7 @@ impl LegacyIdentityAuditEntry {
             before,
             after,
             recorded_at: row
-                .try_get::<Option<DateTime<Utc>>, _>("recorded_at")
+                .try_get::<Option<UtcTimestamp>, _>("recorded_at")
                 .map_err(|_| IdentityStoreError::InvalidRecord)?
                 .ok_or(IdentityStoreError::InvalidRecord)?,
         })

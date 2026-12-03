@@ -23,7 +23,9 @@ for review_pg_case in \
   faults::postgres_reviews_payload_bounds_and_changed_contracts_fail_closed \
   faults::postgres_reviews_metadata_lock_timeout_cannot_publish \
   faults::postgres_reviews_revision_overflow_does_not_publish_an_amendment \
-  faults::postgres_reviews_historical_reads_validate_events_and_unchanged_subject; do
+  faults::postgres_reviews_historical_reads_validate_events_and_unchanged_subject \
+  timestamps::postgres_reviews_owned_times_cold_read_legacy_history_and_outbox_without_rewriting \
+  timestamps::postgres_reviews_bad_or_unequal_json_times_reject_read_and_revise_without_writes; do
   cargo test --manifest-path engine/Cargo.toml --locked --test review_store_tdd "$review_pg_case" -- --ignored --list | grep -Fx "$review_pg_case: test"
   cargo test --manifest-path engine/Cargo.toml --locked --test review_store_tdd "$review_pg_case" -- --ignored --exact --nocapture
 done

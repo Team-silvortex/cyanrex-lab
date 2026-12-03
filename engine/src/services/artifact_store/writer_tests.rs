@@ -62,7 +62,7 @@ fn revision(bytes: &[u8]) -> ArtifactRevision {
         title: "Discussion notes".into(),
         media_type: "text/plain".into(),
         byte_length: bytes.len() as u64,
-        created_at: chrono::Utc::now(),
+        created_at: crate::timestamp::UtcTimestamp::now(),
     }
 }
 

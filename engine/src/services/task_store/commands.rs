@@ -1,5 +1,5 @@
 use super::*;
-use chrono::Utc;
+use crate::timestamp::UtcTimestamp;
 
 impl TaskStore {
     /// Stable task ID is supplied explicitly. Duplicate create is a conflict, not success replay.
@@ -51,7 +51,7 @@ impl TaskStore {
         draft: TaskDraft,
     ) -> Result<TaskSnapshot> {
         let reference = self.check_create_scope(task_id, owner, &draft)?;
-        let now = Utc::now();
+        let now = UtcTimestamp::now();
         let snapshot = TaskSnapshot {
             schema_version: CoreSchemaVersion,
             reference,
@@ -119,7 +119,7 @@ impl TaskStore {
             .try_into()
             .map_err(|_| TaskStoreError::InvalidRecord)?;
         snapshot.status = status;
-        snapshot.updated_at = Utc::now();
+        snapshot.updated_at = UtcTimestamp::now();
         self.update_and_confirm(tx, &snapshot, expected_revision)
             .await?;
         Ok(snapshot)

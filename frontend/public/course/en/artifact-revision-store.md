@@ -126,3 +126,24 @@ or cleaning Artifact files. [C2-H](session-review-commands.md) adds private huma
 authorization and exact owned target/evidence checks. Cross-user review rights, reconciliation, quotas
 and retention remain required before live adoption. Keep
 the existing teaching history, private ownership and API/SDK contract unchanged until an explicitly verified migration.
+
+## Unreleased time-type migration
+
+The dated C2-C decision and original test inventory above remain historical evidence. The Unreleased
+[Chrono migration](security.md#dependency-audit-policy) changes the public Rust
+`ArtifactRevision.created_at` field from `DateTime<Utc>` to `UtcTimestamp`; native create/revise use
+the owned clock. Successful JSON strings preserve the old contract, but Rust source compatibility is
+not claimed. Construct values with checked `UtcTimestamp::parse_wire` (`Result`) or `from_unix_parts`
+(`Option`); use `unix_seconds`/`subsec_nanoseconds` instead of Chrono accessors. Keep both raw parts:
+a leap claim can have at least one billion raw fractional nanoseconds and is not identified by a
+flattened epoch count.
+
+Both revision and outbox `snapshot` columns remain TEXT JSON, not TIMESTAMPTZ. Reading old lexical
+forms does not rewrite stored text; full nanoseconds and independent leap claims remain represented,
+unlike the legacy script store's SQL microsecond quantization/leap folding. Existing full revision/event
+value equality and mismatch rejection remain, as do strict 16 KiB bounds, owner/scope/reference/digest
+checks, immutable history and private file/root safeguards. No schema, OID/namespace guard, Session
+authority, Task/Review time type or authentication clock changes as part of this slice. It is not
+automatic data migration, deployed-data acceptance or dependency removal. Source 0.7.0 includes this
+staged migration. Use the [current testing guide](testing-guide.md) for explicitly selected SQL boundaries;
+this description is not a new passing-run report.

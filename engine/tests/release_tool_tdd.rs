@@ -147,6 +147,36 @@ fn assert_success(output: &Output) {
 }
 
 #[test]
+fn native_evidence_generated_at_keeps_fixed_millisecond_utc_wire_format() {
+    let fixture = Fixture::new();
+    let report = fixture.root.join("clock-report.json");
+    assert_success(&fixture.rust_create(&report));
+
+    let report: Value = serde_json::from_slice(&fs::read(&report).unwrap()).unwrap();
+    let generated_at = report["generatedAt"].as_str().unwrap();
+    let bytes = generated_at.as_bytes();
+    assert_eq!(
+        bytes.len(),
+        24,
+        "generatedAt keeps exactly three fractional digits"
+    );
+    for (index, byte) in bytes.iter().enumerate() {
+        match index {
+            4 | 7 => assert_eq!(*byte, b'-'),
+            10 => assert_eq!(*byte, b'T'),
+            13 | 16 => assert_eq!(*byte, b':'),
+            19 => assert_eq!(*byte, b'.'),
+            23 => assert_eq!(*byte, b'Z'),
+            _ => assert!(byte.is_ascii_digit()),
+        }
+    }
+    let parsed = cyanrex_engine::timestamp::UtcTimestamp::parse_rfc3339(generated_at).unwrap();
+    assert_eq!(parsed.subsec_nanoseconds() % 1_000_000, 0);
+    assert_eq!(parsed.to_rfc3339_millis_utc(), generated_at);
+    assert_success(&fixture.rust_verify(&fixture.root.join("clock-report.json")));
+}
+
+#[test]
 fn python_and_rust_evidence_are_mutually_compatible() {
     let fixture = Fixture::new();
     let python_report = fixture.root.join("python-report.json");

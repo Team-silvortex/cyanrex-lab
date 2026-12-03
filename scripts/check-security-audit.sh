@@ -45,6 +45,22 @@ with open(exceptions_path, 'r', encoding='utf-8') as f:
 accepted = {item['id']: item for item in exceptions.get('ignore', [])}
 today = datetime.date.today()
 
+warnings = report.get('warnings') or {}
+warning_count = 0
+for kind, entries in warnings.items():
+    for entry in entries:
+        warning_count += 1
+        package = entry.get('package') or {}
+        name = package.get('name', '<unknown>') if isinstance(package, dict) else str(package)
+        version = package.get('version', '<unknown>') if isinstance(package, dict) else '<unknown>'
+        advisory = entry.get('advisory') or {}
+        identifier = advisory.get('id', 'no advisory ID')
+        print(f"⚠️  cargo audit {kind}: {name} {version} ({identifier})")
+if warning_count:
+    print(f"⚠️  {warning_count} informational warning(s) remain; these are not vulnerability-free guarantees.")
+else:
+    print('✅ cargo audit reported no informational warnings.')
+
 vulns = (report.get('vulnerabilities') or {}).get('list', [])
 if not vulns:
     print('✅ cargo audit reported no vulnerabilities.')

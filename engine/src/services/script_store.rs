@@ -9,13 +9,15 @@ use std::{
 
 use crate::sqlx_compat as sqlx;
 use crate::sqlx_compat::{PgPool, PgPoolOptions, Row};
-use chrono::Utc;
+use crate::timestamp::UtcTimestamp;
 use tokio::sync::{OnceCell, RwLock};
 use uuid::Uuid;
 
 mod local;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod timestamp_tests;
 
 use crate::config::runtime_instance_id;
 use crate::models::script::UserScript;
@@ -29,6 +31,18 @@ pub struct ScriptStore {
     db_disabled: Arc<AtomicBool>,
     local_writer: Arc<tokio::sync::Mutex<()>>,
 }
+
+/// A selected SQL row could not be decoded; no source or private column data is retained.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ScriptListError;
+
+impl std::fmt::Display for ScriptListError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("script storage unavailable")
+    }
+}
+
+impl std::error::Error for ScriptListError {}
 
 impl Default for ScriptStore {
     fn default() -> Self {
@@ -63,9 +77,9 @@ impl Default for ScriptStore {
 }
 
 impl ScriptStore {
-    pub async fn list_for_user(&self, username: &str) -> Vec<UserScript> {
+    pub async fn list_for_user(&self, username: &str) -> Result<Vec<UserScript>, ScriptListError> {
         let Some(username) = Self::sanitize_script_username(username) else {
-            return Vec::new();
+            return Ok(Vec::new());
         };
 
         if let Some(pool) = self.active_pool() {
@@ -83,15 +97,19 @@ impl ScriptStore {
                     Ok(rows) => {
                         return rows
                             .into_iter()
-                            .map(|row| UserScript {
-                                id: row.get("id"),
-                                username: row.get("username"),
-                                title: row.get("title"),
-                                script: row.get("script"),
-                                created_at: row.get("created_at"),
-                                updated_at: row.get("updated_at"),
+                            .map(|row| {
+                                Ok(UserScript {
+                                    id: row.try_get("id")?,
+                                    username: row.try_get("username")?,
+                                    title: row.try_get("title")?,
+                                    script: row.try_get("script")?,
+                                    created_at: row.try_get("created_at")?,
+                                    updated_at: row.try_get("updated_at")?,
+                                })
                             })
-                            .collect();
+                            // Decode errors must not enter the query-error file fallback below.
+                            .collect::<Result<Vec<_>, sqlx::Error>>()
+                            .map_err(|_| ScriptListError);
                     }
                     Err(error) => {
                         self.disable_db(&format!("list scripts failed: {error}"));
@@ -100,12 +118,13 @@ impl ScriptStore {
             }
         }
 
-        self.read_local_scripts(&username)
+        Ok(self
+            .read_local_scripts(&username)
             .await
             .unwrap_or_else(|error| {
                 tracing::warn!("local script read failed: {error}");
                 Vec::new()
-            })
+            }))
     }
 
     pub async fn save_for_user(
@@ -125,7 +144,7 @@ impl ScriptStore {
             return Err("script content is empty".to_string());
         }
 
-        let now = Utc::now();
+        let now = UtcTimestamp::now();
         let id = Uuid::new_v4().to_string();
         let record = UserScript {
             id: id.clone(),

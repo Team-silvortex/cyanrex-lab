@@ -116,3 +116,29 @@ record through C2-H does not certify that it was originally Session-authored. Cr
 rule/Agent issuance and applicable domain policy remain separate. Task acceptance must check exact
 Task/content/Review revisions and that policy, not merely consume `approved`. Public UI/API, offline
 teaching migration, retention and reliable Run/event delivery remain pending; C2 and C-M2/C-M5 are not complete.
+
+## Unreleased time-type migration
+
+The dated C2-D decision and original test inventory above remain historical evidence. The Unreleased
+[Chrono migration](security.md#dependency-audit-policy) changes only the public Rust
+`ReviewRecord.created_at` field from `DateTime<Utc>` to `UtcTimestamp` and the existing create/revise
+clock calls. Rust callers must use checked `UtcTimestamp::parse_wire` (`Result`) or `from_unix_parts`
+(`Option`) and `unix_seconds`/`subsec_nanoseconds` instead of Chrono construction/accessors. Successful
+JSON output keeps the old AutoSi contract; the native nonmonotonic clock adds no chronology, freshness
+or trusted approval semantics, and sampling points do not move.
+
+Revision and outbox `snapshot` columns remain TEXT JSON. Old lexical forms are read without rewriting
+stored text; full nanoseconds and independent raw leap claims remain rather than passing through the
+script store's TIMESTAMPTZ quantization/folding. Exact history and immediate `supersedes`, fixed-subject
+checks, whole record/event value equality and mismatch rejection stay unchanged. The same-subject
+comparison still pins reviewer, targets/evidence and human policy or rule assessment; it does not add
+a created-time comparison. Existing 64 KiB bounds, namespace/OID pins, reviewer isolation, evidence and
+current-Session guards remain. Bad persisted-time rejection adds no rewrite/repair; cancellation and
+uncertain-commit semantics are unchanged rather than promising rollback on every failure.
+
+The existing direct-store and [Session Review](session-review-commands.md) boundaries remain distinct:
+this migration does not make a stored opinion current approval, establish evidence access or accept a
+Task. No schema, Task/authentication time type, live composition or dependency removal changes here.
+See the [current testing guide](testing-guide.md) for `review_timestamp_tdd`, the additional explicitly
+selected `review_store/timestamps.rs` SQL cases and existing Session regressions. This is not a new
+passing-run report or deployed-data migration. Source 0.7.0 includes this stage, not completed Chrono removal.

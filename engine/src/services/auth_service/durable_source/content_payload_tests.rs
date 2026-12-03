@@ -1,6 +1,6 @@
 use super::*;
 use crate::models::collaboration::{ArtifactRef, CoreSchemaVersion, TaskRef, TaskSnapshot};
-use chrono::{DateTime, Utc};
+use crate::timestamp::UtcTimestamp;
 
 fn id<T: std::str::FromStr>(value: u128) -> T
 where
@@ -33,7 +33,7 @@ fn snapshot() -> TaskContentSnapshot {
         .unwrap()],
     )
     .unwrap();
-    let now = DateTime::<Utc>::from_timestamp(10, 0).unwrap();
+    let now = UtcTimestamp::from_unix_parts(10, 0).unwrap();
     TaskContentSnapshot {
         task: TaskSnapshot {
             schema_version: CoreSchemaVersion,

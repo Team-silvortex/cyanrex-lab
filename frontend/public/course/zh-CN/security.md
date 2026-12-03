@@ -794,6 +794,122 @@ ssh -L 3000:127.0.0.1:3000 \
   修复嵌套 `blob:` origin 的栈溢出，同时更新其必需的 `form_urlencoded` 1.2.3。
   离线版本下限只补充联网审计，不改变 URL 接纳或 TLS 策略，也不会修补既有 0.6.9 产物或运行中的部署；
   不新增安全公告例外。
+- 随后的兼容依赖修复选用 Tokio 1.53.3，处理
+  [AsyncFd IO 安全问题](https://rustsec.org/advisories/RUSTSEC-2026-0386.html)；采用 rustix 1.1.6，处理
+  [零长度 xattr 缓冲区错误标记初始化](https://rustsec.org/advisories/RUSTSEC-2026-0486.html)，同时升级
+  [xattr 1.7.0](https://github.com/Stebalien/xattr/releases/tag/v1.7.0)，适配修正后的 rustix 查询行为。
+  另将撤回的 chacha20 0.10.1 替换为 0.10.2、pin-project-lite 0.2.17 替换为 0.2.19；不能将撤包笼统
+  视为无风险：[RustCrypto 修复](https://github.com/RustCrypto/stream-ciphers/pull/580)移除了 SSE2 RNG／
+  legacy 后端中错误使用的 SSE4.1 intrinsic，
+  [pin-project-lite 新版](https://github.com/taiki-e/pin-project-lite/releases/tag/v0.2.19)则拒绝可能违反
+  pinned drop 保证或绕过检查的宏组合。chacha20 依赖链属于锁定的可选 reqwest HTTP/3／Quinn 元数据，
+  当前 reqwest 功能仍未启用 HTTP/3；不增加审计例外、功能开关或改变产品版本／标签。
+  仍需重新构建并部署相关二进制／镜像，锁文件改动不会修补既有产物或运行中的实例；此说明不代表
+  新一轮联网审计或完整门禁已通过。
+- [Chrono 停止维护告警](https://rustsec.org/advisories/RUSTSEC-2026-0543.html)仍未解决：全部版本均受影响，
+  没有已修复版本。以上兼容更新既不迁移其存储／线协议／SQL 时间戳契约，也不屏蔽该告警；迁移需要
+  单独审查，不能仅因提示属于 informational 就忽略依赖风险。
+  迁移现由[提案 #5](https://github.com/Team-silvortex/cyanrex-lab/issues/5)跟踪；合成兼容语料先冻结旧 JSON、
+  扩展年份、闰秒表示、排序／运算及三种发布工具时间格式，再替换公共时间类型。这不代表运行时切换、
+  SQL 验收、数据迁移或已经从依赖图中移除 Chrono。
+  `engine/src/timestamp.rs` 使用精确 `time 0.3.55` 与 `large-dates`（Rust 1.88+）校验日历分量，
+  保留独立闰秒分量、原始排序和 AutoSi 输出；wire／FromStr／serde、严格 RFC3339、发布 UTC 与归档
+  四种解析模式分别保留旧接纳规则，`TimestampParseError` 不保存原输入。有界 `TimestampSpan` 基于
+  `time::SignedDuration`，保留检查运算及旧闰秒不可逆行为；不能用压平纪元值或零差值代替相等／排序。
+  发布归档／元数据读取及证据校验已接入新解析器，保留完整词法门禁与上下文错误标签。
+  检查型 `TryFrom<SystemTime>` 保留负纪元纳秒；独立原生 `now()` 保留旧负纪元／越界拒绝策略，
+  只采样一次非单调壁钟，不调整时钟、不回退、不提供公共覆盖入口。发布证据生成现使用该入口，
+  固定三位小数并截断；AutoSi JSON 不变。扩展年份仍可格式化，但证据读取器仍按旧词法门禁拒绝。
+  发布源码已不调用 Chrono。首个持久模型切换将公共 Rust 字段 `UserScript.created_at`／`updated_at`
+  从 Chrono 类型改为 `UtcTimestamp`，保存时钟也使用原生边界。成功 HTTP JSON／SDK 时间字符串
+  保持旧契约，但这不代表 Rust 源类型兼容。冷读旧 JSON 保留快照的准确原字节；坏时间仍阻止本地
+  保存／删除和缓存发布，修复文件后才可重读；本地快照所有者检查不变。其余模型／认证迁移另行推进。
+  检查型 SQLx
+  TIMESTAMPTZ codec 固定内置标量／数组 OID 并严格核类型，不按搜索路径找名称、不使用 SQLx 宽松相等；对字节长度、
+  无穷与越界返回固定、不含输入的错误，并保留相对 PG 纪元有符号向零截断。
+  SQL 微秒仍折叠闰秒表示；二进制支持旧有限边界，文本保留旧 BC／无符号扩展年份拒绝规则，不能
+  等同 wire 语法。可空列中的损坏仍为错误，不是 NULL；既有 SQL 投影／有效位门禁仍在解码前生效。
+  ScriptStore 的两个存储时间字段现已接入该 codec，BC／偏移时间沿用旧归一规则，SQL 微秒继续
+  折叠原始闰秒表示。保存返回采样纳秒，冷 SQL 重载体现旧 PG 纪元相对微秒量化，不能承诺二者相等。
+  `list_for_user` 现返回 `Result<Vec<UserScript>, ScriptListError>`，属于 Rust 源码接口变化。
+  Rust 调用方应改用检查型 `UtcTimestamp::parse_wire`／`from_unix_parts` 构造及
+  `unix_seconds`／`subsec_nanoseconds` 访问器，并处理列表 Result，不要将错误默认成空列表。
+  所选 SQL 行有任一列解码失败时，整份列表返回固定 HTTP 503
+  `{"error":"script storage unavailable"}`，不 panic、不返回部分行、不回退本地、不锁存数据库禁用。
+  该规则仅处理行解码：既有 schema／查询错误回退、非法用户名空结果及本地读取错误策略保持不变，
+  不是通用 SQL 安全加固。`ArtifactRevision.created_at` 也由 `DateTime<Utc>` 改为 `UtcTimestamp`，
+  create／revise 使用原生时钟；Rust 调用方使用上述检查型构造与访问器，成功 JSON 仍保留旧字符串
+  契约。Artifact 版本与 outbox 快照保存为 TEXT JSON，而不是 TIMESTAMPTZ：读取旧词法不重写存储
+  文本，保留完整纳秒和原始闰秒表示，不做脚本 SQL 的量化／折叠。版本／事件完整值相等、错配拒绝、
+  16 KiB 解码上限、所有者／引用／摘要以及私有文件／根目录校验不变。等值偏移拼法不制造错配；
+  压平纪元值相等也不能代替原始闰秒值相等。此 Artifact 切片不切换 schema、Session 权威、
+  命名空间／OID 门禁、Task／Review 类型或认证时钟。
+  独立的 Review 切片只将 `ReviewRecord.created_at` 及 create／revise 时钟改为 `UtcTimestamp`，
+  属于另一项 Rust 源类型变化，沿用上述检查型构造与访问器。JSON 解码保留旧词法、成功输出保持 AutoSi；
+  修订／outbox TEXT JSON 保留完整纳秒和原始闰秒，不在读取时重写，也不使用 TIMESTAMPTZ codec。
+  准确历史／supersedes、固定审阅对象核验和记录／事件完整值相等不变；创建时间不新增年代顺序、
+  新鲜度或批准规则。64 KiB 上限、命名空间／OID 固定、审阅者及证据核验和当前 Session 同事务／提交
+  边界均不变；坏持久时间拒绝不新增重写／修复，取消及提交不确定性仍按原策略。不把保存的意见
+  变成当前批准或 Task 验收，不切换 Task／认证时间类型、
+  安装 schema、授予新的证据访问权或移除 Chrono。
+  后续 Task 切片将 `TaskSnapshot.created_at`／`updated_at`、内容索引服务／响应投影及 Task 绑定发布的
+  map-only 完整条件 DTO 改为 `UtcTimestamp`；六处创建／转态／替换时钟保持原位。Schema 2／3 头／
+  outbox TEXT JSON 保留完整纳秒和原始闰秒，不在读取时重写、不经 SQL 量化，也不新增创建先于更新
+  的规则。完整条件／头／事件相等、重复／必需字段及 MapOnly 检查、严格预读行的 UUID 分页、预算、
+  schema／所有者固定、旧新 Artifact 准确核验和最终当前 Session 授权均不变。坏持久时间失败关闭，
+  不跳过坏行、不返回部分页或回退；不确定结果仍不授权重试，不改变认证时钟或 schema。
+  独立准备层 `EventEnvelope` 切片只将 `occurred_at` 改为 `Option<UtcTimestamp>`、必填
+  `recorded_at` 改为 `UtcTimestamp`。发生时间缺省／null 仍为 `None`，输出 null；记录时间不默认
+  填入 now。旧 JSON 语法、完整纳秒／原始闰秒和完整值相等不变，不新增年代顺序／新鲜度或时钟采样。
+  通用值不接数据库／SQL codec、持久重写、资源 outbox、EventBus 转换、分发器或在线服务权威；
+  旧遥测、认证时钟及其存储仍独立，解码信封不等于已认证或持久的审计证据。
+  策略审计切片将公共 `LegacyPolicyAuditEntry.recorded_at` 与六处策略范围绑定改为自有 SQL
+  边界，保留解码前有限／上界投影及必填时间 `InvalidRecord`／对账 `PolicyHistoryMismatch`。
+  TIMESTAMPTZ、数据库 `DEFAULT NOW()` 和微秒不变，不套用资源 JSON 的原始闰秒／纳秒持久承诺。
+  Sequence／状态历史、摘要／重放与当前管理权／最终 Session 核验不变；不新增应用时钟、年代／排序
+  规则、schema 改写或回退，身份审计、退役和认证仍独立，不顺带切换授权。
+  独立身份审计切片只将 `LegacyIdentityAuditEntry.recorded_at` 和六处范围绑定改为自有 SQL 时间，
+  保留必填损坏的 `InvalidRecord`／`IdentityHistoryMismatch`、数据库 `DEFAULT NOW()` 和微秒。
+  该记录时间单独切片未迁退役及前后 JSON，有效性、状态／摘要及账号代次核验不变；
+  重放前当前管理权、最后管理者和最终 Session 同事务／提交门禁均保留。历史回执不授予重新激活
+  或账号删除权限，不新增原生采样、年代规则、schema、回退或认证时间迁移。
+  后续退役切片将可空 `StoredLegacyIdentity.retired_at` 与两处范围绑定改为自有时间，JSON 缺省／
+  null 仍为 None 并输出 null；JSONB 快照字符串保留旧解析／AutoSi、纳秒和原始闰秒值相等，而
+  SQL 仍为微秒。CASE／`valid_retired_at` 继续阻止坏非空值变成活动身份。写入保留原位置一次
+  数据库 `statement_timestamp()` 采样，重复退役保留旧值；有限触发器若改动预期退役值仍读回失败，
+  不收编新状态。历史、账号代次、当前管理权和最终 Session／提交核验不变，不新增原生采样、
+  持久重写、年代／排序规则、回退或认证时间切换。
+  只读对账切片将公共 `AuthorityReconciliation.observed_at`、原 `clock_timestamp()` 返回值及来源
+  截止／上界绑定改为自有时间；唯一采样仍在 READ ONLY REPEATABLE READ 事务原命名空间检查语句中。
+  Session 到期仍为带防护的 SQL 布尔值，不取回原始时间，无效结果仍为 `InvalidSource`。汇总报告
+  保持仅 Serialize 和兼容输出，不是新输入解析器或授权回执；命名空间／结构、预算、历史和当前
+  管理权检查不变，不切换在线 Session／OTP／共享时钟及最终检查，不写存储或新增时钟规则。
+  独立环境切片将 `EnvironmentReport.generated_at` 与原生时钟改为自有时间，仍只在原异步诊断、
+  有序检查及 `overall_ok` 之后采样一次；报告仍只实现 Serialize，保留五个输出字段及直接 helper JSON。
+  Rust 源码调用方使用上述检查型构造／访问器，不新增报告输入契约；构造值中的纳秒／原始闰秒
+  不表示原生时钟会制造闰秒。隔离命令夹具和真实时间包围不证明 kernel／eBPF 验收、单调或授权，
+  不增加 SQL／schema／存储路径，也不切换 Session／OTP／共享时钟或最终检查。
+  后续未发布切片只迁 `TeacherLearningOverview.generated_at` 及聚合／学生排序后的唯一原生采样，
+  四键报告仍只实现 Serialize，成功 JSON 兼容；嵌套 attempt／progress／活动／反馈时间类型及
+  min／max 规则不变。仍先成功加载再聚合，HTTP 层在报告生成后筛选当前 Student 角色并重算人数。
+  构造时间值、聚合时间包围和冷文件／staff HTTP 检查不授予权限或证明实验／内核就绪。此报告时间
+  没有 SQL 列／绑定／解码，不改存储错误 API、Session／OTP／共享授权时钟、存储状态，也不代表
+  Chrono 已完全移除。
+  独立 Learning 读取解码修复在显式 SQL 投影中、旧二进制解码前防护有限／Chrono 上界的
+  `created_at` 与反馈时间，不滤掉坏行、不改变原所有者／排序／limit 选择。修订零仍是合法无反馈，
+  非零修订的缺失／坏反馈改为错误，不静默消失。可失败解码经原 Result 和固定 HTTP 500／no-store
+  传到五条公共读取路径，不返回部分列表、不读回退或锁存禁用 DB。持久 Chrono 类型、原两处写入
+  时钟、本地 JSON、写入／回退策略、staff／所有者核验及授权不变。
+  随后反馈独立切片只将公共 Rust `LabTeacherFeedback.updated_at` 及原位原生保存采样改为
+  `UtcTimestamp`，使用上述检查型构造／访问器。输入／comment／修订溢出检查仍在采样前，
+  schema／SQL／本地锁仍在采样后。只有 CAS 第四参数使用自有 SQL codec，保留相对 PG epoch
+  的有符号微秒向零截断／闰秒折叠；保存返回采样纳秒，冷 SQL 读反映已存微秒。本地 JSON
+  保留旧语法／纳秒／原始闰秒且冷读不重写。修订零无反馈、非零必填字段错误、所有选中行
+  有限／Chrono MAX 门禁、Result／HTTP 边界及所有者／staff／CAS 规则均不变；不迁移
+  attempt／progress／活动时间、schema、回退策略或授权时钟。
+  合成对照与一次性 codec／ScriptStore／Artifact／Review／Task SQL 检查不代表生产数据验收、当前
+  Session 切换、数据迁移或已移除 Chrono。0.7.0 源码收录这些阶段迁移，在线认证／OTP／Session、
+  EventBus 和其余教学时间仍须分别迁移。
 - 每个例外都包含复核截止日期，需要在到期前重新评估依赖版本。
 
 ### 0.5.3 的 DOMPurify 与 Monaco 资源加固

@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use crate::timestamp::UtcTimestamp;
 use serde::{Deserialize, Serialize};
 
 use super::{
@@ -20,8 +20,8 @@ pub struct EventEnvelope {
     pub aggregate_revision: RevisionNumber,
     pub actor: Option<PrincipalRef>,
     pub event_type: QualifiedName,
-    pub occurred_at: Option<DateTime<Utc>>,
-    pub recorded_at: DateTime<Utc>,
+    pub occurred_at: Option<UtcTimestamp>,
+    pub recorded_at: UtcTimestamp,
     pub correlation_id: CorrelationId,
     pub causation_id: Option<EventId>,
     pub payload_ref: Option<ArtifactRef>,

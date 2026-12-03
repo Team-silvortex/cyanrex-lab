@@ -1,4 +1,5 @@
 use super::*;
+use crate::timestamp::UtcTimestamp;
 
 impl CollaborationIdentityStore {
     pub(super) async fn verify_identity_audit_schema(connection: &mut PgConnection) -> Result<()> {
@@ -6,7 +7,7 @@ impl CollaborationIdentityStore {
             "{} LIMIT 0",
             identity_audit::identity_audit_select(1)
         ))
-        .bind(DateTime::<Utc>::MAX_UTC)
+        .bind(UtcTimestamp::MAX)
         .execute(&mut *connection)
         .await?;
         let row = sqlx::query("SELECT count(*) AS count FROM pg_trigger

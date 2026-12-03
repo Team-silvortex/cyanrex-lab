@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-// Keep these known security floors covered even in offline preflight runs.
+// Keep known security, withdrawal and paired-compatibility floors covered offline.
 // The live cargo audit remains responsible for all other/new advisories.
 const floors = [
   { name: "rustls", floor: [0, 23, 46], advisories: [
@@ -19,6 +19,16 @@ const floors = [
   { name: "rustls-webpki", floor: [0, 103, 16], advisories: ["RUSTSEC-2026-0382"] },
   { name: "webpki-roots", floor: [1, 0, 10], advisories: ["RUSTSEC-2026-0381"] },
   { name: "url", floor: [2, 5, 9], advisories: ["RUSTSEC-2026-0592"] },
+  { name: "tokio", patchedRanges: [
+    [[0, 0, 0], [0, 3, 2]], [[1, 51, 6], [1, 52, 0]], [[1, 53, 3]],
+  ], advisories: ["RUSTSEC-2026-0386"] },
+  { name: "rustix", patchedRanges: [[[0, 0, 0], [1, 0, 0]], [[1, 1, 6]]],
+    advisories: ["RUSTSEC-2026-0486"] },
+  // xattr 1.7.0 uses the size-query API required by rustix 1.1.6's safety fix.
+  { name: "xattr", floor: [1, 7, 0], reason: "rustix xattr size-query compatibility" },
+  // Withdrawn releases are registry state, not new/assumed RustSec advisories.
+  { name: "chacha20", floor: [0, 10, 2], reason: "replace withdrawn 0.10.0 and 0.10.1" },
+  { name: "pin-project-lite", floor: [0, 2, 19], reason: "replace withdrawn 0.2.17 and 0.2.18" },
 ];
 
 function compareVersions(left, right) {
@@ -42,20 +52,67 @@ test("quinn-udp security ranges reject the unpatched 0.6 branch and unstable ver
   ]) assert.equal(isPatched(version, patchedRanges), expected, version);
 });
 
-for (const { name, floor, patchedRanges, advisories } of floors) {
-  test(`every locked ${name} release includes the known security fixes`, async () => {
-    const lock = await readFile(new URL("../../engine/Cargo.lock", import.meta.url), "utf8");
-    const packages = lock.split(/^\[\[package\]\]\s*$/m)
-      .filter((block) => block.includes(`name = "${name}"\n`));
-    assert.ok(packages.length > 0, `expected ${name} in Cargo.lock`);
-    for (const block of packages) {
-      const version = block.match(/^version = "([^"]+)"$/m)?.[1];
+test("tokio security ranges retain the repaired support branch without admitting 1.52", () => {
+  const { patchedRanges } = floors.find(({ name }) => name === "tokio");
+  for (const [version, expected] of [
+    ["0.3.1", true], ["0.3.2", false], ["1.51.5", false], ["1.51.6", true],
+    ["1.51.7", true], ["1.52.0", false], ["1.52.99", false], ["1.53.1", false],
+    ["1.53.2", false], ["1.53.3", true], ["1.54.0", true],
+    ["1.53.3-rc.1", false], ["1.53.3+local", false], ["1.53", false], ["", false],
+  ]) assert.equal(isPatched(version, patchedRanges), expected, version);
+});
+
+test("rustix security ranges preserve the unaffected API branch and reject unsound 1.x", () => {
+  const { patchedRanges } = floors.find(({ name }) => name === "rustix");
+  for (const [version, expected] of [
+    ["0.38.44", true], ["0.99.0", true], ["1.0.0", false], ["1.1.4", false],
+    ["1.1.5", false], ["1.1.6", true], ["1.1.7", true], ["1.2.0", true],
+    ["1.1.6-rc.1", false], ["1.1.6+local", false], ["1.1", false], ["", false],
+  ]) assert.equal(isPatched(version, patchedRanges), expected, version);
+});
+
+test("paired compatibility and withdrawal floors reject the known incompatible releases", () => {
+  for (const [name, versions] of [
+    ["xattr", [["1.6.1", false], ["1.7.0", true], ["1.7.1", true]]],
+    ["chacha20", [["0.10.0", false], ["0.10.1", false], ["0.10.2", true], ["0.10.3", true]]],
+    ["pin-project-lite", [["0.2.17", false], ["0.2.18", false], ["0.2.19", true], ["0.2.20", true]]],
+  ]) {
+    const { floor } = floors.find((entry) => entry.name === name);
+    for (const [version, expected] of versions)
+      assert.equal(isPatched(version, [[floor]]), expected, `${name} ${version}`);
+    for (const version of ["", floor.join(".") + "-rc.1", floor.join(".") + "+local"])
+      assert.equal(isPatched(version, [[floor]]), false, `${name} ${version}`);
+  }
+});
+
+async function lockedVersions(name) {
+  const lock = await readFile(new URL("../../engine/Cargo.lock", import.meta.url), "utf8");
+  const packages = lock.split(/^\[\[package\]\]\s*$/m)
+    .filter((block) => block.includes(`name = "${name}"\n`));
+  assert.ok(packages.length > 0, `expected ${name} in Cargo.lock`);
+  return packages.map((block) => block.match(/^version = "([^"]+)"$/m)?.[1]);
+}
+
+test("locked rustix with corrected empty-buffer behavior has the matching xattr query API", async () => {
+  const rustix = await lockedVersions("rustix");
+  if (rustix.some((version) => isPatched(version, [[[1, 1, 6]]]))) {
+    for (const version of await lockedVersions("xattr"))
+      assert.ok(isPatched(version, [[[1, 7, 0]]]),
+        `xattr ${version} must use explicit size queries with rustix >=1.1.6`);
+  }
+});
+
+for (const { name, floor, patchedRanges, advisories, reason } of floors) {
+  const requirement = advisories ? "known security fixes" : "compatibility or withdrawal baseline";
+  test(`every locked ${name} release includes the ${requirement}`, async () => {
+    for (const version of await lockedVersions(name)) {
       assert.match(version ?? "", /^\d+\.\d+\.\d+$/, `require a stable ${name} release`);
       assert.ok(isPatched(version, patchedRanges ?? [[floor]]),
-        `${name} ${version} lacks known security fixes (${advisories.join(", ")})`);
+        `${name} ${version} lacks ${requirement} (${advisories?.join(", ") ?? reason})`);
     }
   });
 
+  if (!advisories) continue;
   test(`known ${name} advisories are fixed, not accepted as exceptions`, async () => {
     const registry = JSON.parse(await readFile(
       new URL("../security-audit-exceptions.json", import.meta.url), "utf8"));

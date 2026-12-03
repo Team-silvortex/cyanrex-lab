@@ -79,11 +79,11 @@ test("Rust CI explicitly runs every schema-3 Task content atomic storage boundar
   const step = workflow.split("- name: Run real PostgreSQL task artifact and review storage integration")[1]?.split("\n      - name:")[0] ?? "";
   const runner = await readFile(new URL("../test-task-content-storage.sh", import.meta.url), "utf8");
   const cases = [];
-  for (const [file, prefix] of [["task_content_store_tdd.rs", ""], ["task_content_store/behavior.rs", "behavior::"], ["task_content_store/faults.rs", "faults::"], ["task_content_store/concurrency.rs", "concurrency::"]]) {
+  for (const [file, prefix] of [["task_content_store_tdd.rs", ""], ["task_content_store/behavior.rs", "behavior::"], ["task_content_store/faults.rs", "faults::"], ["task_content_store/concurrency.rs", "concurrency::"], ["task_content_store/timestamps.rs", "timestamps::"]]) {
     const source = await readFile(new URL(`../../engine/tests/${file}`, import.meta.url), "utf8");
     for (const [, name] of source.matchAll(/async fn (postgres_task_content_\w+)\(/g)) cases.push(`${prefix}${name}`);
   }
-  assert.equal(cases.length, 21, "task content storage boundaries require deliberate CI inclusion");
+  assert.equal(cases.length, 23, "preserve twenty-one content boundaries plus two timestamp regressions");
   const listed = [...runner.matchAll(/^  ((?:\w+::)*postgres_task_content_\w+)\b/gm)].map((match) => match[1]);
   assert.deepEqual(listed.sort(), cases.sort(), "runner must enumerate every exact case once");
   assert.ok(step.includes("@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test"));
@@ -239,14 +239,14 @@ test("Rust CI explicitly runs review history, judgment and cross-store boundarie
   const step = workflow.split("- name: Run real PostgreSQL task artifact and review storage integration")[1]?.split("\n      - name:")[0] ?? "";
   const runner = await readFile(new URL("../test-review-storage.sh", import.meta.url), "utf8");
   let count = 0;
-  for (const [file, prefix] of [["review_store_tdd.rs", ""], ["review_store/faults.rs", "faults::"], ["review_store/integration.rs", "integration::"]]) {
+  for (const [file, prefix] of [["review_store_tdd.rs", ""], ["review_store/faults.rs", "faults::"], ["review_store/integration.rs", "integration::"], ["review_store/timestamps.rs", "timestamps::"]]) {
     const source = await readFile(new URL(`../../engine/tests/${file}`, import.meta.url), "utf8");
     for (const [, name] of source.matchAll(/async fn (postgres_reviews_\w+)\(/g)) {
       count += 1;
       assert.ok(runner.includes(`${prefix}${name}`), name);
     }
   }
-  assert.equal(count, 17, "review boundaries require deliberate CI inclusion");
+  assert.equal(count, 19, "preserve seventeen review boundaries plus two deliberate timestamp regressions");
   assert.ok(step.includes("@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test"));
   assert.match(step, /&& bash scripts\/test-review-storage\.sh/);
   assert.match(runner, /set -euo pipefail/);
@@ -262,14 +262,14 @@ test("Rust CI explicitly runs durable task, revision and outbox boundaries", asy
   const step = workflow.split("- name: Run real PostgreSQL task artifact and review storage integration")[1]?.split("\n      - name:")[0] ?? "";
   const runner = await readFile(new URL("../test-task-storage.sh", import.meta.url), "utf8");
   let count = 0;
-  for (const [file, prefix] of [["task_store_tdd.rs", ""], ["task_store/faults.rs", "faults::"]]) {
+  for (const [file, prefix] of [["task_store_tdd.rs", ""], ["task_store/faults.rs", "faults::"], ["task_store/timestamps.rs", "timestamps::"]]) {
     const source = await readFile(new URL(`../../engine/tests/${file}`, import.meta.url), "utf8");
     for (const [, name] of source.matchAll(/async fn (postgres_tasks_\w+)\(/g)) {
       count += 1;
       assert.ok(runner.includes(`${prefix}${name}`), name);
     }
   }
-  assert.equal(count, 15, "task storage boundaries require deliberate CI inclusion");
+  assert.equal(count, 17, "preserve fifteen task boundaries plus two timestamp regressions");
   assert.ok(step.includes("@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test"));
   assert.match(step, /run: bash scripts\/test-task-storage\.sh/);
   assert.match(runner, /set -euo pipefail/);
@@ -285,14 +285,14 @@ test("Rust CI explicitly runs immutable artifact, file and publication boundarie
   const step = workflow.split("- name: Run real PostgreSQL task artifact and review storage integration")[1]?.split("\n      - name:")[0] ?? "";
   const runner = await readFile(new URL("../test-artifact-storage.sh", import.meta.url), "utf8");
   let count = 0;
-  for (const [file, prefix] of [["artifact_store_tdd.rs", ""], ["artifact_store/faults.rs", "faults::"]]) {
+  for (const [file, prefix] of [["artifact_store_tdd.rs", ""], ["artifact_store/faults.rs", "faults::"], ["artifact_store/timestamps.rs", "timestamps::"]]) {
     const source = await readFile(new URL(`../../engine/tests/${file}`, import.meta.url), "utf8");
     for (const [, name] of source.matchAll(/async fn (postgres_artifacts_\w+)\(/g)) {
       count += 1;
       assert.ok(runner.includes(`${prefix}${name}`), name);
     }
   }
-  assert.equal(count, 17, "artifact boundaries require deliberate CI inclusion");
+  assert.equal(count, 19, "preserve seventeen artifact boundaries plus two deliberate timestamp regressions");
   assert.ok(step.includes("@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test"));
   assert.match(step, /&& bash scripts\/test-artifact-storage\.sh/);
   assert.match(runner, /set -euo pipefail/);
@@ -442,14 +442,14 @@ test("Rust CI runs every identity lifecycle command and audit boundary against d
   const workflow = await readFile(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8");
   const step = workflow.split("- name: Run real PostgreSQL collaboration identity audit integration")[1]?.split("\n      - name:")[0] ?? "";
   const cases = [];
-  for (const [file, prefix] of [["collaboration_identity_audit_tdd.rs", ""], ["collaboration_identity_audit/permissions.rs", "permissions::"], ["collaboration_identity_audit/faults.rs", "faults::"], ["collaboration_identity_audit/timestamps.rs", "timestamps::"]]) {
+  for (const [file, prefix] of [["collaboration_identity_audit_tdd.rs", ""], ["collaboration_identity_audit/permissions.rs", "permissions::"], ["collaboration_identity_audit/faults.rs", "faults::"], ["collaboration_identity_audit/timestamps.rs", "timestamps::"], ["collaboration_identity_audit/retired_timestamps.rs", "retired_timestamps::"]]) {
     const source = await readFile(new URL(`../../engine/tests/${file}`, import.meta.url), "utf8");
     for (const [, name] of source.matchAll(/async fn (postgres_lifecycle_\w+)\(/g)) {
       cases.push(`${prefix}${name}`);
     }
   }
-  assert.equal(cases.length, 18, "new identity lifecycle cases must be deliberately included in CI");
-  const listed = [...step.matchAll(/^\s+((?:\w+::)*postgres_\w+)\b/gm)].map(match => match[1]);
+  assert.equal(cases.length, 21, "preserve all twenty identity lifecycle cases plus exact JSON retirement acceptance");
+  const listed = step.split("\n").filter(line => /^\s+(?:\w+::)*postgres_\w+\b/.test(line)).flatMap(line => [...line.matchAll(/\b((?:\w+::)*postgres_\w+)\b/g)].map(match => match[1]));
   assert.deepEqual(listed.sort(), cases.sort());
   assert.ok(step.includes("@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test"));
   assert.match(step, /--test collaboration_identity_audit_tdd/);
@@ -468,8 +468,8 @@ test("Rust CI runs every attributed policy command and audit fault against dispo
       cases.push(`${prefix}${name}`);
     }
   }
-  assert.equal(cases.length, 19, "new policy audit cases must be deliberately included in CI");
-  const listed = [...step.matchAll(/^\s+((?:\w+::)*postgres_\w+)\b/gm)].map(match => match[1]);
+  assert.equal(cases.length, 21, "preserve nineteen policy cases plus two owned SQL timestamp regressions");
+  const listed = step.split("\n").filter(line => /^\s+(?:\w+::)*postgres_\w+\b/.test(line)).flatMap(line => [...line.matchAll(/\b((?:\w+::)*postgres_\w+)\b/g)].map(match => match[1]));
   assert.deepEqual(listed.sort(), cases.sort());
   assert.ok(step.includes("@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test"));
   assert.match(step, /--test collaboration_policy_audit_tdd/);
@@ -507,8 +507,8 @@ test("Rust CI runs every collaboration identity persistence case against disposa
       cases.push(`${prefix}${name}`);
     }
   }
-  assert.equal(cases.length, 17, "new durable identity cases must be deliberately included in CI");
-  const listed = [...step.matchAll(/^\s+((?:\w+::)*postgres_\w+)\b/gm)].map(match => match[1]);
+  assert.equal(cases.length, 18, "preserve all seventeen identity cases plus exact statement-clock retirement acceptance");
+  const listed = step.split("\n").filter(line => /^\s+(?:\w+::)*postgres_\w+\b/.test(line)).flatMap(line => [...line.matchAll(/\b((?:\w+::)*postgres_\w+)\b/g)].map(match => match[1]));
   assert.deepEqual(listed.sort(), cases.sort());
   assert.ok(step.includes("@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test"));
   assert.match(step, /--test collaboration_identity_store_tdd/);

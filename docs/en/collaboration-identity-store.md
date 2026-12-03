@@ -106,6 +106,30 @@ happen.** Reconcile by looking up the same exact mapping/expected Principal befo
 do not invent a new incarnation to bypass an uncertain result. Tests cover cancellation before commit,
 not a guarantee of rollback when commit already won the race.
 
+## Unreleased: owned nullable retirement time
+
+Proposal #5 changes Rust `StoredLegacyIdentity.retired_at` from `Option<DateTime<Utc>>` to
+`Option<UtcTimestamp>`. Use checked `parse_wire`/`from_unix_parts` and `unix_seconds`/
+`subsec_nanoseconds` accessors. Missing or null JSON remains `None`, serialized as explicit null;
+old offset/extended-year input, UTC AutoSi, full nanoseconds and raw leap-value equality remain.
+Identity-audit before/after JSONB snapshots decode the same value without read-time rewriting or
+quantizing their strings to make inconsistent history pass. SQL retirement instead keeps its existing
+TIMESTAMPTZ microseconds and codec behavior; JSON and SQL precision are not interchangeable promises.
+History-page decoding and historical replay retain a structurally valid snapshot's nanoseconds/raw
+leaps without arbitrary SQL quantization. This focused fixture does not establish full reconciliation
+continuity: reconciliation still checks every before/after transition and the final head against current
+SQL state. It must reject inconsistent history rather than quantizing values to make it agree.
+
+Both ordinary and reconciliation readers retain CASE/`valid_retired_at` with equivalent owned maximum
+bindings. A real SQL NULL is not retired; corrupt non-null time still fails rather than becoming active.
+First retirement retains one database `statement_timestamp()` sample at its original point; repeated
+retirement returns the old value before sampling. No native now or transaction-NOW substitution is
+added. A finite trigger that changes the intended retirement time is still rejected by exact final
+readback (`StorageUnavailable`), not adopted; invalid times fail `InvalidRecord`. Principal disable,
+incarnation pins, history, current-manager and final Session/commit checks remain unchanged. No schema,
+data conversion, new age/order policy or fresh passing-run evidence is implied. Source 0.7.0 includes
+this staged migration, not completed Chrono removal.
+
 ## Verification
 
 [Integration cases](../../engine/tests/collaboration_identity_store_tdd.rs) and

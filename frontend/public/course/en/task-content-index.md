@@ -100,10 +100,18 @@ Cancellation or a lost acknowledgement is not proof of rollback or permission to
 ## Source inventory and verification scope
 
 The source selections are `task_content_index_tdd` and `session_task_content_index_tdd`.
-The independent `scripts/test-task-content-index.sh` selection contains **four trusted-store** and
-**eight Session SQL cases**, **12** in total. These are source inventory counts, not passing results.
+The independent `scripts/test-task-content-index.sh` selection contains **six trusted-store** and
+**eight Session SQL cases**, **14** in total. These are source inventory counts, not passing results.
 They select pagination and cursor boundaries, complete record/catalogue validation, private ownership,
 Artifact independence, current lifecycle checks and lock-wait cancellation/expiry boundaries.
+
+The Unreleased Task timestamp migration changes public Rust `TaskContentIndexEntry.updated_at` to
+`UtcTimestamp`; the private HTTP projection uses the same value and preserves successful AutoSi JSON.
+No SQL timestamp codec or read-time rewrite is applied to schema-3 TEXT JSON. The two added
+`task_content_index/timestamps.rs` cases cover cold legacy-time projection and bad/unequal head/event
+times in selected and lookahead rows. Invalid owned metadata still fails the entire page, not a
+filtered or partial result. UUID paging/order, owner/schema/catalogue checks and final current-Session
+authority are unchanged; update time is not a chronological cursor or freshness grant.
 
 Actual execution results and omissions belong in dated [project status](project-status.md).
 Earlier content-store, Session-content or 0.5.5 release results do not establish this new selection's

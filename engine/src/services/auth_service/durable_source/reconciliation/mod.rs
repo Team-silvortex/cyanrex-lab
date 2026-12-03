@@ -3,6 +3,7 @@ use super::*;
 use crate::{
     models::collaboration::{PrincipalStatus, WorkspaceRef, WorkspaceStatus},
     services::collaboration_identity_store::CollaborationIdentityStore as Registry,
+    timestamp::UtcTimestamp,
 };
 use std::collections::HashSet;
 
@@ -19,7 +20,7 @@ const MAX_ROW_BYTES: i64 = 16 * 1024;
 pub struct AuthorityReconciliation {
     pub workspace: WorkspaceRef,
     pub workspace_status: WorkspaceStatus,
-    pub observed_at: DateTime<Utc>,
+    pub observed_at: UtcTimestamp,
     pub accounts: u64,
     pub unbound_accounts: u64,
     pub retired_accounts_present: u64,

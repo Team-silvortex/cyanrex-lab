@@ -1,5 +1,6 @@
-use chrono::{DateTime, Utc};
 use serde::Serialize;
+
+use crate::timestamp::UtcTimestamp;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -19,7 +20,7 @@ pub struct EnvironmentCheckItem {
 #[derive(Debug, Clone, Serialize)]
 pub struct EnvironmentReport {
     pub overall_ok: bool,
-    pub generated_at: DateTime<Utc>,
+    pub generated_at: UtcTimestamp,
     pub runtime_mode: RuntimeMode,
     pub runtime_guidance: String,
     pub checks: Vec<EnvironmentCheckItem>,

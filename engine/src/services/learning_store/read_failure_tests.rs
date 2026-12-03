@@ -25,6 +25,10 @@ async fn closed_pool_reads_keep_the_selected_backend(schema_ready: bool) {
         );
         let before = store.in_memory.read().await.clone();
         for _ in 0..2 {
+            assert!(store
+                .attempt_for_user("alice", "00000000-0000-0000-0000-000000000001")
+                .await
+                .is_err());
             assert!(store.attempts_for_user("alice").await.is_err());
             assert!(store.recent_attempts_for_user("alice", 20).await.is_err());
             assert!(store.progress_for_user("alice").await.is_err());

@@ -118,6 +118,22 @@ NULL 退役时间仍合法，独立有效性标志阻止坏非空退役时间被
 不新增年代/排序策略、不改 Schema 或修复数据。详见[注册表时间合同](collaboration-reconciliation.md)，
 下方 C1-D 结果仍是历史证据。
 
+## 未发布：身份审计自有记录时间
+
+提案 #5 独立只将公共 Rust `LegacyIdentityAuditEntry.recorded_at` 从 `DateTime<Utc>` 改为
+`UtcTimestamp`。调用方使用检查型 `parse_wire`／`from_unix_parts` 构造及 `unix_seconds`／
+`subsec_nanoseconds` 访问器；身份审计六处投影，包括头／历史、重放、追加读回、对账和 `LIMIT 0`，
+绑定等值自有类型上界。有限／上界 SQL 门禁仍先于可失败的必填时间解码：损坏仍为 `InvalidRecord`，
+对账仍为 `IdentityHistoryMismatch`，不筛掉历史或返回部分结果。
+
+审计列仍是 TIMESTAMPTZ、数据库 `DEFAULT NOW()` 与存储微秒，不套用资源 JSON 的纳秒／原始闰秒
+持久承诺。不新增原生时钟、schema／数据转换或 HTTP／SDK 序列化器。`StoredLegacyIdentity.retired_at`
+及其 SQL／JSON 路径在该记录时间单独切片中未迁；后续[自有退役切片](collaboration-identity-store.md#未发布自有可空退役时间)
+保留可空 JSON 与 SQL 的精度区别。前后快照、账号代次固定、动作／摘要和退役／状态核验不变。
+Sequence／状态连续性不依赖墙钟顺序。重放前当前管理权、最后管理者保护与最终 Session 同事务／
+提交边界仍须满足；历史退役回执不能成为删除或重新激活权限。不代表 Session 时钟切换、移除
+Chrono 或新一轮测试通过；0.7.0 源码收录此阶段迁移。
+
 ## 验证
 
 [命令测试](../../engine/tests/collaboration_identity_audit_tdd.rs)、

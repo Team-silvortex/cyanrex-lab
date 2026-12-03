@@ -16,6 +16,7 @@ pub mod routes;
 pub mod services;
 mod sqlx_compat;
 pub mod state;
+pub mod timestamp;
 
 pub use application::{build_allowed_origins, build_router};
 pub use state::{build_state, AppState};

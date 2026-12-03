@@ -2,6 +2,7 @@
 use super::{
     build_text_artifact_publish_router, Backend as PublishBackend, TextArtifactPublishHttpState,
 };
+use crate::timestamp::UtcTimestamp;
 use crate::{
     models::collaboration::{
         ArtifactId, ArtifactRef, ArtifactRevision, ArtifactRevisionId, CoreSchemaVersion,
@@ -19,7 +20,6 @@ use axum::{
     response::Response,
     Router,
 };
-use chrono::{TimeZone, Utc};
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -168,7 +168,7 @@ pub(super) fn published(
         title: title.into(),
         media_type: "text/plain".into(),
         byte_length: text.len() as u64,
-        created_at: Utc.timestamp_opt(1_800_000_000, 0).single().unwrap(),
+        created_at: UtcTimestamp::from_unix_parts(1_800_000_000, 0).unwrap(),
     }
 }
 

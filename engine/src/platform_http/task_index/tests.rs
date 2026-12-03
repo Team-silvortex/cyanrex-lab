@@ -71,7 +71,7 @@ fn index_projection_keeps_exact_metadata_keys_and_explicit_nulls() {
                     title: "<script>inert metadata</script>".into(),
                     status: TaskStatus::Draft,
                     definition_ref: definition_ref.clone(),
-                    updated_at: DateTime::<Utc>::from_timestamp(0, 0).unwrap(),
+                    updated_at: crate::timestamp::UtcTimestamp::from_unix_parts(0, 0).unwrap(),
                     payload_items: 32,
                 }],
                 next_after,

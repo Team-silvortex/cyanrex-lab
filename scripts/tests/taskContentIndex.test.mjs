@@ -62,7 +62,7 @@ test("metadata index is not mounted through the live application SDK or browser 
   for (const [path, source] of files) assert.doesNotMatch(codeOnly(source), /TaskContentIndex(?:Entry|Page|Store)|SessionTaskContentIndexWorkspace|list_session_content_tasks/, path);
 });
 
-test("all twelve SQL index cases have an exact disposable runner and existing CI fixture", async () => {
+test("all fourteen SQL index cases have an exact disposable runner and existing CI fixture", async () => {
   const expected = [];
   for (const folder of ["engine/tests/task_content_index", "engine/tests/session_task_content_index"]) {
     for (const [path, source] of await sources(folder, /\.rs$/)) {
@@ -70,7 +70,7 @@ test("all twelve SQL index cases have an exact disposable runner and existing CI
       for (const [, name] of source.matchAll(/async fn (postgres_(?:session_)?content_index_\w+)\(/g)) expected.push(prefix + name);
     }
   }
-  assert.equal(expected.length, 12);
+  assert.equal(expected.length, 14, "preserve twelve index cases plus two timestamp regressions");
   const runner = await read("scripts/test-task-content-index.sh");
   const listed = [...runner.matchAll(/^  (\w+::postgres_(?:session_)?content_index_\w+)\b/gm)].map(([, name]) => name);
   assert.deepEqual(listed.sort(), expected.sort());

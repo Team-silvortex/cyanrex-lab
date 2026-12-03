@@ -21,7 +21,9 @@ for task_work_pg_case in \
   faults::postgres_tasks_post_write_scope_changes_roll_back_before_success \
   faults::postgres_tasks_readers_observe_one_committed_snapshot_during_a_write \
   faults::postgres_tasks_writers_wait_for_metadata_before_admission \
-  faults::postgres_tasks_revision_overflow_does_not_wrap_or_append_an_event; do
+  faults::postgres_tasks_revision_overflow_does_not_wrap_or_append_an_event \
+  timestamps::postgres_tasks_owned_times_cold_read_old_json_without_rewriting_or_clock_order_rules \
+  timestamps::postgres_tasks_bad_or_unequal_times_reject_reads_and_transition_without_writes; do
   cargo test --manifest-path engine/Cargo.toml --locked --test task_store_tdd "$task_work_pg_case" -- --ignored --list | grep -Fx "$task_work_pg_case: test"
   cargo test --manifest-path engine/Cargo.toml --locked --test task_store_tdd "$task_work_pg_case" -- --ignored --exact --nocapture
 done

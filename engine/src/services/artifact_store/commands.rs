@@ -1,5 +1,5 @@
 use super::*;
-use chrono::Utc;
+use crate::timestamp::UtcTimestamp;
 
 impl ArtifactStore {
     /// Duplicate IDs/paths are conflicts, not replay or permission to adopt an unpublished blob.
@@ -100,7 +100,7 @@ impl ArtifactStore {
             title: draft.title,
             media_type: draft.media_type,
             byte_length: draft.bytes.len() as u64,
-            created_at: Utc::now(),
+            created_at: UtcTimestamp::now(),
         };
         confirmed_one(
             sqlx::query(
@@ -148,7 +148,7 @@ pub(super) async fn create_in_transaction(
         title: draft.title,
         media_type: draft.media_type,
         byte_length: draft.bytes.len() as u64,
-        created_at: Utc::now(),
+        created_at: UtcTimestamp::now(),
     };
     confirmed_one(sqlx::query("INSERT INTO collaboration_artifacts (artifact_id, owner_id, head_revision_id, sequence) VALUES ($1, $2, $3, 1)")
         .bind(artifact_id.as_uuid()).bind(owner.principal_id.as_uuid()).bind(revision_id.as_uuid())

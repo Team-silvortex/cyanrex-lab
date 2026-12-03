@@ -44,6 +44,7 @@ bash scripts/test-platform-task-create-browser.sh
 bash scripts/test-platform-task-body-browser.sh
 bash scripts/test-platform-task-first-body-browser.sh
 bash scripts/test-platform-task-append-body-browser.sh
+bash scripts/test-platform-task-reference-removal-browser.sh
 bash scripts/test-platform-browser-session.sh
 bash scripts/test-platform-browser-tasks.sh
 bash scripts/test-platform-browser-task-metadata.sh
@@ -51,3 +52,4 @@ bash scripts/test-platform-browser-task-create.sh
 bash scripts/test-platform-browser-task-body.sh
 bash scripts/test-platform-browser-task-first-body.sh
 bash scripts/test-platform-browser-task-append-body.sh
+bash scripts/test-platform-browser-task-reference-removal.sh

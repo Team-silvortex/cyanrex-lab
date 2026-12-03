@@ -19,6 +19,8 @@ mod catalog_contract;
 mod concurrency;
 #[path = "task_content_store/faults.rs"]
 mod faults;
+#[path = "task_content_store/timestamps.rs"]
+mod timestamps;
 
 #[tokio::test]
 async fn closed_content_store_never_falls_back_or_installs_on_read() {

@@ -1,8 +1,14 @@
 use super::*;
+use cyanrex_engine::timestamp::UtcTimestamp;
+use sqlx_postgres::PgPool;
 
 const BAD_TIMES: [&str; 3] = ["infinity", "-infinity", "262143-01-01 00:00:00+00"];
 
 async fn state(f: &Fixture) -> Vec<String> {
+    pool_state(&f.pool).await
+}
+
+async fn pool_state(pool: &PgPool) -> Vec<String> {
     let mut result = Vec::new();
     for table in [
         "collaboration_identity_schema",
@@ -23,13 +29,263 @@ async fn state(f: &Fixture) -> Vec<String> {
                 "SELECT COALESCE(string_agg(md5(row_to_json(t)::text), ','
             ORDER BY md5(row_to_json(t)::text)), '') AS state FROM {table} t"
             ))
-            .fetch_one(&f.pool)
+            .fetch_one(pool)
             .await
             .unwrap()
             .get("state"),
         );
     }
     result
+}
+
+fn owned_time(entry: &LegacyIdentityAuditEntry) -> UtcTimestamp {
+    entry.recorded_at
+}
+
+async fn retired_time(pool: &PgPool, identity: &StoredLegacyIdentity) -> Option<UtcTimestamp> {
+    // Retirement now shares the owned type while keeping its existing SQL microsecond value.
+    query("SELECT retired_at FROM collaboration_legacy_identities WHERE principal_id = $1")
+        .bind(identity.binding.principal_id.as_uuid())
+        .fetch_one(pool)
+        .await
+        .unwrap()
+        .get("retired_at")
+}
+
+#[tokio::test]
+#[ignore = "requires a disposable CYANREX_TEST_DATABASE_URL"]
+async fn postgres_lifecycle_owned_time_keeps_database_default_trigger_return_and_current_manager() {
+    let (f, manager, backup, _) = ready().await;
+    let manager_id = manager.binding.principal_id;
+    let backup_id = backup.binding.principal_id;
+    let store = f.store.clone();
+    let peer = f.reopen().await;
+    let pool = f.pool.clone();
+    let outcome = tokio::spawn(async move {
+        query("CREATE TABLE identity_clock_observed (sequence BIGINT GENERATED ALWAYS AS IDENTITY,
+               sample TIMESTAMPTZ NOT NULL, default_time TIMESTAMPTZ NOT NULL)")
+            .execute(&pool).await.unwrap();
+        query("CREATE FUNCTION observe_identity_clock() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+            IF NEW.recorded_at IS DISTINCT FROM transaction_timestamp() THEN
+                RAISE EXCEPTION 'synthetic identity receipt lost database default'; END IF;
+            INSERT INTO identity_clock_observed(sample, default_time)
+                VALUES (NEW.recorded_at, transaction_timestamp()); RETURN NEW; END $$")
+            .execute(&pool).await.unwrap();
+        query("CREATE TRIGGER observe_identity_clock BEFORE INSERT ON collaboration_identity_audit
+               FOR EACH ROW EXECUTE FUNCTION observe_identity_clock()")
+            .execute(&pool).await.unwrap();
+        let original = bind(manager_id);
+        let bound = store.apply_legacy_identity_command(&original).await.unwrap();
+        assert!(!bound.replayed);
+        assert_eq!(bound.entry.kind, LegacyIdentityAuditKind::Bound);
+        assert!(bound.entry.before.is_none() && bound.entry.after.retired_at.is_none());
+        let observed = query("SELECT sample, sample = default_time AS kept_default FROM identity_clock_observed WHERE sequence = 1")
+            .fetch_one(&pool).await.unwrap();
+        assert!(observed.get::<bool, _>("kept_default"));
+        assert_eq!(owned_time(&bound.entry), observed.get::<UtcTimestamp, _>("sample"));
+        query("CREATE OR REPLACE FUNCTION observe_identity_clock() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+            IF NEW.recorded_at IS DISTINCT FROM transaction_timestamp() THEN
+                RAISE EXCEPTION 'synthetic identity receipt lost database default'; END IF;
+            NEW.recorded_at = '2000-01-01 00:00:00.123456789+00'::timestamptz;
+            INSERT INTO identity_clock_observed(sample, default_time)
+                VALUES (NEW.recorded_at, transaction_timestamp()); RETURN NEW; END $$")
+            .execute(&pool).await.unwrap();
+        let retirement = retire(manager_id, &bound.entry.after);
+        let retired = store.apply_legacy_identity_command(&retirement).await.unwrap();
+        assert_eq!(retired.entry.kind, LegacyIdentityAuditKind::Retired);
+        assert_eq!(retired.entry.before, Some(bound.entry.after.clone()));
+        assert_eq!(owned_time(&retired.entry).to_utc_string(), "2000-01-01T00:00:00.123457Z");
+        assert_eq!(owned_time(&retired.entry).subsec_nanoseconds(), 123_457_000);
+        let original_retirement: Option<UtcTimestamp> = retired.entry.after.retired_at;
+        assert!(original_retirement.is_some());
+        assert_eq!(retired_time(&pool, &retired.entry.after).await, original_retirement);
+        let observed = query("SELECT sample FROM identity_clock_observed WHERE sequence = 2")
+            .fetch_one(&pool).await.unwrap();
+        assert_eq!(owned_time(&retired.entry), observed.get::<UtcTimestamp, _>("sample"));
+        let repeated = retire(manager_id, &retired.entry.after);
+        let unchanged = store.apply_legacy_identity_command(&repeated).await.unwrap();
+        assert_eq!(unchanged.entry.kind, LegacyIdentityAuditKind::Unchanged);
+        assert_eq!(unchanged.entry.before, Some(retired.entry.after.clone()));
+        assert_eq!(unchanged.entry.after, retired.entry.after);
+        assert_eq!(unchanged.entry.after.retired_at, original_retirement);
+        let before = pool_state(&pool).await;
+        for (cmd, expected) in [(&original, &bound.entry), (&retirement, &retired.entry), (&repeated, &unchanged.entry)] {
+            let replay = peer.apply_legacy_identity_command(cmd).await.unwrap();
+            assert!(replay.replayed);
+            assert_eq!(&replay.entry, expected);
+        }
+        assert_eq!(peer.lookup_legacy_account(scope(), &retired.entry.after.binding.username,
+                                            retired.entry.after.account_id).await.unwrap(), Some(retired.entry.after.clone()));
+        assert_eq!(retired_time(&pool, &retired.entry.after).await, original_retirement);
+        assert_eq!(pool_state(&pool).await, before);
+        let manager_policy = peer.legacy_access(scope(), manager_id).await.unwrap().unwrap();
+        let remove_manager = LegacyPolicyCommand { command_id: id(), actor: actor(backup_id),
+            expected_revision: Some(manager_policy.revision), desired: policy(manager_id, false) };
+        store.apply_legacy_policy_command(&remove_manager).await.unwrap();
+        let before = pool_state(&pool).await;
+        assert_eq!(peer.apply_legacy_identity_command(&original).await, Err(IdentityStoreError::AccessDenied));
+        assert_eq!(peer.legacy_identity_audit(scope(), actor(manager_id), retired.entry.principal_id, None, 100).await,
+                   Err(IdentityStoreError::AccessDenied));
+        let history = peer.legacy_identity_audit(scope(), actor(backup_id), retired.entry.principal_id, None, 100).await.unwrap();
+        assert_eq!(history.len(), 3);
+        assert_eq!(history[0], bound.entry);
+        assert_eq!(history[1], retired.entry);
+        assert_eq!(history[2], unchanged.entry);
+        assert_eq!(pool_state(&pool).await, before);
+        assert_eq!(query("SELECT count(*) AS count FROM identity_clock_observed").fetch_one(&pool).await.unwrap().get::<i64, _>("count"), 3);
+    }).await;
+    f.drain().await;
+    f.cleanup().await;
+    outcome.expect("identity database-time acceptance failed; owned schema was cleaned up");
+}
+
+#[tokio::test]
+#[ignore = "requires a disposable CYANREX_TEST_DATABASE_URL"]
+async fn postgres_lifecycle_owned_time_preserves_sql_quantization_retired_values_and_sequence_history(
+) {
+    let (f, manager, _, target) = ready().await;
+    let manager_id = manager.binding.principal_id;
+    let store = f.store.clone();
+    let peer = f.reopen().await;
+    let pool = f.pool.clone();
+    let outcome = tokio::spawn(async move {
+        let initial_command = retire(manager_id, &target);
+        let initial = store
+            .apply_legacy_identity_command(&initial_command)
+            .await
+            .unwrap();
+        let retired = initial.entry.after.clone();
+        let original_retirement: Option<UtcTimestamp> = retired.retired_at;
+        assert!(original_retirement.is_some());
+        assert_eq!(retired_time(&pool, &retired).await, original_retirement);
+        query("CREATE TABLE identity_time_value (value TIMESTAMPTZ NOT NULL)")
+            .execute(&pool)
+            .await
+            .unwrap();
+        query("CREATE SEQUENCE identity_finite_trigger_calls")
+            .execute(&pool)
+            .await
+            .unwrap();
+        query(
+            "CREATE FUNCTION fixed_identity_time() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+            PERFORM nextval('identity_finite_trigger_calls');
+            NEW.recorded_at = (SELECT value FROM identity_time_value); RETURN NEW; END $$",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        query(
+            "CREATE TRIGGER fixed_identity_time BEFORE INSERT ON collaboration_identity_audit
+               FOR EACH ROW EXECUTE FUNCTION fixed_identity_time()",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let mut receipts = Vec::new();
+        for (input, expected) in [
+            ("-4712-01-01T00:00:00Z", "-4712-01-01T00:00:00Z"),
+            ("1999-12-31T23:59:59.999999999Z", "2000-01-01T00:00:00Z"),
+            (
+                "1999-12-31T23:59:59.999998999Z",
+                "1999-12-31T23:59:59.999999Z",
+            ),
+            ("2000-01-01T00:00:00.000000999Z", "2000-01-01T00:00:00Z"),
+            (
+                "2000-01-01T00:00:00.000001001Z",
+                "2000-01-01T00:00:00.000001Z",
+            ),
+            ("2016-12-31T23:59:60.500Z", "2017-01-01T00:00:00.500Z"),
+            (
+                "+262142-12-31T23:59:59.999999999Z",
+                "+262142-12-31T23:59:59.999999Z",
+            ),
+            (
+                "2026-12-03T01:02:03.123456789Z",
+                "2026-12-03T01:02:03.123456Z",
+            ),
+        ] {
+            query("DELETE FROM identity_time_value")
+                .execute(&pool)
+                .await
+                .unwrap();
+            query("INSERT INTO identity_time_value VALUES ($1)")
+                .bind(UtcTimestamp::parse_wire(input).unwrap())
+                .execute(&pool)
+                .await
+                .unwrap();
+            let cmd = retire(manager_id, &retired);
+            let receipt = store.apply_legacy_identity_command(&cmd).await.unwrap();
+            assert!(!receipt.replayed);
+            assert_eq!(receipt.entry.kind, LegacyIdentityAuditKind::Unchanged);
+            assert_eq!(receipt.entry.before, Some(retired.clone()));
+            assert_eq!(receipt.entry.after, retired);
+            assert_eq!(receipt.entry.after.retired_at, original_retirement);
+            assert_eq!(owned_time(&receipt.entry).to_utc_string(), expected);
+            assert_eq!(owned_time(&receipt.entry).subsec_nanoseconds() % 1_000, 0);
+            assert!(!owned_time(&receipt.entry).is_leap_second());
+            assert_eq!(
+                owned_time(&receipt.entry),
+                query("SELECT value FROM identity_time_value")
+                    .fetch_one(&pool)
+                    .await
+                    .unwrap()
+                    .get::<UtcTimestamp, _>("value")
+            );
+            assert_eq!(retired_time(&pool, &retired).await, original_retirement);
+            receipts.push((cmd, receipt.entry));
+        }
+        let before = pool_state(&pool).await;
+        for (cmd, expected) in std::iter::once((&initial_command, &initial.entry))
+            .chain(receipts.iter().map(|(cmd, entry)| (cmd, entry)))
+        {
+            let replay = peer.apply_legacy_identity_command(cmd).await.unwrap();
+            assert!(replay.replayed);
+            assert_eq!(&replay.entry, expected);
+        }
+        let history = peer
+            .legacy_identity_audit(
+                scope(),
+                actor(manager_id),
+                retired.binding.principal_id,
+                None,
+                100,
+            )
+            .await
+            .unwrap();
+        assert_eq!(history.len(), receipts.len() + 2);
+        assert!(history
+            .windows(2)
+            .all(|pair| pair[0].sequence < pair[1].sequence));
+        for (_, expected) in &receipts {
+            assert_eq!(
+                history
+                    .iter()
+                    .find(|entry| entry.sequence == expected.sequence),
+                Some(expected)
+            );
+        }
+        assert_eq!(
+            peer.lookup_legacy_account(scope(), &retired.binding.username, retired.account_id)
+                .await
+                .unwrap(),
+            Some(retired.clone())
+        );
+        assert_eq!(retired_time(&pool, &retired).await, original_retirement);
+        assert_eq!(pool_state(&pool).await, before);
+        assert_eq!(
+            query("SELECT last_value FROM identity_finite_trigger_calls")
+                .fetch_one(&pool)
+                .await
+                .unwrap()
+                .get::<i64, _>("last_value"),
+            receipts.len() as i64
+        );
+    })
+    .await;
+    f.drain().await;
+    f.cleanup().await;
+    outcome
+        .expect("identity SQL timestamp precision acceptance failed; owned schema was cleaned up");
 }
 
 async fn poison_receipt(f: &Fixture, command: IdentityCommandId, timestamp: &str) {

@@ -11,6 +11,8 @@ mod faults;
 mod fixture;
 #[path = "review_store/integration.rs"]
 mod integration;
+#[path = "review_store/timestamps.rs"]
+mod timestamps;
 use fixture::*;
 
 #[test]

@@ -334,6 +334,16 @@ function responsesFor(operation) {
     ...(learningReadOperations.has(operation) ? {
       500: { ...errorResponse(), description: "Learning storage read failed; not empty success. No storage details are exposed and no learning records are changed.", headers: privateReadHeaders },
     } : {}),
+    ...(operation === "GET /scripts" ? {
+      503: {
+        description: "A selected SQL row cannot be decoded; no partial list, local fallback or DB-disable latch. Existing schema/query-error fallback behavior is unchanged.",
+        headers: { "Cache-Control": { description: "Do not cache this storage error.", schema: { type: "string", const: "no-store" } } },
+        content: { "application/json": { schema: {
+          type: "object", properties: { error: { type: "string", const: "script storage unavailable" } },
+          required: ["error"], additionalProperties: false,
+        } } },
+      },
+    } : {}),
     ...(authMutationOperations.has(operation) ? {
       503: { ...errorResponse(), description: "Authentication storage unavailable; mutation completion is unconfirmed. Session cookie is retained for verification and an explicit retry." },
     } : {}),

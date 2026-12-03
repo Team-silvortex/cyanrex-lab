@@ -1,7 +1,7 @@
 //! Explicit owner-private metadata indexing, never content verification or writable authority.
 use super::*;
 use crate::services::task_catalog::TaskDefinitionCatalog;
-use chrono::{DateTime, Utc};
+use crate::timestamp::UtcTimestamp;
 
 /// Metadata only: no owner, manifest, Artifact pins or bytes. An entry is not a read/write grant.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -11,7 +11,7 @@ pub struct TaskContentIndexEntry {
     pub title: String,
     pub status: TaskStatus,
     pub definition_ref: Option<TaskDefinitionRef>,
-    pub updated_at: DateTime<Utc>,
+    pub updated_at: UtcTimestamp,
     pub payload_items: usize,
 }
 

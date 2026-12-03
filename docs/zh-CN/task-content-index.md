@@ -88,9 +88,16 @@ HTTP 路由、Session 签发、浏览器保存、自动重试、清理或恢复�
 ## 源码库存与验证范围
 
 源码选择为 `task_content_index_tdd` 与 `session_task_content_index_tdd`。
-独立的 `scripts/test-task-content-index.sh` 选择**四条可信存储**与**八条会话 SQL 用例**，
-共 **12** 条。这些数量是源码库存，不是通过结果。选择范围包含分页/游标边界、完整记录及
+独立的 `scripts/test-task-content-index.sh` 选择**六条可信存储**与**八条会话 SQL 用例**，
+共 **14** 条。这些数量是源码库存，不是通过结果。选择范围包含分页/游标边界、完整记录及
 目录校验、私人所有权、Artifact 独立性、当前生命周期及锁等待取消/到期边界。
+
+未发布的 Task 时间迁移将公共 Rust `TaskContentIndexEntry.updated_at` 改为 `UtcTimestamp`；
+私有 HTTP 投影沿用同值，成功 JSON 保持 AutoSi。Schema 3 TEXT JSON 不经过 SQL 时间 codec，
+也不在读取时重写。新增两条 `task_content_index/timestamps.rs` 用例覆盖独立连接池旧时间投影及
+选中／预读行头与事件中的坏／不等时间。坏的本人元数据仍整页失败，不过滤坏行或返回部分页。
+UUID 分页／顺序、所有者／schema／目录与最终当前 Session 权威不变；更新时间不是年代游标或
+新鲜度授权。
 
 实际执行结果与未覆盖范围记录于分日期的[项目状态](project-status.md)。旧内容存储、会话
 内容或 0.5.5 发布结果不证明本新增选择已执行、已接公共入口或已完成安装实例验收。

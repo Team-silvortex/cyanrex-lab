@@ -13,6 +13,8 @@ use sqlx_postgres::{PgPool, PgPoolOptions};
 mod faults;
 #[path = "task_store/fixture.rs"]
 mod fixture;
+#[path = "task_store/timestamps.rs"]
+mod timestamps;
 use fixture::*;
 
 #[test]

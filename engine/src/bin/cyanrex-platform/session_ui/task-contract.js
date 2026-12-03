@@ -299,6 +299,53 @@ export function parseMetadataSaved(raw, snapshot, descriptor) {
   });
 }
 
+function removalCheck(action) {
+  try { return action(); } catch { throw new Error("taskRemoval.invalid"); }
+}
+
+function removalDescriptor(value, baseline) {
+  const input = record(value, ["task_id", "body", "removed_index"]), body = record(input.body,
+    ["schema_version", "expected_revision", "manifest"]);
+  const index = integer(input.removed_index, 0, baseline.manifest.payload.length - 1);
+  if (Object.is(index, -0) || uuid(input.task_id) !== baseline.task.reference.task_id || body.schema_version !== 1
+    || integer(body.expected_revision, 1, Number.MAX_SAFE_INTEGER - 1) !== baseline.task.revision) invalid();
+  const content = manifest(body.manifest, baseline.task.reference.workspace);
+  const payload = baseline.manifest.payload.filter((_, position) => position !== index);
+  // Exactly one original position disappears. This is not a generic replacement or Artifact deletion.
+  if (content.title !== baseline.manifest.title || !same(content.payload, payload)) invalid();
+  const result = Object.freeze({ schema_version: 1, expected_revision: body.expected_revision, manifest: content });
+  if (encoder.encode(JSON.stringify(result)).length > 64 * 1024) invalid();
+  return Object.freeze({ task_id: baseline.task.reference.task_id, body: result, removed_index: index });
+}
+
+/** Frozen one-PUT intent only; no dispatch, hashing, authority, file deletion or content reread. */
+export function prepareTextReferenceRemoval(snapshot, index) {
+  return removalCheck(() => {
+    const baseline = metadataBaseline(snapshot);
+    integer(index, 0, baseline.manifest.payload.length - 1);
+    return removalDescriptor({ task_id: baseline.task.reference.task_id, removed_index: index,
+      body: { schema_version: 1, expected_revision: baseline.task.revision,
+        manifest: { schema_version: 1, title: baseline.manifest.title,
+          payload: baseline.manifest.payload.filter((_, position) => position !== index) } } }, baseline);
+  });
+}
+
+/** Exact supplied removal receipt only. Caller requires HTTP 200 and the original live UI context. */
+export function parseTextReferenceRemoved(raw, snapshot, descriptor) {
+  return removalCheck(() => {
+    const baseline = metadataBaseline(snapshot), expected = removalDescriptor(descriptor, baseline);
+    const input = record(decode(raw, INDEX_BYTES), ["schema_version", "task", "manifest"]);
+    if (input.schema_version !== 1) invalid();
+    const result = task(input.task), content = manifest(input.manifest, baseline.task.reference.workspace);
+    if (!same(result.reference, baseline.task.reference) || !same(result.owner, baseline.task.owner)
+      || result.created_at !== baseline.task.created_at || result.status !== "draft"
+      || result.revision !== expected.body.expected_revision + 1 || result.title !== content.title
+      || !same(result.input_refs, expected.body.manifest.payload.map(item => item.artifact))
+      || !same(content, expected.body.manifest)) invalid();
+    return Object.freeze({ schema_version: 1, task: result, manifest: content });
+  });
+}
+
 function createCheck(action) {
   try { return action(); } catch { throw new Error("taskCreate.invalid"); }
 }

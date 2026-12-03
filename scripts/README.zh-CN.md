@@ -151,7 +151,7 @@ Cyanrex 的开发、验证、运维和分发工具，覆盖现有教学运行时
   覆盖非法／有限时间、精确错误阶段和被拒 Session 命令。Source expiry 仍是 SQL-only boolean，
   不披露原始 timestamp。要求显式可丢弃 `CYANREX_TEST_DATABASE_URL`；不是修复、部署数据
   验收或所有 timestamp 均安全的检查。结果仍按原日期记在项目进度中。
-- `test-registry-timestamps.sh`：跨身份存储、身份审计、策略审计及对账选择十条精确 SQL 用例。
+- `test-registry-timestamps.sh`：跨身份存储、身份审计、策略审计及对账选择十六条精确 SQL 用例。
   覆盖 nullable-retirement 有效性、强制审计时间、有限边界、旧 history/replay 及 append readback。
   不接受参数，要求显式可丢弃 `CYANREX_TEST_DATABASE_URL`。用例也属于各完整套件，不得
   重复计数；运行器不修复数据，也不宣称全部 timestamp 安全。

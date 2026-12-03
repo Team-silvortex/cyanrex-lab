@@ -1,4 +1,6 @@
-use super::{decode_attempt, sanitize_username, sqlx, Arc, LabAttempt, LearningStore};
+use super::{
+    decode_attempt, sanitize_username, select_attempts, sqlx, Arc, LabAttempt, LearningStore, Utc,
+};
 
 impl LearningStore {
     pub async fn attempt_for_user(
@@ -14,13 +16,17 @@ impl LearningStore {
             self.ensure_schema()
                 .await
                 .map_err(|error| error.to_string())?;
-            return sqlx::query("SELECT * FROM learning_attempts WHERE username = $1 AND id = $2")
-                .bind(&username)
-                .bind(attempt_id)
-                .fetch_optional(pool)
-                .await
-                .map(|row| row.map(decode_attempt))
-                .map_err(|error| error.to_string());
+            return sqlx::query(&format!(
+                "{} WHERE username = $1 AND id = $2",
+                select_attempts(3)
+            ))
+            .bind(&username)
+            .bind(attempt_id)
+            .bind(chrono::DateTime::<Utc>::MAX_UTC)
+            .fetch_optional(pool)
+            .await
+            .map_err(|error| error.to_string())
+            .and_then(|row| row.map(decode_attempt).transpose());
         }
         self.load_memory().await?;
         let snapshot = self.in_memory.read().await.clone();

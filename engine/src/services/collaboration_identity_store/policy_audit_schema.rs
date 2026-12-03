@@ -1,9 +1,10 @@
 use super::*;
+use crate::timestamp::UtcTimestamp;
 
 impl CollaborationIdentityStore {
     pub(super) async fn verify_audit_schema(connection: &mut PgConnection) -> Result<()> {
         sqlx::query(&format!("{} LIMIT 0", policy_audit::audit_select(1)))
-            .bind(DateTime::<Utc>::MAX_UTC)
+            .bind(UtcTimestamp::MAX)
             .execute(&mut *connection)
             .await?;
         let row = sqlx::query(

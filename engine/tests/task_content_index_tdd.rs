@@ -13,3 +13,5 @@ mod fixture;
 use fixture::*;
 #[path = "task_content_index/index_trusted.rs"]
 mod index_trusted;
+#[path = "task_content_index/timestamps.rs"]
+mod timestamps;

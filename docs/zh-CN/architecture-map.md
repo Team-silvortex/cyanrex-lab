@@ -44,7 +44,7 @@ Cyanrex 有教学应用、本地 payload 编辑器及显式组合的后端，源
 | 显式协作后端 | 可信宿主 → 原绑定当前 Session 命令 → 私人资源存储 | 不构造教学 AppState；回环 Session／Task／文本能力显式组合 |
 | 本地payload编辑 | `/tasks/new`及兼容`/editor` → TaskDraftWorkspace 组合 useTaskDraftController → 受控文本编辑器 → 本地JSON | 本地ID与语言提示不是服务端引用或执行权限 |
 | 显式文件交付 | 当前准确文件grant → Source清单／分块核验 → 所给router → 受控客户端 → 所选保存 | 已有真实Source／HTTPS联验，正常应用／UI／SDK仍未接通 |
-| 联合准备 | 给定公告／时间／策略 → 严格兼容筛选；显式 Linux 查询／单播／probe／有限重试／保留复核 | 无自动启动监听、名称发布许可、节点证明、配对、穿透或跨权威授权 |
+| 联合准备 | 给定公告／时间／策略 → 严格兼容筛选；显式 Linux 查询／单播／probe／有限重试／保留复核及[本机身份](federation-node-identity.md) | 无自动启动监听、名称发布许可、节点证明、配对、穿透或跨权威授权 |
 
 教师管理现用教学与部署，单人模式同样如此；这不转化为读取他人私人Task、Artifact、Review
 或获接收授权字节的通用权限。在线AuthService与 `engine/src/services/auth_service/durable_source/` 的 `DurableAuthSource`／原绑定助手
@@ -55,6 +55,7 @@ Cyanrex 有教学应用、本地 payload 编辑器及显式组合的后端，源
 | 职责 | 源码入口 | 依赖规则 |
 |---|---|---|
 | 共享契约 | `engine/src/models/collaboration/` | 准确身份、引用、Task／Artifact／Review／文件值；解码只核结构，不授权 |
+| 时间兼容 | `engine/src/timestamp.rs` | 0.7.0 源码及后续未发布切片使用阶段性 UTC 值／语法／时长／原生时钟，供发布工具、UserScript、ArtifactRevision、ReviewRecord、TaskSnapshot／索引／条件 DTO、EnvironmentReport 和 TeacherLearningOverview 生成时间使用；准备层 EventEnvelope 仅用值，不加 now／缺省时钟或服务接线；脚本／策略审计／身份审计／退役及只读对账观察／截止值使用检查型 SQL 时间，资源 TEXT JSON 保留纳秒／原始闰秒；Learning 反馈 updated_at 使用自有原生／SQL 时间，保留选中行防护／可失败解码及 attempt／progress／活动 Chrono 时间；Rust 接口改变、成功 JSON 兼容；移除 Chrono／在线认证时钟仍独立待办 |
 | 发现准备 | `engine/src/services/federation_discovery/`、`engine/src/services/federation_mdns/`、`engine/src/bin/cyanrex-discovery/` | 纯声明／缓存／线格式；显式 Linux 浏览／CLI、单播、probe、有限重试及保留复核各持生命周期，无 Session、存储、密钥证明、发布许可或资源命令 |
 | 定义与纯内容规划 | `engine/src/services/task_catalog/definitions.rs`、`engine/src/services/task_content.rs`、`engine/src/services/task_draft_import/` | TaskDefinitionCatalog是冻结元数据，不要求评估器、数据库、发现或执行 |
 | 强类型领域评估 | `engine/src/services/task_catalog.rs`、`engine/src/domain_packs/ebpf_teaching/` | TaskCatalog<P>持有提供器证据及评估，内置教学包不进入中立契约 |

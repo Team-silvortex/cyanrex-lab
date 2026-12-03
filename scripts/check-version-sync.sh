@@ -46,6 +46,8 @@ fi
 
 README_VERSION="$(sed -n 's/^Version: `\([^`]*\)`.*/\1/p' "$PROJECT_ROOT/README.md" | head -n 1)"
 assert_version "README.md" "$README_VERSION" "$CANONICAL_VERSION"
+README_ZH_VERSION="$(sed -n 's/^版本：`\([^`]*\)`.*/\1/p' "$PROJECT_ROOT/README.zh-CN.md" | head -n 1)"
+assert_version "README.zh-CN.md" "$README_ZH_VERSION" "$CANONICAL_VERSION"
 assert_version "engine/Cargo.lock" "$(read_cargo_lock_version "$PROJECT_ROOT/engine/Cargo.lock")" "$CANONICAL_VERSION"
 assert_version "frontend/package.json" "$(read_json_version "$PROJECT_ROOT/frontend/package.json")" "$CANONICAL_VERSION"
 assert_version "frontend/package-lock.json" "$(read_json_version "$PROJECT_ROOT/frontend/package-lock.json")" "$CANONICAL_VERSION"

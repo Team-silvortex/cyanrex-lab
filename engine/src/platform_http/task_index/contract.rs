@@ -1,9 +1,9 @@
+use crate::timestamp::UtcTimestamp;
 use crate::{
     models::collaboration::{RevisionNumber, TaskDefinitionRef, TaskId, TaskRef, TaskStatus},
     platform_http::errors::HttpError,
     services::task_store::{TaskContentIndexEntry, TaskContentIndexPage},
 };
-use chrono::{DateTime, Utc};
 use serde::Serialize;
 
 pub(super) struct PageRequest {
@@ -66,7 +66,7 @@ struct IndexEntry {
     title: String,
     status: TaskStatus,
     definition_ref: Option<TaskDefinitionRef>,
-    updated_at: DateTime<Utc>,
+    updated_at: UtcTimestamp,
     payload_items: usize,
 }
 
@@ -97,3 +97,7 @@ impl From<TaskContentIndexPage> for IndexResponse {
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "timestamp_tests.rs"]
+mod timestamp_tests;

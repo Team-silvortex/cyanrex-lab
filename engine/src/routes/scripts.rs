@@ -3,6 +3,7 @@ use std::sync::Arc;
 use axum::{
     extract::State,
     http::{HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
     Json,
 };
 
@@ -17,14 +18,26 @@ use crate::{
 pub async fn list_scripts(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
-) -> Json<Vec<UserScript>> {
+) -> Result<Json<Vec<UserScript>>, Response> {
     let username =
         match crate::routes::auth::current_session_from_headers(state.as_ref(), &headers).await {
             Some(session) => session.username,
-            None => return Json(Vec::new()),
+            None => return Ok(Json(Vec::new())),
         };
 
-    Json(state.script_store.list_for_user(&username).await)
+    state
+        .script_store
+        .list_for_user(&username)
+        .await
+        .map(Json)
+        .map_err(|error| {
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                [("cache-control", "no-store")],
+                Json(serde_json::json!({"error": error.to_string()})),
+            )
+                .into_response()
+        })
 }
 
 pub async fn save_script(

@@ -39,8 +39,7 @@ AppState; `engine/src/application.rs` builds its routes. Public/private/teacher 
 | Local payload editor | `/tasks/new`, compatible `/editor` → TaskDraftWorkspace with useTaskDraftController → controlled text editor → local JSON | Local IDs and language hints confer no server reference or execution authority |
 | Explicit file delivery | Current exact file grant → Source manifest/chunk checks → supplied router → controlled client → selected saving | Real Source/HTTPS tests exist; normal-app/UI/SDK mounting is still absent |
 
-Teacher authority manages the live teaching deployment, including single-user use. It does not become
-generic access to another person's private Tasks, Artifacts, Reviews or recipient-granted bytes.
+Teacher authority manages the live teaching deployment, including single-user use. It does not grant generic access to another person's private Tasks, Artifacts, Reviews or recipient-granted bytes.
 Live AuthService and the `DurableAuthSource`/retained helpers in `engine/src/services/auth_service/durable_source/` are distinct composition
 paths, not two interchangeable login implementations.
 
@@ -49,6 +48,7 @@ paths, not two interchangeable login implementations.
 | Responsibility | Source entry | Dependency rule |
 |---|---|---|
 | Shared contracts | `engine/src/models/collaboration/` | Exact identity/reference/Task/Artifact/Review/file values; decoding validates structure, not authority |
+| Time compatibility | `engine/src/timestamp.rs` | Source 0.7.0 plus Unreleased slices use staged UTC values/grammars/spans/native clock for release tooling, UserScript, ArtifactRevision, ReviewRecord, TaskSnapshot/index/expected DTOs, EnvironmentReport and TeacherLearningOverview generation; prepared EventEnvelope uses values only, no now/default/service wiring; script/policy-audit/identity-audit/retirement and read-only reconciliation observation/cutoff use checked SQL time, resource TEXT JSON retains nanoseconds/raw leaps; Learning feedback updated_at uses owned native/SQL time, keeping guarded/fallible selected reads and attempt/progress/activity Chrono times; Rust APIs change, successful JSON stays compatible; Chrono removal/live auth clocks remain separate |
 | Prepared discovery | `engine/src/services/federation_discovery/`, `engine/src/services/federation_mdns/`, `engine/src/bin/cyanrex-discovery/` | Pure claims/cache/wire; explicit Linux browser/CLI, unicast, probing, bounded retries and retained review have separate lifetimes; no Session, storage, key proof, publication permit or resource command |
 | Definitions and pure content planning | `engine/src/services/task_catalog/definitions.rs`, `engine/src/services/task_content.rs`, `engine/src/services/task_draft_import/` | TaskDefinitionCatalog is frozen metadata; no evaluator, database, discovery or execution is required |
 | Typed domain evaluation | `engine/src/services/task_catalog.rs`, `engine/src/domain_packs/ebpf_teaching/` | TaskCatalog<P> owns provider-bound evidence and assessment; the teaching pack stays outside neutral contracts |
@@ -112,7 +112,7 @@ boundaries; no global HTTP budget, public configuration API or runtime mounting 
 | Signed Runner Agent services | Authenticated compute protocol, inventory, execution and jobs; not AI identity |
 | Event telemetry | Live EventBus and its private persistence/filter/policy helpers |
 | Prepared identity and SQL support | Explicit registry, offline legacy preview and private storage mechanics |
-| Prepared federation | Pure codec/cache/wire plus explicit Linux browse/unicast/probe/bounded retries/retained review; no pairing/business connection |
+| Prepared federation | Pure codec/cache/wire plus explicit Linux browse/unicast/probe/bounded retries/retained review and [local identity](federation-node-identity.md); no pairing/business connection |
 | Prepared Task and content | Pure catalogue/content planning plus explicit Task/Artifact/Review/journal stores |
 | Prepared file distribution | Stream/descriptor verification, upload/publication/grant ledgers, receiver and client |
 

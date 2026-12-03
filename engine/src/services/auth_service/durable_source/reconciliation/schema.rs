@@ -3,7 +3,7 @@ use super::*;
 pub(super) async fn verify(
     connection: &mut PgConnection,
     scope: WorkspaceRef,
-) -> CheckResult<DateTime<Utc>> {
+) -> CheckResult<UtcTimestamp> {
     let row = sqlx::query("SELECT current_schema() IS NOT NULL
         AND left(current_schema(), 3) <> 'pg_' AND current_schema() <> 'information_schema'
         AND current_schemas(false)=ARRAY[current_schema()]::name[] AND pg_my_temp_schema()=0 AS valid,

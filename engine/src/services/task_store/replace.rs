@@ -1,5 +1,5 @@
 use super::*;
-use chrono::{DateTime, Utc};
+use crate::timestamp::UtcTimestamp;
 
 impl TaskStore {
     /// Pending result only. The source-owned adapter must validate the old/new exact Artifact
@@ -18,7 +18,8 @@ impl TaskStore {
             .read(tx, reference, owner, true)
             .await?
             .ok_or(TaskStoreError::NotFound)?;
-        let snapshot = prepare_replacement(&current, expected_revision, inputs, Utc::now())?;
+        let snapshot =
+            prepare_replacement(&current, expected_revision, inputs, UtcTimestamp::now())?;
         self.update_and_confirm(tx, &snapshot, expected_revision)
             .await?;
         Ok(snapshot)
@@ -29,7 +30,7 @@ fn prepare_replacement(
     current: &TaskSnapshot,
     expected_revision: RevisionNumber,
     inputs: Vec<ArtifactRef>,
-    now: DateTime<Utc>,
+    now: UtcTimestamp,
 ) -> Result<TaskSnapshot> {
     if current.revision != expected_revision {
         return Err(TaskStoreError::StaleRevision);

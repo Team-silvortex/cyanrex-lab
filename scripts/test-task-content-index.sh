@@ -15,7 +15,9 @@ for content_index_pg_case in \
   index_trusted::postgres_content_index_orders_bounds_and_projects_mixed_tasks \
   index_trusted::postgres_content_index_rejects_corrupt_selected_and_lookahead_rows \
   index_trusted::postgres_content_index_owner_cursor_scope_and_schema_are_fail_closed \
-  index_trusted::postgres_content_index_cancelled_table_wait_releases_resources_without_writes; do
+  index_trusted::postgres_content_index_cancelled_table_wait_releases_resources_without_writes \
+  timestamps::postgres_content_index_owned_times_project_old_json_without_rewriting_or_time_ordering \
+  timestamps::postgres_content_index_bad_times_fail_selected_and_lookahead_without_skipping_owned_rows; do
   run_content_index_case task_content_index_tdd "$content_index_pg_case"
 done
 

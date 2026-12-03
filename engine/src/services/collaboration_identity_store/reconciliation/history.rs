@@ -1,4 +1,5 @@
 use super::*;
+use crate::timestamp::UtcTimestamp;
 
 pub(super) async fn identities(
     connection: &mut PgConnection,
@@ -13,7 +14,7 @@ pub(super) async fn identities(
         identity_audit::identity_audit_select(2)
     ))
     .bind(scope.authority_id.as_uuid())
-    .bind(DateTime::<Utc>::MAX_UTC)
+    .bind(UtcTimestamp::MAX)
     .fetch_all(connection)
     .await?;
     let mut heads = HashMap::new();
@@ -62,7 +63,7 @@ pub(super) async fn policies(
         policy_audit::audit_select(2)
     ))
     .bind(scope.authority_id.as_uuid())
-    .bind(DateTime::<Utc>::MAX_UTC)
+    .bind(UtcTimestamp::MAX)
     .fetch_all(connection)
     .await?;
     let mut heads = HashMap::new();

@@ -1,6 +1,7 @@
 use super::*;
+use crate::timestamp::UtcTimestamp;
 
-// Only source-owned parameter numbers reach this builder. Every caller binds chrono's maximum
+// Only source-owned parameter numbers reach this builder. Every caller binds UtcTimestamp::MAX
 // at that slot, including LIMIT 0 schema checks. Invalid times remain rows, projected as NULL.
 pub(super) fn identity_audit_select(max_parameter: u8) -> String {
     format!("SELECT sequence, authority_id, workspace_id,
@@ -27,7 +28,7 @@ impl CollaborationIdentityStore {
         .bind(scope.workspace_id.as_uuid())
         .bind(username.as_str())
         .bind(account_id.as_uuid())
-        .bind(DateTime::<Utc>::MAX_UTC)
+        .bind(UtcTimestamp::MAX)
         .fetch_optional(&mut *connection)
         .await?;
         let head = row
@@ -77,7 +78,7 @@ impl CollaborationIdentityStore {
             identity_audit_select(2)
         ))
         .bind(row.try_get::<i64, _>("sequence")?)
-        .bind(DateTime::<Utc>::MAX_UTC)
+        .bind(UtcTimestamp::MAX)
         .fetch_one(&mut *connection)
         .await?;
         let entry = LegacyIdentityAuditEntry::decode(&row)?;
@@ -134,7 +135,7 @@ impl CollaborationIdentityStore {
             .bind(subject.as_uuid())
             .bind(after_sequence.unwrap_or(0) as i64)
             .bind(limit as i64)
-            .bind(DateTime::<Utc>::MAX_UTC)
+            .bind(UtcTimestamp::MAX)
             .fetch_all(&mut *tx)
             .await?;
             let entries = rows

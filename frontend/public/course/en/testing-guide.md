@@ -163,6 +163,232 @@ The gate does **not** automatically run all ignored cases, browser suites or rea
 The [CI workflow](../../.github/workflows/ci.yml) adds named PostgreSQL cases and real loopback Agent
 compilation; consult its explicit lists rather than assuming `cargo test` covers them.
 
+The Unreleased [Chrono migration proposal #5](https://github.com/Team-silvortex/cyanrex-lab/issues/5)
+adds default targets `timestamp_compatibility_tdd` (old JSON and actual release readers),
+`utc_timestamp_tdd` (the value boundary), `utc_timestamp_parse_tdd` (four grammars/serde, Unicode
+mutations and fixed long-number vectors), and `utc_timestamp_arithmetic_tdd` (bounded spans and
+legacy leap arithmetic). Run all four with `cargo test --manifest-path engine/Cargo.toml --locked --test timestamp_compatibility_tdd --test utc_timestamp_tdd --test utc_timestamp_parse_tdd --test utc_timestamp_arithmetic_tdd`.
+Release readers consume the new parsers; the pure tests retain Chrono as an oracle until final removal.
+`utc_timestamp_clock_tdd` adds checked SystemTime conversion, native-clock shape and fixed-millis
+output. Native pre-epoch/range rejection is tested with private synthetic samples; no host clock is
+changed and no monotonic/freshness claim is made. Nanosecond vectors are Unix-only, while full-range
+SystemTime and deterministic conversion vectors require Linux64; pure formatting keeps all-year coverage.
+`release_tool_tdd` also checks actual CLI fixed-millis output, formatter roundtrip and verifier acceptance.
+`scripts/tests/timestampMigration.test.mjs` checks release, UserScript, Artifact, Review and Task clock/type wiring
+and the absence of Chrono calls in those sources, not runtime authorization. Remaining models/auth
+clocks stay separate.
+The default `utc_timestamp_postgres_tdd` adds SQL type/encoded-byte contracts; library
+`timestamp::postgres::tests` checks malformed bytes, finite bounds and the distinct old SQL text
+grammar, including deterministic full-width and Unicode mutations. The explicit
+`CYANREX_TEST_DATABASE_URL=... bash scripts/test-utc-timestamp-postgres.sh` selects three ignored real
+protocol cases: binary boundaries/NULL/arrays with hit-proven temporary-type shadowing, corruption rejection, and raw ISO text output with
+non-UTC normalization and old BC/unsigned-extended-year rejection. CI runs this selector separately.
+These isolate the codec; they do not by themselves validate a model/service cutover. The first
+consumer is `UserScript`: its public Rust `created_at`/`updated_at` fields now use `UtcTimestamp`,
+while successful HTTP JSON and SDK time strings remain compatible. Library
+`script_store::timestamp_tests` covers cold legacy offset/Unicode/nonpadded/leap/extended-year JSON,
+exact file-byte preservation, bad-field mutation/cache refusal followed by same-store repair, owner
+isolation and new-save cold reload. No automatic JSON rewrite or data migration is performed.
+`CYANREX_TEST_DATABASE_URL=... bash scripts/test-script-timestamps.sh` selects disposable ScriptStore
+SQL cases for old BC/offset/epoch boundaries, microsecond precision, leap folding and cold owner
+isolation. Save returns native sampled nanoseconds; the cold SQL result uses the original signed
+PG-epoch-relative microsecond quantization, not forced equality with the returned sample.
+The listing API changes to Rust `Result<Vec<UserScript>, ScriptListError>`: selected-row decoding
+failure must yield fixed HTTP 503 `{"error":"script storage unavailable"}`, without panic, partial
+rows, local fallback or DB-disable latching. Existing schema/query-error fallback, invalid-username
+empty results and local read-error behavior remain. These targeted checks do not establish generic
+SQL safety, current-Session expiry cutover, deployed-data acceptance or Chrono removal.
+
+`ArtifactRevision.created_at` is a separate Rust source-type cutover to `UtcTimestamp`; native create
+and revise use its clock, while successful JSON strings retain their contract. Use checked
+`parse_wire`/`from_unix_parts` constructors and `unix_seconds`/`subsec_nanoseconds` accessors rather
+than passing Chrono values or flattening leap parts. The six pure `artifact_timestamp_tdd` cases cover
+literal old JSON/AutoSi, offset equality, raw-leap inequality and strict field/type failures; they do
+not test persisted-byte preservation or authority. Artifact revision/outbox snapshots are TEXT JSON:
+unlike script TIMESTAMPTZ, they retain nanoseconds and raw leap claims without quantization/folding.
+The `artifact_store_tdd` module `artifact_store/timestamps.rs` adds two ignored SQL cases: cold reads
+with an independent pool preserve actual snapshot/outbox text and blob bytes/inodes; invalid or unequal
+times reject reads/revisions without writes and allow same-store recovery after explicit fixture repair.
+Existing 16 KiB/owner/digest/blob guards remain separate regression boundaries. Run
+`CYANREX_TEST_DATABASE_URL=... bash scripts/test-artifact-storage.sh` for the expanded direct-store
+SQL selection and `bash scripts/test-session-artifact-storage.sh` with that same
+explicit disposable URL for current-Session create/revise/exact-read boundaries. Retained host/HTTP
+and Task-input/Review consumers have their existing separately selected runners; compiling fixtures
+or running the default gate is not execution of those SQL paths. No schema, namespace/OID guard,
+Task/Review timestamp or authentication clock is migrated by this slice, and no automatic snapshot
+rewrite or deployed-data acceptance is implied. Existing authorization projection guards remain;
+remaining Chrono consumers/authentication still await migration; source 0.7.0 includes this staged cutover.
+
+`ReviewRecord.created_at` separately changes to `UtcTimestamp`; Review create/revise use its native
+clock without moving the existing sampling points. This changes the Rust field type, not successful
+JSON output: callers use checked `parse_wire`/`from_unix_parts` and `unix_seconds`/`subsec_nanoseconds`.
+The seven `review_timestamp_tdd` cases cover pure model serde/values, including first-revision null
+`supersedes`, not database or Session acceptance.
+The `review_store_tdd` module `review_store/timestamps.rs` adds two ignored SQL cases for legacy
+snapshot/outbox TEXT JSON and failed decoding/value mismatches without writes. The original full
+nanoseconds and raw leap claims remain, with no TIMESTAMPTZ codec, microsecond quantization or read-time
+rewrite. Exercise exact current/historical revisions, `supersedes`, fixed-subject checks, whole
+record/outbox equality, the 64 KiB bound and namespace/reviewer/evidence boundaries through
+`CYANREX_TEST_DATABASE_URL=... bash scripts/test-review-storage.sh`; it extends the existing selector,
+not the schema or CI job. A deliberately later timestamp on an older revision remains a valid history
+control: revision/supersedes order is not created-time order. With the same explicit disposable URL,
+`bash scripts/test-session-review-storage.sh`
+checks the unchanged current-Session authorization and final commit boundary. A history read is not
+current approval, verified evidence or Task acceptance; creation time adds no ordering/freshness rule.
+That Review slice leaves Task and authentication time types separate; no data migration, dependency removal
+or newly executed passing-run evidence is implied. Source 0.7.0 includes this staged cutover, not completed Chrono removal.
+
+The subsequent Task slice changes both `TaskSnapshot` times, `TaskContentIndexEntry.updated_at`,
+the private index response and map-only Task-bound publication expected DTO to `UtcTimestamp`.
+Six native clock samples stay at their original create/transition/replacement points; Rust callers
+use checked constructors/accessors and `TimestampSpan`, while successful JSON keeps AutoSi output.
+Seven `task_timestamp_tdd` pure tests cover manual/catalogue literals, both fields, full nanoseconds,
+extended years, raw leap equality, required/duplicate/type rejection and independent created/updated
+values. Library HTTP tests exercise the original strict parser and index projection; they do not
+establish a real listener or current authorization.
+Task schema 2 and content schema 3 keep 32 KiB snapshot/outbox TEXT JSON and schema 3's separate
+64 KiB manifest. There is no TIMESTAMPTZ quantization/folding, read-time rewrite or new chronology rule.
+The three `task_store/timestamps.rs`, `task_content_store/timestamps.rs` and
+`task_content_index/timestamps.rs` modules add two explicit SQL cases each: independent-pool old-text
+reads, exact head/outbox equality and bad/unequal time rejection without writes; index lookahead is
+validated rather than skipped. Use explicit `CYANREX_TEST_DATABASE_URL` with `test-task-storage.sh`,
+`test-task-content-storage.sh` and `test-task-content-index.sh` under `scripts/`. Keep adjacent Session
+Task/content/input, index HTTP and Task-bound expected-snapshot runners separately selected; default
+Cargo compiles but does not execute their ignored SQL cases. `storageRunnerDocs.test.mjs` guards the
+current bilingual resource inventory and total, not historical execution reports. Authentication and
+other remaining services still use Chrono. No schema/data migration, dependency removal, new authority,
+remote-CI or deployed acceptance is implied; source 0.7.0 includes this staged migration, not completed Chrono removal.
+
+The separate `event_timestamp_tdd` target checks only prepared `EventEnvelope` values: Rust
+`occurred_at: Option<UtcTimestamp>` and required `recorded_at: UtcTimestamp`. It covers old JSON
+offset/extended-year inputs, UTC AutoSi/full nanoseconds/raw leaps, whole-value equality and strict
+field/type/duplicate rejection. Omitted/null occurrence stays `None` and emits null; recording time
+remains required and never samples/defaults to now. No occurrence-before-recording/freshness rule,
+database/SQL runner, persisted rewrite, resource-outbox adapter, EventBus conversion, dispatcher or
+online-service wiring is added. Existing `collaboration_contract_tdd` and the frozen Chrono oracle
+in `timestamp_compatibility_tdd` remain unchanged. This pure slice establishes neither runtime
+authorization nor passing SQL/deployment evidence. It is included in source 0.7.0 without removing Chrono.
+
+The policy-audit-only slice changes `LegacyPolicyAuditEntry.recorded_at` and all six policy range
+bindings to `UtcTimestamp`, not identity-audit, retirement or Session clocks. The new
+`policy_audit_timestamp_tdd` checks synthetic public entry/receipt values and equality, not serde,
+SQL roundtrips, validated ledger history or authorization. Nanoseconds/raw leaps in those constructed
+values do not promise TIMESTAMPTZ storage precision. The existing
+`collaboration_policy_audit_tdd` timestamp cases and `scripts/test-registry-timestamps.sh` cover
+mandatory finite/max guards, BC/extended-year values, old history/replay and append rollback; keep
+`durable_reconciliation_tdd` and Session-command cases explicitly selected too. Two new SQL cases
+extend the policy timestamp module from three to five cases, the full policy CI selection from 19 to
+21 and the focused registry runner from ten to twelve. They observe the actual database-default
+transaction-time sample, finite-trigger microsecond readback and current-manager replay refusal,
+and pin owned-bind PG-epoch-relative truncation/leap folding with independent-pool exact replay.
+These are current source selections, not executed passing results; dated inventories below stay intact.
+SQL recording time remains database `DEFAULT NOW()` and microseconds, not resource JSON nanoseconds/raw leaps.
+Sequence/state history, fixed error classes and current authorization remain unchanged, with no
+new chronology, fallback or stored-row conversion. Default compilation is not execution of ignored
+SQL cases, fresh passing-run evidence or Chrono removal; source 0.7.0 includes this staged migration only.
+
+The separate identity-audit slice migrates only `LegacyIdentityAuditEntry.recorded_at` and its six
+range bindings. `identity_audit_timestamp_tdd` checks synthetic owned entry/receipt values, not SQL,
+serde, valid ledger history or authorization. The existing `collaboration_identity_audit_tdd`, focused
+registry timestamp selection, reconciliation and Session-command/deletion cases remain distinct SQL
+boundaries. Two added SQL cases extend the identity timestamp module from two to four, the identity
+CI selection from 18 to 20 and the focused registry runner at that stage from twelve to fourteen. They check
+database-default sampling, finite-trigger microsecond readback, current-manager replay refusal and
+owned-bind quantization/leap folding, without changing retirement in that recorded-time-only slice.
+These are source selections, not passing results. Mandatory finite/max
+guards and `InvalidRecord`/`IdentityHistoryMismatch` stay intact;
+database `DEFAULT NOW()`/microseconds are not replaced by native nanoseconds/raw leaps. That slice
+leaves retirement and before/after JSON separate, preserving incarnation/state/digest and current-manager/final
+Session checks. No schema, stored-row conversion, clock-order rule or passing-run claim is introduced.
+
+The later nullable-retirement slice changes `StoredLegacyIdentity.retired_at` in direct records and
+identity-audit before/after JSONB to `Option<UtcTimestamp>`. `retirement_timestamp_tdd` freezes
+missing/null→None→explicit null,
+old offset/extended-year inputs, UTC AutoSi/full nanoseconds/raw leaps and whole-state equality
+separately from SQL microseconds. Existing retirement corruption, audit history, reconciliation and
+Session/deletion selectors remain required; default compilation alone does not run ignored SQL.
+Check both unchanged CASE/`valid_retired_at` guards, the original one-time `statement_timestamp()`
+sample, repeated-retirement old values and finite-trigger readback rejection rather than adoption.
+No schema/data conversion, new clock-order rule, native clock, Session-time migration or fresh
+passing-run evidence is implied.
+Two SQL additions extend identity-store selection from 17 to 18, identity-audit from 20 to 21 and the
+current registry runner from 14 to 16. The store timestamp case instruments only its own test schema
+and calls the real database statement clock, checking one sample, unchanged repeat values and finite
+trigger mismatch rollback. `collaboration_identity_audit/retired_timestamps.rs` distinguishes structurally
+valid individual JSON snapshots retained by history-page decoding/replay from a current-head/current-SQL
+mismatch, without arbitrary SQL quantization. Its fault fixture does not prove full reconciliation
+continuity: existing before/after-chain checks still reject inconsistent history. These counts are source inventory,
+not passing evidence; production adds no clock override or new sampling hook.
+
+The read-only reconciliation slice changes `AuthorityReconciliation.observed_at`, the existing
+schema-query clock result and source cutoff/maximum bindings to `UtcTimestamp`.
+`reconciliation_timestamp_tdd` checks only constructed Serialize/Eq report values, including legacy
+time spellings, AutoSi, nanoseconds/raw leaps and unchanged aggregate fields; it neither supplies a
+report Deserialize/input contract nor proves database-clock precision or current authorization.
+The original namespace-query `clock_timestamp()` sample, READ ONLY REPEATABLE READ and SQL-only
+finite/max/expiry booleans remain. Keep `scripts/test-durable-reconciliation.sh` and CLI selection
+explicitly separate for real snapshot, expiry, namespace/history/manager and no-write boundaries.
+The runner still selects 17 SQL cases. Its existing finite-Session boundary case also brackets the
+report with actual database clock reads, binds the returned owned observation as a fixed expiry
+cutoff, checks SQL equality/adjacent-microsecond controls and retains digest/secret-free assertions.
+Those SQL controls are not independent proof of the private reader's comparison: the source guard
+pins its actual finite/MAX/cutoff query and binding order. There is no short-expiry or timed-lock race.
+Live Session/OTP/shared authorization clocks and final checks are not migrated. No schema/data
+rewrite, clock-order rule, fresh passing result or Chrono removal is implied. Source 0.7.0 includes this staged migration.
+
+The separate environment slice changes only Rust `EnvironmentReport.generated_at` to `UtcTimestamp`
+and its existing final native sample. `environment_timestamp_tdd` freezes constructed Serialize-only
+values: five fields, UTC AutoSi/nanoseconds/raw leaps, runtime spellings and ordered check metadata;
+it adds no report Deserialize/Eq contract or host-readiness claim. `environment_checker_timestamp_tdd`
+isolates diagnostic command fixtures in a child process/private PATH and brackets the real checker
+sample with SystemTime; the existing authenticated helper route test brackets/decodes HTTP time and
+checks five keys, all eleven ordered checks and the overall result. The source guard in
+`timestampMigration.test.mjs` separately pins one `UtcTimestamp::now()` after all original probes,
+ordered checks and `overall_ok`, unchanged `inspect()` return type and direct JSON routing. Neither
+fixture commands nor time brackets prove actual kernel/eBPF readiness or monotonic wall time.
+There is no SQL path/runner, database clock, Session/OTP/authorization cutover or new passing claim.
+
+The subsequent Unreleased slice changes only `TeacherLearningOverview.generated_at` and its one
+final post-aggregation/student-sort native clock. `teacher_overview_timestamp_tdd` freezes constructed
+four-key Serialize output, legacy time/AutoSi/nanosecond/raw-leap values and nested metadata; it adds
+no report Deserialize/Eq or aggregation guarantee. Actual private `learning_store::queries` tests
+bracket empty/one-pass aggregate samples after iterator exhaustion and retain unknown-lab totals,
+activity order and username ties. The `module_boundaries::learning_reads` teacher-overview case
+separately covers cold-file reads, current staff/student filtering, 401/403/200, private no-store,
+four HTTP keys/native time and no file write or lab execution. The scoped source guard retains
+load-before-aggregate errors, the final post-sort sample and role filtering before the HTTP response.
+LabAttempt and LabProgress/activity min/max remain Chrono consumers; feedback is a separate slice below. `generated_at`
+has no SQL column/bind/decoder; this adds no SQL runner, storage-error API, chronology rule,
+authorization-clock cutover or fresh passing evidence. Current source version remains 0.7.0.
+
+The separate Unreleased Learning SQL decode repair does not migrate either persisted timestamp or
+write clock. `learningDecode.test.mjs` pins shared explicit projections, finite/Chrono-maximum guards
+before binary decoding, MAX parameter slots 3/3/2/1, original owner predicates/real-column order/limit,
+fallible collection/optional-row transpose and the separate attempt Chrono field/clock. SQL NULL or bad required
+`created_at` fails; revision zero still means no feedback without requiring its nullable columns,
+while nonzero feedback requires decodable reviewer/comment/time and a valid u32 revision. All five
+public read paths propagate selected-row failure, never an empty/partial success, missing feedback,
+local fallback or DB-disable latch. Existing Result signatures, fixed HTTP 500/no-store and staff/owner
+checks remain. Run `CYANREX_TEST_DATABASE_URL=... CYANREX_DB_FALLBACK=true bash scripts/test-learning-sql-reads.sh`
+for explicit disposable corruption, valid-boundary and owner/limit SQL cases; CI retains the older
+feedback-write integration separately. These source selections are not fresh passing evidence.
+Finite PostgreSQL lower dates already fit Chrono; this adds no new age/order policy, schema/data
+rewrite, local-JSON conversion, write behavior or authorization-clock cutover.
+
+The later feedback-only slice changes public Rust `LabTeacherFeedback.updated_at` to `UtcTimestamp`;
+callers use checked `parse_wire`/`from_unix_parts` and `unix_seconds`/`subsec_nanoseconds` accessors.
+Its one native save sample stays after input/comment and checked revision validation, before schema,
+SQL or local locks. Only CAS bind $4 gains the owned codec; all seven binds, owner/revision predicates,
+the four reads' Chrono MAX bindings and finite projections, revision-zero absence and fallible decode
+rules stay. Local JSON keeps old grammar, offsets, nanoseconds/raw leaps and no cold-read rewrite;
+SQL keeps signed PG-epoch-relative microsecond truncation/leap folding, so the save result retains
+sampled nanoseconds while a cold SQL read reflects stored microseconds. `teacher_feedback_timestamp_tdd`
+freezes the value/serde contract; `learning_store::snapshot_tests` adds cold-file/COW/CAS/failure cases.
+Run `CYANREX_TEST_DATABASE_URL=... CYANREX_DB_FALLBACK=true bash scripts/test-learning-feedback-timestamps.sh`
+for the three explicit legacy-value, native-save/CAS/cold-read and negative-epoch codec SQL selectors.
+Keep the older feedback-write and five selected-read SQL cases. These are not new passing claims,
+schema/data conversion, authorization or attempt/progress/activity-clock migration; source stays 0.7.0.
+
 ## Module and boundary selection
 
 | Changed area | Primary tests | Adjacent boundary to include |
@@ -179,7 +405,7 @@ compilation; consult its explicit lists rather than assuming `cargo test` covers
 | Explicit assessment-binding choice | `task_definition_catalog/assessment_binding.rs`, `taskAssessmentBinding` common guards, Session catalogue/content binding SQL cases | Required nullable JSON fields, paired absence, old bound encoding, mixed metadata, typed-provider refusal before dispatch and both binding-drift directions; no manual-mode promotion, automatic Review or old-binary downgrade guarantee |
 | Events and settings | `module_boundaries_tdd`, EventBus tests, explicit event SQL cases; event/settings unit and browser suites | Publication ordering → durable history → resync, export/delete filter safety, confirmed settings and read failures |
 | Generic identity and authority | `collaboration_*_tdd`, `legacy_workspace_projection_tdd` | Audited binding/member/grant revisions, absent-key races, last manager, role versus deployment authority |
-| Registry timestamps | `test-registry-timestamps.sh` selects ten cases from four existing targets | Nullable retirement validity, mandatory identity/policy audit times, finite limits, old history/replay, append readback, reconciliation errors and Session-command rejection; no new age/order policy |
+| Registry timestamps | `test-registry-timestamps.sh` selects sixteen cases from four existing targets | Nullable retirement validity, mandatory identity/policy audit times, finite limits, old history/replay, database sampling/trigger readback, owned-bind quantization, reconciliation errors and Session-command rejection; no new age/order policy |
 | Durable source and lifecycle | `durable_auth_source_tdd`, `durable_session_boundary_tdd`, `durable_collaboration_tdd`, deletion/password/bootstrap/reconciliation targets | Source-only namespace/table pins → account incarnation → exact current Session → identity/policy on one transaction, namespace replacement, post-write facts |
 | Prepared password work | Default `auth_service::durable_source::password_work` unit tests and source-wiring guard | Dispatched/queued capacity, cancellation/timeout lifetime, panic recovery and real hashing; rerun source, password-change and bootstrap SQL for all entry points |
 | Missing-account password work | `test-durable-login-password.sh`, fixed-PHC unit and source/CI guards | Real shared-gate admission into a held executor, released SQL resources, cancellation, concurrent same-name registration and rejection even when the synthetic password matches; not a timing benchmark or complete enumeration defense |
@@ -289,10 +515,10 @@ authorization to accept fallback as successful persistence. Provisioning SQL fix
 
 | Runner | Cases in this source snapshot | Main boundary |
 |---|---:|---|
-| `scripts/test-task-storage.sh` | 15 | Trusted Task storage, lifecycle revisions and outbox |
-| `scripts/test-task-content-storage.sh` | 21 | Separate schema 3 manual Task/manifest persistence, atomic edits, legacy rejection and fault/concurrency checks |
-| `scripts/test-artifact-storage.sh` | 17 | Exact immutable content, private file faults and pinned inputs |
-| `scripts/test-review-storage.sh` | 17 | Review history, human/rule separation and non-teaching integration |
+| `scripts/test-task-storage.sh` | 17 | Trusted Task storage, lifecycle revisions and outbox |
+| `scripts/test-task-content-storage.sh` | 23 | Separate schema 3 manual Task/manifest persistence, atomic edits, legacy rejection and fault/concurrency checks |
+| `scripts/test-artifact-storage.sh` | 19 | Exact immutable content, private file faults and pinned inputs |
+| `scripts/test-review-storage.sh` | 19 | Review history, human/rule separation and non-teaching integration |
 | `scripts/test-session-task-storage.sh` | 17 | Current Session → private manual Task |
 | `scripts/test-session-artifact-storage.sh` | 18 | Current Session → private publication and exact read |
 | `scripts/test-session-task-inputs.sh` | 20 | Task → exact owned Artifact inputs and post-write verification |
@@ -302,7 +528,7 @@ authorization to accept fallback as successful persistence. Provisioning SQL fix
 | `scripts/test-session-task-content.sh` | 33 | Schema 3 manual/catalogue content, bound/unbound composed metadata, exact definitions/text, old/new rechecks, namespace substitution, lifecycle and concurrent faults |
 | `scripts/test-platform-task-content-http.sh` | 13 | Standalone HTTP → C2-M, private ownership, Session expiry during lock waits, exact text, commit/outbox faults, competing edits and shared admission through response-body completion |
 
-These twelve runners total **226 selected cases** (159 preceding resource cases, 21 content-store, 33 Session-content and 13 standalone HTTP cases),
+These twelve runners total **234 selected cases** (165 preceding resource cases, 23 content-store, 33 Session-content and 13 standalone HTTP cases),
 not all PostgreSQL coverage in the repository.
 The two catalogue additions cover metadata-only construction and exact admission without an evaluator;
 this is current source inventory, not a revision of earlier execution counts.
@@ -535,6 +761,7 @@ bash scripts/test-platform-task-create-browser.sh
 bash scripts/test-platform-task-body-browser.sh
 bash scripts/test-platform-task-first-body-browser.sh
 bash scripts/test-platform-task-append-body-browser.sh
+bash scripts/test-platform-task-reference-removal-browser.sh
 # Also requires the explicit disposable PostgreSQL URL, OpenSSL and certutil:
 bash scripts/test-platform-browser-session.sh
 # Read-only Task path uses the real plain host; it does not establish TLS-browser acceptance:
@@ -544,6 +771,7 @@ bash scripts/test-platform-browser-task-create.sh
 bash scripts/test-platform-browser-task-body.sh
 bash scripts/test-platform-browser-task-first-body.sh
 bash scripts/test-platform-browser-task-append-body.sh
+bash scripts/test-platform-browser-task-reference-removal.sh
 ```
 
 The Session UI runner uses real Chrome and production assets/CSP with **mock Session APIs**. It checks
@@ -578,6 +806,18 @@ authorization. The separate `platform_browser_task_append_body_tdd` runner selec
 revoked-Session pending PUT cases, using original SQL queues, unchanged old Artifact rows/files/pins,
 and exact independent new-Artifact/Task outcomes. It adds no grants or retry, and does not establish
 TLS, actual BFCache, normal-app integration or deployed acceptance.
+
+The separate reference-removal mock runner covers a clean explicitly read manual Draft, Cancel-focused
+review, positional removal with duplicate display names, first/middle/last/only items, unchanged remaining
+CRLF/pins, one PUT without POST/DELETE/automatic GET, strict receipts and the explicit fresh-read gate.
+It also checks dirty/pending/terminal refusal, denial-header quarantine, controlled late replies,
+synthetic page lifecycle and all five locales at 360px. These are mocked API observations, not SQL
+authorization or actual BFCache. `platformTaskReferenceRemovalContract.test.mjs` adds independent narrow
+supplied-value descriptor/receipt checks without widening the original metadata-only contract.
+The real `platform_browser_task_reference_removal_tdd` runner selects two exact plain SQL/browser
+cases: middle/only-reference success and Session revocation before PUT. It uses natural login and
+Cookies, the unchanged metadata-only host grants and independent Task/outbox plus Artifact row/file
+identity/bytes/hash oracles. It does not establish TLS, deployed LAN or lost COMMIT acknowledgement.
 
 The Session SQL runner selects two exact ignored cases: actual plain and native-TLS browser login,
 Cookie round trip, cancel/confirmed logout, independent Session/OTP/account checks and unchanged
@@ -832,6 +1072,11 @@ stream pressure harness checks real paced, overloaded and stalled sockets. Neith
 LAN browser/teacher/student workflow, TLS deployment or VM isolation.
 
 ### Explicit isolated federation discovery
+
+Unreleased [F2a local identity](federation-node-identity.md) adds default `federation_identity_tdd`,
+`federation_identity_cli_args_tdd` and `federation_identity_cli_tdd`, plus private format/vector/fault
+units. These exercise disposable local files and real subprocesses, not network/SQL/handshake authority.
+CLI success fixtures require an ordinary non-root process; remapped owners must fail closed.
 
 F1b first shipped in 0.6.6; F1c–F1i in 0.6.7; F1j–F1o are included in **0.6.8**. Older `Unreleased` labels below
 preserve implementation stages and dated evidence, not pending source inclusion or deployment acceptance.

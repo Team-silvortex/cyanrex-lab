@@ -144,6 +144,26 @@ Identity reads, audit heads/history, replay, append readback and reconciliation 
 lock and transaction rules. This adds no age/order policy, schema change or data repair. See the
 [registry timestamp contract](collaboration-reconciliation.md); the C1-D results below are historical.
 
+## Unreleased: owned identity-audit recording time
+
+Proposal #5 separately changes only public Rust `LegacyIdentityAuditEntry.recorded_at` from
+`DateTime<Utc>` to `UtcTimestamp`. Callers use checked `parse_wire`/`from_unix_parts` and
+`unix_seconds`/`subsec_nanoseconds` accessors. All six identity-audit projection paths, including
+head/history, replay, append readback, reconciliation and `LIMIT 0`, bind the equivalent owned
+maximum. The finite/max SQL guard remains before fallible mandatory-time decoding: corruption is
+still `InvalidRecord`, or `IdentityHistoryMismatch` in reconciliation, never filtered/partial history.
+
+The audit column remains TIMESTAMPTZ with database `DEFAULT NOW()` and stored microseconds, not
+resource JSON nanoseconds/raw-leap storage. No native clock, schema/data conversion or HTTP/SDK
+serializer is added. That recorded-time-only slice left `StoredLegacyIdentity.retired_at` and its
+SQL/JSON paths separate; its later [owned retirement slice](collaboration-identity-store.md#unreleased-owned-nullable-retirement-time)
+preserves nullable JSON versus SQL precision. Before/after snapshots, account-incarnation pins,
+action/digest checks and retirement/state validation are
+unchanged. Sequence/state continuity remains independent of wall-clock order. Current-manager
+checks before replay, last-manager protection and final Session transaction/commit boundaries still
+apply; a historical retirement receipt cannot become deletion or reactivation authority. This is not
+Session-clock cutover, Chrono removal or a new passing-run report. Source 0.7.0 includes this staged migration.
+
 ## Verification
 
 [Command tests](../../engine/tests/collaboration_identity_audit_tdd.rs),

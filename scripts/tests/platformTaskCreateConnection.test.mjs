@@ -81,7 +81,7 @@ test("prepared empty creation shares pool-free policy and rechecks resources aft
   assert.ok(shared.includes("pub(crate)asyncfncreate_manual_content_in_transaction("));
   assert.ok(shared.includes("create_selected_in_transaction(tx,scope,None,task_id,owner,manifest,None).await"));
   ordered(shared, ["check_create_input(scope,task_id,owner,&manifest)?", "schema::check_schema_in_transaction(",
-    "letnow=Utc::now()", "validate_content_record(scope,definitions,&snapshot)?", "records::encode(&snapshot)?",
+    "letnow=UtcTimestamp::now()", "validate_content_record(scope,definitions,&snapshot)?", "records::encode(&snapshot)?",
     '"INSERTINTOcollaboration_tasks', "records::append_and_confirm("]);
   assert.doesNotMatch(shared, /PgPool|\.pool|\.connect\(|\.begin\(|\.commit\(|connect_lazy/);
 });

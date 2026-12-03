@@ -1,4 +1,3 @@
-use chrono::{TimeZone, Utc};
 use cyanrex_engine::{
     models::collaboration::*,
     services::task_draft_import::{TaskDraftPublicationPlan, MAX_TASK_DRAFT_BYTES},
@@ -74,7 +73,7 @@ fn content(index: u128, bytes: &[u8]) -> ArtifactContent {
             title: "Original artifact title".into(),
             media_type: "application/octet-stream".into(),
             byte_length: bytes.len() as u64,
-            created_at: Utc.timestamp_opt(0, 0).unwrap(),
+            created_at: cyanrex_engine::timestamp::UtcTimestamp::from_unix_parts(0, 0).unwrap(),
         },
         bytes: bytes.to_vec(),
     }

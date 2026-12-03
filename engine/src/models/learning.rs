@@ -1,6 +1,8 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
+use crate::timestamp::UtcTimestamp;
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LabDefinition {
     pub id: String,
@@ -43,7 +45,7 @@ pub struct LabTeacherFeedback {
     pub reviewer: String,
     pub comment: String,
     pub revision: u32,
-    pub updated_at: DateTime<Utc>,
+    pub updated_at: UtcTimestamp,
 }
 
 #[derive(Debug, Deserialize)]
@@ -78,7 +80,7 @@ pub struct StudentLearningOverview {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct TeacherLearningOverview {
-    pub generated_at: DateTime<Utc>,
+    pub generated_at: UtcTimestamp,
     pub total_labs: u32,
     pub active_students: u32,
     pub students: Vec<StudentLearningOverview>,

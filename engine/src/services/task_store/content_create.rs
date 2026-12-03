@@ -41,7 +41,7 @@ pub(super) async fn create_selected_in_transaction(
 ) -> Result<TaskContentSnapshot> {
     check_create_input(scope, task_id, owner, &manifest)?;
     schema::check_schema_in_transaction(tx, scope, TASK_CONTENT_STORAGE_VERSION, true).await?;
-    let now = Utc::now();
+    let now = UtcTimestamp::now();
     let snapshot = TaskContentSnapshot {
         task: TaskSnapshot {
             schema_version: CoreSchemaVersion,

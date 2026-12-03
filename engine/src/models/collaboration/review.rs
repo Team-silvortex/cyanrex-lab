@@ -2,7 +2,7 @@
 use super::{
     ArtifactRef, CoreSchemaVersion, PrincipalRef, ReviewRef, TaskAssessment, VersionedName,
 };
-use chrono::{DateTime, Utc};
+use crate::timestamp::UtcTimestamp;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -40,5 +40,5 @@ pub struct ReviewRecord {
     pub evidence: Vec<ArtifactRef>,
     pub judgment: ReviewJudgment,
     pub supersedes: Option<ReviewRef>,
-    pub created_at: DateTime<Utc>,
+    pub created_at: UtcTimestamp,
 }

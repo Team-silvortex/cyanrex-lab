@@ -1,9 +1,11 @@
 use std::path::Path;
 
-use chrono::Utc;
 use tokio::{fs, process::Command};
 
-use crate::models::environment::{EnvironmentCheckItem, EnvironmentReport, RuntimeMode};
+use crate::{
+    models::environment::{EnvironmentCheckItem, EnvironmentReport, RuntimeMode},
+    timestamp::UtcTimestamp,
+};
 
 #[derive(Clone, Default)]
 pub struct EnvironmentChecker;
@@ -40,7 +42,7 @@ impl EnvironmentChecker {
 
         EnvironmentReport {
             overall_ok,
-            generated_at: Utc::now(),
+            generated_at: UtcTimestamp::now(),
             runtime_mode,
             runtime_guidance: runtime_guidance(runtime_mode).to_string(),
             checks,

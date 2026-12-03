@@ -35,7 +35,7 @@ impl StoredLegacyIdentity {
                 status,
             },
             retired_at: row
-                .try_get("retired_at")
+                .try_get::<Option<UtcTimestamp>, _>("retired_at")
                 .map_err(|_| IdentityStoreError::InvalidRecord)?,
         };
         if record.retired_at.is_some() && status != PrincipalStatus::Disabled {
@@ -80,7 +80,7 @@ impl CollaborationIdentityStore {
             JOIN collaboration_principals p ON p.authority_id = i.authority_id AND p.principal_id = i.principal_id
             WHERE i.authority_id = $1 AND i.username = $2 AND i.account_id = $3 FOR SHARE OF i, p")
             .bind(scope.authority_id.as_uuid()).bind(username.as_str()).bind(account_id.as_uuid())
-            .bind(DateTime::<Utc>::MAX_UTC)
+            .bind(UtcTimestamp::MAX)
             .fetch_optional(connection).await?;
         row.as_ref().map(StoredLegacyIdentity::decode).transpose()
     }

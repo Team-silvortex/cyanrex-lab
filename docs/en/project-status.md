@@ -1,9 +1,9 @@
 # Project status
 
-Reviewed **2026-12-02**. Product version is **0.6.9**; the public API compatibility baseline remains
-**0.3.0**. Fixed-slot Session-page body saving requires both default-off publication/UI flags;
-the scoped plain/prefix/isolated-TLS results below are not late-ACK/BFCache or deployed acceptance. See the
-[0.6.9 report](../../reports/releases/0.6.9/README.md); earlier artifacts and dated evidence retain their scope.
+Reviewed **2026-12-03**. Source version is **0.7.0**; the API compatibility baseline remains **0.3.0**. Fixed-slot Session-page saving requires both default-off publication/UI flags.
+Scoped plain/prefix/isolated-TLS results and the [previous 0.6.9 report](../../reports/releases/0.6.9/README.md) are not late-ACK/BFCache or deployed acceptance; earlier artifacts and dated evidence retain their scope.
+0.7.0 stages owned-time migration, not completed Chrono removal: live authentication, OTP/Session clocks, Runner, EventBus and learning/feedback still require separate migration.
+This source-version preparation adds no new passing-run, published-artifact or deployed acceptance evidence.
 
 Cyanrex is a self-hosted **collaboration and teaching platform**. A Task describes work; code is
 one optional payload, not the organizing center. Notes, configuration and code can use the text
@@ -12,7 +12,7 @@ first supported domain and its existing workflow stays compatible.
 
 The mainline has an explicit low-privilege private Task host; the normal browser still edits local drafts.
 The [federated direction](federation-discovery.md) in 0.6.8 includes F0/F1a–F1o: original-bound review, explicit diagnostics, pure announcement/query analysis and response bytes, not publication, ownership permission or pairing.
-Shared collaboration, traversal/relay transport, generic execution and deployed-LAN acceptance remain later work.
+Source 0.7.0 includes [F2a](federation-node-identity.md) local key create/read only; pairing, shared collaboration, traversal/relay transport, generic execution and deployed-LAN acceptance remain later work.
 
 ## Current operating boundaries
 
@@ -65,8 +65,7 @@ not imply Korean course bodies. See [Task editing](editor.md) and [local file im
 
 ## Private platform host
 
-Source 0.6.6 retains `cyanrex-platform serve-loopback` and `serve-loopback-tls`, verifying low-privilege
-identity, private format 3 input, the original catalog/five markers/Artifact root, without teaching AppState.
+Source 0.6.6 retains `cyanrex-platform serve-loopback` and `serve-loopback-tls`, verifying low-privilege identity, private format 3 input, the original catalog/five markers/Artifact root, without teaching AppState.
 
 The 0.6.4 unbound text route remains enabled in both CLI modes; 0.6.5 adds one default-off Task-bound
 route. Both use the same original retained storage binding:
@@ -118,6 +117,7 @@ After an explicit GET, the dual-flag page can [add one text](platform-text-artif
 Unknown attempts do not retry; local discard retains known workspace/owner comparisons, not rollback. Code/Run are not required.
 Normal Next.js/SDK creation, broader payload management, Run, recovery and deployed-LAN acceptance remain separate.
 
+**0.7.0 source:** [one-reference removal](platform-task-replace-connection.md#unreleased-remove-one-text-reference) is a separate reviewed PUT; it keeps Artifacts and requires an explicit GET before editing again.
 For setup and exact contracts, see the [platform references](reference-index.md), [loopback guide](platform-loopback-host.md),
 [TLS guide](platform-loopback-tls-host.md) and [replacement guide](platform-task-replace-connection.md).
 

@@ -1,6 +1,6 @@
 use super::*;
 use crate::models::collaboration::*;
-use chrono::{TimeZone, Utc};
+use crate::timestamp::UtcTimestamp;
 use serde_json::json;
 use sqlx_postgres::PgPoolOptions;
 use std::{fs, os::unix::fs::DirBuilderExt, path::PathBuf};
@@ -112,7 +112,7 @@ fn revision(attempt: &SessionTaskDraftPublication, index: usize) -> ArtifactRevi
         title: attempt.plan.title().into(),
         media_type: "text/plain".into(),
         byte_length: attempt.plan.items()[index].text().len() as u64,
-        created_at: Utc.timestamp_opt(0, 0).unwrap(),
+        created_at: crate::timestamp::UtcTimestamp::from_unix_parts(0, 0).unwrap(),
     }
 }
 
@@ -128,8 +128,8 @@ fn task_snapshot(attempt: &SessionTaskDraftPublication) -> TaskContentSnapshot {
             input_refs: manifest.input_refs(),
             status: TaskStatus::Draft,
             revision: 1.try_into().unwrap(),
-            created_at: Utc.timestamp_opt(0, 0).unwrap(),
-            updated_at: Utc.timestamp_opt(0, 0).unwrap(),
+            created_at: UtcTimestamp::from_unix_parts(0, 0).unwrap(),
+            updated_at: UtcTimestamp::from_unix_parts(0, 0).unwrap(),
         },
         manifest,
     }

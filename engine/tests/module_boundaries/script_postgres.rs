@@ -41,7 +41,7 @@ async fn scripts_use_postgres_without_file_fallback_and_keep_owner_boundaries_af
             .save_for_user("../escape", "invalid", SOURCE)
             .await
             .is_err());
-        assert!(store.list_for_user("../escape").await.is_empty());
+        assert!(store.list_for_user("../escape").await.unwrap().is_empty());
         let durable_count: i64 = query(&format!(
             "SELECT count(*) AS count FROM {check_schema}.user_scripts"
         ))
@@ -59,15 +59,18 @@ async fn scripts_use_postgres_without_file_fallback_and_keep_owner_boundaries_af
         );
         let reloaded = ScriptStore::default();
         assert_eq!(
-            reloaded.list_for_user("network-alice").await[0].id,
+            reloaded.list_for_user("network-alice").await.unwrap()[0].id,
             first.id
         );
-        assert_eq!(reloaded.list_for_user("network-bob").await[0].id, second.id);
+        assert_eq!(
+            reloaded.list_for_user("network-bob").await.unwrap()[0].id,
+            second.id
+        );
         reloaded
             .delete_for_user("network-bob", &first.id)
             .await
             .unwrap();
-        assert_eq!(store.list_for_user("network-alice").await.len(), 1);
+        assert_eq!(store.list_for_user("network-alice").await.unwrap().len(), 1);
         let (left, right) = tokio::join!(
             store.save_for_user("network-alice", "concurrent one", SOURCE),
             reloaded.save_for_user("network-alice", "concurrent two", SOURCE)
@@ -77,6 +80,7 @@ async fn scripts_use_postgres_without_file_fallback_and_keep_owner_boundaries_af
             ScriptStore::default()
                 .list_for_user("network-alice")
                 .await
+                .unwrap()
                 .len(),
             3
         );
@@ -88,6 +92,7 @@ async fn scripts_use_postgres_without_file_fallback_and_keep_owner_boundaries_af
             ScriptStore::default()
                 .list_for_user("network-alice")
                 .await
+                .unwrap()
                 .len(),
             2
         );
@@ -95,6 +100,7 @@ async fn scripts_use_postgres_without_file_fallback_and_keep_owner_boundaries_af
             ScriptStore::default()
                 .list_for_user("network-bob")
                 .await
+                .unwrap()
                 .len(),
             1
         );

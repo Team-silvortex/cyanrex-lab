@@ -1,6 +1,6 @@
 use super::super::*;
 use super::prepare_replacement;
-use chrono::{DateTime, Utc};
+use crate::timestamp::UtcTimestamp;
 use sqlx_postgres::PgPoolOptions;
 
 fn id<T: std::str::FromStr>(value: u128) -> T
@@ -30,8 +30,8 @@ fn input(value: u128) -> ArtifactRef {
     }
 }
 
-fn now() -> DateTime<Utc> {
-    DateTime::from_timestamp(20, 0).unwrap()
+fn now() -> UtcTimestamp {
+    UtcTimestamp::from_unix_parts(20, 0).unwrap()
 }
 
 fn snapshot() -> TaskSnapshot {
@@ -71,8 +71,8 @@ fn snapshot() -> TaskSnapshot {
         input_refs: vec![input(6)],
         status: TaskStatus::Draft,
         revision: revision(1),
-        created_at: DateTime::from_timestamp(10, 0).unwrap(),
-        updated_at: DateTime::from_timestamp(10, 0).unwrap(),
+        created_at: UtcTimestamp::from_unix_parts(10, 0).unwrap(),
+        updated_at: UtcTimestamp::from_unix_parts(10, 0).unwrap(),
     }
 }
 

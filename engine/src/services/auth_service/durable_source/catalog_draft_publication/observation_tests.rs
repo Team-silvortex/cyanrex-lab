@@ -3,6 +3,7 @@ use super::super::{
     SessionDraftPublicationObservation, SessionTaskContent, SessionTaskError,
 };
 use super::*;
+use crate::timestamp::UtcTimestamp;
 use crate::{
     models::collaboration::*,
     services::{
@@ -10,7 +11,6 @@ use crate::{
         task_store::TaskStoreError,
     },
 };
-use chrono::{TimeZone, Utc};
 use sqlx_postgres::PgPoolOptions;
 use std::{fs, future::ready, path::PathBuf, time::Duration};
 use uuid::Uuid;
@@ -69,7 +69,7 @@ fn artifact(attempt: &SessionCatalogTaskDraftPublication, index: usize) -> Artif
             title: attempt.plan.title().into(),
             media_type: "text/plain".into(),
             byte_length: attempt.plan.items()[index].text().len() as u64,
-            created_at: Utc.timestamp_opt(0, 0).unwrap(),
+            created_at: crate::timestamp::UtcTimestamp::from_unix_parts(0, 0).unwrap(),
         },
         bytes: attempt.plan.items()[index].text().as_bytes().to_vec(),
     }
@@ -98,8 +98,8 @@ fn task(attempt: &SessionCatalogTaskDraftPublication) -> SessionTaskContent {
                 input_refs: manifest.input_refs(),
                 status: TaskStatus::Draft,
                 revision: 1.try_into().unwrap(),
-                created_at: Utc.timestamp_opt(0, 0).unwrap(),
-                updated_at: Utc.timestamp_opt(0, 0).unwrap(),
+                created_at: UtcTimestamp::from_unix_parts(0, 0).unwrap(),
+                updated_at: UtcTimestamp::from_unix_parts(0, 0).unwrap(),
             },
             manifest,
         },

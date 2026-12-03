@@ -8,7 +8,7 @@ pub(super) struct SourceSnapshot {
 pub(super) async fn read(
     connection: &mut PgConnection,
     authority: AuthorityId,
-    observed_at: DateTime<Utc>,
+    observed_at: UtcTimestamp,
 ) -> CheckResult<SourceSnapshot> {
     budget(
         connection,
@@ -47,14 +47,14 @@ pub(super) async fn read(
     )
     .await?;
     // Token digests and timestamp validity/expiry stay inside SQL. PostgreSQL's infinity and
-    // wider finite range must never reach SQLx's panic-prone binary chrono decoder. NULL means
+    // wider finite range must never reach a timestamp decoder. NULL means
     // corruption, not an absent/expired Session; the original snapshot cutoff stays unchanged.
     let rows = sqlx::query(
         "SELECT username, account_id,
         CASE WHEN isfinite(expires_at) AND expires_at <= $1 THEN expires_at <= $2 END AS expired,
         token COLLATE \"C\" ~ '^[0-9a-f]{64}$' AS valid_token FROM sessions LIMIT 10001",
     )
-    .bind(DateTime::<Utc>::MAX_UTC)
+    .bind(UtcTimestamp::MAX)
     .bind(observed_at)
     .fetch_all(connection)
     .await?;

@@ -111,6 +111,77 @@ async fn teacher_overview_read_failure_is_not_an_empty_classroom() {
 }
 
 #[tokio::test]
+async fn teacher_overview_native_time_keeps_staff_filter_and_cold_file_unchanged() {
+    use cyanrex_engine::timestamp::UtcTimestamp;
+    use std::time::SystemTime;
+
+    let _guard = ENV_LOCK.lock().await;
+    let f = Fixture::new();
+    let student = f.cookie("network-student").await;
+    let teacher = f.cookie("network-teacher").await;
+    let path = "/learning/teacher/overview";
+    // Seed only the disposable file through a separate store; the HTTP store must cold-read it.
+    let file = f.root.join("learning.json");
+    let seed = LearningStore::with_local_data_path(file.clone());
+    let mut student_time = Value::Null;
+    for username in ["network-student", "network-teacher"] {
+        let attempt = seed
+            .record_run(
+                username,
+                LearningRunOutcome {
+                    lab_id: "01-first-program",
+                    template_id: Some("xdp-pass"),
+                    source: SOURCE,
+                    run_success: false,
+                    stage: "compile",
+                    attach_expected: false,
+                    attach_verified: false,
+                },
+            )
+            .await
+            .unwrap();
+        if username == "network-student" {
+            student_time = json!(attempt.created_at);
+        }
+    }
+    assert_eq!(seed.teacher_overview().await.unwrap().active_students, 2);
+    let before_file = std::fs::read(&file).unwrap();
+    for (cookie, expected) in [
+        (None, StatusCode::UNAUTHORIZED),
+        (Some(student.as_str()), StatusCode::FORBIDDEN),
+    ] {
+        let (status, body) = f.request("GET", path, cookie, ORIGIN, Value::Null).await;
+        assert_eq!(status, expected);
+        assert!(body.get("generated_at").is_none());
+    }
+    let before = UtcTimestamp::try_from(SystemTime::now()).unwrap();
+    let (status, report) = private_get(&f, path, &teacher).await;
+    let after = UtcTimestamp::try_from(SystemTime::now()).unwrap();
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(report.as_object().unwrap().len(), 4);
+    let generated = UtcTimestamp::parse_wire(report["generated_at"].as_str().unwrap()).unwrap();
+    assert!(before <= generated && generated <= after);
+    assert!(!generated.is_leap_second());
+    assert_eq!(report["total_labs"], 5);
+    assert_eq!(report["active_students"], 1);
+    let students = report["students"].as_array().unwrap();
+    assert_eq!(students.len(), 1);
+    assert_eq!(students[0]["username"], "network-student");
+    assert_eq!(students[0]["total_attempts"], 1);
+    assert_eq!(students[0]["last_activity_at"], student_time);
+    assert_eq!(students[0]["labs"][0]["last_attempt_at"], student_time);
+    assert_eq!(students[0]["labs"][0]["attempts"], 1);
+    assert!(
+        before_file == std::fs::read(&file).unwrap(),
+        "report reads must not rewrite stored attempts"
+    );
+    assert!(
+        f.calls.lock().unwrap().is_empty(),
+        "report reads must not execute a lab"
+    );
+}
+
+#[tokio::test]
 async fn teacher_review_read_failure_is_not_empty_success() {
     corrupt_read_recovers(
         "/learning/teacher/attempts?username=network-student",

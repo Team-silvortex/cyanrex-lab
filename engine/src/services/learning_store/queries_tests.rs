@@ -1,6 +1,8 @@
 use super::*;
 use crate::models::learning::{LabProgressStatus, LabTeacherFeedback};
+use crate::timestamp::UtcTimestamp;
 use serde_json::{json, Value};
+use std::{cell::Cell, time::SystemTime};
 
 fn attempt(index: usize) -> LabAttempt {
     LabAttempt {
@@ -20,7 +22,7 @@ fn attempt(index: usize) -> LabAttempt {
             reviewer: "teacher".into(),
             comment: "not automated feedback".into(),
             revision: 1,
-            updated_at: chrono::DateTime::from_timestamp(1_800_000_000, 0).unwrap(),
+            updated_at: UtcTimestamp::from_unix_parts(1_800_000_000, 0).unwrap(),
         }),
         created_at: chrono::DateTime::from_timestamp(1_700_000_000 + (index % 11) as i64, 0)
             .unwrap(),
@@ -172,4 +174,120 @@ fn single_pass_aggregates_match_previous_progress_and_overview_semantics() {
         rows.len(),
         "overview must consume the input only once"
     );
+}
+
+fn assert_native_report_window(
+    report: &TeacherLearningOverview,
+    before: SystemTime,
+    consumed: SystemTime,
+    after: SystemTime,
+) {
+    // Parse actual serialized output so this regression also runs against the pre-cutover model.
+    // Real wall-clock observations only: no hook, replacement, delay or monotonic-clock promise.
+    let json = serde_json::to_value(report).unwrap();
+    let generated: UtcTimestamp = json["generated_at"].as_str().unwrap().parse().unwrap();
+    assert!(UtcTimestamp::try_from(before).unwrap() <= generated);
+    assert!(UtcTimestamp::try_from(consumed).unwrap() <= generated);
+    assert!(generated <= UtcTimestamp::try_from(after).unwrap());
+    assert!(!generated.is_leap_second());
+    assert_eq!(json.as_object().unwrap().len(), 4);
+}
+
+#[test]
+fn teacher_overview_empty_samples_native_time_after_iterator_exhaustion() {
+    let exhausted = Cell::new(0);
+    let consumed = Cell::new(None);
+    let input = std::iter::from_fn(|| {
+        exhausted.set(exhausted.get() + 1);
+        consumed.set(Some(SystemTime::now()));
+        None::<&LabAttempt>
+    });
+    let before = SystemTime::now();
+    let report = teacher_overview_from_attempts(input);
+    let after = SystemTime::now();
+    assert_eq!(
+        exhausted.get(),
+        1,
+        "empty input is consumed in one traversal"
+    );
+    assert_native_report_window(&report, before, consumed.get().unwrap(), after);
+    assert_eq!(report.total_labs, lab_definitions().len() as u32);
+    assert_eq!(report.active_students, 0);
+    assert!(report.students.is_empty());
+    assert_eq!(json!(report.students), legacy_students(&[]));
+}
+
+#[test]
+fn teacher_overview_single_pass_native_time_keeps_unknown_labs_and_username_ties() {
+    let at = chrono::DateTime::from_timestamp(1_700_000_000, 123_456_789).unwrap();
+    let mut rows: Vec<_> = (0..5).map(attempt).collect();
+    for (row, name) in rows
+        .iter_mut()
+        .zip(["zulu", "alpha", "alpha", "only-unknown", "older"])
+    {
+        row.username = name.into();
+        row.created_at = at;
+        row.completed = false;
+        row.lab_id = lab_definitions()[0].id.clone();
+    }
+    rows[1].stage = "first-equal-time".into();
+    rows[2].stage = "later-equal-time".into();
+    rows[2].completed = true;
+    rows[3].lab_id = "retired-lab".into();
+    rows[3].completed = true;
+    rows[4].created_at = at - chrono::Duration::seconds(1);
+    let visits = Cell::new(0);
+    let exhausted = Cell::new(0);
+    let consumed = Cell::new(None);
+    let mut iterator = rows.iter();
+    let input = std::iter::from_fn(|| {
+        let next = iterator.next();
+        if next.is_some() {
+            visits.set(visits.get() + 1);
+        } else {
+            exhausted.set(exhausted.get() + 1);
+        }
+        consumed.set(Some(SystemTime::now()));
+        next
+    });
+    let before = SystemTime::now();
+    let report = teacher_overview_from_attempts(input);
+    let after = SystemTime::now();
+    assert_eq!(
+        visits.get(),
+        rows.len(),
+        "each borrowed original is consumed once"
+    );
+    assert_eq!(exhausted.get(), 1);
+    assert_native_report_window(&report, before, consumed.get().unwrap(), after);
+    assert_eq!(report.total_labs, 5);
+    assert_eq!(report.active_students, 4);
+    assert_eq!(json!(report.students), legacy_students(&rows));
+    assert_eq!(
+        report
+            .students
+            .iter()
+            .map(|row| row.username.as_str())
+            .collect::<Vec<_>>(),
+        ["alpha", "only-unknown", "zulu", "older"]
+    );
+    let alpha = &report.students[0];
+    assert_eq!(alpha.total_attempts, 2);
+    assert_eq!(alpha.completed_labs, 1);
+    assert_eq!(alpha.last_activity_at, Some(at));
+    assert_eq!(
+        alpha.labs[0].latest_stage.as_deref(),
+        Some("first-equal-time")
+    );
+    assert_eq!(alpha.labs[0].latest_feedback, rows[1].feedback);
+    assert_eq!(alpha.labs[0].completed_at, Some(at));
+    let unknown = &report.students[1];
+    assert_eq!(unknown.total_attempts, 1);
+    assert_eq!(unknown.last_activity_at, Some(at));
+    assert_eq!(unknown.completed_labs, 0);
+    assert_eq!(unknown.labs.len(), 5);
+    assert!(unknown
+        .labs
+        .iter()
+        .all(|lab| lab.attempts == 0 && lab.status == LabProgressStatus::NotStarted));
 }

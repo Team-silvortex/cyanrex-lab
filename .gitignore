@@ -43,3 +43,7 @@ scripts/bench-event-bus-compare-*.jsonl
 .env.*.local
 .runner-agent-token
 docker/.runner-agent-token
+
+# Local federation identity secrets, including interrupted initialization evidence
+node-identity-v1.pk8
+node-identity-v1.pending

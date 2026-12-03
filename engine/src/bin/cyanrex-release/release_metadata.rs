@@ -1,6 +1,6 @@
 use crate::release_archive::{decimal_triplet, lowercase_hex, parse_archive_name, portable_path};
 use crate::strict_json;
-use chrono::{DateTime, NaiveDateTime, Utc};
+use cyanrex_engine::timestamp::UtcTimestamp;
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -229,10 +229,9 @@ fn validate_images(value: &Value, hashes: &BTreeMap<String, String>) -> Result<(
     Ok(())
 }
 
-fn parse_timestamp(value: &Value, label: &str) -> Result<DateTime<Utc>, String> {
+fn parse_timestamp(value: &Value, label: &str) -> Result<UtcTimestamp, String> {
     let text = value.as_str().unwrap_or_default();
-    NaiveDateTime::parse_from_str(text, "%Y-%m-%dT%H:%M:%SZ")
-        .map(|timestamp| timestamp.and_utc())
+    UtcTimestamp::parse_release_utc(text)
         .map_err(|_| format!("{label} must be an RFC3339 UTC timestamp"))
 }
 

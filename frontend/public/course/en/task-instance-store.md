@@ -146,3 +146,23 @@ Verify offline attempt mapping, ownership and unchanged teaching visibility befo
 live cutover. The [local task payload UI](editor.md) exists, but public Task editing APIs and browser
 save/conflict handling are not connected. Those, reliable Run orchestration and a non-teaching multi-person workflow
 remain separate milestones; C2, C-M2 and C-M5 are not complete.
+
+## Unreleased owned timestamp migration
+
+Proposal #5 changes public Rust `TaskSnapshot.created_at` and `updated_at` from `DateTime<Utc>` to
+`UtcTimestamp`, including the content-index entry and Task-bound publication expected-snapshot DTO.
+Use checked `parse_wire`/`from_unix_parts`, `unix_seconds`/`subsec_nanoseconds` and `TimestampSpan`
+instead of Chrono values. This is a Rust source-type migration, not a changed successful JSON contract.
+The six existing schema-2/3 create/transition/replacement clock samples stay in place; creation samples
+once for both fields and later writes preserve `created_at`. Clock values add no monotonicity,
+freshness or created-before-updated rule. Revision and state remain the existing concurrency gates.
+
+Snapshots/outboxes stay bounded TEXT JSON, retaining full nanoseconds/raw leap claims without
+TIMESTAMPTZ quantization or read-time rewriting. Whole expected/head/event equality remains exact;
+equivalent offsets match, while a raw leap is not the following minute. Scope, owner, schema and
+current-Session checks, confirmed commits and uncertain-outcome rules are unchanged. No schema,
+data conversion, authentication clock, acceptance or automatic retry is added. The original fifteen
+SQL cases above remain historical inventory; two explicit `task_store/timestamps.rs` regressions
+extend the current runner to seventeen. See [testing guide](testing-guide.md) for current selections,
+including schema-3 content/index and adjacent HTTP/Session boundaries; source inventory is not a
+passing-run report. Source 0.7.0 includes this staged migration; Chrono remains elsewhere.

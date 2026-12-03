@@ -81,8 +81,8 @@ Parsing and selection reject invalid values, self announcements and incompatible
 input-free errors. Freshness is rechecked on selection. A short unsigned lease is not replay protection,
 authenticated liveness or a durable registration lease.
 
-F2 must define canonical public-key encoding and fingerprint derivation before promoting a claim
-to verified identity; F0 neither generates a key nor verifies a digest against one.
+[F2a local identity](federation-node-identity.md) now defines public-key encoding and fingerprint
+derivation, but does not promote remote claims; F0 neither generates keys nor verifies possession.
 
 `DiscoveryPolicy::new` permits only private direct hints by default. `with_public_direct` explicitly
 allows public-address candidates; `with_relays` explicitly allows bounded operator-selected names.
@@ -746,7 +746,7 @@ call this entry; no application startup, dependency or version changes are added
 |---|---|---|
 | F0 | Bounded announcements, compatibility and policy-filtered unverified hints | Pure preparation module; not mounted |
 | F1 | Opt-in LAN mDNS/DNS-SD adapter, bounded candidate cache, expiry and interface controls | Source 0.6.8 includes F1a–F1o: F1j preserves controller quiet bounds, F1k exposes one diagnostic probe round, F1l prepares announcement timing, F1m compares response RDATA, F1n plans direct queries and F1o prepares response bytes only; sending/publication lifecycle, broader interop and UI remain |
-| F2 | Persistent node key, challenge proof, explicit invitation/approval, revocation and replay defense | Planned; no paired-node registry yet |
+| F2 | Persistent node key, challenge proof, explicit invitation/approval, revocation and replay defense | Unreleased F2a adds explicit local key create/read and `cyanrex-node`; mutual proof, pairing registry, rotation/revocation and replay defense remain absent |
 | F3 | Native direct connection and traversal, explicitly configured self-hosted encrypted relay fallback | Planned; no transport dependency selected |
 | F4 | Narrow cross-authority workspace grants and separately verified resource commands | Planned; current same-authority rejection remains |
 | F5 | Multiple-node/offline/relay failure acceptance, Android/browser bridging and operational controls | Planned; no decentralized deployment acceptance |

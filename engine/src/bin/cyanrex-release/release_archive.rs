@@ -1,4 +1,4 @@
-use chrono::{DateTime, NaiveDateTime, Utc};
+use cyanrex_engine::timestamp::UtcTimestamp;
 use flate2::read::GzDecoder;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -20,7 +20,7 @@ pub struct ArchiveInspection {
 pub struct ArchiveName {
     pub package_root: String,
     pub version: String,
-    pub timestamp: DateTime<Utc>,
+    pub timestamp: UtcTimestamp,
 }
 
 pub fn inspect_archive(archive_file_path: &Path) -> Result<ArchiveInspection, String> {
@@ -289,9 +289,8 @@ pub fn parse_archive_name(name: &str) -> Result<ArchiveName, String> {
     {
         return Err(format!("invalid candidate archive name: {name}"));
     }
-    let timestamp = NaiveDateTime::parse_from_str(timestamp, "%Y%m%d-%H%M%S")
-        .map_err(|_| "candidate archive timestamp is invalid".to_owned())?
-        .and_utc();
+    let timestamp = UtcTimestamp::parse_archive_utc(timestamp)
+        .map_err(|_| "candidate archive timestamp is invalid".to_owned())?;
     Ok(ArchiveName {
         package_root: package_root.to_owned(),
         version: version.to_owned(),

@@ -1,8 +1,9 @@
 use super::*;
+use crate::timestamp::UtcTimestamp;
 use sqlx_postgres::PgRow;
 
-// Source-owned parameter slot only; all six reader/schema paths bind MAX_UTC there. Guard in
-// SQL before SQLx's binary chrono decoding, without filtering corrupt receipt rows from history.
+// Source-owned parameter slot only; all six reader/schema paths bind UtcTimestamp::MAX there.
+// Guard in SQL before owned decoding, without filtering corrupt receipt rows from history.
 pub(super) fn audit_select(max_parameter: u8) -> String {
     format!("SELECT sequence, authority_id, workspace_id, principal_id,
     revision, kind, command_id, actor_principal_id, request_digest,
@@ -30,7 +31,7 @@ pub struct LegacyPolicyAuditEntry {
     pub request_digest: Option<Sha256Digest>,
     pub before: Option<StoredLegacyAccessPolicy>,
     pub after: StoredLegacyAccessPolicy,
-    pub recorded_at: DateTime<Utc>,
+    pub recorded_at: UtcTimestamp,
 }
 
 /// A replay is a historical acknowledgement, not a claim that the policy remains effective.
@@ -138,7 +139,7 @@ impl LegacyPolicyAuditEntry {
             before,
             after,
             recorded_at: row
-                .try_get::<Option<DateTime<Utc>>, _>("recorded_at")
+                .try_get::<Option<UtcTimestamp>, _>("recorded_at")
                 .map_err(|_| IdentityStoreError::InvalidRecord)?
                 .ok_or(IdentityStoreError::InvalidRecord)?,
         })
@@ -156,7 +157,7 @@ impl CollaborationIdentityStore {
             let row = sqlx::query(&format!("{} WHERE authority_id = $1
                 AND workspace_id = $2 AND principal_id = $3 ORDER BY sequence DESC LIMIT 1 FOR SHARE", audit_select(4)))
                 .bind(scope.authority_id.as_uuid()).bind(scope.workspace_id.as_uuid())
-                .bind(principal.as_uuid()).bind(DateTime::<Utc>::MAX_UTC).fetch_optional(&mut *connection).await?;
+                .bind(principal.as_uuid()).bind(UtcTimestamp::MAX).fetch_optional(&mut *connection).await?;
             let head = row
                 .as_ref()
                 .map(LegacyPolicyAuditEntry::decode)
@@ -204,7 +205,7 @@ impl CollaborationIdentityStore {
             audit_select(2)
         ))
         .bind(row.try_get::<i64, _>("sequence")?)
-        .bind(DateTime::<Utc>::MAX_UTC)
+        .bind(UtcTimestamp::MAX)
         .fetch_one(&mut *connection)
         .await?;
         let entry = LegacyPolicyAuditEntry::decode(&row)?;
@@ -261,7 +262,7 @@ impl CollaborationIdentityStore {
             .bind(subject.as_uuid())
             .bind(after_sequence.unwrap_or(0) as i64)
             .bind(limit as i64)
-            .bind(DateTime::<Utc>::MAX_UTC)
+            .bind(UtcTimestamp::MAX)
             .fetch_all(&mut *tx)
             .await?;
             let entries = rows

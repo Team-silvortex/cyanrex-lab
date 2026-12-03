@@ -2,6 +2,17 @@ use super::*;
 use crate::services::learning_store::LearningRunOutcome;
 use crate::sqlx_compat::PgPoolOptions;
 
+#[path = "feedback_timestamp_tests.rs"]
+mod feedback_timestamp_tests;
+#[path = "sql_read_tests.rs"]
+mod sql_read_tests;
+
+fn feedback_micros(value: crate::timestamp::UtcTimestamp) -> i64 {
+    // Retain the old ordinary native/decoded-SQL comparison, not a PG encoding rule.
+    // Signed pre-PG-epoch encoding is tested separately against the actual old codec.
+    value.unix_seconds() * 1_000_000 + i64::from(value.subsec_nanoseconds() / 1_000)
+}
+
 #[tokio::test]
 #[ignore = "requires CYANREX_TEST_DATABASE_URL pointing to a disposable PostgreSQL database"]
 async fn postgres_feedback_migrates_legacy_rows_and_serializes_updates() {
@@ -88,8 +99,8 @@ async fn postgres_feedback_migrates_legacy_rows_and_serializes_updates() {
     assert_eq!(feedback.revision, 2);
     // PostgreSQL timestamps retain microseconds while Rust's clock can include nanoseconds.
     assert_eq!(
-        feedback.updated_at.timestamp_micros(),
-        saved.updated_at.timestamp_micros()
+        feedback_micros(feedback.updated_at),
+        feedback_micros(saved.updated_at)
     );
     assert_eq!(attempts[0].source, "original source");
     assert!(attempts[0].completed);

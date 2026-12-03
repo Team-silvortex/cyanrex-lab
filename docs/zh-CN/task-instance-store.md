@@ -124,3 +124,19 @@ Session 适配器会拒绝该命名空间，不会修改它。
 旧 attempt 离线映射、所有权和教学可见性不扩大。[本地任务 payload 界面](editor.md)已经存在，
 但公共任务编辑 API 和浏览器保存/冲突处理尚未接通。这些能力、可靠 Run 编排及非教学多人协作
 仍是独立里程碑；C2、C-M2 与 C-M5 尚未整体验收完成。
+
+## 未发布的自有时间类型迁移
+
+提案 #5 将公共 Rust `TaskSnapshot.created_at`／`updated_at` 从 `DateTime<Utc>` 改为
+`UtcTimestamp`，同时覆盖内容索引条目及 Task 绑定发布的完整条件快照 DTO。调用方使用检查型
+`parse_wire`／`from_unix_parts`、`unix_seconds`／`subsec_nanoseconds` 与 `TimestampSpan`，
+不再传 Chrono 值。这是 Rust 源码类型变化，不改变成功 JSON 契约。
+Schema 2／3 六处创建／转态／替换时钟保持原位；创建只采样一次供两个字段使用，后续写入保留
+`created_at`。时间不新增单调、新鲜度或创建先于更新的规则，修订与状态仍是原并发门禁。
+
+快照／outbox 仍为有界 TEXT JSON，保留完整纳秒与原始闰秒，不经 TIMESTAMPTZ 量化或读时重写。
+完整条件／头／事件值仍须相等；等值偏移相等，原始闰秒与下一分钟不等。作用域、所有者、schema、
+当前 Session、确认提交与不确定结果策略不变，不新增 schema、数据转换、认证时钟切换、验收或
+自动重试。上方原十五条 SQL 保留历史库存含义；`task_store/timestamps.rs` 两条显式回归将当前
+runner 扩至十七条。当前选择及 schema 3 内容／索引与相邻 HTTP／Session 边界见
+[测试指南](testing-guide.md)，源码库存不是通过记录。0.7.0 源码收录此阶段迁移，其余位置仍用 Chrono。

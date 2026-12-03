@@ -4,7 +4,7 @@ use crate::services::auth_service::durable_source::{
     SessionArtifactError, SessionDraftPublicationStep, SessionTaskError,
 };
 use crate::services::task_catalog::TaskDefinitionCatalog;
-use chrono::{TimeZone, Utc};
+use crate::timestamp::UtcTimestamp;
 use sqlx_postgres::PgPoolOptions;
 use std::{
     fs,
@@ -46,7 +46,7 @@ fn revision(attempt: &SessionCatalogTaskDraftPublication, index: usize) -> Artif
         title: attempt.plan.title().into(),
         media_type: "text/plain".into(),
         byte_length: attempt.plan.items()[index].text().len() as u64,
-        created_at: Utc.timestamp_opt(0, 0).unwrap(),
+        created_at: crate::timestamp::UtcTimestamp::from_unix_parts(0, 0).unwrap(),
     }
 }
 fn snapshot(attempt: &SessionCatalogTaskDraftPublication) -> TaskContentSnapshot {
@@ -61,8 +61,8 @@ fn snapshot(attempt: &SessionCatalogTaskDraftPublication) -> TaskContentSnapshot
             input_refs: manifest.input_refs(),
             status: TaskStatus::Draft,
             revision: 1.try_into().unwrap(),
-            created_at: Utc.timestamp_opt(0, 0).unwrap(),
-            updated_at: Utc.timestamp_opt(0, 0).unwrap(),
+            created_at: UtcTimestamp::from_unix_parts(0, 0).unwrap(),
+            updated_at: UtcTimestamp::from_unix_parts(0, 0).unwrap(),
         },
         manifest,
     }

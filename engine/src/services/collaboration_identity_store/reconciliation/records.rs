@@ -26,7 +26,7 @@ pub(super) async fn identities(
         p.kind, p.display_name, p.status FROM collaboration_legacy_identities i
         JOIN collaboration_principals p ON p.authority_id=i.authority_id AND p.principal_id=i.principal_id
         WHERE i.authority_id=$1 LIMIT 10001").bind(scope.authority_id.as_uuid())
-        .bind(DateTime::<Utc>::MAX_UTC).fetch_all(connection).await?;
+        .bind(UtcTimestamp::MAX).fetch_all(connection).await?;
     if rows.len() as u64 != count {
         return Err(Error::InvalidIdentity);
     }

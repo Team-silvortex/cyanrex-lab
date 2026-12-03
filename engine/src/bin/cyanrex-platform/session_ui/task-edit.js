@@ -1,4 +1,5 @@
-import { prepareMetadataSave, parseMetadataSaved, prepareEmptyTaskCreate, parseEmptyTaskCreated } from './task-contract.js';
+import { prepareMetadataSave, parseMetadataSaved, prepareEmptyTaskCreate, parseEmptyTaskCreated,
+  prepareTextReferenceRemoval, parseTextReferenceRemoved } from './task-contract.js';
 import { platformRequest } from './request.js';
 import { prepareBodySave, prepareFirstBodySave, prepareBodyAppend, decodeSaveReceipt, editTextareaText } from './body-contract.js';
 
@@ -8,6 +9,7 @@ export function createMetadataEditor({ run, isActive, sessionRejected, label, on
   const start = byId("edit-task"), panel = byId("task-metadata-editor"), state = byId("task-edit-state");
   const create = byId("new-task");
   const addFirst = byId("add-first-task-text");
+  const removeText = byId("remove-task-text");
   const title = byId("task-edit-title"), item = byId("task-edit-item");
   const filename = byId("task-edit-filename"), language = byId("task-edit-language");
   const save = byId("save-task-metadata"), discard = byId("discard-task-edit");
@@ -36,6 +38,9 @@ export function createMetadataEditor({ run, isActive, sessionRejected, label, on
   const appending = () => Boolean(baseline && baseline.manifest.payload.length > 0
     && draft?.items.length === baseline.manifest.payload.length + 1);
   const retainedSlot = () => appending() && item.selectedIndex >= 0 && item.selectedIndex < baseline.manifest.payload.length;
+  const removalAvailable = () => editing && !creating && !quarantined && !dirty && !terminal()
+    && Boolean(baseline && baseline.task.status === "draft" && baseline.manifest.payload.length > 0
+      && JSON.stringify(draft) === JSON.stringify(copy(baseline.manifest)) && !textChanged());
   const bodyGuard = () => Object.freeze({ generation, revision: baseline.task.revision, contextEpoch: generation });
   function localLabel(id, key) {
     const node = byId(id); node.dataset.i18n = key; node.textContent = label(key);
@@ -66,6 +71,8 @@ export function createMetadataEditor({ run, isActive, sessionRejected, label, on
     addFirst.hidden = !firstBodyAvailable() && !appendBodyAvailable();
     addFirst.disabled = busy || !isActive() || terminal() || !prefixUnchanged()
       || (!firstBodyAvailable() && !appendBodyAvailable());
+    removeText.hidden = !editing || creating || quarantined || !baseline?.manifest.payload.length;
+    removeText.disabled = busy || !isActive() || !removalAvailable();
     localLabel("save-task-metadata", creating ? "createReview" : bodyEnabled ? "bodySave" : "metaSave");
     localLabel("confirm-save-metadata", creating ? "createConfirm" : "metaConfirm");
     for (const field of [item, filename, language]) field.parentElement.hidden = creating;
@@ -219,6 +226,21 @@ export function createMetadataEditor({ run, isActive, sessionRejected, label, on
     draft.items.push({ filename: count ? `notes-${count + 1}.txt` : "notes.txt", language: "plaintext" });
     texts.push(""); generation++; dirty = true; bodyProgress = null;
     observe("dirty", "metaDirty"); renderDraft(count); text.focus();
+  });
+  removeText.addEventListener("click", () => {
+    if (busy || !isActive() || !removalAvailable() || confirmation.open || leaving.open) return;
+    try {
+      // Do not splice local text: this separately reviewed intent removes one original reference,
+      // never publishes replacement bytes or interprets a filename as its identity.
+      const descriptor = prepareTextReferenceRemoval(baseline, item.selectedIndex);
+      const binding = baseline.manifest.payload[descriptor.removed_index];
+      staged = { descriptor, generation, baseline };
+      localLabel("metadata-save-title", "referenceRemoveTitle");
+      localLabel("task-save-description", "referenceRemoveDescription");
+      byId("metadata-save-target").textContent = target();
+      byId("metadata-save-summary").textContent = `${descriptor.removed_index + 1}. ${binding.filename} · ${binding.language}`;
+      confirmation.showModal(); byId("cancel-save-metadata").focus();
+    } catch { observe("invalid-local", "metaInvalid"); controls(); }
   });
   create.addEventListener("click", () => {
     if (busy || !isActive()) return;
@@ -405,6 +427,16 @@ export function createMetadataEditor({ run, isActive, sessionRejected, label, on
           // The strict 201 is a creation receipt, not a current content GET. Reopening stays explicit.
           reset(); observe("created", "createSaved"); onCreated(receipt);
         } else if (!emptyCreate && response.status === 200) {
+          if (Object.hasOwn(selected.descriptor, "removed_index")) {
+            const receipt = parseTextReferenceRemoved(response.raw, selected.baseline, selected.descriptor);
+            if (!current()) return;
+            const contents = Object.freeze(selected.baseline.contents.filter((_, index) => index !== selected.descriptor.removed_index));
+            const snapshot = Object.freeze({ ...receipt, contents });
+            // This ACK confirms only the manifest. Keep the checked byte subsequence visible,
+            // but require a fresh explicit GET before admitting another edit.
+            reset(); observe("saved", "referenceRemoved"); onSaved(snapshot, false, true);
+            return;
+          }
           const receipt = parseMetadataSaved(response.raw, selected.baseline, selected.descriptor);
           if (!current()) return;
           const snapshot = Object.freeze({ ...receipt, contents: selected.baseline.contents });

@@ -7,6 +7,103 @@ All notable changes to Cyanrex Lab are recorded here. The format follows
 
 ### Added
 
+- Migrate only `TeacherLearningOverview.generated_at` and its final post-aggregation/post-sort
+  native sample to `UtcTimestamp`. Keep the four-field Serialize-only report, load-before-aggregate
+  errors, student-role HTTP filtering and successful JSON strings. Constructed time values and
+  actual aggregate/HTTP checks add no SQL timestamp path, storage-error API, authorization cutover
+  or completed Chrono removal; nested attempt/progress/activity and feedback times remain separate.
+- Migrate `LabTeacherFeedback.updated_at` and its original validated save sample to `UtcTimestamp`,
+  preserving local JSON grammar/nanoseconds/raw leaps and the SQL codec's legacy microsecond
+  truncation/leap folding. Keep CAS parameter four, selected-row decode failures and revision-zero
+  absence; attempt/progress/activity times, schema and authorization clocks remain separate.
+
+### Fixed
+
+- Fail selected Learning SQL reads on invalid row decoding or corrupt nonzero-revision feedback,
+  rather than panicking or hiding feedback. Guard finite/Chrono-maximum times before decoding and
+  preserve original owner/order/limit selection. Keep revision-zero absence, existing Result/HTTP
+  500/no-store boundaries and no read fallback, partial success or DB-disable latch. This separate
+  repair changes no persisted time types, clocks, writes, local JSON or authorization policy.
+
+## [0.7.0] - 2026-12-03
+
+This minor version collects the staged owned UTC timestamp boundary, compatible dependency and CI
+fixes, fallible script-list decoding, explicit local federation identity and reviewed Session-page
+reference removal. Rust timestamp types and the script-list Result API change; successful HTTP JSON
+and SDK timestamp strings retain their contracts. There is no storage-schema conversion or automatic
+deployment. Chrono and SQLx's Chrono feature remain: authentication, OTP, Sessions, Runner, Learning
+and EventBus time paths still need independent migration. This version number does not establish
+completed dependency removal, a clean advisory audit, federation pairing/traversal or kernel acceptance.
+
+### Added
+
+- Prepare a UTC value boundary backed by `time 0.3.55` (`large-dates`, Rust 1.88+),
+  with checked calendar/epoch constructors, legacy leap representation/order and AutoSi JSON output.
+  Extend it with four distinct parsing grammars, serde and bounded `SignedDuration`-backed arithmetic,
+  retaining raw leap behavior and fixed string errors. Migrate release archive/metadata parsing and
+  evidence validation with original lexical gates/error labels. Add a checked SQLx TIMESTAMPTZ codec
+  with pinned built-in OIDs/strict type checks, exact-width binary decoding, finite/range checks,
+  old signed epoch-relative microsecond truncation and a separate SQL text grammar. Real disposable
+  PostgreSQL checks have an exact CI selector. Add checked SystemTime conversion and a separate
+  native clock preserving pre-epoch rejection, plus fixed-three-digit millis output without rounding.
+  Release evidence generation now uses them; release sources no longer call Chrono. Migrate
+  `UserScript.created_at`/`updated_at` and its save clock to `UtcTimestamp`, a Rust source-type change
+  preserving successful HTTP JSON and SDK timestamp strings. Cold legacy JSON reads do not rewrite
+  snapshots. Script SQL preserves BC/offset values, signed epoch-relative microsecond truncation and
+  leap folding; save returns sampled nanoseconds while a cold SQL reload reflects stored microseconds.
+  Migrate `ArtifactRevision.created_at` and native Artifact create/revise clocks to the same owned
+  type. Its revision/outbox snapshots remain TEXT JSON: old lexical forms are read without rewriting,
+  retaining nanoseconds and independent leap claims rather than script SQL quantization/folding.
+  Keep full revision/event equality, mismatch rejection, 16 KiB bounds, owner/digest and file checks.
+  Migrate `ReviewRecord.created_at` and its create/amend clocks separately, retaining TEXT JSON
+  nanoseconds/raw leaps without rewriting old snapshots or applying the TIMESTAMPTZ codec.
+  Preserve exact history/supersedes, same-subject checks, full record/event equality, 64 KiB bounds,
+  namespace/reviewer/evidence and current-Session boundaries; a Review is not Task acceptance.
+  Migrate both `TaskSnapshot` times, the six existing Task clocks, content-index values/projection
+  and Task-bound publication's map-only expected snapshot to the same owned type. Schema 2/3
+  snapshots/outboxes remain TEXT JSON with full nanoseconds/raw leaps and no read-time rewriting.
+  Preserve whole expected/head/event equality, UUID paging with checked lookahead, required and
+  duplicate-field rejection, revision/state guards and original current-Session transactions.
+  Neither creation/update chronology nor a new freshness rule is introduced.
+  Migrate prepared `EventEnvelope.occurred_at`/`recorded_at` to owned time values only: omitted/null
+  occurrence stays `None` and serializes as null; recording time remains required, never defaulted
+  to now. Preserve old JSON precision/raw leaps and whole-value equality. No EventBus, resource
+  outbox, database, dispatcher or online-service connection is introduced by this envelope slice.
+  Migrate only `LegacyPolicyAuditEntry.recorded_at` and all six policy-audit range bindings to the
+  checked owned SQL timestamp boundary. Preserve mandatory finite/max projection guards, database
+  `DEFAULT NOW()` and microseconds, sequence/state history, current-manager replay checks and exact
+  error classifications. Later value migrations retain their separate storage/authorization boundaries.
+  Separately migrate only `LegacyIdentityAuditEntry.recorded_at` and its six audit range bindings;
+  keep database recording time/precision and exact lifecycle history. Preserve command digests,
+  current-manager replay and final Session transactions through the later nullable-retirement step.
+  Separately migrate nullable `StoredLegacyIdentity.retired_at`, its two guarded range bindings and
+  the existing single database `statement_timestamp()` sample. Repeated retirement retains the old
+  value. Preserve optional legacy JSON nanoseconds/raw leaps versus TIMESTAMPTZ microseconds,
+  `valid_retired_at`, exact state/history checks and rejection of trigger-altered retirement values;
+  no native clock, read-time rewrite, state adoption or Session-time cutover is added.
+  Separately migrate read-only `AuthorityReconciliation.observed_at`, its original database
+  `clock_timestamp()` result and source cutoff/range bindings to owned time. Keep the sample in the
+  namespace query, READ ONLY REPEATABLE READ and SQL-only expiry booleans; live Session/OTP clocks
+  are unchanged. The report remains Serialize-only with compatible output, not a new input contract.
+  Separately migrate `EnvironmentReport.generated_at` and its one native sample after the original
+  ordered checks/overall result. Keep the five-field Serialize-only report, direct helper JSON and
+  existing diagnostics; constructed time vectors and native-clock checks are not SQL, authorization
+  cutover or kernel/eBPF acceptance.
+  Rust consumers use checked `parse_wire`/`from_unix_parts` and `unix_seconds`/`subsec_nanoseconds`;
+  this is not Rust source-type compatibility, while successful JSON retains its existing contract.
+  No schema or authorization clock change is included; other service SQL paths remain separate.
+  Differential/Unicode mutation tests retain the old oracle. Chrono is still present in 0.7.0;
+  the dependency migration is not complete.
+- Add an explicit Linux-only local federation signing identity and `cyanrex-node` init/show CLI.
+  Persist checked Ed25519 PKCS#8 v2 with exclusive pending/no-replace publication, private inode
+  checks, bounded public metadata and conservative uncertain writes. Keep discovery unverified;
+  no signing oracle, pairing, transport, startup integration, workspace grant or key rotation is added.
+  The CLI remains source-only preparation, not an addition to the existing offline package.
+- Let the default-off Session page separately review removal of one existing text reference from
+  a clean, explicitly read manual Draft, including its final item. One existing PUT preserves all
+  remaining pins, labels and order without deleting Artifact bytes or publishing new content.
+  Keep Cancel-focused review, strict receipts, terminal unknown/denial handling and an explicit
+  fresh-read gate before further editing; no new route, grant, schema or retry is introduced.
 - Integrate the pinned Lese registered Wasm host with the local Task draft. Explicit page consent
   permits only changing its title and adding one blank text item; verify rendered controls against
   the draft model and fence old effects on revocation, replacement and navigation. This is not
@@ -14,10 +111,29 @@ All notable changes to Cyanrex Lab are recorded here. The format follows
 
 ### Fixed
 
+- Check the Simplified Chinese homepage version alongside the English one, rejecting a missing or
+  stale version instead of reporting synchronized metadata while translations drift.
+- Decode every selected script SQL row fallibly rather than panicking on malformed timestamps or
+  other columns. `ScriptStore::list_for_user` now returns `Result<Vec<UserScript>, ScriptListError>`
+  (a Rust source API change); row-decoding failure returns fixed HTTP 503
+  `{"error":"script storage unavailable"}` without partial rows, local fallback or a disabled-DB latch.
+  Existing schema/query-error fallback, invalid-username empty results and local read-error behavior
+  remain unchanged. Add scoped local/SQL timestamp regressions; no schema/data migration or
+  blanket SQL/authentication hardening is implied.
+- Select compatible Tokio 1.53.3 for [AsyncFd I/O safety](https://rustsec.org/advisories/RUSTSEC-2026-0386.html)
+  and rustix 1.1.6 for [xattr buffer soundness](https://rustsec.org/advisories/RUSTSEC-2026-0486.html),
+  with [xattr 1.7.0](https://github.com/Stebalien/xattr/releases/tag/v1.7.0) for the corrected query behavior.
+  Replace yanked chacha20 with 0.10.2 for the [SSE2 intrinsic fix](https://github.com/RustCrypto/stream-ciphers/pull/580)
+  and pin-project-lite with [0.2.19](https://github.com/taiki-e/pin-project-lite/releases/tag/v0.2.19) for pinned-drop
+  macro soundness checks. Keep HTTP/3 disabled, audit exceptions unchanged and old artifacts/deployments
+  unpatched until rebuilt/redeployed. Chrono's all-version unmaintained notice remains unresolved;
+  its timestamp-contract migration is tracked in [proposal #5](https://github.com/Team-silvortex/cyanrex-lab/issues/5).
+  Freeze a synthetic compatibility corpus before public time-type replacement; this is not runtime
+  cutover or removal of Chrono. This entry is not a passing audit or gate report.
 - Upgrade locked `url` to 2.5.9 (and its required `form_urlencoded` 1.2.3) for
   [RUSTSEC-2026-0592](https://rustsec.org/advisories/RUSTSEC-2026-0592.html), preventing nested
   `blob:` origins from overflowing the stack. Add an offline security floor without audit exceptions;
-  the product version and existing release tags remain unchanged.
+  existing artifacts require rebuilding; no existing release tag is moved.
 - Run the existing Task payload suite, including real Lese Wasm lifecycle checks, in frontend CI
   after the production build. Bound tooling, loopback service and owned-process cleanup without
   testcase retries or trust changes. Check notification-runner selection directly instead of requiring
@@ -1817,7 +1933,8 @@ cross-user collaboration. The frozen public API compatibility baseline remains 0
 The canonical package metadata advanced directly from `0.2.9` to `0.3.1`. Version `0.3.0` identifies
 the frozen API compatibility snapshot only; it was not a package release and must not be tagged.
 
-[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.6.9...HEAD
+[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.6.9...v0.7.0
 [0.6.9]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.6.8...v0.6.9
 [0.6.8]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.6.7...v0.6.8
 [0.6.7]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.6.6...v0.6.7

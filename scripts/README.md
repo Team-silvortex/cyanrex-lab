@@ -174,7 +174,7 @@ fixtures or build-cache cleanup targets. The script catalogue below retains indi
   and rejected Session commands. Source expiry remains an SQL-only boolean, without raw timestamp
   disclosure. Requires an explicit disposable `CYANREX_TEST_DATABASE_URL`; this is not a repair,
   deployed-data acceptance or blanket timestamp-safety check. Results remain dated in project status.
-- `test-registry-timestamps.sh`: selects ten exact SQL cases across identity storage, identity audit,
+- `test-registry-timestamps.sh`: selects sixteen exact SQL cases across identity storage, identity audit,
   policy audit and reconciliation. Covers nullable-retirement validity, mandatory audit times, finite
   boundaries, old history/replay and append readback. Accepts no arguments and requires an explicit
   disposable `CYANREX_TEST_DATABASE_URL`. These cases also belong to their full suites and must not be

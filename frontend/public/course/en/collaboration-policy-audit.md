@@ -113,6 +113,26 @@ All projection callers bind chrono's maximum, including `LIMIT 0` schema checks.
 rules do not become a new wall-clock ordering policy. See the [registry timestamp contract](collaboration-reconciliation.md);
 no schema/dependency change or live cutover is added, and the C1-C results below remain historical.
 
+## Unreleased: owned policy-audit recording time
+
+Proposal #5 changes only public Rust `LegacyPolicyAuditEntry.recorded_at` from `DateTime<Utc>` to
+`UtcTimestamp`. Callers use checked `parse_wire`/`from_unix_parts` and `unix_seconds`/
+`subsec_nanoseconds` accessors. All six policy projection paths bind the equivalent owned maximum,
+including replay, reconciliation and `LIMIT 0`; finite/max SQL guards remain before fallible decoding.
+Required NULL/corrupt times still fail as `InvalidRecord`, or `PolicyHistoryMismatch` in reconciliation,
+without filtering history, fabricating time, repairing rows or returning a partial result.
+
+This column stays TIMESTAMPTZ with its existing database `DEFAULT NOW()` and stored microseconds;
+it is not resource TEXT JSON and gains no nanosecond/raw-leap storage promise. Finite BC/extended-year
+values retain the old codec behavior. Sequence/state continuity, exact receipt digest/before/after,
+current-manager authorization before replay and last-manager protection remain unchanged. There is no
+wall-clock ordering rule, application clock, schema/data rewrite or new HTTP/SDK serializer. That
+policy-only slice did not change identity-audit, retirement or Session/authentication paths; see the
+separate [identity-audit follow-up](collaboration-identity-lifecycle.md#unreleased-owned-identity-audit-recording-time).
+Retirement has a separate [owned-time follow-up](collaboration-identity-store.md#unreleased-owned-nullable-retirement-time);
+Session/authentication clocks remain separate Chrono consumers. The C1-C and 0.5.2
+evidence is unchanged. Source 0.7.0 includes this stage, not completed Chrono removal or a new passing-run report.
+
 ## Verification and next gate
 
 [Command/concurrency tests](../../engine/tests/collaboration_policy_audit_tdd.rs),

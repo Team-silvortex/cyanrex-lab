@@ -18,12 +18,14 @@ use crate::sqlx_compat as sqlx;
 use crate::sqlx_compat::{PgPool, PgPoolOptions, Row};
 
 mod attempt;
+mod decoding;
 mod feedback;
 mod loading;
 mod persistence;
 mod queries;
 #[cfg(test)]
 mod snapshot_tests;
+use decoding::{decode_attempt, select_attempts};
 pub use feedback::LearningFeedbackError;
 use queries::{progress_from_attempts, select_recent, teacher_overview_from_attempts};
 
@@ -197,25 +199,34 @@ impl LearningStore {
                 .map_err(|error| error.to_string())?;
             let fetched = match limit {
                 Some(limit) => {
-                    sqlx::query(
-                        "SELECT * FROM learning_attempts WHERE username = $1
-                         ORDER BY created_at DESC LIMIT $2",
-                    )
-                    .bind(&username)
-                    .bind(limit as i64)
-                    .fetch_all(pool)
-                    .await
+                    let statement = format!(
+                        "{} WHERE username = $1 ORDER BY learning_attempts.created_at DESC LIMIT $2",
+                        select_attempts(3)
+                    );
+                    sqlx::query(&statement)
+                        .bind(&username)
+                        .bind(limit as i64)
+                        .bind(chrono::DateTime::<Utc>::MAX_UTC)
+                        .fetch_all(pool)
+                        .await
                 }
-                None => sqlx::query(
-                    "SELECT * FROM learning_attempts WHERE username = $1 ORDER BY created_at DESC",
-                )
-                .bind(&username)
-                .fetch_all(pool)
-                .await,
+                None => {
+                    let statement = format!(
+                        "{} WHERE username = $1 ORDER BY learning_attempts.created_at DESC",
+                        select_attempts(2)
+                    );
+                    sqlx::query(&statement)
+                        .bind(&username)
+                        .bind(chrono::DateTime::<Utc>::MAX_UTC)
+                        .fetch_all(pool)
+                        .await
+                }
             };
-            return fetched
-                .map(|rows| rows.into_iter().map(decode_attempt).collect())
-                .map_err(|error| error.to_string());
+            return fetched.map_err(|error| error.to_string()).and_then(|rows| {
+                rows.into_iter()
+                    .map(decode_attempt)
+                    .collect::<Result<Vec<_>, _>>()
+            });
         }
 
         self.load_memory().await?;
@@ -263,11 +274,21 @@ impl LearningStore {
             self.ensure_schema()
                 .await
                 .map_err(|error| error.to_string())?;
-            return sqlx::query("SELECT * FROM learning_attempts ORDER BY created_at DESC")
-                .fetch_all(pool)
-                .await
-                .map(|rows| Arc::new(rows.into_iter().map(decode_attempt).map(Arc::new).collect()))
-                .map_err(|error| error.to_string());
+            return sqlx::query(&format!(
+                "{} ORDER BY learning_attempts.created_at DESC",
+                select_attempts(1)
+            ))
+            .bind(chrono::DateTime::<Utc>::MAX_UTC)
+            .fetch_all(pool)
+            .await
+            .map_err(|error| error.to_string())
+            .and_then(|rows| {
+                rows.into_iter()
+                    .map(decode_attempt)
+                    .map(|attempt| attempt.map(Arc::new))
+                    .collect::<Result<Vec<_>, _>>()
+                    .map(Arc::new)
+            });
         }
         self.load_memory().await?;
         Ok(self.in_memory.read().await.clone())
@@ -326,26 +347,6 @@ impl LearningStore {
             })
             .await
             .map(|_| ())
-    }
-}
-
-fn decode_attempt(row: crate::sqlx_compat::postgres::PgRow) -> LabAttempt {
-    let feedback: String = row.get("feedback");
-    LabAttempt {
-        id: row.get("id"),
-        username: row.get("username"),
-        lab_id: row.get("lab_id"),
-        template_id: row.get("template_id"),
-        source: row.get("source"),
-        source_sha256: row.get("source_sha256"),
-        run_success: row.get("run_success"),
-        stage: row.get("stage"),
-        attach_expected: row.get("attach_expected"),
-        attach_verified: row.get("attach_verified"),
-        completed: row.get("completed"),
-        feedback: feedback.lines().map(str::to_string).collect(),
-        teacher_feedback: feedback::decode_feedback(&row),
-        created_at: row.get("created_at"),
     }
 }
 

@@ -1,7 +1,5 @@
 name: CI
-on:
-  push:
-  pull_request:
+on: [push, pull_request]
 permissions:
   contents: read
 concurrency:
@@ -80,6 +78,9 @@ jobs:
         run: command -v openssl >/dev/null && cargo fmt --manifest-path engine/Cargo.toml -- --check
       - name: Run tests
         run: cargo test --manifest-path engine/Cargo.toml --locked
+      - name: Run real PostgreSQL UTC timestamp codec integration
+        env: { CYANREX_TEST_DATABASE_URL: "postgres://cyanrex_test:cyanrex-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test" }
+        run: bash scripts/test-utc-timestamp-postgres.sh
       - name: Run early platform browser integration
         env: { CYANREX_TEST_DATABASE_URL: "postgres://cyanrex_test:cyanrex-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test" }
         run: bash scripts/test-platform-browser-ci.sh
@@ -91,7 +92,7 @@ jobs:
           set -euo pipefail
           task_pg_case=services::learning_store::feedback::tests::postgres_feedback_migrates_legacy_rows_and_serializes_updates
           cargo test --manifest-path engine/Cargo.toml --locked --lib "$task_pg_case" -- --ignored --list | grep -Fx "$task_pg_case: test"
-          cargo test --manifest-path engine/Cargo.toml --locked --lib "$task_pg_case" -- --ignored --exact --nocapture
+          cargo test --manifest-path engine/Cargo.toml --locked --lib "$task_pg_case" -- --ignored --exact --nocapture && bash scripts/test-learning-sql-reads.sh && bash scripts/test-learning-feedback-timestamps.sh
       - name: Run real PostgreSQL authentication integration
         env:
           CYANREX_DB_FALLBACK: "true"
@@ -125,9 +126,7 @@ jobs:
             cargo test --manifest-path engine/Cargo.toml --locked --lib "$task_auth_pg_case" -- --ignored --exact --nocapture
           done
       - name: Run real PostgreSQL event and script boundaries
-        env:
-          CYANREX_DB_FALLBACK: "true"
-          CYANREX_TEST_DATABASE_URL: postgres://cyanrex_test:cyanrex-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test
+        env: { CYANREX_DB_FALLBACK: "true", CYANREX_TEST_DATABASE_URL: "postgres://cyanrex_test:cyanrex-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test" }
         run: |
           set -euo pipefail
           task_event_pg_case=services::event_bus::tests::deletion::postgres_filtered_delete_preserves_uncached_rows_and_read_flags
@@ -136,6 +135,7 @@ jobs:
           task_script_pg_case=script_postgres::scripts_use_postgres_without_file_fallback_and_keep_owner_boundaries_after_reload
           cargo test --manifest-path engine/Cargo.toml --locked --test module_boundaries_tdd "$task_script_pg_case" -- --ignored --list | grep -Fx "$task_script_pg_case: test"
           cargo test --manifest-path engine/Cargo.toml --locked --test module_boundaries_tdd "$task_script_pg_case" -- --ignored --exact --nocapture
+          bash scripts/test-script-timestamps.sh
       - name: Run real PostgreSQL event ordering and retention
         env:
           CYANREX_DB_FALLBACK: "true"
@@ -219,7 +219,7 @@ jobs:
             faults::postgres_identity_retirement_commit_failure_preserves_the_active_mapping \
             faults::postgres_identity_cancelled_binding_rolls_back_without_publishing_an_id \
             timestamps::postgres_identity_nullable_retirement_rejects_invalid_nonnull_times_without_reviving_accounts \
-            timestamps::postgres_identity_retirement_trigger_invalid_time_rolls_back_binding_and_principal; do
+            timestamps::postgres_identity_retirement_trigger_invalid_time_rolls_back_binding_and_principal timestamps::postgres_identity_owned_retirement_samples_statement_once_and_rejects_finite_rewrites; do
             cargo test --manifest-path engine/Cargo.toml --locked --test collaboration_identity_store_tdd "$task_identity_pg_case" -- --ignored --list | grep -Fx "$task_identity_pg_case: test"
             cargo test --manifest-path engine/Cargo.toml --locked --test collaboration_identity_store_tdd "$task_identity_pg_case" -- --ignored --exact --nocapture
           done
@@ -271,7 +271,7 @@ jobs:
             faults::postgres_audit_invalid_baseline_rolls_back_schema_upgrade \
             timestamps::postgres_policy_audit_head_rejects_invalid_times_and_preserves_finite_boundaries \
             timestamps::postgres_policy_audit_old_receipt_times_fail_history_and_replay_with_healthy_head \
-            timestamps::postgres_policy_audit_invalid_inserted_time_rolls_back_membership_grant_and_receipt
+            timestamps::postgres_policy_audit_invalid_inserted_time_rolls_back_membership_grant_and_receipt timestamps::postgres_policy_audit_owned_time_keeps_database_default_trigger_return_and_current_authority timestamps::postgres_policy_audit_owned_time_preserves_sql_quantization_boundaries_and_replay
           do
             cargo test --manifest-path engine/Cargo.toml --locked --test collaboration_policy_audit_tdd "$task_audit_pg_case" -- --ignored --list | grep -Fx "$task_audit_pg_case: test"
             cargo test --manifest-path engine/Cargo.toml --locked --test collaboration_policy_audit_tdd "$task_audit_pg_case" -- --ignored --exact --nocapture
@@ -299,7 +299,7 @@ jobs:
             faults::postgres_lifecycle_missing_audit_or_unlogged_state_changes_fail_closed \
             faults::postgres_lifecycle_bad_baseline_or_conflicting_table_rolls_back_upgrade \
             timestamps::postgres_lifecycle_timestamp_reads_cover_nullable_retirement_head_history_and_old_replay \
-            timestamps::postgres_lifecycle_audit_append_invalid_time_rolls_back_binding_and_retirement
+            timestamps::postgres_lifecycle_audit_append_invalid_time_rolls_back_binding_and_retirement timestamps::postgres_lifecycle_owned_time_keeps_database_default_trigger_return_and_current_manager timestamps::postgres_lifecycle_owned_time_preserves_sql_quantization_retired_values_and_sequence_history retired_timestamps::postgres_lifecycle_owned_retirement_keeps_old_json_precision_and_rejects_sql_head_mismatch
           do
             cargo test --manifest-path engine/Cargo.toml --locked --test collaboration_identity_audit_tdd "$task_lifecycle_pg_case" -- --ignored --list | grep -Fx "$task_lifecycle_pg_case: test"
             cargo test --manifest-path engine/Cargo.toml --locked --test collaboration_identity_audit_tdd "$task_lifecycle_pg_case" -- --ignored --exact --nocapture

@@ -11,8 +11,8 @@ fn revision(value: u64) -> RevisionNumber {
     value.try_into().unwrap()
 }
 
-pub(super) fn now() -> DateTime<Utc> {
-    DateTime::from_timestamp(20, 0).unwrap()
+pub(super) fn now() -> UtcTimestamp {
+    UtcTimestamp::from_unix_parts(20, 0).unwrap()
 }
 
 pub(super) fn snapshot() -> TaskContentSnapshot {
@@ -51,8 +51,8 @@ pub(super) fn snapshot() -> TaskContentSnapshot {
             input_refs: manifest.input_refs(),
             status: TaskStatus::Draft,
             revision: revision(1),
-            created_at: DateTime::from_timestamp(10, 0).unwrap(),
-            updated_at: DateTime::from_timestamp(10, 0).unwrap(),
+            created_at: UtcTimestamp::from_unix_parts(10, 0).unwrap(),
+            updated_at: UtcTimestamp::from_unix_parts(10, 0).unwrap(),
         },
         manifest,
     }

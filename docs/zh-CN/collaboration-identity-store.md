@@ -86,6 +86,25 @@
 提交没有发生。** 显式重试前按同一映射/预期 Principal 核对，不能另造生命周期绕过不确定结果。
 测试验证提交前取消，不能据此宣称取消总能撤销已完成的提交。
 
+## 未发布：自有可空退役时间
+
+提案 #5 将 Rust `StoredLegacyIdentity.retired_at` 从 `Option<DateTime<Utc>>` 改为
+`Option<UtcTimestamp>`。使用检查型 `parse_wire`／`from_unix_parts` 构造及 `unix_seconds`／
+`subsec_nanoseconds` 访问器；JSON 缺省／null 仍为 `None`，输出显式 null。旧偏移／扩展年输入、
+UTC AutoSi、完整纳秒和原始闰秒值相等不变。身份审计前后 JSONB 快照解码同值，不在读取时重写或
+量化其中的字符串来让不一致历史通过；SQL 退役仍保留原 TIMESTAMPTZ 微秒与 codec 行为，不能将
+JSON 和 SQL 的精度承诺混用。
+历史分页解码和旧命令重放保留结构合法的单条快照中的纳秒／原始闰秒，不任意按 SQL 精度量化。
+此聚焦夹具不证明完整对账连续性：对账仍检查每次 before／after 衔接及最终头与当前 SQL 状态相等，
+必须拒绝不一致历史，不能靠量化来让它们相等。
+
+普通及对账读取保留 CASE／`valid_retired_at`，范围绑定改用等值自有类型上界。真正 SQL NULL
+表示未退役；损坏非空时间仍失败，不变成活动身份。首次退役在原位置只采样一次数据库
+`statement_timestamp()`，重复退役在采样前返回旧值，不换成原生 now 或事务 NOW。有限触发器
+若改动预期退役时间，最终准确读回仍以 `StorageUnavailable` 拒绝，不收编新值；坏时间仍返回
+`InvalidRecord`。Principal 停用、账号代次、历史、当前管理权及最终 Session／提交检查不变；
+不新增 schema、数据转换、年代／排序策略或新一轮通过证据。0.7.0 源码收录此阶段迁移，不代表 Chrono 已移除。
+
 ## 验证
 
 [集成测试](../../engine/tests/collaboration_identity_store_tdd.rs)与

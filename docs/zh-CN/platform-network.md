@@ -5,6 +5,9 @@
 它未挂载；节点证明 → 明确配对 → 窄范围工作区授权，以及直连／穿透／中继传输均是缺边。
 现有课堂、Runner、Source 和回环链路保持不变。
 
+未发布 [F2a 本机身份](federation-node-identity.md)：显式私钥创建／读取 → 仅公开公钥／指纹；
+没有远端证明、配对、加密通道或工作区授权接线。
+
 源码 **0.6.6** 已收录回环／TLS 宿主、受限 Session、私人 Task 命令、原绑定文本发布及可选保存壳，
 Task 绑定发布／严格 HTTP 经默认关闭 `--task-text-publication` 启用；0.6.6 正文切片还要求
 同时开启 `--session-ui`，不接正常应用／SDK 保存、局域网平台宿主或存储迁移；早期实施阶段标签与分日期证据保留原范围。
@@ -33,6 +36,10 @@ SQL／文件核验，冲突／撤销首 POST 拒绝且无新写入。新增真�
 本地尾文本 → 仅一次新 POST／201 → 原修订 PUT／200。[受限追加计划](platform-text-artifact-connection.md)
 保留旧显示信息、字节、pins 与顺序，进度只计新 Artifact，追加期间旧项只读。仍是十三资源／
 四模块图、当前 Session 和独立事务结果；不接正常应用／SDK、共享、任意删除／重排、自动恢复或部署。
+
+独立的[单引用移除](platform-task-replace-connection.md#未发布移除一个文本引用)边为显式 GET →
+干净 Draft → 按原位置、默认取消的预览 → 原修订单次 PUT／200。剩余引用／正文子序列及所有
+Artifact 文件保持不变，成功后结束编辑，须显式 GET 才能再改；无需发布开关、新权限、新资源或自动恢复。
 
 0.6.3 收录的[原生 TLS 回环分支](platform-loopback-tls-host.md)，将宿主扩展为私有证书／密钥 →
 有界握手 → 原 HTTP Session 路由与 Secure Cookie，不增加局域网／DNS 监听、公共资源路由

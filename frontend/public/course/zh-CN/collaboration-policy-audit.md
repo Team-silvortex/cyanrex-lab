@@ -96,6 +96,22 @@ Schema 2 的策略历史读取、权限预览与新命令核对当前策略和�
 原 sequence/状态规则不变，不新增墙上时钟排序策略。详见[注册表时间合同](collaboration-reconciliation.md)；
 不改 Schema/依赖或接入在线认证，下方 C1-C 结果仍为历史证据。
 
+## 未发布：策略审计自有记录时间
+
+提案 #5 只将公共 Rust `LegacyPolicyAuditEntry.recorded_at` 从 `DateTime<Utc>` 改为
+`UtcTimestamp`。调用方使用检查型 `parse_wire`／`from_unix_parts` 构造与 `unix_seconds`／
+`subsec_nanoseconds` 访问器。六处策略投影都绑定等值的自有类型上界，包括重放、对账和
+`LIMIT 0`；有限／上界 SQL 门禁仍先于可失败解码。必填列 NULL／损坏仍返回 `InvalidRecord`，
+对账仍为 `PolicyHistoryMismatch`，不筛掉历史、补造时间、修复行或返回部分结果。
+
+该列仍用 TIMESTAMPTZ、原数据库 `DEFAULT NOW()` 和存储微秒，不是资源 TEXT JSON，不新增
+纳秒／原始闰秒持久保证；有限 BC／扩展年保留旧 codec 行为。Sequence／状态连续性、准确摘要／
+前后快照、重放前当前管理权及最后管理者保护不变。不新增墙钟排序、应用时钟、schema／数据改写
+或 HTTP／SDK 序列化器。该策略单独切片未改身份审计、退役或 Session／认证路径；另见
+[身份审计后续](collaboration-identity-lifecycle.md#未发布身份审计自有记录时间)及独立的
+[自有退役切片](collaboration-identity-store.md#未发布自有可空退役时间)。Session／认证时钟仍用 Chrono。C1-C 与 0.5.2
+证据不变；0.7.0 源码收录此阶段，不代表 Chrono 已移除或新一轮测试已通过。
+
 ## 验证与下一步
 
 [命令/并发测试](../../engine/tests/collaboration_policy_audit_tdd.rs)、

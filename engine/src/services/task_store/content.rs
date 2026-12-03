@@ -1,7 +1,7 @@
 //! Trusted metadata storage only, not Artifact verification, authorization or a public save API.
 use super::{records as task_records, *};
 use crate::services::task_catalog::TaskDefinitionCatalog;
-use chrono::{DateTime, Utc};
+use crate::timestamp::UtcTimestamp;
 
 #[path = "content_catalog.rs"]
 mod catalog;
@@ -132,7 +132,7 @@ fn prepare_replacement(
     current: &TaskContentSnapshot,
     expected: RevisionNumber,
     manifest: TaskContentManifest,
-    now: DateTime<Utc>,
+    now: UtcTimestamp,
 ) -> Result<TaskContentSnapshot> {
     if current.task.revision != expected {
         return Err(TaskStoreError::StaleRevision);
@@ -166,7 +166,7 @@ fn prepare_transition(
     current: &TaskContentSnapshot,
     expected: RevisionNumber,
     status: TaskStatus,
-    now: DateTime<Utc>,
+    now: UtcTimestamp,
 ) -> Result<TaskContentSnapshot> {
     if current.task.revision != expected {
         return Err(TaskStoreError::StaleRevision);

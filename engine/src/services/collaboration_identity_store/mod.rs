@@ -7,13 +7,13 @@
 
 use std::{future::Future, time::Duration};
 
-use chrono::{DateTime, Utc};
 use sqlx_core::transaction::Transaction;
 use sqlx_postgres::PgConnection;
 
 use crate::{
     models::collaboration::*,
     sqlx_compat::{self as sqlx, PgPool, Postgres, Row},
+    timestamp::UtcTimestamp,
 };
 
 mod access;
@@ -54,7 +54,7 @@ pub struct StoredLegacyIdentity {
     pub binding: LegacyIdentityBinding,
     pub account_id: LegacyAccountId,
     pub principal: Principal,
-    pub retired_at: Option<DateTime<Utc>>,
+    pub retired_at: Option<UtcTimestamp>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]

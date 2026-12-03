@@ -114,6 +114,20 @@ C0 源码盘点和 C-M1 现在有 Rust 类型、旧权限的离线预览及合�
 本轮没有实现 outbox、事件排序、流偏移、重放、Run 恢复或可信审计。未来业务状态和 outbox 必须同事务
 提交；已提交流的 offset 与 event ID/聚合修订分开，任何字段都不单独保证 exactly-once 执行或取消回滚。
 
+### 未发布：EventEnvelope 自有时间类型
+
+提案 #5 独立将 Rust `EventEnvelope.occurred_at` 从 `Option<DateTime<Utc>>` 改为
+`Option<UtcTimestamp>`，`recorded_at` 从 `DateTime<Utc>` 改为 `UtcTimestamp`。调用方使用检查型
+`parse_wire`／`from_unix_parts` 构造及 `unix_seconds`／`subsec_nanoseconds` 访问器；这是源码类型
+迁移，不改变成功 JSON 契约。发生时间缺省或为 null 都保持 `None`，序列化为显式 null；记录时间
+仍必填且不能为 null，解码不采样或默认填入 now。旧偏移／扩展年份输入仍接纳，输出保持 UTC
+AutoSi、完整纳秒和原始闰秒；完整值相等仍接纳等值偏移，但区分原始闰秒与下一分钟。不新增发生
+早于记录或新鲜度规则。
+
+此切片只改通用准备层值，不改上下文冻结的 C-M1 证据；不新增数据库格式、持久行重写、资源 outbox
+适配、遥测／EventBus 转换、分发器、路由或在线服务接线。结构解码仍不代表认证、审计或持久保证。
+0.7.0 源码收录此阶段切换，其他位置仍用 Chrono；不声称新一轮测试已通过或部署验收。见[测试指南](testing-guide.md)。
+
 ## 6. API 基线与单一写入权威
 
 以下保护基线保持逐字节不变：

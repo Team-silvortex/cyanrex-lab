@@ -46,7 +46,10 @@ async fn scripts_bind_http_identity_csrf_and_file_reload_without_cross_owner_del
         StatusCode::OK
     );
     assert_eq!(f.get("/scripts", &alice).await[0], record);
-    let reloaded = ScriptStore::default().list_for_user("network-alice").await;
+    let reloaded = ScriptStore::default()
+        .list_for_user("network-alice")
+        .await
+        .unwrap();
     assert_eq!(reloaded.len(), 1);
     assert_eq!(reloaded[0].script, SOURCE);
     assert_eq!(
@@ -64,6 +67,7 @@ async fn scripts_bind_http_identity_csrf_and_file_reload_without_cross_owner_del
     assert!(ScriptStore::default()
         .list_for_user("network-alice")
         .await
+        .unwrap()
         .is_empty());
 }
 

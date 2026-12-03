@@ -79,7 +79,7 @@ impl CollaborationIdentityStore {
         if before.retired_at.is_some() {
             return Ok((Some(before.clone()), before));
         }
-        let at: DateTime<Utc> = sqlx::query("SELECT statement_timestamp() AS at")
+        let at: UtcTimestamp = sqlx::query("SELECT statement_timestamp() AS at")
             .fetch_one(&mut *connection)
             .await?
             .try_get("at")?;

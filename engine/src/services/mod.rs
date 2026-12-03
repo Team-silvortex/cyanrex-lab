@@ -45,8 +45,10 @@ pub mod legacy_workspace;
 mod prepared_resource_sql;
 
 // Group: Prepared federation
-// Contracts stay pure; Linux browse/unicast/probe/retry/retained-review calls are explicit, never startup.
+// Discovery contracts stay pure; Linux identity/files and network diagnostics are explicit, never startup.
 pub mod federation_discovery;
+#[cfg(target_os = "linux")]
+pub mod federation_identity;
 #[cfg(target_os = "linux")]
 pub mod federation_mdns;
 

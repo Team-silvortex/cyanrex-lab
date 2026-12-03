@@ -23,7 +23,9 @@ for artifact_pg_case in \
   faults::postgres_artifacts_reject_rls_missing_events_and_temporary_shadow_tables \
   faults::postgres_artifacts_existing_files_and_revision_ids_are_never_overwritten_or_adopted \
   faults::postgres_artifacts_rewound_heads_cannot_hide_newer_published_revisions \
-  faults::postgres_artifacts_bound_persisted_payloads_and_reject_unsupported_contracts; do
+  faults::postgres_artifacts_bound_persisted_payloads_and_reject_unsupported_contracts \
+  timestamps::postgres_artifacts_owned_times_cold_read_legacy_snapshot_and_outbox_without_rewriting \
+  timestamps::postgres_artifacts_bad_or_unequal_json_times_reject_read_and_revise_without_writes; do
   cargo test --manifest-path engine/Cargo.toml --locked --test artifact_store_tdd "$artifact_pg_case" -- --ignored --list | grep -Fx "$artifact_pg_case: test"
   cargo test --manifest-path engine/Cargo.toml --locked --test artifact_store_tdd "$artifact_pg_case" -- --ignored --exact --nocapture
 done

@@ -26,6 +26,32 @@ discard confirmation. Unknown attempts never automatically retry/rebase/adopt. M
 immediately clear private DOM/preview; context changes/pagehide also quarantine work in closed page memory. A later Session cannot
 restore or replay it. Explicit discard is needed before continuing, without rollback or secure-erasure claims.
 
+## Unreleased: remove one text reference
+
+After explicitly reopening a manual Draft and entering its clean editor, select one payload item and
+choose **Review removal of this text reference**. The review identifies its original position and
+display label, including when labels repeat, and defaults to Cancel. Cancel changes neither the local
+draft nor the server. Title, label, body and append edits must first be saved or explicitly discarded;
+this action does not combine with them.
+
+Confirmation sends exactly one existing content PUT against the original revision. The narrow frozen
+descriptor admits only deletion of that one position: title and every remaining label, Artifact pin
+and relative order stay unchanged. Removing the final reference leaves a valid empty Task. This is
+available with `--session-ui` alone because it publishes no bytes; no publication flag, new route,
+grant, schema or public SDK surface is added. It sends no POST, DELETE or automatic GET and never
+deletes an Artifact or its files. The server still verifies the full old/new union described below.
+
+Only a strict matching HTTP 200 Task/manifest receipt confirms the removal. The read view retains
+the corresponding subsequence of previously verified text, including exact CRLF; it is not a fresh
+content read. Editing ends and requires another explicit GET before starting again. Unknown/conflict
+outcomes remain terminal without retry, adoption or rollback inference; denial and page lifecycle
+retain the existing private-DOM quarantine and stale-response fences.
+
+Pure contracts, mocked-API Chrome checks and real plain SQL/browser selectors are separate evidence.
+The latter checks exact Task/outbox changes and unchanged Artifact rows/files, plus Session revocation;
+it does not establish TLS/LAN deployment, actual BFCache or lost-COMMIT-acknowledgement acceptance.
+See the [testing guide](testing-guide.md#optional-independent-host-session-page) for selectors.
+
 ## Whole manifest and optimistic revision
 
 Only exact `PUT /platform/v1/tasks/{task_id}/content` is accepted, with a canonical nonzero Task UUID

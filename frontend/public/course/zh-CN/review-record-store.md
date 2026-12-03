@@ -95,3 +95,25 @@ Task 状态不变。夹具明确提供可信归属，不代表已验证会话用
 跨用户审阅权、规则/Agent 发出判断的权限及适用领域策略仍需另行实现。Task 验收必须核对准确的
 任务/内容/Review 修订和该策略，不能只消费 `approved`。公共 UI/API、旧教学离线迁移、保留策略及
 可靠 Run/事件交付仍待完成；C2 与 C-M2/C-M5 尚未完成。
+
+## 未发布的时间类型迁移
+
+以上有日期的 C2-D 决定及原始测试清单仍是历史证据。未发布的
+[Chrono 迁移](security.md#依赖扫描治理)只将公共 Rust 字段 `ReviewRecord.created_at`
+从 `DateTime<Utc>` 改为 `UtcTimestamp`，并替换原 create／revise 时钟调用。Rust 调用方改用检查型
+`UtcTimestamp::parse_wire`（`Result`）或 `from_unix_parts`（`Option`）构造，以及
+`unix_seconds`／`subsec_nanoseconds` 访问器。成功 JSON 输出保留旧 AutoSi 契约；原生非单调时钟
+不增加年代顺序、新鲜度或可信批准语义，采样位置不移动。
+
+修订与 outbox 的 `snapshot` 列仍为 TEXT JSON，读取旧词法不重写存储文本；完整纳秒和独立原始
+闰秒表示保留，不进入脚本存储的 TIMESTAMPTZ 量化／折叠。准确历史、直接前驱 `supersedes`、
+固定审阅对象核验、记录／事件完整值相等及错配拒绝保持不变。同对象比较仍固定审阅者、目标／
+证据及人工策略或规则评估，不新增创建时间比较。64 KiB 上限、命名空间／OID 固定、审阅者隔离、
+证据与当前 Session 门禁不变。坏持久时间拒绝不新增重写／修复；取消及提交不确定性仍按原策略，
+不承诺每个失败都代表回滚。
+
+直接存储和 [Session Review](session-review-commands.md) 的既有边界继续分开：迁移不把保存的意见
+变成当前批准，不建立证据访问权，也不验收 Task。不改变 schema、Task／认证时间类型、在线组合
+或移除依赖。`review_timestamp_tdd`、显式选择的 `review_store/timestamps.rs` 新 SQL 用例和
+既有 Session 回归见[当前测试指南](testing-guide.md)。此说明不是新一轮通过报告或部署数据迁移；
+0.7.0 源码收录此阶段，不代表 Chrono 已移除。

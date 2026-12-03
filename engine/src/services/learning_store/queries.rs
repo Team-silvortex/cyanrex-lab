@@ -9,6 +9,7 @@ use crate::models::learning::{
     TeacherLearningOverview,
 };
 use crate::services::learning_catalog::lab_definitions;
+use crate::timestamp::UtcTimestamp;
 use chrono::{DateTime, Utc};
 
 #[cfg(test)]
@@ -192,7 +193,7 @@ pub(super) fn teacher_overview_from_attempts<'a>(
             .then_with(|| a.username.cmp(&b.username))
     });
     TeacherLearningOverview {
-        generated_at: Utc::now(),
+        generated_at: UtcTimestamp::now(),
         total_labs,
         active_students: students.len() as u32,
         students,

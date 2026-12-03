@@ -5,6 +5,9 @@ supplied bounded announcement + local policy/time → compatible `UnverifiedPeer
 It is unmounted; node proof → explicit pairing → scoped workspace grant and direct/traversal/relay
 transport remain missing edges. Existing classroom, Runner, Source and loopback paths stay unchanged.
 
+Unreleased [F2a local identity](federation-node-identity.md): explicit private key create/read → public
+key/fingerprint only; no remote proof, pairing, encrypted channel or workspace authorization edge.
+
 Source **0.6.6** includes loopback/TLS hosting, limited Sessions, private Task commands, retained text
 publication and an opt-in save shell. Fixed-slot body saving added in 0.6.6 requires both
 default-off `--task-text-publication` and `--session-ui`; normal-app/SDK saving, LAN platform hosting and migration remain absent.
@@ -33,6 +36,11 @@ The [bounded append planner](platform-text-artifact-connection.md) preserves old
 and order; progress counts only the new Artifact. Prior items are read-only during append. The same
 thirteen assets/four-module graph, current Session and independent transaction outcomes remain;
 normal-app/SDK, sharing, arbitrary removal/reorder, automatic recovery and deployment are not connected.
+
+The separate [single-reference removal](platform-task-replace-connection.md#unreleased-remove-one-text-reference)
+edge is explicit GET → clean Draft → positional Cancel-focused review → one original-revision PUT/200.
+It preserves the remaining reference/text subsequence and all Artifact files, then ends editing until
+another explicit GET. It requires no publication flag, new grant, extra asset or automatic recovery.
 
 The [native TLS loopback branch](platform-loopback-tls-host.md), included in 0.6.3, extends that host with
 private certificate/key → bounded handshake → the same HTTP Session routes and Secure Cookie.

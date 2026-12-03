@@ -139,3 +139,14 @@ store calls into authorization, relax full-definition equality or change schema 
 C2-P–W remain manual-only; the catalogue router is also unmounted, without a Session issuer,
 automatic router merge, browser save or migration.
 Sharing, Review authority, execution and migration remain independent work.
+
+## Unreleased owned Task times
+
+The separate [Task timestamp migration](task-instance-store.md#unreleased-owned-timestamp-migration)
+also covers schema 3's existing create, replacement and transition paths. Its Rust Task fields use
+`UtcTimestamp`; the Task snapshot and outbox still retain full JSON nanoseconds/raw leaps, independent
+of script TIMESTAMPTZ storage. Reads do not rewrite old spelling, and updates preserve creation time.
+There is no clock chronology rule, mode promotion, schema change or manifest conversion. Full
+Task/manifest/event equality, expected revision, old/new Artifact verification and final current-Session
+authorization remain unchanged. Two explicit `task_content_store/timestamps.rs` SQL regressions extend
+the original runner from 21 to 23 cases; this is inventory, not executed/deployed acceptance.

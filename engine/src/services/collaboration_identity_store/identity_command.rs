@@ -1,4 +1,5 @@
 use super::*;
+use crate::timestamp::UtcTimestamp;
 use sha2::{Digest, Sha256};
 
 /// Internal command, not proof of login, ownership of a username, or a verified source account.
@@ -90,7 +91,7 @@ impl CollaborationIdentityStore {
         ))
         .bind(scope.authority_id.as_uuid())
         .bind(command.command_id.as_uuid())
-        .bind(DateTime::<Utc>::MAX_UTC)
+        .bind(UtcTimestamp::MAX)
         .fetch_optional(&mut **tx)
         .await?;
         if let Some(row) = row {

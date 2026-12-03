@@ -11,14 +11,16 @@ export function createTaskReader({ run, isActive, sessionRejected, label }) {
   let busy = true, generation = 0, controller = null, entries = [], cursor = null, scope = null;
   let snapshot = null, stateKey = "tasksIdle";
   let knownWorkspace = null, knownOwner = null;
-  const editor = createMetadataEditor({ run, isActive, sessionRejected, label, onSaved(value, bodySaved = false) {
+  const editor = createMetadataEditor({ run, isActive, sessionRejected, label, onSaved(value, bodySaved = false, referenceRemoved = false) {
     remember(value.task);
     snapshot = value;
     entries = entries.map(entry => entry.reference.task_id !== value.task.reference.task_id ? entry
       : Object.freeze({ reference: value.task.reference, revision: value.task.revision, title: value.task.title,
         status: value.task.status, definition_ref: null, updated_at: value.task.updated_at,
         payload_items: value.manifest.payload.length }));
-    renderList(); renderDetail(); observe("opened", bodySaved ? "bodyCachedContent" : "metaCachedContent");
+    renderList(); renderDetail();
+    observe(referenceRemoved && !value.contents.length ? "empty" : "opened",
+      referenceRemoved ? "referenceRemoved" : bodySaved ? "bodyCachedContent" : "metaCachedContent");
   }, onCreateStart() {
     const context = Object.freeze({ workspace: knownWorkspace || scope, owner: knownOwner });
     generation++; controller?.abort(); controller = null;

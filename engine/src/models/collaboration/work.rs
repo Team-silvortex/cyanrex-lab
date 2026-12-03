@@ -2,7 +2,7 @@
 use super::{
     ArtifactRef, CoreSchemaVersion, PrincipalRef, RevisionNumber, TaskDefinition, TaskRef,
 };
-use chrono::{DateTime, Utc};
+use crate::timestamp::UtcTimestamp;
 use serde::{Deserialize, Serialize};
 
 /// Acceptance is deliberately absent until authenticated, revision-bound Review is implemented.
@@ -45,6 +45,6 @@ pub struct TaskSnapshot {
     pub input_refs: Vec<ArtifactRef>,
     pub status: TaskStatus,
     pub revision: RevisionNumber,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
+    pub created_at: UtcTimestamp,
+    pub updated_at: UtcTimestamp,
 }

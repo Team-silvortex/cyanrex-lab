@@ -143,6 +143,187 @@ Rust 公告审计，前端/SDK 检查也包含生产依赖的 npm 审计。因�
 [CI 配置](../../.github/workflows/ci.yml) 额外执行具名 PostgreSQL 用例与真实回环 Agent 编译；
 应核对其中的显式清单，不能认为 `cargo test` 已覆盖它们。
 
+未发布的 [Chrono 迁移提案 #5](https://github.com/Team-silvortex/cyanrex-lab/issues/5)新增默认目标
+`timestamp_compatibility_tdd`（旧 JSON 与实际发布读取器）、`utc_timestamp_tdd`（值边界）、
+`utc_timestamp_parse_tdd`（四种语法／serde、Unicode 扰动及固定长数字向量）和
+`utc_timestamp_arithmetic_tdd`（有界时长与旧闰秒运算）。四者可一起运行：
+`cargo test --manifest-path engine/Cargo.toml --locked --test timestamp_compatibility_tdd --test utc_timestamp_tdd --test utc_timestamp_parse_tdd --test utc_timestamp_arithmetic_tdd`。
+发布读取器已使用新解析器；纯对照测试暂保留 Chrono，直到最终移除。
+`utc_timestamp_clock_tdd` 覆盖检查型 SystemTime 转换、原生时钟形状及固定毫秒输出；原生负纪元／
+越界拒绝使用私有合成采样验证，不改变主机时钟，不声称单调或新鲜度。纳秒向量限定 Unix，完整
+SystemTime 范围与确定性转换向量限定 Linux64；纯格式测试仍覆盖完整年份范围。
+`release_tool_tdd` 另查真实 CLI 的固定毫秒、格式往返及验证器接纳。
+`scripts/tests/timestampMigration.test.mjs` 检查发布／UserScript／Artifact／Review／Task 时钟和类型接线及这些
+源码中无 Chrono 调用，不验证运行时授权；其余模型／认证时钟另行迁移。
+默认 `utc_timestamp_postgres_tdd` 增加 SQL 类型／编码字节契约，库内 `timestamp::postgres::tests`
+覆盖错误长度、有限边界及独立的旧 SQL 文本语法，含确定性全宽字节与 Unicode 扰动。
+显式 `CYANREX_TEST_DATABASE_URL=... bash scripts/test-utc-timestamp-postgres.sh` 精确选择三项真实
+协议检查：二进制边界／NULL／数组与确认命中的临时类型遮蔽、损坏拒绝、原始 ISO 文本与非 UTC 归一及旧 BC／无符号扩展年
+拒绝。CI 单独运行该选择器。这些只隔离验证 codec，不能单独证明模型／服务切换。
+首个消费者 `UserScript` 的公共 Rust `created_at`／`updated_at` 字段已改成 `UtcTimestamp`，
+成功 HTTP JSON 与 SDK 时间字符串保持兼容。库内 `script_store::timestamp_tests` 覆盖旧偏移／
+Unicode／非补零／闰秒／扩展年份 JSON 冷读、文件原字节保留、坏字段阻止写入和缓存后原 store
+修复重读、所有者隔离及新保存后冷重载；没有自动 JSON 重写或数据迁移。
+`CYANREX_TEST_DATABASE_URL=... bash scripts/test-script-timestamps.sh` 选择一次性 ScriptStore SQL
+用例，覆盖旧 BC／偏移／纪元边界、微秒精度、闰秒折叠与冷读所有者隔离。保存返回原生采样纳秒，
+冷 SQL 返回沿用相对 PG 纪元有符号向零截断的微秒量化，不强行等同原保存结果。
+Rust 列表接口改为 `Result<Vec<UserScript>, ScriptListError>`；所选 SQL 行解码失败必须整份返回固定
+HTTP 503 `{"error":"script storage unavailable"}`，不 panic、不返回部分行、不回退本地或锁存禁用
+数据库。既有 schema／查询错误回退、非法用户名空结果及本地读取错误策略不变。这些针对性检查
+不代表通用 SQL 安全、当前 Session 过期切换、部署数据验收或已经移除 Chrono。
+
+`ArtifactRevision.created_at` 单独切换为 `UtcTimestamp`，属于 Rust 源类型迁移；原生 create／revise
+使用其时钟，成功 JSON 字符串契约不变。调用方使用检查型 `parse_wire`／`from_unix_parts` 构造及
+`unix_seconds`／`subsec_nanoseconds` 访问器，不再传 Chrono 值，也不压平闰秒分量。
+六项纯 `artifact_timestamp_tdd` 用例覆盖旧 JSON／AutoSi 字面向量、偏移相等、原始闰秒不等及
+严格字段／类型拒绝，不验证持久字节保留或授权。
+Artifact 版本／outbox 快照是 TEXT JSON，与脚本 TIMESTAMPTZ 不同，保留纳秒与原始闰秒而不量化／
+折叠。`artifact_store_tdd` 中的 `artifact_store/timestamps.rs` 增加两项 ignored SQL：独立连接池
+冷读核对真实 snapshot／outbox 文本及 blob 字节／inode 不变；坏时间或不等时间阻止读取／修订且
+不写入，显式修复夹具后原 store 可恢复。既有 16 KiB／所有者／摘要／blob 门禁仍分别回归。运行
+`CYANREX_TEST_DATABASE_URL=... bash scripts/test-artifact-storage.sh` 执行扩展后的直接存储 SQL 清单，
+再为 `bash scripts/test-session-artifact-storage.sh` 显式设置同一可销毁数据库 URL，验证当前 Session
+创建／修订／准确读取。原绑定宿主／HTTP、Task 输入／Review 消费者仍有各自的具名选择器；编译
+夹具或默认门禁不代表已执行这些 SQL 路径。此切片不迁移 schema、命名空间／OID 门禁、Task／Review
+时间或认证时钟，不自动重写快照，也不代表部署数据验收。既有授权投影门禁保持不变；其余
+Chrono 消费者／认证仍待迁移；0.7.0 源码收录此阶段切换。
+
+`ReviewRecord.created_at` 另行改为 `UtcTimestamp`，Review create／revise 使用其原生时钟，不移动
+既有采样位置。改变的是 Rust 字段类型，不是成功 JSON 输出：调用方使用检查型
+`parse_wire`／`from_unix_parts` 构造及 `unix_seconds`／`subsec_nanoseconds` 访问器。
+七项 `review_timestamp_tdd` 用于纯模型 serde／值检查，含首修订 `supersedes: null`，不代表数据库
+或 Session 验收。
+`review_store_tdd` 的 `review_store/timestamps.rs` 增加两项 ignored SQL，覆盖旧 snapshot／outbox
+TEXT JSON 及解码／值错配失败且不写入。完整纳秒、原始闰秒表示保留，不使用 TIMESTAMPTZ codec、
+微秒量化或读时重写。运行 `CYANREX_TEST_DATABASE_URL=... bash scripts/test-review-storage.sh`，
+验证准确当前／历史修订、`supersedes`、固定审阅对象、整条记录／outbox 相等、64 KiB 上限及
+命名空间／审阅者／证据边界；这是扩展原选择器，不是改 schema 或 CI job。旧修订时间刻意晚于
+新修订的正控仍应作为合法历史接纳：修订／supersedes 顺序不是创建时间顺序。再为
+`bash scripts/test-session-review-storage.sh` 显式设置同一可销毁数据库 URL，核验不变的当前 Session
+授权及最终提交边界。历史读取不是当前批准、已验证证据或 Task 验收，创建时间不增加顺序／新鲜度
+规则。该 Review 切片不涉及 Task 或认证时间类型，不代表数据迁移、移除依赖或新一轮测试已通过；
+0.7.0 源码收录此阶段切换，不代表 Chrono 已移除。
+
+后续 Task 切片将 `TaskSnapshot` 两时间字段、`TaskContentIndexEntry.updated_at`、私有索引响应和
+Task 绑定发布的 map-only 完整条件 DTO 改为 `UtcTimestamp`。六处原生时钟仍在原创建／转态／替换
+位置采样；Rust 调用方改用检查型构造／访问器与 `TimestampSpan`，成功 JSON 保留 AutoSi。
+七项 `task_timestamp_tdd` 纯测试覆盖手工／目录字面记录、两个字段、完整纳秒、扩展年份、原始闰秒
+相等、必需／重复／类型拒绝及独立创建／更新时间。库内 HTTP 测试经过原严格解析器和索引响应投影，
+不证明真实监听器或当前授权。
+Task schema 2 与内容 schema 3 仍用 32 KiB snapshot／outbox TEXT JSON，schema 3 另有 64 KiB
+清单；不做 TIMESTAMPTZ 量化／折叠、读时重写或新年代顺序规则。`task_store/timestamps.rs`、
+`task_content_store/timestamps.rs`、`task_content_index/timestamps.rs` 各新增两条显式 SQL：独立连接池
+旧文本读取、准确头／outbox 相等及坏／不等时间拒绝且不写入；索引预读行仍核验而不是跳过。
+为 `scripts/` 下的 `test-task-storage.sh`、`test-task-content-storage.sh`、`test-task-content-index.sh`
+显式设置 `CYANREX_TEST_DATABASE_URL`；相邻 Session Task／内容／输入、索引 HTTP 和 Task 绑定完整
+条件快照 runner 仍需分别选择，默认 Cargo 只编译、不执行其 ignored SQL。
+`storageRunnerDocs.test.mjs` 守卫当前双语资源用例清单与总数，不改写历史执行证据。认证和其余服务
+仍用 Chrono，不代表 schema／数据迁移、移除依赖、新权威、远端 CI 或部署验收；0.7.0 源码收录此阶段迁移。
+
+独立的 `event_timestamp_tdd` 只检查准备层 `EventEnvelope` 值：Rust
+`occurred_at: Option<UtcTimestamp>` 与必填的 `recorded_at: UtcTimestamp`。覆盖旧 JSON 偏移／
+扩展年份输入、UTC AutoSi／完整纳秒／原始闰秒、完整值相等及严格字段／类型／重复拒绝。发生时间
+缺省／null 仍为 `None` 并输出 null；记录时间仍必填，不采样或默认填入 now。不新增发生早于记录／
+新鲜度规则、数据库／SQL runner、持久重写、资源 outbox 适配、EventBus 转换、分发器或在线服务
+接线。原 `collaboration_contract_tdd` 与 `timestamp_compatibility_tdd` 的冻结 Chrono 对照不变。
+此纯值切片收录于 0.7.0 源码，不证明运行时授权或 SQL／部署通过证据，也不移除 Chrono。
+
+策略审计单独切片将 `LegacyPolicyAuditEntry.recorded_at` 及六处策略范围绑定改为 `UtcTimestamp`，
+不动身份审计、退役或 Session 时钟。`policy_audit_timestamp_tdd` 检查合成公共条目／回执值及相等，
+不证明 serde、SQL 往返、有效账本历史或授权；构造值的纳秒／原始闰秒不承诺 TIMESTAMPTZ
+存储精度。既有 `collaboration_policy_audit_tdd` 时间用例及
+`scripts/test-registry-timestamps.sh` 覆盖必填有限／上界门禁、BC／扩展年、旧历史／重放与追加回滚；
+还须显式选择 `durable_reconciliation_tdd` 和 Session 命令用例。新增两条 SQL 将策略时间模块从
+三条扩到五条、完整策略 CI 选择从 19 扩到 21 条、专题注册表 runner 从十条扩到十二条；实际观察
+数据库默认事务时间采样、有限触发器的微秒读回与当前管理权撤销后的重放拒绝，并固定 owned bind
+相对 PG 纪元的向零截断／闰秒折叠及独立连接池的准确重放。这是当前源码选择，不是已执行通过结果；
+下方分日期库存保持原样。SQL 记录时间仍是数据库
+`DEFAULT NOW()` 和微秒，不是资源 JSON 的纳秒／原始闰秒。Sequence／状态历史、固定错误分类与
+当前授权不变，不新增年代顺序、回退或持久行转换。默认编译不代表 ignored SQL 已执行、新一轮通过
+证据或已经移除 Chrono；0.7.0 源码只收录此阶段迁移。
+
+独立身份审计切片只迁移 `LegacyIdentityAuditEntry.recorded_at` 和六处范围绑定。
+`identity_audit_timestamp_tdd` 检查合成自有类型条目／回执值，不证明 SQL、serde、有效账本历史或授权。
+既有 `collaboration_identity_audit_tdd`、专题注册表时间、对账及 Session 命令／删除仍是分别选择的
+SQL 边界。新增两条 SQL 将身份时间模块从两条扩到四条、身份 CI 选择从 18 扩到 20 条，当时专题
+注册表 runner 从十二条扩到十四条。核对数据库默认采样、有限触发器微秒读回、当前管理权撤销后的
+重放拒绝及 owned bind 量化／闰秒折叠；该记录时间单独切片未改退役。这些是源码
+选择，不是通过结果。必填有限／上界门禁和 `InvalidRecord`／`IdentityHistoryMismatch` 不变，数据库
+`DEFAULT NOW()`／微秒不被原生纳秒／原始闰秒替代。该切片未迁退役和前后 JSON，账号代次／状态／
+摘要及当前管理权／最终 Session 核验保留，不新增 schema、持久行转换、时钟排序或通过结果声明。
+
+后续可空退役切片将直接记录及身份审计前后 JSONB 中的 `StoredLegacyIdentity.retired_at` 改为
+`Option<UtcTimestamp>`。`retirement_timestamp_tdd` 分别冻结缺省／null→None→显式 null、旧偏移／扩展年输入、UTC AutoSi／
+完整纳秒／原始闰秒及完整状态相等，不能混同 SQL 微秒。仍须选择原退役损坏、审计历史、对账与
+Session／删除边界；默认编译不会执行 ignored SQL。核对两处原 CASE／`valid_retired_at`、原位置
+单次 `statement_timestamp()`、重复退役旧值，以及有限触发器改值时读回拒绝而不是收编。
+不代表 schema／数据转换、新时钟排序、原生时钟、Session 时间迁移或新一轮通过证据。
+新增两条 SQL 将身份存储选择从 17 扩到 18 条、身份审计从 20 扩到 21 条，当前注册表 runner 从
+14 扩到 16 条。存储时间用例只在自有测试 schema 中观测并调用真实数据库 statement 时钟，核对
+一次采样、重复旧值和有限触发器错配回滚；`collaboration_identity_audit/retired_timestamps.rs`
+区分历史分页解码／重放所保留的结构合法单条 JSON 快照与当前头／当前 SQL 错配，不任意按 SQL
+精度量化。此故障夹具不证明完整对账连续性，既有 before／after 链检查仍须拒绝不一致历史。
+数量是源码库存，不是通过证据；生产不新增时钟 override 或采样钩子。
+
+只读对账切片将 `AuthorityReconciliation.observed_at`、原结构查询的时钟返回值及来源截止／
+上界绑定改为 `UtcTimestamp`。`reconciliation_timestamp_tdd` 只检查构造出的 Serialize／Eq 报告值，
+包含旧时间拼法、AutoSi、纳秒／原始闰秒和不变的汇总字段，不提供报告 Deserialize／输入契约，
+也不证明数据库时钟精度或当前授权。原命名空间查询的 `clock_timestamp()` 采样、READ ONLY
+REPEATABLE READ 及 SQL 内有限／上界／到期布尔判断不变。真实快照、到期、命名空间／历史／管理权
+及无写入边界仍须分别显式选择 `scripts/test-durable-reconciliation.sh` 与 CLI 用例。
+runner 仍选择 17 条 SQL。原有限 Session 边界用例另用真实数据库时钟前后夹住报告时间，直接绑定
+返回的 owned 观察值核对固定截止计数，检查相等／相邻微秒 SQL 正控，并保留摘要无写／秘密脱敏断言。
+这些 SQL 正控不能单独证明私有 reader 的比较；源码守卫固定其真实有限／MAX／截止查询和绑定顺序。
+不引入短期到期或限时锁竞争。在线
+Session／OTP／共享授权时钟和最终检查未迁移；不暗示 schema／数据重写、新时钟排序、新一轮通过
+结果或移除 Chrono；0.7.0 源码收录此阶段迁移。
+
+独立环境切片只将 Rust `EnvironmentReport.generated_at` 及原末尾原生采样改为 `UtcTimestamp`。
+`environment_timestamp_tdd` 冻结构造出的仅 Serialize 值：五字段、UTC AutoSi／纳秒／原始闰秒、
+运行模式拼法与有序检查元数据，不新增报告 Deserialize／Eq 契约或主机就绪证明。
+`environment_checker_timestamp_tdd` 通过子进程／私有 PATH 隔离诊断命令夹具，用真实 SystemTime
+前后包围 checker 采样；原已认证 helper 路由用例包围／解析 HTTP 时间，核对五键、全部十一项检查
+顺序和总结果。`timestampMigration.test.mjs` 源码守卫另固定所有原探测、有序检查及 `overall_ok`
+之后唯一 `UtcTimestamp::now()`、原 `inspect()` 返回类型与直接 JSON 路由。夹具命令或时间包围
+不证明实际 kernel／eBPF 就绪或壁钟单调；没有 SQL 路径／runner、数据库时钟、Session／OTP／授权
+切换，也不声明新的通过结果。
+
+后续未发布切片只将 `TeacherLearningOverview.generated_at` 及聚合／学生排序后的唯一原生采样
+改为自有时间。`teacher_overview_timestamp_tdd` 冻结构造出的四键 Serialize 输出、旧时间／AutoSi／
+纳秒／原始闰秒及嵌套元数据，不增加报告 Deserialize／Eq 或真实聚合保证。实际私有
+`learning_store::queries` 用例在迭代耗尽后包围空／单遍聚合采样，保留未知课程总数、活动排序与
+用户名同序处理。`module_boundaries::learning_reads` 的 teacher-overview 用例另覆盖冷文件读取、
+当前 staff／student 筛选、401／403／200、private no-store、四个 HTTP 键／原生时间及不写文件／
+不执行实验。局部源码守卫保留先加载再聚合的错误、末尾排序后采样及 HTTP 响应前角色筛选。
+LabAttempt、LabProgress／活动 min／max 仍用 Chrono，反馈另见下方独立切片；`generated_at` 不对应 SQL 列／
+绑定／解码，不新增 SQL runner、存储错误 API、年代规则、授权时钟切换或新一轮通过证据。
+当前源码版本仍为 0.7.0。
+
+独立的未发布 Learning SQL 解码修复不迁移持久时间或写入时钟。`learningDecode.test.mjs`
+固定共用显式投影、二进制解码前有限／Chrono 上界门禁、3／3／2／1 上界参数槽、原所有者条件／
+真实列排序／limit、可失败收集／可空行 transpose，以及独立 attempt 的 Chrono 字段和时钟。必填
+`created_at` 为 NULL 或坏值必须失败；修订零仍表示没有反馈，不要求其余可空列，非零反馈则须
+能解码 reviewer／comment／time 且修订可表示为 u32。五条公共读取路径均传播所选行失败，不能
+变成空／部分成功、隐藏反馈、本地回退或 DB 禁用锁存。原 Result 签名、固定 HTTP 500／no-store
+及 staff／所有者检查不变。显式运行
+`CYANREX_TEST_DATABASE_URL=... CYANREX_DB_FALLBACK=true bash scripts/test-learning-sql-reads.sh`
+选择可销毁数据库的损坏、合法边界及所有者／limit 用例；CI 另保留原反馈写入 SQL 集成。
+这些源码选择不是新一轮通过证据。PostgreSQL 有限下界已在 Chrono 范围内，不新增年代／排序
+规则、schema／数据重写、本地 JSON 转换、写入行为或授权时钟切换。
+
+后续反馈切片只将公共 Rust `LabTeacherFeedback.updated_at` 改为 `UtcTimestamp`；调用方使用检查型
+`parse_wire`／`from_unix_parts` 构造及 `unix_seconds`／`subsec_nanoseconds` 访问器。唯一原生保存
+采样仍在输入／comment／修订溢出检查后、schema／SQL／本地锁前；只有 CAS 第四绑定使用自有
+codec。七个绑定、所有者／修订条件、四种读取的 Chrono MAX 绑定／有限投影、修订零无反馈及
+可失败解码规则不变。本地 JSON 保留旧语法／偏移／纳秒／原始闰秒，冷读不重写；SQL 延续相对
+PG epoch 的有符号微秒向零截断／闰秒折叠，保存返回采样纳秒、冷 SQL 读反映已存微秒。
+`teacher_feedback_timestamp_tdd` 冻结值／serde 契约；`learning_store::snapshot_tests` 增加冷文件／
+COW／CAS／失败用例。显式运行
+`CYANREX_TEST_DATABASE_URL=... CYANREX_DB_FALLBACK=true bash scripts/test-learning-feedback-timestamps.sh`
+选择三项旧值、原生保存／CAS／冷读及负 epoch codec SQL 用例，原反馈写入及五项选中行读取
+SQL 仍保留。这不声明新的通过结果、schema／数据转换、授权或 attempt／progress／活动时钟
+迁移；源码版本仍为 0.7.0。
+
 ## 按模块选择边界测试
 
 | 改动范围 | 主要测试 | 应一并覆盖的相邻边界 |
@@ -158,7 +339,7 @@ Rust 公告审计，前端/SDK 检查也包含生产依赖的 npm 审计。因�
 | 明确评估绑定选择 | `task_definition_catalog/assessment_binding.rs`、`taskAssessmentBinding` 公共守卫、会话目录/内容绑定 SQL 用例 | 必需的可空 JSON 字段、成对无绑定、旧已绑定编码、混合元数据、派发前拒绝无绑定的类型化提供器及两个方向的绑定漂移；不升级手工模式、不自动创建 Review，也不保证旧二进制降级 |
 | 事件和设置 | `module_boundaries_tdd`、EventBus、显式事件 SQL、事件/设置单元与浏览器套件 | 发布顺序 → 持久化历史 → 重新同步、导出/删除筛选安全、确认设置写入和读取失败 |
 | 通用身份与权威 | `collaboration_*_tdd`、`legacy_workspace_projection_tdd` | 审计绑定/成员/授权修订、缺席键竞争、最后管理者、角色与部署权限分离 |
-| 注册表时间 | `test-registry-timestamps.sh` 从四个既有目标准确选择十条用例 | 可空退役有效性、必填身份/策略审计时间、有限边界、旧历史/重放、追加读回、对账错误及 Session 命令拒绝；不新增年代/排序规则 |
+| 注册表时间 | `test-registry-timestamps.sh` 从四个既有目标准确选择十六条用例 | 可空退役有效性、必填身份/策略审计时间、有限边界、旧历史/重放、数据库采样/触发器读回、owned bind 量化、对账错误及 Session 命令拒绝；不新增年代/排序规则 |
 | 持久化认证源与生命周期 | `durable_auth_source_tdd`、`durable_session_boundary_tdd`、`durable_collaboration_tdd`、删除/改密/初始化/核对测试目标 | 来源命名空间/表身份 → 账户世代 → 精确当前 Session → 同事务身份/策略、命名空间替换、写后事实 |
 | 准备层密码工作 | 默认 `auth_service::durable_source::password_work` 单测及源码接线守卫 | 派发/排队容量、取消/超时生命周期、panic 回收与真实哈希；各入口另重跑来源、改密和初始化 SQL |
 | 缺失账号密码工作 | `test-durable-login-password.sh`，固定 PHC 单测及源码/CI 守卫 | 观察共享门控真实派发到被占用的执行器、SQL 资源释放、取消、同名并发注册及占位密码匹配仍拒绝；不是计时基准或完整抗枚举证明 |
@@ -266,10 +447,10 @@ PostgreSQL 连接变量和 dotenv 预加载设置，再只添加所选夹具需�
 
 | Runner | 当前源码快照的用例数 | 主要边界 |
 |---|---:|---|
-| `scripts/test-task-storage.sh` | 15 | 受信任 Task 存储、生命周期修订与 outbox |
-| `scripts/test-task-content-storage.sh` | 21 | 独立 Schema 3 手工 Task/清单持久化、原子编辑、旧格式拒绝与故障/并发检查 |
-| `scripts/test-artifact-storage.sh` | 17 | 精确不可变内容、私有文件故障与固定输入 |
-| `scripts/test-review-storage.sh` | 17 | Review 历史、人工/规则分离、非教学集成 |
+| `scripts/test-task-storage.sh` | 17 | 受信任 Task 存储、生命周期修订与 outbox |
+| `scripts/test-task-content-storage.sh` | 23 | 独立 Schema 3 手工 Task/清单持久化、原子编辑、旧格式拒绝与故障/并发检查 |
+| `scripts/test-artifact-storage.sh` | 19 | 精确不可变内容、私有文件故障与固定输入 |
+| `scripts/test-review-storage.sh` | 19 | Review 历史、人工/规则分离、非教学集成 |
 | `scripts/test-session-task-storage.sh` | 17 | 当前 Session → 私人手工 Task |
 | `scripts/test-session-artifact-storage.sh` | 18 | 当前 Session → 私有发布与精确读取 |
 | `scripts/test-session-task-inputs.sh` | 20 | Task → 精确本人 Artifact 输入与写后验证 |
@@ -279,7 +460,7 @@ PostgreSQL 连接变量和 dotenv 预加载设置，再只添加所选夹具需�
 | `scripts/test-session-task-content.sh` | 33 | Schema 3 手动/目录内容、有绑定/无绑定组合元数据、精确定义/文本、旧新复验、命名空间替换、生命周期与并发故障 |
 | `scripts/test-platform-task-content-http.sh` | 13 | 独立 HTTP → C2-M、私有归属、等待锁时 Session 过期、精确文本、提交/outbox 故障、并发编辑及覆盖响应正文完成的共享准入 |
 
-十二个 runner 共选择 **226 条用例**（此前资源 159 条、内容存储 21 条、会话内容 33 条、独立 HTTP 13 条），
+十二个 runner 共选择 **234 条用例**（此前资源 165 条、内容存储 23 条、会话内容 33 条、独立 HTTP 13 条），
 不是仓库全部 PostgreSQL 覆盖。两条目录新增用例覆盖无评估器的元数据构造与精确准入；这是当前
 源码库存，不改写旧执行数量。六条目录内容新增用例沿用 Schema 3，覆盖显式模式隔离、完整定义
 一致性、文本/修订守卫，以及故障和等待前后的当前授权。旧认证/事件/脚本/学习与通用
@@ -470,6 +651,7 @@ bash scripts/test-platform-task-create-browser.sh
 bash scripts/test-platform-task-body-browser.sh
 bash scripts/test-platform-task-first-body-browser.sh
 bash scripts/test-platform-task-append-body-browser.sh
+bash scripts/test-platform-task-reference-removal-browser.sh
 # 另需显式一次性 PostgreSQL URL、OpenSSL 和 certutil：
 bash scripts/test-platform-browser-session.sh
 # 只读 Task 路径使用真实明文宿主，不证明 TLS 浏览器验收：
@@ -479,6 +661,7 @@ bash scripts/test-platform-browser-task-create.sh
 bash scripts/test-platform-browser-task-body.sh
 bash scripts/test-platform-browser-task-first-body.sh
 bash scripts/test-platform-browser-task-append-body.sh
+bash scripts/test-platform-browser-task-reference-removal.sh
 ```
 
 Session UI runner 使用真实 Chrome、生产资源与 CSP，但 **Session API 为 mock**，检查确认锁、
@@ -505,6 +688,16 @@ Artifact 保留而 Task／outbox 不变。复用旧正文角色、自然 Cookie 
 独立 `platform_browser_task_append_body_tdd` runner 精确选择成功及 PUT 等待时 Session 撤销，
 使用原 SQL 队列、旧 Artifact 行／文件／pins 不变与准确的新 Artifact／Task 独立结果预言。
 不增加权限或重试，也不代表 TLS、真实 BFCache、正常应用接入或部署验收。
+
+独立引用移除 mock runner 覆盖显式读取的干净手动 Draft、默认取消的预览、按原位置区分重名、
+首／中／末／唯一项移除、剩余 CRLF／pins 不变、单次 PUT 且无 POST／DELETE／自动 GET、严格
+回执及再次编辑前须显式新读。还核对 dirty／pending／终态拒绝、拒绝响应头隔离、受控迟到响应、
+合成页面生命周期及五语 360px；这些是 mock API 观察，不证明 SQL 授权或真实 BFCache。
+`platformTaskReferenceRemovalContract.test.mjs` 独立核对窄范围给定值描述符／回执，不放宽原
+元数据保存的同引用契约。真实 `platform_browser_task_reference_removal_tdd` runner 精确选择
+两条明文 SQL／浏览器用例：中间／唯一引用成功移除，以及 PUT 前 Session 撤销拒绝。使用自然登录／
+Cookie、原 metadata-only 宿主权限和独立 Task／outbox、Artifact 行／文件身份／字节／摘要预言，
+不等于 TLS、已部署局域网或丢失 COMMIT 确认验收。
 
 Session SQL runner 精确选择两条 ignored 用例：真实明文／原生 TLS 浏览器登录、Cookie 回读、取消与
 确认退出，独立核对 Session／OTP／账号以及 Task／Artifact 资源不变。明文用例另注入真实的
@@ -722,6 +915,11 @@ Monaco 实例，阻止外网请求，不求值模板表达式，也不验证 Nex
 两者都不证明真实局域网浏览器/教师/学生流程、TLS 部署或 VM 隔离。
 
 ### 显式隔离联合节点发现
+
+未发布 [F2a 本机身份](federation-node-identity.md)新增默认 `federation_identity_tdd`、
+`federation_identity_cli_args_tdd`、`federation_identity_cli_tdd` 及私有格式／向量／故障单测。
+只使用临时本机文件和真实子进程，不验证网络／SQL／握手权限；CLI 成功用例要求正常非 root
+进程环境，所有者重映射必须拒绝，不能放宽安全检查。
 
 F1b 首次收录于 0.6.6，F1c–F1i 收录于 0.6.7，F1j–F1o 收录于 **0.6.8**；下文旧标签保留
 实施阶段和分日期证据，不表示仍待源码收录或已经部署验收。

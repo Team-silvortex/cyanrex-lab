@@ -112,6 +112,48 @@ NULL 的损坏非空时间，后者必须返回 `InvalidRecord`。两类审计�
 锁序与事务语义继续有效，不能由此认定其他时间路径也已安全。不改依赖、存储 Schema、产品版本、
 在线切换或公共接口，也不改写数据。新增时间回归清单与下方 C1-K 历史执行证据分开记录。
 
+### 未发布的策略审计类型迁移
+
+后续提案 #5 切片只将策略审计 `recorded_at` 解码改为 `UtcTimestamp`，六处范围绑定改为等值
+自有类型上界；对账的策略历史读取是其中之一，该策略单独切片未改身份审计或退役解码。
+原有限／上界 SQL 投影、完整 sequence／状态历史与 `PolicyHistoryMismatch` 分类不变，读取相同
+TIMESTAMPTZ 微秒，不重写行、不加年代／新鲜度规则、不返回部分报告或改变授权。策略记录时间
+仍由数据库 `DEFAULT NOW()` 产生。不暗示 schema、Session 时钟切换、部署或新的通过证据；分日期
+注册表防护和 C1-K 结果保留原范围。
+
+### 未发布的身份审计类型迁移
+
+下一切片只将 `LegacyIdentityAuditEntry.recorded_at` 解码及其六处上界绑定改为 `UtcTimestamp`。
+身份历史仍保留有限／上界 SQL 投影、完整 sequence／状态连续性和准确的 `IdentityHistoryMismatch`，
+不返回部分报告或重写行。数据库记录时间和 TIMESTAMPTZ 微秒不变；该记录时间单独切片未改
+`retired_at`，其有效性标志与 NULL／损坏非空的区别不变。不新增时钟排序／新鲜度、
+生命周期权威、schema、Session 时钟切换或新的通过证据。
+
+### 未发布的可空退役时间迁移
+
+独立退役切片将当前 `StoredLegacyIdentity.retired_at` 及前后 JSONB 中的同值改为
+`Option<UtcTimestamp>`。对账读取改绑等值自有类型上界，原 CASE 和 `valid_retired_at` 不变：
+真实 NULL 仍表示未退役，坏非空仍为 `InvalidIdentity`。完整 JSON／历史相等保留纳秒／原始闰秒，
+不压平成 SQL 微秒以掩盖错配；不重写、过滤或修复行，sequence／状态连续性、来源账号与当前管理权
+检查不变。运行时写入保留一次 statement 时间采样，重复退役保留旧值；不新增原生时钟、排序规则、
+schema 或部分一致报告。
+
+### 未发布的只读观察时间迁移
+
+提案 #5 的下一切片将公共 Rust `AuthorityReconciliation.observed_at` 从 `DateTime<Utc>` 改为
+`UtcTimestamp`，连同结构校验返回值、来源读取截止值及等值上界绑定一起迁移。原
+`clock_timestamp()` 仍在 READ ONLY REPEATABLE READ 事务原位置的命名空间检查语句中采样一次，
+同一个值传给来源截止判断和报告，不替换成原生时钟或默认 now。
+
+报告仍只实现 Serialize。Rust 构造使用检查型 `parse_wire`／`from_unix_parts` 及
+`unix_seconds`／`subsec_nanoseconds`；成功 CLI JSON 保持 UTC AutoSi 输出及完整值相等。纯纳秒／
+原始闰秒向量描述构造值，不承诺数据库时钟精度或报告反序列化契约；真实观察时间使用检查型
+TIMESTAMPTZ 解码。Session 到期仍只返回 SQL 布尔值，保留原有限／上界防护与
+`expires_at <= observed_at` 比较，无效结果仍为 `InvalidSource`。命名空间／结构、预算、完整历史和
+当前管理权检查不变；此只读切片不改变在线 Session／OTP／共享授权时钟、最终提交检查、schema
+或存储行。`reconciliation_timestamp_tdd` 只覆盖报告纯序列化／相等，显式 SQL／CLI 选择器与这些
+公共值检查及历史通过证据仍分开。
+
 ## 错误解释与恢复边界
 
 | 错误码 | 含义及处理 |

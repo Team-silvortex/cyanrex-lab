@@ -14,6 +14,8 @@ use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf};
 mod faults;
 #[path = "artifact_store/fixture.rs"]
 mod fixture;
+#[path = "artifact_store/timestamps.rs"]
+mod timestamps;
 use fixture::*;
 
 #[test]

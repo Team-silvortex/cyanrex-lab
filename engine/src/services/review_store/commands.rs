@@ -1,5 +1,5 @@
 use super::*;
-use chrono::Utc;
+use crate::timestamp::UtcTimestamp;
 
 impl ReviewStore {
     /// Trusted attribution only, never an acceptance transition or an authenticated receipt.
@@ -60,7 +60,7 @@ impl ReviewStore {
             evidence: draft.evidence,
             judgment: draft.judgment,
             supersedes: None,
-            created_at: Utc::now(),
+            created_at: UtcTimestamp::now(),
         };
         self.validate_record(&record)?;
         let raw = records::encode(&record)?;
@@ -129,7 +129,7 @@ impl ReviewStore {
             .try_into()
             .map_err(|_| ReviewStoreError::InvalidRecord)?;
         record.supersedes = Some(expected);
-        record.created_at = Utc::now();
+        record.created_at = UtcTimestamp::now();
         self.validate_record(&record)?;
         let raw = records::encode(&record)?;
         confirmed_one(sqlx::query("UPDATE collaboration_reviews SET revision = $3 WHERE review_id = $1 AND reviewer_id = $2 AND revision = $4")

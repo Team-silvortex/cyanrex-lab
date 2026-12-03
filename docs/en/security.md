@@ -982,6 +982,157 @@ After class:
   for the nested `blob:` origin stack-overflow fix, together with its required `form_urlencoded` 1.2.3.
   The offline floor complements live audit; it neither changes URL admission/TLS policy nor patches
   existing 0.6.9 artifacts or running deployments. No advisory exception is added.
+- The subsequent compatible dependency follow-up selects Tokio 1.53.3 for
+  [AsyncFd I/O safety](https://rustsec.org/advisories/RUSTSEC-2026-0386.html) and rustix 1.1.6 for
+  [zero-length xattr buffer initialization](https://rustsec.org/advisories/RUSTSEC-2026-0486.html),
+  together with [xattr 1.7.0](https://github.com/Stebalien/xattr/releases/tag/v1.7.0) to adapt to the
+  corrected rustix query behavior. It also replaces yanked chacha20 0.10.1 with 0.10.2 and
+  pin-project-lite 0.2.17 with 0.2.19. These are not presumed harmless withdrawals:
+  [RustCrypto's fix](https://github.com/RustCrypto/stream-ciphers/pull/580) removes an SSE4.1 intrinsic
+  incorrectly used in the SSE2 RNG/legacy backend, and [pin-project-lite's release](https://github.com/taiki-e/pin-project-lite/releases/tag/v0.2.19)
+  rejects macro combinations that can violate the pinned drop guarantee or bypass checks.
+  The chacha20 chain is optional locked reqwest HTTP/3/Quinn metadata; current reqwest features still
+  do not enable HTTP/3. No audit exception, feature expansion, version or tag change is introduced.
+  Rebuild and redeploy affected binaries/images; lockfile changes do not patch existing artifacts or
+  running deployments. This description does not claim that a fresh audit or quality gate has passed.
+- The [Chrono unmaintained notice](https://rustsec.org/advisories/RUSTSEC-2026-0543.html) remains
+  unresolved: all versions are affected and no patched release exists. The compatible updates above
+  neither migrate its stored/wire/SQL timestamp contracts nor suppress this notice. A separately
+  reviewed migration is required; a dependency warning is not dismissed because it is informational.
+  [Proposal #5](https://github.com/Team-silvortex/cyanrex-lab/issues/5) now tracks that migration.
+  Its synthetic compatibility corpus freezes old JSON, extended years, leap-second representation,
+  ordering/arithmetic and the three release timestamp grammars before public type replacement.
+  The `engine/src/timestamp.rs` boundary uses exact `time 0.3.55` with `large-dates` (Rust 1.88+)
+  for checked calendar components, retaining separate leap parts, raw ordering and AutoSi output.
+  Separate wire/FromStr/serde, strict RFC3339, release-UTC and archive parsers preserve their old
+  acceptance rules; `TimestampParseError` retains no input. The bounded `TimestampSpan` uses
+  `time::SignedDuration` and preserves checked arithmetic, including the old non-invertible leap
+  behavior. Value equality/order must not be inferred from a flattened epoch count or zero difference.
+  Release archive/metadata readers and evidence validation now consume the owned parsers, keeping
+  the original full lexical gates and contextual error labels. Checked `TryFrom<SystemTime>` preserves
+  pre-epoch nanoseconds; the separate native `now()` retains old pre-epoch/out-of-range rejection.
+  It samples the nonmonotonic wall clock once, without adjustment, fallback or a public override.
+  Release evidence now uses it with exactly three truncated fractional digits; AutoSi JSON is unchanged.
+  Extended years remain format-capable but are still refused by the evidence reader's lexical gate.
+  Release sources no longer call Chrono. The first persisted-model cutover changes public Rust
+  `UserScript.created_at` and `updated_at` from Chrono values to `UtcTimestamp`, and its save clock
+  uses the native boundary. Successful HTTP JSON/SDK timestamp strings retain the old contract;
+  this is not Rust source-type compatibility. Cold legacy JSON reads preserve the exact snapshot
+  bytes; corrupt timestamps still block local save/delete and cache publication until repaired.
+  Local snapshot owner checks remain unchanged. Remaining model/authorization migration is separate.
+  A separate checked SQLx TIMESTAMPTZ codec pins built-in scalar/array OIDs with strict type checks,
+  without search-path name lookup or SQLx soft equality. It rejects wrong byte widths, infinity and
+  out-of-range values with fixed input-free errors, preserving signed PG-epoch-relative truncation.
+  SQL microseconds still fold leap claims; binary supports the finite legacy boundaries, while text
+  retains old BC/unsigned-extended-year rejection and is not the wire grammar. Nullable corruption
+  remains an error, not NULL. Existing SQL projection/validity guards stay in place before decoding.
+  ScriptStore now consumes this codec for its two stored time fields: BC/offset values normalize
+  as before, and SQL microseconds fold raw leap claims. Save returns sampled nanoseconds, while a
+  cold SQL reload reflects the old PG-epoch-relative microsecond quantization; equality is not promised.
+  `list_for_user` now returns `Result<Vec<UserScript>, ScriptListError>`, a Rust source API change.
+  Rust callers should use checked `UtcTimestamp::parse_wire`/`from_unix_parts` constructors and
+  `unix_seconds`/`subsec_nanoseconds` accessors, and handle the list Result rather than defaulting errors.
+  If any selected SQL row cannot be decoded, the whole list returns fixed HTTP 503
+  `{"error":"script storage unavailable"}`: no panic, partial list, local fallback or DB-disable latch.
+  This applies only to row decoding; existing schema/query-error fallback is retained, as are empty
+  results for invalid usernames and the old local read-error behavior. It is not general SQL hardening.
+  `ArtifactRevision.created_at` also changes from `DateTime<Utc>` to `UtcTimestamp`, with the native
+  create/revise clock. Rust callers use the checked constructors/accessors above; successful JSON
+  retains its old string contract. Artifact revision and outbox snapshots are TEXT JSON, not
+  TIMESTAMPTZ: reads accept the old lexical forms without rewriting stored text, retaining full
+  nanoseconds and raw leap claims rather than script SQL quantization/folding. Full revision/event
+  value equality, mismatch rejection, 16 KiB decoding bounds, owner/reference/digest checks and private
+  file/root validation remain. Equivalent offset spellings do not invent a mismatch; flattened epoch
+  equality never substitutes for raw leap-value equality. No schema, Session authority, namespace/OID
+  checks, Task/Review types or authentication clocks are switched by this Artifact slice.
+  A separate Review slice changes only `ReviewRecord.created_at` and its create/revise clocks to
+  `UtcTimestamp`, another Rust source-type change using the same checked constructors/accessors.
+  JSON decoding retains old lexical forms and successful output keeps AutoSi; revision/outbox TEXT
+  JSON preserves full nanoseconds and raw leap claims without read-time rewriting or the TIMESTAMPTZ codec. Exact
+  history/supersedes, fixed-subject checks and whole record/event value equality remain; creation time
+  adds no chronology, freshness or approval rule. The 64 KiB bounds, namespace/OID pins, reviewer and
+  evidence checks and current-Session transaction/commit boundary are unchanged. Bad persisted-time
+  rejection adds no rewrite/repair; existing cancellation and uncertain-commit semantics remain.
+  This does not turn recorded opinions into current approval or Task acceptance, change Task/auth
+  time types, install a schema, authorize new evidence access or remove Chrono.
+  The later Task slice changes `TaskSnapshot.created_at`/`updated_at`, content-index service/wire
+  projection and Task-bound publication's map-only expected DTO to `UtcTimestamp`. The six existing
+  create/transition/replacement clock samples stay in place. Schema 2/3 head/outbox TEXT JSON retains
+  full nanoseconds/raw leaps without read-time rewriting, SQL quantization or a created-before-updated
+  rule. Full expected/head/event equality, duplicate/required-field and MapOnly checks, UUID pagination
+  with strict lookahead, bounds, schema/owner pins, exact old/new Artifact checks and final current-Session
+  authorization remain. Invalid persisted times fail closed, not as filtered/partial pages or fallback;
+  uncertain outcomes still authorize no retry. This does not change authentication clocks or schemas.
+  A separate prepared `EventEnvelope` slice changes only `occurred_at` to `Option<UtcTimestamp>`
+  and required `recorded_at` to `UtcTimestamp`. Omitted/null occurrence remains `None`, emitted as
+  null; recording time never defaults to now. Old JSON grammar, full nanoseconds/raw leaps and
+  whole-value equality remain, without chronology/freshness rules or a clock sample. These generic
+  values add no database/SQL codec, persisted rewrite, resource-outbox connection, EventBus conversion,
+  dispatcher or online-service authority. Existing telemetry, authentication clocks and their storage
+  remain separate; decoding an envelope is still not authenticated or durable audit evidence.
+  The policy-audit slice changes public `LegacyPolicyAuditEntry.recorded_at` and all six policy
+  range bindings to the owned SQL boundary, preserving finite/max projection before decoding and
+  mandatory-time `InvalidRecord`/reconciliation `PolicyHistoryMismatch` errors. TIMESTAMPTZ,
+  database `DEFAULT NOW()` and microseconds remain; unlike resource JSON this is no raw-leap/nanosecond
+  storage promise. Sequence/state history, digest/replay and current-manager/final-Session checks are
+  unchanged. It adds no application clock, new age/order rule, schema rewrite or fallback; identity
+  audit, retirement and authentication remain separate, not an incidental authorization cutover.
+  The independent identity-audit slice changes only `LegacyIdentityAuditEntry.recorded_at` and its
+  six range bindings to owned SQL time, retaining mandatory `InvalidRecord`/`IdentityHistoryMismatch`
+  rejection, database `DEFAULT NOW()` and microseconds. That recorded-time-only slice left retirement
+  and before/after JSON separate; their validity, state/digest and incarnation checks do not change.
+  Current-manager replay, last-manager and final Session transaction/commit gates remain intact.
+  Historical receipts authorize neither reactivation nor account deletion; there is no new native
+  sample, chronology rule, schema, fallback or authentication-time migration.
+  The retirement slice then changes nullable `StoredLegacyIdentity.retired_at` and its two range
+  bindings to owned time. Missing/null JSON remains None and emits null; JSONB snapshot strings keep
+  legacy parsing/AutoSi, nanoseconds and raw leap-value equality while SQL remains microsecond-based.
+  CASE/`valid_retired_at` still prevents corrupt non-null values from appearing active. The writer
+  keeps its original single database `statement_timestamp()` sample, and repeated retirement keeps
+  the old value. Finite trigger changes to the intended retirement remain readback failures, not
+  adopted state; history, incarnation, current-manager and final Session/commit checks are unchanged.
+  No native sample, stored rewrite, new age/order rule, fallback or authentication-time cutover is added.
+  The read-only reconciliation slice changes public `AuthorityReconciliation.observed_at`, the
+  existing `clock_timestamp()` result and source cutoff/maximum bindings to owned time. Its one
+  sample stays in the namespace-check query within READ ONLY REPEATABLE READ. Session expiry remains
+  a guarded SQL boolean, not a fetched raw timestamp; invalid results remain `InvalidSource`.
+  The aggregate report stays Serialize-only with compatible output, not a new input parser or
+  authorization receipt. Namespace/schema, budgets, history and current-manager checks remain;
+  there is no live Session/OTP/shared-clock or final-check cutover, stored write or new clock policy.
+  The independent environment slice changes `EnvironmentReport.generated_at` and its native clock
+  to owned time, sampling once only after the original asynchronous diagnostics, ordered checks and
+  `overall_ok`. The five-field report remains Serialize-only and the helper returns it directly as JSON;
+  Rust source callers use the checked constructors/accessors above, not a new report-input contract.
+  Constructed nanosecond/raw-leap values do not mean the native clock invents leaps. Isolated command
+  fixtures and actual time brackets are not kernel/eBPF acceptance, monotonicity or authorization.
+  This adds no SQL/schema/storage path or Session/OTP/shared-clock/final-check cutover.
+  A later Unreleased slice changes only `TeacherLearningOverview.generated_at` and its one native
+  sample after aggregation/student sorting. The four-key report remains Serialize-only with
+  compatible JSON; nested attempt/progress/activity/feedback time types and min/max rules remain.
+  Loading still succeeds before aggregation, and the HTTP layer still filters current Student
+  roles and recomputes their count after the report is generated. Constructed timestamp values,
+  aggregate time brackets and cold-file/staff HTTP checks do not grant authority or prove lab/kernel
+  readiness. This report time has no SQL column/bind/decoder and changes no storage-error API,
+  Session/OTP/shared authorization clock, stored state or completed Chrono-removal status.
+  A separate Learning read-decode repair guards finite/Chrono-maximum `created_at` and feedback
+  times in explicit SQL projections before the old binary decoder, without filtering out bad rows
+  or changing original owner/order/limit selection. Revision zero remains legitimate absence;
+  nonzero-revision missing/bad feedback becomes an error rather than disappearing. Fallible decode
+  reaches all five public read paths through existing Results and fixed HTTP 500/no-store, with no
+  partial list, read fallback or DB-disable latch. Persisted Chrono types, both original write clocks,
+  local JSON, write/fallback policies, staff/owner checks and authorization remain unchanged.
+  The following feedback-only slice changes public Rust `LabTeacherFeedback.updated_at` and its
+  original native save sample to `UtcTimestamp`, using the checked constructors/accessors above.
+  Input/comment and checked revision validation still precede that sample; schema, SQL and local
+  locks still follow it. Only CAS parameter four uses the owned SQL codec, retaining signed
+  PG-epoch-relative microsecond truncation/leap folding; save returns sampled nanoseconds while
+  cold SQL reads return stored microseconds. Local JSON keeps its old grammar/nanoseconds/raw
+  leaps without a cold-read rewrite. Revision-zero absence, nonzero mandatory-field errors, all
+  selected-read finite/Chrono-MAX guards, Result/HTTP boundaries and owner/staff/CAS rules remain.
+  Attempt/progress/activity times, schema, fallback policy and authorization clocks are not migrated.
+  Synthetic comparisons and disposable codec/ScriptStore/Artifact/Review/Task SQL checks are not production data
+  acceptance, current-Session cutover, data migration or removal of Chrono. Source 0.7.0 includes these
+  staged migrations; live authentication/OTP/Session, EventBus and remaining learning times stay separate.
 - Each accepted advisory has a review deadline and must be re-evaluated before it expires.
 
 ### DOMPurify and Monaco asset hardening in 0.5.3

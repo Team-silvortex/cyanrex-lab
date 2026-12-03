@@ -105,3 +105,20 @@ Principal 必须由可信适配器完成认证、授权后传入。所有者过�
 输入，不写入或清理 Artifact 文件。[C2-H](session-review-commands.md)增加私人人工
 Review 授权及准确所属目标/证据检查。跨用户审阅权、对账、配额和保留策略仍须在正式接入前完成。
 经明确验证的迁移之前，既有教学历史、私人所有权及 API/SDK 契约继续保持不变。
+
+## 未发布的时间类型迁移
+
+以上有日期的 C2-C 决定与原始测试清单保持为历史证据。未发布的
+[Chrono 迁移](security.md#依赖扫描治理)将公共 Rust 字段 `ArtifactRevision.created_at`
+从 `DateTime<Utc>` 改为 `UtcTimestamp`，原生 create／revise 使用新边界时钟。成功 JSON 字符串
+保留旧契约，但不宣称 Rust 源码类型兼容。调用方改用检查型 `UtcTimestamp::parse_wire`（`Result`）
+或 `from_unix_parts`（`Option`）构造，用 `unix_seconds`／`subsec_nanoseconds` 代替 Chrono
+访问器。必须同时保留原始两分量：闰秒表示的原始纳秒分量可能至少为十亿，不能以压平纪元数
+代替该值的身份。
+
+版本与 outbox 的 `snapshot` 列仍为 TEXT JSON，不是 TIMESTAMPTZ。读取旧词法不重写存储文本，
+完整纳秒与独立闰秒表示保留，不采用旧脚本存储的 SQL 微秒量化／闰秒折叠。版本／事件完整值相等
+与错配拒绝、严格 16 KiB 上限、所有者／作用域／引用／摘要核验、不可变历史及私有文件／根目录
+保护均保持不变。此切片不切换 schema、OID／命名空间门禁、Session 权威、Task／Review 时间类型或
+认证时钟；不是自动数据迁移、部署数据验收或依赖移除。0.7.0 源码收录此阶段迁移。
+具名 SQL 边界见[当前测试指南](testing-guide.md)；此说明不代表新一轮测试已通过。

@@ -47,7 +47,7 @@ pub(super) async fn replace_content_in_transaction(
     let current = records::read_content_record(tx, scope, definitions, reference, owner, true)
         .await?
         .ok_or(TaskStoreError::NotFound)?;
-    let snapshot = prepare_replacement(&current, expected_revision, manifest, Utc::now())?;
+    let snapshot = prepare_replacement(&current, expected_revision, manifest, UtcTimestamp::now())?;
     records::update_and_confirm(tx, scope, definitions, &snapshot, expected_revision).await?;
     Ok(snapshot)
 }

@@ -1,6 +1,6 @@
 //! Immutable content metadata, independent of a Task, Run, domain provider or approval.
 use super::{ArtifactRef, CoreSchemaVersion, PrincipalRef, QualifiedName, RevisionNumber};
-use chrono::{DateTime, Utc};
+use crate::timestamp::UtcTimestamp;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -15,7 +15,7 @@ pub struct ArtifactRevision {
     pub title: String,
     pub media_type: String,
     pub byte_length: u64,
-    pub created_at: DateTime<Utc>,
+    pub created_at: UtcTimestamp,
 }
 
 /// Bytes have been checked against this revision, but do not constitute review or execution evidence.

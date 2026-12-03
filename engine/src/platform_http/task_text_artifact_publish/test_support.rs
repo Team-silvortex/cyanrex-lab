@@ -3,6 +3,7 @@ use super::{
     build_task_text_artifact_publish_router, Backend as PublishBackend,
     TaskTextArtifactPublishHttpState,
 };
+use crate::timestamp::UtcTimestamp;
 use crate::{
     models::collaboration::*,
     services::{
@@ -18,7 +19,6 @@ use axum::{
     response::Response,
     Router,
 };
-use chrono::{TimeZone, Utc};
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -175,7 +175,7 @@ pub(super) fn baseline() -> TaskContentSnapshot {
         vec![TextPayloadBinding::new(old, "共同讨论说明.txt", "future-notes-v9").unwrap()],
     )
     .unwrap();
-    let now = Utc.timestamp_opt(1_800_000_000, 0).single().unwrap();
+    let now = UtcTimestamp::from_unix_parts(1_800_000_000, 0).unwrap();
     TaskContentSnapshot {
         task: TaskSnapshot {
             schema_version: CoreSchemaVersion,
@@ -221,7 +221,7 @@ pub(super) fn published(
         title: expected.task.title.clone(),
         media_type: "text/plain".into(),
         byte_length: text.len() as u64,
-        created_at: Utc.timestamp_opt(1_800_000_100, 0).single().unwrap(),
+        created_at: crate::timestamp::UtcTimestamp::from_unix_parts(1_800_000_100, 0).unwrap(),
     }
 }
 pub(in crate::platform_http) fn state(

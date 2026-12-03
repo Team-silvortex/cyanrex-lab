@@ -136,6 +136,24 @@ auditing. A future transaction must commit business state plus outbox together. 
 offset is separate from event ID and aggregate revision; none of these fields alone promise exactly-once
 execution or cancellation rollback.
 
+### Unreleased: owned EventEnvelope timestamps
+
+Proposal #5 separately changes Rust `EventEnvelope.occurred_at` from `Option<DateTime<Utc>>` to
+`Option<UtcTimestamp>` and `recorded_at` from `DateTime<Utc>` to `UtcTimestamp`. Rust callers use
+checked `parse_wire`/`from_unix_parts` and `unix_seconds`/`subsec_nanoseconds` accessors; this is a
+source-type migration, not a changed successful JSON contract. Omitted or null occurrence remains
+`None`, serialized as explicit null. Recording time remains required and non-null; decoding never
+samples or defaults to now. Old offset/extended-year inputs remain accepted and output keeps UTC
+AutoSi, full nanoseconds and raw leap claims. Whole-value equality still matches equivalent offsets
+but distinguishes a raw leap from the following minute. No occurrence-before-recording or freshness
+rule is introduced.
+
+This changes prepared generic values only, not the frozen C-M1 evidence above or below. It adds no
+database format, persisted-row rewrite, resource-outbox adapter, telemetry/EventBus conversion,
+dispatcher, route or online-service wiring. Structural decoding is still neither authentication nor
+an audit/durability guarantee. Source 0.7.0 includes this staged cutover; Chrono remains elsewhere and no new
+passing-run or deployment evidence is implied. See [testing guide](testing-guide.md).
+
 ## 6. API baseline and single-writer decision
 
 The protected baselines remain byte-for-byte unchanged:

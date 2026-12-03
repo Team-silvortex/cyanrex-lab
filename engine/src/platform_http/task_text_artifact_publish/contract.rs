@@ -1,4 +1,5 @@
 //! Map-only wire types, not deserializers or authority changes to the shared stored model.
+use crate::timestamp::UtcTimestamp;
 use crate::{
     models::collaboration::{
         ArtifactId, ArtifactRef, ArtifactRevisionId, CoreSchemaVersion, PrincipalRef,
@@ -11,7 +12,6 @@ use crate::{
         task_store::TaskContentSnapshot,
     },
 };
-use chrono::{DateTime, Utc};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -44,8 +44,8 @@ struct Task {
     input_refs: Vec<MapOnly<Pin>>,
     status: String,
     revision: RevisionNumber,
-    created_at: DateTime<Utc>,
-    updated_at: DateTime<Utc>,
+    created_at: UtcTimestamp,
+    updated_at: UtcTimestamp,
 }
 
 #[derive(Deserialize)]
@@ -139,3 +139,7 @@ impl Create {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "timestamp_tests.rs"]
+mod timestamp_tests;

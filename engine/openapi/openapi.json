@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Cyanrex Lab Engine API",
-    "version": "0.6.9",
+    "version": "0.7.0",
     "description": "Machine-readable contract for the Cyanrex teaching control and execution plane."
   },
   "servers": [
@@ -1763,6 +1763,35 @@
                   "items": {
                     "$ref": "#/components/schemas/UserScript"
                   }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A selected SQL row cannot be decoded; no partial list, local fallback or DB-disable latch. Existing schema/query-error fallback behavior is unchanged.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Do not cache this storage error.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "const": "script storage unavailable"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }

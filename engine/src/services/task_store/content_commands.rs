@@ -143,7 +143,8 @@ impl TaskContentStore {
             .read(tx, reference, owner, true)
             .await?
             .ok_or(TaskStoreError::NotFound)?;
-        let snapshot = prepare_transition(&current, expected_revision, status, Utc::now())?;
+        let snapshot =
+            prepare_transition(&current, expected_revision, status, UtcTimestamp::now())?;
         self.update_and_confirm(tx, &snapshot, expected_revision)
             .await?;
         Ok(snapshot)

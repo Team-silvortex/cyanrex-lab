@@ -20,6 +20,8 @@ use fixture::*;
 mod faults;
 #[path = "collaboration_identity_audit/permissions.rs"]
 mod permissions;
+#[path = "collaboration_identity_audit/retired_timestamps.rs"]
+mod retired_timestamps;
 #[path = "collaboration_identity_audit/timestamps.rs"]
 mod timestamps;
 

@@ -4,6 +4,8 @@ use serde_json::json;
 
 #[path = "cancellation_tests.rs"]
 mod cancellation_tests;
+#[path = "feedback_timestamp_local_tests.rs"]
+mod feedback_timestamp_local_tests;
 #[path = "load_tests.rs"]
 mod load_tests;
 #[path = "read_failure_tests.rs"]

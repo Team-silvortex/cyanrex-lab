@@ -1,5 +1,5 @@
 use crate::{evidence_output, strict_json};
-use chrono::{DateTime, SecondsFormat, Utc};
+use cyanrex_engine::timestamp::UtcTimestamp;
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
@@ -87,10 +87,8 @@ fn timestamp(value: &Value, label: &str) -> Result<(), String> {
     if !shape_ok {
         return Err(invalid());
     }
-    let parsed = DateTime::parse_from_rfc3339(text).map_err(|_| invalid())?;
-    if parsed.offset().local_minus_utc() != 0 {
-        return Err(invalid());
-    }
+    // The complete lexical gate above requires a literal final Z and excludes numeric offsets.
+    UtcTimestamp::parse_rfc3339(text).map_err(|_| invalid())?;
     Ok(())
 }
 
@@ -410,7 +408,7 @@ fn build_report(
     let report = json!({
         "schemaVersion": 2,
         "result": "passed",
-        "generatedAt": Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true),
+        "generatedAt": UtcTimestamp::now().to_rfc3339_millis_utc(),
         "candidate": candidate,
         "environment": environment,
         "exercise": {

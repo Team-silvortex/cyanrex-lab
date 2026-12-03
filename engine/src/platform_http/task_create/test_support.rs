@@ -1,5 +1,6 @@
 //! Synthetic transport-only results do not establish successful persistence or authorization.
 use super::{build_task_create_router, Backend as CreateBackend, TaskCreateHttpState};
+use crate::timestamp::UtcTimestamp;
 use crate::{
     models::collaboration::{
         CoreSchemaVersion, PrincipalRef, RevisionNumber, TaskContentManifest, TaskId, TaskRef,
@@ -17,7 +18,6 @@ use axum::{
     response::Response,
     Router,
 };
-use chrono::{TimeZone, Utc};
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
 use std::{
@@ -121,7 +121,7 @@ impl Backend {
                     authority_id: Uuid::from_u128(4201).try_into().unwrap(),
                     workspace_id: Uuid::from_u128(4202).try_into().unwrap(),
                 };
-                let now = Utc.timestamp_opt(1_800_000_000, 0).single().unwrap();
+                let now = UtcTimestamp::from_unix_parts(1_800_000_000, 0).unwrap();
                 Ok(TaskContentSnapshot {
                     task: TaskSnapshot {
                         schema_version: CoreSchemaVersion,

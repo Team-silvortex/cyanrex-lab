@@ -320,6 +320,8 @@ async fn post_ebpf_run_with_oversized_code_should_fail_validation() {
 
 #[tokio::test]
 async fn get_helper_environment_should_return_check_report() {
+    use cyanrex_engine::timestamp::UtcTimestamp;
+
     let state = test_state();
     let app = build_router(state.clone());
     let otp = state
@@ -328,6 +330,7 @@ async fn get_helper_environment_should_return_check_report() {
         .expect("default admin otp should be available");
     let session_cookie = login_and_get_session_cookie(&app, &otp).await;
 
+    let before = UtcTimestamp::now();
     let response = app
         .oneshot(
             Request::builder()
@@ -338,6 +341,7 @@ async fn get_helper_environment_should_return_check_report() {
         )
         .await
         .unwrap();
+    let after = UtcTimestamp::now();
 
     assert_eq!(response.status(), StatusCode::OK);
 
@@ -349,6 +353,28 @@ async fn get_helper_environment_should_return_check_report() {
     assert!(json["runtime_mode"].is_string());
     assert!(json["runtime_guidance"].is_string());
     assert!(json["checks"].is_array());
+    assert_eq!(json.as_object().unwrap().len(), 5);
+    let generated_at = UtcTimestamp::parse_wire(json["generated_at"].as_str().unwrap()).unwrap();
+    assert!(before <= generated_at && generated_at <= after);
+    assert!(
+        !generated_at.is_leap_second(),
+        "native samples do not invent leap claims"
+    );
+    let checks = json["checks"].as_array().unwrap();
+    assert_eq!(
+        checks
+            .iter()
+            .map(|check| check["name"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        [
+            "clang", "bpftool", "kernel", "runtime_context", "kernel_btf", "btf_dump",
+            "bpffs", "bpffs_mount_type", "bpftool_autoattach", "bpftool_link_show", "memlock"
+        ]
+    );
+    assert_eq!(
+        json["overall_ok"],
+        checks.iter().all(|check| check["ok"].as_bool().unwrap())
+    );
 }
 
 #[tokio::test]
