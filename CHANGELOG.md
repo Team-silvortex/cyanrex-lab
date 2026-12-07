@@ -19,6 +19,14 @@ All notable changes to Cyanrex Lab are recorded here. The format follows
 
 ### Fixed
 
+- Raise DOMPurify to 3.5.0 for GHSA-qm7q-q8h9-jg8q and GHSA-hrxw-jjj6-2g2j, regenerate
+  Monaco's actual embedded sanitizer and references, and add inert repeated-HTML-parse browser
+  regressions. Preserve the pinned vendor digest, exact replacement inventory and audit threshold.
+- Use portable AWK regexp quotes in the version checker, preserving strict warning-free checks
+  under GNU awk and mawk. Own Chrome lookup/version process groups through completion and
+  cancellation, bound captured output and reap launcher descendants without retries, fallback,
+  wider three-second probe deadlines or changed browser assertions. The earlier remote probe
+  timeout's unique cause is not established by these lifecycle regressions.
 - Fail selected Learning SQL reads on invalid row decoding or corrupt nonzero-revision feedback,
   rather than panicking or hiding feedback. Guard finite/Chrono-maximum times before decoding and
   preserve original owner/order/limit selection. Keep revision-zero absence, existing Result/HTTP

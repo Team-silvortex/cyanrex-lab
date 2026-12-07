@@ -748,7 +748,7 @@ ssh -L 3000:127.0.0.1:3000 \
 
 ## 依赖扫描治理
 
-- Unreleased 前端依赖下限为 Next.js 15.5.28、DOMPurify 3.4.17、sharp 0.35.5 和 source-map-js 1.2.2。
+- Unreleased 前端依赖下限为 Next.js 15.5.29、DOMPurify 3.5.0、sharp 0.35.5 和 source-map-js 1.2.2。
   2026-10-23 的后续 CI 审计报告 Next.js 与 DOMPurify 两个受影响的包。Next.js 15.5.28 修复
   [SVG 图片优化问题](https://github.com/vercel/next.js/security/advisories/GHSA-2464-fhr4-w9xw)及
   [Server Actions 拒绝服务](https://github.com/vercel/next.js/security/advisories/GHSA-p3m5-59mp-jv5r)，
@@ -941,11 +941,18 @@ chunk 做测试插桩，取得 Monaco 使用的同一清理器实例，检查 HT
 
 ### Unreleased 前端审计后续修复
 
-当前资源契约要求 DOMPurify 3.4.17，同时保留原 Monaco 0.55.1 chunk 摘要、语法检查及精确引用库存。
+当前资源契约要求 DOMPurify 3.5.0，同时保留原 Monaco 0.55.1 chunk 摘要、语法检查及精确引用库存。
 重新生成时一并替换净化器 chunk 及所有 AMD 引用，使用新的内容摘要 URL；仅更新 override 不会修补
 此前生成或部署的资源。上文 0.5.3 的证据仍为历史记录。显式浏览器夹具另检查 shadow root 模板重组、
 钩子移除父节点或尚未遍历的兄弟节点、XHTML SMIL 属性，并保留安全内容对照。这些独立净化器检查
 不等于 Next.js 漏洞利用回归或已部署环境验收。应用两个包的修复都需要重新构建并部署前端。
+
+2026-12-07 的后续修复采用上游针对
+[嵌套表单模板重组](https://github.com/cure53/DOMPurify/security/advisories/GHSA-qm7q-q8h9-jg8q)及
+[孤立闭合标签重组](https://github.com/cure53/DOMPurify/security/advisories/GHSA-hrxw-jjj6-2g2j)的修复。
+npm 副本和生成的 Monaco 副本同步更新，审计阈值不变。新增两项浏览器回归在反复 HTML 解析后
+检查无执行能力的数学标记，并保留安全格式；不加载模板引擎、不求值表达式。之前分日期的审计结果
+仍为历史记录，这些本机检查不证明应用漏洞或已部署环境验收。
 
 ## 安全事件处理
 

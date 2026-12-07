@@ -12,7 +12,7 @@ read_cargo_lock_version() {
   awk '
     $0 == "name = \"cyanrex-engine\"" { found = 1; next }
     found && /^version = / {
-      gsub(/^version = \"|\"$/, "")
+      gsub(/^version = "|"$/, "")
       print
       exit
     }

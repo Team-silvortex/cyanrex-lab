@@ -191,3 +191,48 @@ test("Chrome cancellation between discovery and version does not execute a later
   }), /canceled/);
   assert.equal(calls, 1);
 });
+
+test("Chrome lookup and version forward the same cancellation signal without changing their deadlines", async () => {
+  const { probeChrome } = await import(runner);
+  const controller = new AbortController(), calls = [];
+  const environment = { HOME: "/existing-home" };
+  const result = await probeChrome(environment, () => {}, async (command, args, options) => {
+    calls.push({ command, args, options });
+    return { stdout: command === "which" ? "/installed/chrome\n" : "Google Chrome 155.0.0.0\n" };
+  }, controller.signal);
+  assert.deepEqual(result, { chrome: "/installed/chrome", major: "155" });
+  assert.equal(calls.length, 2);
+  for (const call of calls) {
+    assert.equal(call.options.signal, controller.signal);
+    assert.equal(call.options.timeout, 3_000);
+    assert.equal(call.options.env, environment);
+  }
+});
+
+test("Chrome probe cancellation during a rejected child keeps the canceled outcome private", async () => {
+  const { probeChrome } = await import(runner);
+  const controller = new AbortController();
+  let calls = 0;
+  const ensureActive = () => { if (controller.signal.aborted) throw Error("canceled"); };
+  await assert.rejects(probeChrome({}, ensureActive, async () => {
+    calls++;
+    controller.abort(Error("private signal reason"));
+    throw Error("private executable/output");
+  }, controller.signal), error => {
+    assert.equal(error.message, "canceled");
+    return true;
+  });
+  assert.equal(calls, 1, "canceling lookup cannot start version discovery");
+});
+
+test("a probe cleanup failure stays visible even when cancellation arrives during cleanup", async () => {
+  const { probeChrome } = await import(runner);
+  for (const environment of [{}, { CYANREX_CHROMIUM_PATH: "/installed/chrome" }]) {
+    const controller = new AbortController();
+    const ensureActive = () => { if (controller.signal.aborted) throw Error("canceled"); };
+    await assert.rejects(probeChrome(environment, ensureActive, async () => {
+      controller.abort();
+      throw Error("cleanup-failed");
+    }, controller.signal), error => { assert.equal(error.message, "cleanup-failed"); return true; });
+  }
+});

@@ -1009,6 +1009,12 @@ The frontend CI job runs the complete Task payload browser suite after its produ
 pins official Playwright 1.62.1 in an exclusive temporary directory and starts only its own loopback
 Next server. It never retries a testcase or changes account trust. Local runs may explicitly reuse
 `CYANREX_PLAYWRIGHT_MODULE` (version 1.62.1) and `CYANREX_CHROMIUM_PATH` instead of installing tooling.
+The lookup and version probes retain separate three-second deadlines and own their launcher process
+groups, including descendants, through success, failure and cancellation. `chromeProbeChild.test.mjs`
+exercises real child lifecycles, pipe holders, bounded output and unrelated-group isolation; a successful
+parent exit alone is not completed output. These regressions do not establish why an earlier remote
+Chrome version probe timed out. The version checker also keeps stderr empty under GNU awk and mawk;
+do not suppress warnings or relax the metadata mismatch checks to accommodate an AWK difference.
 The Lese cases also hold actual effects across revocation, same-generation manual changes and whole-draft
 replacement, checking that old effects cannot mutate the current draft. These fixtures are not server-save
 or authentication acceptance.
@@ -1058,13 +1064,18 @@ The suite inventory is not a passing result; dated outcomes remain in [project s
 
 ### Unreleased sanitizer regression follow-up
 
-The current contract requires DOMPurify 3.4.17. The same `test:dompurify-browser` entry retains the
+The current contract requires DOMPurify 3.5.0. The same `test:dompurify-browser` entry retains the
 original cases and adds attached-shadow template reassembly across DOM output modes, hooks removing
 a parent or an unvisited sibling, and XHTML SMIL attribute targets. Safe text/animation controls and
 positive shadow-root assertions prevent an empty result from passing. These tests use the actual
 generated Monaco instance, block external requests, and neither evaluate template expressions nor
 exercise Next.js vulnerabilities. Run them only after regenerating matching assets as above; they
 remain opt-in and do not establish deployed-environment acceptance.
+
+The 3.5.0 follow-up also checks nested-form and orphaned-closing-tag reassembly through two inert
+math-marker cases, each after repeated HTML parsing. A control without `SAFE_FOR_TEMPLATES` must
+reassemble markers, while the configured sanitizer must remove them and preserve safe formatting.
+No template engine or submitted expression is executed; this uses the regenerated Monaco copy.
 
 Real transport checks are separate. The ignored `runner_agent_client_tdd` case starts a loopback HTTP
 server and uses Linux Clang with the BPF target; it compiles without attaching a program. The event

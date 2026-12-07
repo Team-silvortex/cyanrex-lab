@@ -1,16 +1,15 @@
-import { spawn, execFile } from "node:child_process";
+import { spawn } from "node:child_process";
 import { access, mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
+import { executeChromeProbe } from "./chrome-probe-child.mjs";
 
 export const browserFiles = ["tests/taskPayloadEditor.browser.mjs", "tests/editorFilenameImport.browser.mjs",
   "tests/taskNavigation.browser.mjs", "tests/taskTextFiles.browser.mjs", "tests/leseTaskHost.browser.mjs"];
 const baseUrl = "http://127.0.0.1:3217";
-const execute = promisify(execFile);
 const failureCodes = new Set(["build-missing", "chrome-unavailable", "chrome-lookup-timeout", "chrome-lookup-failed",
   "chrome-version-timeout", "chrome-version-failed", "chrome-version-invalid", "chrome-version-too-old",
   "playwright-install-failed", "playwright-unavailable",
@@ -36,22 +35,28 @@ export function createOwnedStarter(owned, isCanceled, spawnChild = startOwned) {
 
 // A fixed stage/reason identifies a failed probe without exposing the command,
 // executable path, raw output or exception text. These remain single attempts.
-export async function probeChrome(environment, ensureActive, executeChild = execute) {
+export async function probeChrome(environment, ensureActive, executeChild = executeChromeProbe, signal) {
   const classify = (phase, error) => failure(`chrome-${phase}-${
     error?.killed === true && error?.signal === "SIGTERM" && error?.code !== "ERR_CHILD_PROCESS_STDIO_MAXBUFFER"
       ? "timeout" : "failed"}`);
-  ensureActive();
+  const active = () => { ensureActive(); if (signal?.aborted) throw failure("canceled"); };
+  const failedProbe = (phase, error) => {
+    if (error?.message === "cleanup-failed") throw failure("cleanup-failed");
+    active();
+    throw classify(phase, error);
+  };
+  active();
   let chrome = environment.CYANREX_CHROMIUM_PATH;
   if (chrome === undefined) {
-    try { chrome = (await executeChild("which", ["google-chrome"], { timeout: 3_000, env: environment })).stdout.trim(); }
-    catch (error) { throw classify("lookup", error); }
+    try { chrome = (await executeChild("which", ["google-chrome"], { timeout: 3_000, env: environment, signal })).stdout.trim(); }
+    catch (error) { failedProbe("lookup", error); }
   }
-  ensureActive();
+  active();
   if (!path.isAbsolute(chrome)) throw failure("chrome-lookup-failed");
   let stdout;
-  try { ({ stdout } = await executeChild(chrome, ["--version"], { timeout: 3_000, env: environment })); }
-  catch (error) { throw classify("version", error); }
-  ensureActive();
+  try { ({ stdout } = await executeChild(chrome, ["--version"], { timeout: 3_000, env: environment, signal })); }
+  catch (error) { failedProbe("version", error); }
+  active();
   const major = stdout.match(/(?:Chrome(?: for Testing)?|Chromium)\s+(\d+)\./)?.[1];
   if (!major) throw failure("chrome-version-invalid");
   if (Number(major) < 146) throw failure("chrome-version-too-old");
@@ -122,7 +127,7 @@ async function ready(child) {
   throw failure("server-readiness-failed");
 }
 
-async function prepare(root, owned, start, ensureActive) {
+async function prepare(root, owned, start, ensureActive, signal) {
   const environment = childEnvironment(process.env);
   try {
     await access(path.join(root, "frontend/.next/BUILD_ID"));
@@ -130,7 +135,7 @@ async function prepare(root, owned, start, ensureActive) {
   } catch { throw failure("build-missing"); }
   ensureActive();
   await freePort();
-  const { chrome, major } = await probeChrome(environment, ensureActive);
+  const { chrome, major } = await probeChrome(environment, ensureActive, executeChromeProbe, signal);
   let temporary, module = process.env.CYANREX_PLAYWRIGHT_MODULE;
   try {
     if (!module) {
@@ -181,9 +186,11 @@ async function main() {
   if (process.platform === "win32") throw failure("platform-unsupported");
   const root = fileURLToPath(new URL("../", import.meta.url));
   const owned = new Set();
+  const controller = new AbortController();
   let canceled = false;
   const terminate = () => {
     canceled = true;
+    controller.abort();
     for (const child of owned) { try { process.kill(-child.pid, "SIGTERM"); } catch {} }
   };
   const ensureActive = () => { if (canceled) throw failure("canceled"); };
@@ -192,7 +199,7 @@ async function main() {
   process.on("SIGTERM", terminate);
   try {
     await runBrowserChecks({ root, node: process.execPath }, {
-      prepare: () => prepare(root, owned, start, ensureActive),
+      prepare: () => prepare(root, owned, start, ensureActive, controller.signal),
       start(command, args, options) {
         ensureActive();
         const child = command === "next"

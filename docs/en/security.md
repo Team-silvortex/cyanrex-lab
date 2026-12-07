@@ -931,7 +931,7 @@ After class:
 
 ## Dependency Audit Policy
 
-- Unreleased frontend dependency floors are Next.js 15.5.28, DOMPurify 3.4.17, sharp 0.35.5 and source-map-js 1.2.2.
+- Unreleased frontend dependency floors are Next.js 15.5.29, DOMPurify 3.5.0, sharp 0.35.5 and source-map-js 1.2.2.
   The 2026-10-23 follow-up CI audit reports two affected packages, Next.js and DOMPurify.
   Next.js 15.5.28 addresses [SVG image optimization](https://github.com/vercel/next.js/security/advisories/GHSA-2464-fhr4-w9xw)
   and [Server Actions denial of service](https://github.com/vercel/next.js/security/advisories/GHSA-p3m5-59mp-jv5r);
@@ -1171,7 +1171,7 @@ the change; a clean dependency audit alone does not replace those steps.
 
 ### Unreleased frontend audit follow-up
 
-The current asset contract requires DOMPurify 3.4.17 while retaining the original Monaco 0.55.1
+The current asset contract requires DOMPurify 3.5.0 while retaining the original Monaco 0.55.1
 chunk digest, syntax checks and exact reference inventory. Regeneration replaces the generated
 sanitizer chunk and all AMD references together, with a new content-derived URL; changing the
 override alone leaves previously generated or deployed assets unchanged. The 0.5.3 evidence above
@@ -1179,6 +1179,14 @@ remains historical. The explicit browser fixture additionally exercises shadow-r
 reassembly, hooks removing a parent or unvisited sibling, and XHTML SMIL attributes, with safe
 content controls. These isolated sanitizer checks do not establish Next.js exploit resistance or
 deployed-environment acceptance. Rebuild and redeploy the frontend to apply both package fixes.
+
+The 2026-12-07 follow-up adopts the upstream fixes for
+[nested-form template reassembly](https://github.com/cure53/DOMPurify/security/advisories/GHSA-qm7q-q8h9-jg8q)
+and [orphaned-closing-tag reassembly](https://github.com/cure53/DOMPurify/security/advisories/GHSA-hrxw-jjj6-2g2j).
+Both the npm copy and generated Monaco copy are updated; audit thresholds are unchanged. Two
+additional browser regressions check inert math markers after repeated HTML parsing, retaining safe
+formatting without loading a template engine or evaluating expressions. Earlier dated audit results
+remain historical; these local checks do not assert an application exploit or deployed acceptance.
 
 ## Security Incident Response
 

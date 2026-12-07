@@ -3,8 +3,9 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 // Offline guards for these named advisories, not a replacement for the live npm audit.
-// DOMPurify GHSA-cg2g-xh64-v4q7, GHSA-mrv2-3pqr-j5jr and GHSA-c6gr-qvv4-5v3f.
-const floors = { dompurify: "3.4.17", sharp: "0.35.5", "source-map-js": "1.2.2" };
+// DOMPurify GHSA-cg2g-xh64-v4q7, GHSA-mrv2-3pqr-j5jr, GHSA-c6gr-qvv4-5v3f,
+// GHSA-qm7q-q8h9-jg8q and GHSA-hrxw-jjj6-2g2j.
+const floors = { dompurify: "3.5.0", sharp: "0.35.5", "source-map-js": "1.2.2" };
 // Retain the earlier cache fixes (GHSA-2464-fhr4-w9xw, GHSA-p3m5-59mp-jv5r).
 // GHSA-7qx7-33qx-rqx2, GHSA-f3mh-rxg3-f5g2 and GHSA-pc58-hwjq-p385 require 15.5.29.
 const nextFloor = "15.5.29";
@@ -26,6 +27,8 @@ function supportedNext(version) {
 }
 
 test("frontend dependencies retain the Next, DOMPurify, sharp and source-map-js security floors", async () => {
+  for (const version of ["3.4.16", "3.4.17", "3.4.18"]) assert.equal(atLeast(version, floors.dompurify), false);
+  assert.equal(atLeast("3.5.0", floors.dompurify), true);
   assert.equal(supportedNext("15.5.26"), false);
   assert.equal(supportedNext("15.5.27"), false);
   assert.equal(supportedNext("15.5.28"), false);

@@ -72,6 +72,15 @@ function check(root) {
   return result;
 }
 
+test("Cargo.lock version extraction uses portable quotes in awk regexp literals", () => {
+  const script = readFileSync(path.join(projectRoot, "scripts/check-version-sync.sh"), "utf8");
+  const reader = script.match(/read_cargo_lock_version\(\) \{([\s\S]*?)\n\}/)?.[1];
+  assert.ok(reader, "the actual Cargo.lock reader must remain covered");
+  assert.match(reader, /gsub\(\/\^version = "\|"\$\/, ""\)/);
+  assert.doesNotMatch(reader, /gsub\(\/[^/\n]*\\"/,
+    "an unnecessary quote escape warns under GNU awk even if mawk accepts it");
+});
+
 test("version sync accepts the complete synchronized bilingual metadata fixture", () => {
   fixture(({ root }) => {
     const result = check(root);

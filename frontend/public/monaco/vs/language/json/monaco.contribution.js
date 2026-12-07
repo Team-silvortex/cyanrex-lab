@@ -1,1 +1,1 @@
-define("vs/language/json/monaco.contribution",["exports","../../editor.api-cyanrex-52e79ad52c0f344c","../../monaco.contribution-EcChJV6a"],(function(e,t,o){"use strict";e.getWorker=o.getWorker,e.jsonDefaults=o.jsonDefaults,Object.defineProperty(e,Symbol.toStringTag,{value:"Module"})}));
+define("vs/language/json/monaco.contribution",["exports","../../editor.api-cyanrex-0135612490be7aba","../../monaco.contribution-EcChJV6a"],(function(e,t,o){"use strict";e.getWorker=o.getWorker,e.jsonDefaults=o.jsonDefaults,Object.defineProperty(e,Symbol.toStringTag,{value:"Module"})}));

@@ -62,7 +62,7 @@ async function run(callback) {
 
 test("generated Monaco uses the patched DOMPurify instance", () => run(async page => {
   const actual = await page.evaluate(() => ({ version: __sanitizerFixture.version, sanitize: typeof __sanitizerFixture.sanitize, editor: typeof __monacoFixture.editor.create }));
-  assert.deepEqual(actual, { version: "3.4.17", sanitize: "function", editor: "function" });
+  assert.deepEqual(actual, { version: "3.5.0", sanitize: "function", editor: "function" });
 }));
 
 test("normal HTML sanitization preserves safe formatting and removes executable markup", () => run(async page => {
@@ -73,6 +73,36 @@ test("normal HTML sanitization preserves safe formatting and removes executable 
   });
   assert.deepEqual(actual, { text: "safe fixture", scripts: 0, handler: null, href: null, events: 0 });
 }));
+
+// GHSA-qm7q-q8h9-jg8q / GHSA-hrxw-jjj6-2g2j: inspect inert math markers after
+// HTML reparsing; never load a template engine or evaluate a submitted expression.
+for (const [name, dirty] of [
+  ["nested forms", "<form><div>{</form><form>{7*7}</form>}"],
+  ["orphaned closing tags", "<b><i>}<x></x>}{</i>{7*7}</b>}"],
+]) {
+  test(`SAFE_FOR_TEMPLATES prevents ${name} reassembling markers after repeated HTML parsing`, () => run(async page => {
+    const actual = await page.evaluate(dirty => {
+      const unsafeControl = document.createElement("div");
+      unsafeControl.innerHTML = __sanitizerFixture.sanitize(dirty);
+      const clean = __sanitizerFixture.sanitize(`<strong>safe reparse formatting</strong>${dirty}`, { SAFE_FOR_TEMPLATES: true });
+      const parsed = document.createElement("div");
+      parsed.innerHTML = clean;
+      parsed.normalize();
+      const reparsed = document.createElement("div");
+      reparsed.innerHTML = parsed.innerHTML;
+      reparsed.normalize();
+      return {
+        unsafeControlReassembles: /\{\{/.test(unsafeControl.textContent),
+        first: /\{\{|\}\}/.test(parsed.textContent),
+        second: /\{\{|\}\}/.test(reparsed.textContent),
+        formatting: reparsed.querySelector("strong")?.textContent,
+        events: __fixtureEvents,
+      };
+    }, dirty);
+    assert.deepEqual(actual, { unsafeControlReassembles: true, first: false, second: false,
+      formatting: "safe reparse formatting", events: 0 });
+  }));
+}
 
 // GHSA-cg2g-xh64-v4q7: each fragment is harmless until forbidden separators are removed.
 // Inspect the merged character data without evaluating it in any template engine.

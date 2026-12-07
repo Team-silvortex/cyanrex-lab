@@ -861,6 +861,10 @@ npm --prefix frontend run test:editor-intelligence-browser
 浏览器套件。包装器要求已有支持 JSPI 的 Chrome，在独占临时目录固定安装官方 Playwright 1.62.1，
 只启动并清理自己的回环 Next 服务，不重试测试，也不改变账号信任。本地可显式提供
 `CYANREX_PLAYWRIGHT_MODULE`（版本 1.62.1）与 `CYANREX_CHROMIUM_PATH` 复用工具。
+查找与版本探针仍各限三秒，在成功、失败及取消时只收尾自己的进程组（含启动器子进程）。
+`chromeProbeChild.test.mjs` 通过真实子进程验证持管道后代、输出限长、取消和无关进程组隔离；
+仅父进程成功退出不等于输出完整。这些回归不证明先前远端 Chrome 版本探针超时的唯一原因。
+版本检查器在 GNU awk 与 mawk 下仍须 stderr 为空；不能靠抑制警告或放宽版本不匹配断言修复兼容性。
 Lese 用例还会悬挂真实 Effect，分别撤销授权、进行同代人工修改和整稿替换，确认旧操作不能改写当前草稿。
 这些夹具不代表服务端保存或认证验收。
 
@@ -904,11 +908,15 @@ Playwright/Chromium 路径配置，但不要求生产前端构建或 Engine URL�
 
 ### Unreleased 净化器回归后续验证
 
-当前契约要求 DOMPurify 3.4.17。相同的 `test:dompurify-browser` 入口保留原用例，并增加不同 DOM
+当前契约要求 DOMPurify 3.5.0。相同的 `test:dompurify-browser` 入口保留原用例，并增加不同 DOM
 输出模式下 attached shadow root 的模板重组、钩子移除父节点或尚未遍历的兄弟节点、XHTML SMIL
 目标属性。安全文本／动画对照和 shadow root 存在性断言防止空结果误通过。这些测试使用实际生成的
 Monaco 实例，阻止外网请求，不求值模板表达式，也不验证 Next.js 漏洞。须先按上文重新生成匹配资源；
 用例仍需显式执行，不代表已部署环境验收。
+
+3.5.0 的后续验证还以两项无执行能力的数学标记用例，在反复 HTML 解析后检查嵌套表单和孤立闭合
+标签重组。不启用 `SAFE_FOR_TEMPLATES` 的对照必须重组标记，启用后的净化器须移除标记并保留
+安全格式。不加载模板引擎、不执行输入表达式；验证对象是重新生成的 Monaco 副本。
 
 真实传输另行验证。ignored 的 `runner_agent_client_tdd` 用例启动回环 HTTP 服务并使用支持 BPF
 目标的 Linux Clang，只编译、不挂载程序。事件流压力夹具检查真实节奏发送、过载和阻塞连接。
