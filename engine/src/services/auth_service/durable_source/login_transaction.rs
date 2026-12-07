@@ -11,7 +11,7 @@ pub(crate) struct LoginContext {
     authority_id: AuthorityId,
     attempts: Arc<Mutex<HashMap<String, (u8, Instant)>>>,
     #[cfg(test)]
-    otp_clock: Option<Arc<dyn Fn() -> DateTime<Utc> + Send + Sync>>,
+    otp_clock: Option<Arc<dyn Fn() -> UtcTimestamp + Send + Sync>>,
 }
 
 impl LoginContext {
@@ -65,12 +65,12 @@ impl LoginContext {
         }
     }
 
-    fn now(&self) -> DateTime<Utc> {
+    fn now(&self) -> UtcTimestamp {
         #[cfg(test)]
         if let Some(clock) = &self.otp_clock {
             return clock();
         }
-        Utc::now()
+        UtcTimestamp::now()
     }
 }
 

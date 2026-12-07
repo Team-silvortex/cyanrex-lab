@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use crate::timestamp::UtcTimestamp;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Serialize)]
@@ -23,7 +23,7 @@ pub struct ClassroomInviteRequest {
 pub struct ClassroomInvitationView {
     pub invite_id: String,
     pub username: String,
-    pub expires_at: DateTime<Utc>,
+    pub expires_at: UtcTimestamp,
 }
 
 // Deliberately not Debug: the URL contains a one-time credential in its fragment.

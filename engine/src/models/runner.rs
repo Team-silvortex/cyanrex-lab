@@ -1,5 +1,6 @@
-use chrono::{DateTime, Utc};
 use serde::Serialize;
+
+use crate::timestamp::UtcTimestamp;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct RunnerStatus {
@@ -19,8 +20,8 @@ pub struct RunnerLeaseView {
     pub runner_id: String,
     pub username: String,
     pub runtime_backend: String,
-    pub started_at: DateTime<Utc>,
-    pub deadline: DateTime<Utc>,
+    pub started_at: UtcTimestamp,
+    pub deadline: UtcTimestamp,
 }
 
 #[derive(Debug, Clone, Serialize)]

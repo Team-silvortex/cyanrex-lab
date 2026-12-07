@@ -1,13 +1,15 @@
 # Project status
 
-Reviewed **2026-12-07**. Source version is **0.7.1**; the API compatibility baseline remains **0.3.0**. Fixed-slot Session-page saving requires both default-off publication/UI flags.
+Reviewed **2026-12-07**. Source version is **0.7.2**; the API compatibility baseline remains **0.3.0**. Fixed-slot Session-page saving requires both default-off publication/UI flags.
 Scoped plain/prefix/isolated-TLS results and the [previous 0.6.9 report](../../reports/releases/0.6.9/README.md) are not late-ACK/BFCache or deployed acceptance; earlier artifacts and dated evidence retain their scope.
-0.7.1 advances the staged owned-time migration, not complete Chrono removal: prepared native OTP clocks, Classroom, Runner and other remaining consumers still require separate migration.
+0.7.2 includes the four time-migration slices below, not complete Chrono removal: remote job-queue/executor/signing clocks and other remaining consumers still require separate migration.
 This source-version preparation adds no new passing-run, published-artifact or deployed acceptance evidence.
 
-**0.7.1 source inclusion:** learning feedback/attempt/progress/activity, live EventBus values and query bounds, and the live teaching AuthService expiry/lockout/OTP clocks now use the owned-time boundary.
+**0.7.1 source inclusion (historical checkpoint):** learning feedback/attempt/progress/activity, live EventBus values and query bounds, and the live teaching AuthService expiry/lockout/OTP clocks now use the owned-time boundary.
 Invalid selected SQL Session expiry is denied and evicts only that token's cache; it does not repair the row or enable cached authentication.
 Prepared Session expiry/issuance/cleanup now also use owned time with the original fresh database clock and selected-row guards; prepared native OTP clocks, Classroom and Runner remain separate. This is not a published artifact, deployment acceptance or complete Chrono removal; see the [test scope](testing-guide.md).
+
+**0.7.2 source inclusion:** Classroom invitation expiry retains its three native clock sites, 600-second TTL, output bytes and single-use boundary with owned time. Prepared OTP inputs, two native clock definitions and private test callbacks also use owned values, preserving windows/consumption and separate DB Session/Instant clocks. Local Runner lease display values retain their original single native sample, full-resolution span, JSON and ordering; actual execution still consumes its separate `Instant` deadline. Runner Agent view/inventory/registry times separately retain serde/flatten input compatibility, five original native clock sites, full TTL/retention spans and unchanged offline/retention/capacity policy. No new discovery/authority, schema, public clock input or activation; remote job/executor/signing clocks and complete Chrono removal remain later work.
 
 Cyanrex is a self-hosted **collaboration and teaching platform**. A Task describes work; code is one optional payload, not the organizing center. Notes, configuration and code can use the text
 editor without requiring execution, automatic assessment or a Run. eBPF teaching remains the first supported domain and its existing workflow stays compatible.

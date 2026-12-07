@@ -5,6 +5,8 @@ Workspace membership provisioning, and SSH management is not an AI Agent or Task
 The collaboration preparation layer has its own [explicit provisioning boundary](collaboration-provisioning.md);
 the two identity sources are not automatically synchronized.
 
+Source **0.7.2** includes the invitation-time migration below; its `Unreleased` label records the implementation stage, not pending source inclusion or deployed acceptance.
+
 ## Decision and current scope
 
 | Entry | Direction | Authorization | Implemented slice |
@@ -130,6 +132,13 @@ Never put private links in advertisements, announcements, logs, screenshots or s
 Inventory cannot recover a private link. Revocation only invalidates an unused invitation; it does not
 delete an enrolled account or revoke an existing session. Public registration/bootstrap may remain off.
 Reserved teacher names and client-provided role fields cannot be used for enrollment.
+
+**Unreleased time compatibility:** invitation expiry now uses the owned `UtcTimestamp` Rust carrier.
+The original three native clock sites and 600-second span remain: issuance samples under the mutex;
+inventory/redemption still sample within each retained entry's check. Exact expiry is invalid (`>`),
+and ordering remains expiry then invitation ID. Successful JSON retains the old UTC spelling,
+fractional precision and raw leap representation. This output-only model adds no time input,
+SQL timestamp column, persistent invitation, clock override or discovery/authority capability.
 
 Redemption is atomic **before** asynchronous account creation. A valid invitation remains consumed if
 creation fails or a response is lost: no blind retry or credential restoration. Existing accounts use

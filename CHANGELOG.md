@@ -5,28 +5,29 @@ All notable changes to Cyanrex Lab are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-07
+
+Collect the Classroom, prepared OTP, local Runner lease and Agent registry time migrations. Rust time carriers change; successful wire formats stay compatible. Complete Chrono removal remains pending, with no schema change, authorization expansion or deployment acceptance claimed.
+
+### Changed
+
+- Migrate only Classroom invitation expiry and its three original native samples to `UtcTimestamp`. Preserve ten-minute TTL, per-entry expiry checks, JSON bytes, ordering and consume-before-register boundaries; add compatibility regressions without new schema, discovery, authority or clock input.
+- Migrate prepared OTP inputs, two native clock definitions and private test callbacks to `UtcTimestamp`; preserve floor-second rejection, 30-second/±1 windows, collision/watermark/credential binding and all three verification stages. Keep Session database clocks and monotonic admission budgets separate; no schema/wire change, recovery, public clock override or source activation is added.
+- Migrate only local Runner lease display times and their original single native sample/full-resolution configured span to `UtcTimestamp`. Preserve JSON, ordering, capacity, ownership and Drop behavior; actual execution still consumes the original `Instant` deadline. Remote job/executor/signing clocks remain separate; no public clock, SQL or isolation change is added.
+- Separately migrate Runner Agent view/inventory/registry times to `UtcTimestamp`, retaining original serde/flatten inputs, five native clock sites, full-resolution TTL/retention spans, strict offline and signed-age retention boundaries. Keep capacity, credential rotation and dispatch rules unchanged; job/executor/signing clocks, SQL and complete Chrono removal remain separate work.
+
 ## [0.7.1] - 2026-12-07
 
 Continue the owned UTC migration across Learning, live events/authentication and prepared Sessions.
-Public Rust time carriers change while successful HTTP/SDK time strings remain compatible.
-No storage-schema conversion, prepared-service activation or completed Chrono removal is claimed.
+Public Rust time carriers change while successful HTTP/SDK time strings remain compatible. No storage-schema conversion, prepared-service activation or completed Chrono removal is claimed.
 
 ### Added
 
-- Migrate prepared Session/issuance/cleanup time to `UtcTimestamp`, retaining fresh database
-  clocks, finite/MAX guards, 12-hour issuance and full-batch cleanup. Bad time remains
-  `InvalidRecord`/private status-GET 503 without writes or Cookie clearing; native OTP/Instant policy
-  remains separate, with no source activation, schema conversion or new wire fields.
-- Migrate live AuthService login/session expiry, lockout and its seven native samples to
-  `UtcTimestamp`, keeping JSON/nulls, twelve-hour issuance, OTP windows and SQL microseconds.
-  Invalid stored expiry denies that token and evicts its cache entry without panic, repair or
-  a new fallback policy; prepared authentication retains its independent boundary.
-- Migrate live telemetry Event timestamps, query bounds and original publication clocks to
-  `UtcTimestamp`, preserving raw JSON/WS, strict HTTP input, CSV `+00:00`, FIFO/SQL ordering and
-  microsecond persistence. Checked SQL decoding reports invalid stored time as unavailable rather
-  than panicking; no schema, replay, authorization or prepared EventEnvelope wiring is added.
-- Migrate `LabAttempt.created_at`, derived progress/completion/activity times, overview `generated_at`
-  and feedback `updated_at` to `UtcTimestamp` in separate slices. Preserve JSON grammar/nanoseconds/
+- Migrate prepared Session/issuance/cleanup time to `UtcTimestamp`, retaining fresh database clocks, finite/MAX guards, 12-hour issuance and full-batch cleanup. Bad time remains `InvalidRecord`/private status-GET 503 without writes or Cookie clearing; native OTP/Instant policy remains separate, with no source activation, schema conversion or new wire fields.
+- Migrate live AuthService login/session expiry, lockout and its seven native samples to `UtcTimestamp`, keeping JSON/nulls, twelve-hour issuance, OTP windows and SQL microseconds.
+  Invalid stored expiry denies that token and evicts its cache entry without panic, repair or a new fallback policy; prepared authentication retains its independent boundary.
+- Migrate live telemetry Event timestamps, query bounds and original publication clocks to `UtcTimestamp`, preserving raw JSON/WS, strict HTTP input, CSV `+00:00`, FIFO/SQL ordering and microsecond persistence. Checked SQL decoding reports invalid stored time as unavailable rather than panicking; no schema, replay, authorization or prepared EventEnvelope wiring is added.
+- Migrate `LabAttempt.created_at`, derived progress/completion/activity times, overview `generated_at` and feedback `updated_at` to `UtcTimestamp` in separate slices. Preserve JSON grammar/nanoseconds/
   raw leaps, SQL microsecond quantization/leap folding, finite/MAX guards, original ranking and
   owner/limit selection. Keep the original single run sample, post-aggregation/post-sort overview
   sample and validated feedback save sample. The four-field Serialize-only report, load failures,
@@ -35,9 +36,7 @@ No storage-schema conversion, prepared-service activation or completed Chrono re
 
 ### Fixed
 
-- Raise DOMPurify to 3.5.0 for GHSA-qm7q-q8h9-jg8q and GHSA-hrxw-jjj6-2g2j; regenerate Monaco's
-  embedded sanitizer/references and add inert repeated-HTML-parse browser regressions. Preserve the
-  pinned vendor digest, exact replacement inventory and audit threshold.
+- Raise DOMPurify to 3.5.0 for GHSA-qm7q-q8h9-jg8q and GHSA-hrxw-jjj6-2g2j; regenerate Monaco's embedded sanitizer/references and add inert repeated-HTML-parse browser regressions. Preserve the pinned vendor digest, exact replacement inventory and audit threshold.
 - Use portable AWK regexp quotes in the version checker, preserving strict warning-free checks
   under GNU awk and mawk. Own bounded Chrome lookup/version processes through completion/cancellation
   and reap descendants without retries, fallback, wider three-second deadlines or changed browser
@@ -1956,7 +1955,8 @@ cross-user collaboration. The frozen public API compatibility baseline remains 0
 The canonical package metadata advanced directly from `0.2.9` to `0.3.1`. Version `0.3.0` identifies
 the frozen API compatibility snapshot only; it was not a package release and must not be tagged.
 
-[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.2...HEAD
+[0.7.2]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/Team-silvortex/cyanrex-lab/compare/ae50141a4c16464b78a810c82d5fa100294f3c20...v0.7.1
 [0.7.0]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.6.9...ae50141a4c16464b78a810c82d5fa100294f3c20
 [0.6.9]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.6.8...v0.6.9

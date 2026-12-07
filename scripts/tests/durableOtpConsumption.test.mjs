@@ -65,7 +65,7 @@ test("OTP consumption policy has explicit inputs and no storage, environment or 
   assert.doesNotMatch(pure, /\bpub\b(?!\s*\(\s*super\s*\))/, "pure preparation must not become a public or crate-wide API");
   assert.doesNotMatch(pure, /\b(?:sqlx|sqlx_core|sqlx_postgres|PgPool|PgConnection|Postgres|Transaction|DurableAuthSource|tokio|reqwest|OnceLock|LazyLock)\b/);
   assert.doesNotMatch(pure, /\b(?:std::)?(?:env|fs|net)::|\bstd::time::|\benv!\s*\(|\boption_env!\s*\(/);
-  assert.doesNotMatch(pure, /\b(?:Utc|Local|SystemTime|Instant)::now\s*\(|\b(?:clock_timestamp|CURRENT_TIMESTAMP|current_timestamp)\b/);
+  assert.doesNotMatch(pure, /\b(?:Utc|UtcTimestamp|Local|SystemTime|Instant)::now\s*\(|\b(?:clock_timestamp|CURRENT_TIMESTAMP|current_timestamp)\b/);
   assert.doesNotMatch(pure, /\b(?:async|await|unsafe)\b|\b(?:query|query_as|query_scalar)\s*\(/);
   assert.doesNotMatch(pure, /\b(?:SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER|DROP)\s/, "no hidden SQL strings in the pure policy");
 });

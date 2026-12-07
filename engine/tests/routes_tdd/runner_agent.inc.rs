@@ -83,10 +83,7 @@ async fn runner_agent_registration_rejects_oversized_payloads() {
                 .method("POST")
                 .uri("/runner/agent/register")
                 .header(header::CONTENT_TYPE, "application/json")
-                .header(
-                    header::AUTHORIZATION,
-                    format!("Bearer {TEST_AGENT_TOKEN}"),
-                )
+                .header(header::AUTHORIZATION, format!("Bearer {TEST_AGENT_TOKEN}"))
                 .body(Body::from(body.to_string()))
                 .unwrap(),
         )
@@ -97,10 +94,19 @@ async fn runner_agent_registration_rejects_oversized_payloads() {
 
 #[tokio::test]
 async fn runner_agent_can_register_heartbeat_and_appear_in_admin_inventory() {
+    use cyanrex_engine::{
+        models::runner_agent::{
+            RunnerAgentInventory, RunnerAgentRegistrationResponse, RunnerAgentView,
+        },
+        timestamp::UtcTimestamp,
+    };
+    use std::time::SystemTime;
+
     let state = test_state();
     let app = build_router(state.clone());
     let authorization = format!("Bearer {TEST_AGENT_TOKEN}");
 
+    let registration_before = UtcTimestamp::try_from(SystemTime::now()).unwrap();
     let registered = app
         .clone()
         .oneshot(
@@ -121,6 +127,34 @@ async fn runner_agent_can_register_heartbeat_and_appear_in_admin_inventory() {
     );
     let body = registered.into_body().collect().await.unwrap().to_bytes();
     let json: Value = serde_json::from_slice(&body).unwrap();
+    let typed_registration: RunnerAgentRegistrationResponse =
+        serde_json::from_slice(&body).unwrap();
+    let registration_after = UtcTimestamp::try_from(SystemTime::now()).unwrap();
+    assert_eq!(json.as_object().unwrap().len(), 17);
+    assert!(json.get("agent").is_none());
+    let mut agent_fields = json.clone();
+    agent_fields.as_object_mut().unwrap().remove("credential");
+    agent_fields
+        .as_object_mut()
+        .unwrap()
+        .remove("signature_scheme");
+    assert_eq!(
+        serde_json::to_value(&typed_registration.agent).unwrap(),
+        agent_fields
+    );
+    assert!(registration_before <= typed_registration.agent.registered_at);
+    assert!(typed_registration.agent.registered_at <= registration_after);
+    assert_eq!(
+        typed_registration.agent.registered_at,
+        typed_registration.agent.last_seen_at
+    );
+    let registered_span =
+        typed_registration.agent.expires_at - typed_registration.agent.last_seen_at;
+    assert!(registered_span.to_std().unwrap() > std::time::Duration::ZERO);
+    for field in ["registered_at", "last_seen_at", "expires_at"] {
+        let parsed: UtcTimestamp = json[field].as_str().unwrap().parse().unwrap();
+        assert_eq!(json[field], parsed.to_utc_string());
+    }
     assert_eq!(json["agent_id"], "lab-vm-01");
     assert_eq!(json["state"], "healthy");
     assert_eq!(json["isolation"], "virtual_machine");
@@ -148,6 +182,7 @@ async fn runner_agent_can_register_heartbeat_and_appear_in_admin_inventory() {
         &nonce,
         heartbeat_body.as_bytes(),
     );
+    let heartbeat_before = UtcTimestamp::try_from(SystemTime::now()).unwrap();
     let heartbeat = app
         .clone()
         .oneshot(
@@ -165,12 +200,37 @@ async fn runner_agent_can_register_heartbeat_and_appear_in_admin_inventory() {
         .await
         .unwrap();
     assert_eq!(heartbeat.status(), StatusCode::OK);
+    let heartbeat_body = heartbeat.into_body().collect().await.unwrap().to_bytes();
+    let heartbeat_json: Value = serde_json::from_slice(&heartbeat_body).unwrap();
+    let typed_heartbeat: RunnerAgentView = serde_json::from_slice(&heartbeat_body).unwrap();
+    let heartbeat_after = UtcTimestamp::try_from(SystemTime::now()).unwrap();
+    assert_eq!(heartbeat_json.as_object().unwrap().len(), 15);
+    assert_eq!(
+        serde_json::to_value(&typed_heartbeat).unwrap(),
+        heartbeat_json
+    );
+    assert_eq!(
+        typed_heartbeat.registered_at,
+        typed_registration.agent.registered_at
+    );
+    assert!(
+        heartbeat_before <= typed_heartbeat.last_seen_at
+            && typed_heartbeat.last_seen_at <= heartbeat_after
+    );
+    assert_eq!(
+        typed_heartbeat.expires_at - typed_heartbeat.last_seen_at,
+        registered_span
+    );
+    assert_eq!(heartbeat_json["state"], "degraded");
+    assert_eq!(heartbeat_json["kernel_release"], "6.8.0-lab");
+    assert_eq!(heartbeat_json["message"], "classroom warmup");
 
     let otp = state
         .auth_service
         .generate_current_totp_for_user("admin")
         .expect("default admin otp should be available");
     let cookie = login_and_get_session_cookie(&app, &otp).await;
+    let inventory_before = UtcTimestamp::try_from(SystemTime::now()).unwrap();
     let inventory = app
         .oneshot(
             Request::builder()
@@ -184,6 +244,23 @@ async fn runner_agent_can_register_heartbeat_and_appear_in_admin_inventory() {
     assert_eq!(inventory.status(), StatusCode::OK);
     let body = inventory.into_body().collect().await.unwrap().to_bytes();
     let json: Value = serde_json::from_slice(&body).unwrap();
+    let typed_inventory: RunnerAgentInventory = serde_json::from_slice(&body).unwrap();
+    let inventory_after = UtcTimestamp::try_from(SystemTime::now()).unwrap();
+    assert_eq!(json.as_object().unwrap().len(), 5);
+    assert_eq!(serde_json::to_value(&typed_inventory).unwrap(), json);
+    assert!(
+        inventory_before <= typed_inventory.generated_at
+            && typed_inventory.generated_at <= inventory_after
+    );
+    assert_eq!(typed_inventory.agents.len(), 1);
+    assert_eq!(
+        serde_json::to_value(&typed_inventory.agents[0]).unwrap(),
+        heartbeat_json
+    );
+    assert_eq!(
+        json["generated_at"],
+        typed_inventory.generated_at.to_utc_string()
+    );
     assert_eq!(json["enabled"], true);
     assert_eq!(json["total_agents"], 1);
     assert_eq!(json["online_agents"], 1);

@@ -3,13 +3,15 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use chrono::{Duration, Utc};
 use reqwest::Url;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use crate::models::classroom::{
-    ClassroomDiscovery, ClassroomInvitation, ClassroomInvitationView, ClassroomJoinRequest,
+use crate::{
+    models::classroom::{
+        ClassroomDiscovery, ClassroomInvitation, ClassroomInvitationView, ClassroomJoinRequest,
+    },
+    timestamp::{TimestampSpan, UtcTimestamp},
 };
 
 pub const JOIN_PROTOCOL: u16 = 1;
@@ -98,7 +100,7 @@ impl ClassroomService {
             .invitations
             .lock()
             .expect("classroom invitations lock poisoned");
-        let now = Utc::now();
+        let now = UtcTimestamp::now();
         invitations.retain(|_, invitation| invitation.expires_at > now);
         if invitations.len() >= MAX_INVITATIONS {
             return Err(ClassroomError::Capacity);
@@ -107,7 +109,7 @@ impl ClassroomService {
         let invitation = ClassroomInvitationView {
             invite_id: Uuid::new_v4().to_string(),
             username,
-            expires_at: now + Duration::seconds(INVITATION_TTL_SECONDS),
+            expires_at: now + TimestampSpan::seconds(INVITATION_TTL_SECONDS),
         };
         invitations.insert(token_hash(&token), invitation.clone());
         let join_url = format!(
@@ -126,7 +128,7 @@ impl ClassroomService {
             .invitations
             .lock()
             .expect("classroom invitations lock poisoned");
-        invitations.retain(|_, invitation| invitation.expires_at > Utc::now());
+        invitations.retain(|_, invitation| invitation.expires_at > UtcTimestamp::now());
         let mut values = invitations.values().cloned().collect::<Vec<_>>();
         values.sort_by(|a, b| {
             a.expires_at
@@ -184,7 +186,7 @@ impl ClassroomService {
             .invitations
             .lock()
             .expect("classroom invitations lock poisoned");
-        invitations.retain(|_, invitation| invitation.expires_at > Utc::now());
+        invitations.retain(|_, invitation| invitation.expires_at > UtcTimestamp::now());
         match invitations.get(&hash) {
             Some(invitation) if invitation.username == username => {}
             _ => return Err(ClassroomError::InvalidInvitation),
@@ -211,6 +213,10 @@ fn normalize_student_username(username: &str) -> Result<String, ClassroomError> 
     }
     Ok(value)
 }
+
+#[cfg(test)]
+#[path = "classroom/timestamp_tests.rs"]
+mod timestamp_tests;
 
 #[cfg(test)]
 mod tests {
@@ -258,7 +264,7 @@ mod tests {
             Err(ClassroomError::Capacity)
         ));
         for invite in service.invitations.lock().unwrap().values_mut() {
-            invite.expires_at = Utc::now() - Duration::seconds(1);
+            invite.expires_at = UtcTimestamp::now() - TimestampSpan::seconds(1);
         }
         assert!(service.inventory().unwrap().is_empty());
         service.issue("new-student").unwrap();

@@ -136,7 +136,8 @@ impl Fixture {
         let mut source = DurableAuthSource::new(pool.clone(), self.authority);
         let clock = self.clock.clone();
         source.otp_clock = Some(Arc::new(move || {
-            chrono::DateTime::from_timestamp(clock.load(Ordering::SeqCst), 0).unwrap()
+            crate::timestamp::UtcTimestamp::from_unix_parts(clock.load(Ordering::SeqCst), 0)
+                .unwrap()
         }));
         (source, pool)
     }

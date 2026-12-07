@@ -4,10 +4,14 @@
 payload，也不实现规划中的持久 Run 编排器。现有在线作业与通用平台工作模型仍然分开；扩展协议前
 先看[概念说明](concepts.md)和[当前状态](project-status.md)。
 
-独立的 `cyanrex-runner-agent` 用于把可信 Linux、WSL2 或容器节点接入 Engine 控制面。0.7.1 版本
+独立的 `cyanrex-runner-agent` 用于把可信 Linux、WSL2 或容器节点接入 Engine 控制面。0.7.2 版本
 执行内置 `control_probe`，并可选择开启只编译的 `ebpf_compile_check`。编译检查默认关闭；两种模式
 都不接受 Shell 命令或任意可执行载荷，也不需要 root 和 Linux Capability。编译作业不会加载 eBPF，
 也不会返回目标文件。
+
+0.7.2 源码已收录 Classroom 邀请、准备层 OTP、本地 Runner 租约和 Agent 注册表四个自有时间
+切片。下文 `Unreleased` 标题保留实施阶段含义；远程作业队列、执行器和签名时钟仍待分别迁移。
+源码收录不代表 Chrono 已完整移除，也不新增 Schema、传输、隔离或部署验收结果。
 
 ## 准备 Engine
 
@@ -100,7 +104,7 @@ docker run --rm --name cyanrex-runner-agent \
   --entrypoint cyanrex-runner-agent \
   --env-file ./runner-agent.env \
   --mount type=bind,src="$PWD/agent-token",dst=/run/secrets/cyanrex-agent-token,ro \
-  cyanrex/cyanrex-engine:0.7.1
+  cyanrex/cyanrex-engine:0.7.2
 ```
 
 配置可以从 [`docker/runner-agent.env.example`](../../docker/runner-agent.env.example) 开始。源码更新后
@@ -152,6 +156,47 @@ docker run --rm --name cyanrex-runner-agent \
 读取 Engine 响应时逐块检查累计大小，包含没有 `Content-Length` 的分块响应和错误响应；保留的
 正文将超过 640 KiB 时立即拒绝，不等发送方结束，恰好 640 KiB 仍可接受。原有请求超时继续生效。
 这限制响应正文缓冲，不是整个传输层或进程的内存上限。
+
+### 未发布的本地 Runner 租约时间
+
+独立的本地 `RunnerManager` 将公共 `RunnerLeaseView` 与私有 `ActiveLease` 的
+`started_at`／`deadline` 改为 `UtcTimestamp`。这是 Rust 源类型变更，现有 JSON 时间戳字节保持
+兼容。`started_at` 仍来自原来单次原生墙钟采样，展示用截止值由它加上配置的执行时长得到，
+不增加第二次墙钟采样。
+
+实际 `RunnerLease` 执行期限仍使用标准 `Instant` 及其饱和剩余时长，不使用展示用 UTC 截止值。
+这不把墙钟变成超时时钟，不新增公开时钟覆盖或所供时间的租约领取 API，也不改变容量／租约
+所有权。远程作业队列、执行器和签名时钟仍需分别迁移；不新增 SQL
+持久化、调度器、VM 隔离、新权威或部署验收。
+
+焦点回归入口为 `runner_lease_timestamp_tdd`、私有 `runner_manager::timestamp_tests`、
+`routes_tdd` 的 `runner_` 选择及 `scripts/tests/runnerLeaseTimestampMigration.test.mjs`。
+路由检查使用进程内 HTTP 路由请求与活跃本地租约，不执行内核；这些选择不证明 SQL、远程 Agent 或
+已部署环境验收。
+
+### 未发布的 Agent 注册表时间
+
+独立的 Agent 注册表切片将 `RunnerAgentView.registered_at`、`last_seen_at`、`expires_at`、
+`RunnerAgentInventory.generated_at` 及私有记录的注册／最后心跳值改为 `UtcTimestamp`。
+保留原五处原生取时（各方法单次），以及两处完整标准时长到 span 的转换，包含小数精度。DTO 原有
+Serialize／Deserialize、flatten 注册响应与客户端解码语法不变；JSON 字节、必填／重复／
+未知字段行为，以及字段／清单排序保持兼容。
+
+只有 `now > expires_at` 才判为离线，相等时保留记录原状态。保留判断仍为
+`now - last_seen_at <= retention`，包含负 age，不改写成最后心跳加保留时长的截止值比较。
+环境配置默认／钳制仍为 TTL 30 秒（10～300 秒）、保留 300 秒（TTL～3600 秒）；256 节点上限、
+锁／采样顺序、Token／HMAC 处理、签名防重放与权限不变。
+
+这不迁移远程作业队列、执行器或签名时钟，也不新增公开时钟覆盖、SQL 路径、调度器或隔离边界。
+进程内路由检查不代表真实 TCP、内核或已部署环境验收；上文的本地租约 `Instant` 执行期限仍独立。
+
+DTO／注册表／源码回归入口为 `runner_agent_timestamp_tdd`、私有
+`runner_agent_registry::timestamp_tests`、`scripts/tests/runnerAgentTimestampMigration.test.mjs`
+及 `routes_tdd` 原用例 `runner_agent_can_register_heartbeat_and_appear_in_admin_inventory`，
+后者覆盖带类型的注册响应、签名心跳和清单。相邻签名／权限测试仍需保留。独立的 opt-in
+`runner_agent_client_tdd` 用例 `runner_agent_client_completes_signed_probe_and_compile_jobs_over_http`
+要求回环 TCP 监听器与支持 BPF Target 的 Linux Clang，验证真实 HTTP 和只编译工作，不加载
+内核，也不证明真实容器／VM 隔离或部署验收；[显式选择命令](testing-guide.md)另列。
 
 ## 教师部署运维
 

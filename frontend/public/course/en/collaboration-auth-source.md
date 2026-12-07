@@ -15,6 +15,8 @@ Session cleanup and safe Session-expiry decoding follow-ups are included in 0.5.
 Their dated records retain the 0.5.1 working-tree version used during implementation.
 Source inclusion does not enable live authentication or migrate existing data.
 
+Source **0.7.2** includes the prepared OTP time-carrier migration below; its `Unreleased` heading retains the implementation stage. Remote job/executor/signing clocks and complete Chrono removal remain separate work, with no authentication cutover or new deployment acceptance.
+
 ## Decision and scope
 
 The [durable authentication source](../../engine/src/services/auth_service/durable_source/mod.rs)
@@ -404,13 +406,25 @@ pool. A successful Session status response still contains only `schema_version` 
 not expiry, account coordinates or token material; Session/login carriers gain no serde capability.
 
 Maintenance retains the original 128-row cap, one lock-fresh cutoff, whole-batch validation before
-deletion, exact full-row RETURNING comparison and unqualified absence/reinsertion check. Prepared OTP
-verification, native Chrono samples, test-only callbacks and counter-consumption policy are untouched;
+deletion, exact full-row RETURNING comparison and unqualified absence/reinsertion check. That Session-only
+slice left prepared OTP verification, native Chrono samples, callbacks and counter-consumption untouched;
 admission/deadline budgets keep their standard `Instant`/`Duration` boundary. This is not complete
 Chrono removal, live/prepared authentication convergence, a deployment or a new acceptance result.
 The [testing guide](testing-guide.md) records six new pure cases, two additions to the original
 17-case Session-boundary runner and one addition to the original seven-case platform Session HTTP
 runner; these are inventories, not claims of newly passing executions.
+
+### Unreleased prepared OTP time carrier
+
+Prepared OTP supplied values, both native clock definitions and private test-only callbacks now use
+`UtcTimestamp`. Login and rotation keep their original three checks: after awaited password work,
+after writer/credential checks and after the final SQL immediately before COMMIT. Missing accounts
+and bad passwords still short-circuit before sampling; no new wait is inserted before COMMIT.
+The six-digit/30-second/±1 policy reads floor Unix seconds, not flattened nanoseconds: negative floor
+values remain invalid even with extra leap fractions. Collision selection, original watermark and complete secret/code binding
+remain exact. This changes private carriers, not schema-2 BIGINT state, account CAS, Session database
+time, `Instant` admission budgets or recovery/activation policy. No public clock override, new wire
+field, live-auth convergence, monotonic wall clock or complete Chrono removal is supplied.
 
 ### Remaining composition and migration
 

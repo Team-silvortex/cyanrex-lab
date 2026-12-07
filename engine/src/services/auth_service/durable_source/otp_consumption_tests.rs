@@ -1,5 +1,6 @@
 use super::*;
-use chrono::{DateTime, Duration, Utc};
+use crate::timestamp::{TimestampSpan as Duration, UtcTimestamp};
+use chrono::{DateTime, Utc};
 
 // Public algorithm fixtures only, never a user's enrollment material.
 const SECRET: &str = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
@@ -10,8 +11,8 @@ const COLLISION_HIGH: i64 = 910_738;
 const COLLISION_CODE: &str = "911617";
 const OTHER_KEY: &[u8] = b"public-fixture-key-96927";
 
-fn at(seconds: i64) -> DateTime<Utc> {
-    DateTime::from_timestamp(seconds, 0).unwrap()
+fn at(seconds: i64) -> UtcTimestamp {
+    UtcTimestamp::from_unix_parts(seconds, 0).unwrap()
 }
 
 fn watermark(value: i64) -> Watermark {
@@ -22,7 +23,7 @@ fn code(counter: u64) -> String {
     super::super::super::hotp_code(KEY, counter)
 }
 
-fn rejected(secret: &str, otp: &str, instant: DateTime<Utc>, previous: i64) {
+fn rejected(secret: &str, otp: &str, instant: UtcTimestamp, previous: i64) {
     assert_eq!(
         prepare(secret, otp, instant, watermark(previous)).err(),
         Some(ConsumptionError::InvalidCredentials)
@@ -286,7 +287,7 @@ fn large_counters_and_the_last_chrono_window_do_not_truncate_or_overflow() {
     let pending = prepare(
         SECRET,
         &code((last_counter + 1) as u64),
-        DateTime::<Utc>::MAX_UTC,
+        UtcTimestamp::MAX,
         watermark(-1),
     )
     .unwrap();
@@ -294,7 +295,7 @@ fn large_counters_and_the_last_chrono_window_do_not_truncate_or_overflow() {
     rejected(
         SECRET,
         &code((last_counter + 1) as u64),
-        DateTime::<Utc>::MAX_UTC,
+        UtcTimestamp::MAX,
         i64::MAX,
     );
 }

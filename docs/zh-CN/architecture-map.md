@@ -1,5 +1,7 @@
 # 当前架构与变更边界
 
+源码 **0.7.2** 收录下述原生／Runner 时间两行；0.7.1 时间兼容行记录早期检查点，不是当前剩余迁移范围。
+
 **源码 0.6.8 收录 F1j–o，2026-11-13 核对：**[联合节点方向](federation-discovery.md)包含显式诊断、原边界复核、纯公告／查询分析及响应字节准备，未自动挂载。
 不可信公告 → 兼容／策略筛选 → `UnverifiedPeerCandidate` 不等于身份证明、配对或工作区授权。
 教学角色留在领域内；现有 Source 同权威检查和回环宿主绑定保持不变。
@@ -54,6 +56,8 @@ Cyanrex 有教学应用、本地 payload 编辑器及显式组合的后端，源
 
 | 职责 | 源码入口 | 依赖规则 |
 |---|---|---|
+| 0.7.2 原生时间 | `engine/src/models/classroom.rs`、`engine/src/services/classroom.rs`、`engine/src/services/auth_service/durable_source/` | 自有邀请到期值保留 TTL／逐条检查／JSON／单次消费；准备层 OTP 保留 floor 秒窗口／counter／binding／三阶段采样及独立 DB Session／Instant 时钟；不扩展 Schema／发现／公共时钟／授权 |
+| 0.7.2 Runner 时间 | `engine/src/models/runner.rs`、`engine/src/services/runner_manager.rs`、`engine/src/models/runner_agent.rs`、`engine/src/services/runner_agent_registry.rs` | 本地展示保留单次原生采样／完整时长／JSON／排序，执行仍由 `Instant` 限时；Agent serde／flatten 时间保留五处原生取时／完整 TTL 与保留时长／严格离线和带符号年龄清理；作业／执行器／签名时钟仍独立，不扩展 Schema／公共时钟／授权 |
 | 共享契约 | `engine/src/models/collaboration/` | 准确身份、引用、Task／Artifact／Review／文件值；解码只核结构，不授权 |
 | 时间兼容 | `engine/src/timestamp.rs` | 0.7.1 源码已收录阶段性 UTC 值／语法／时长／原生时钟，供发布工具、UserScript、ArtifactRevision、ReviewRecord、TaskSnapshot／索引／条件 DTO、EnvironmentReport 和 TeacherLearningOverview 生成时间使用；准备层 EventEnvelope 仅用值，不加 now／缺省时钟或服务接线；脚本／策略审计／身份审计／退役及只读对账观察／截止值使用检查型 SQL 时间，资源 TEXT JSON 保留纳秒／原始闰秒；Learning 反馈／attempt／progress／活动使用自有原生／SQL 时间，保留选中行防护／可失败读取；在线遥测 Event／起止值／时钟保留 JSON／CSV 格式、FIFO／SQL 精度及检查型解码错误，不连接准备层事件；现用教学 AuthService 到期／锁定／OTP 保留七处原生采样及 12 小时 Session，坏 SQL 到期值拒绝且仅清除对应 token 缓存；准备层 Session／签发／清理使用自有值，保留原防护／新鲜 DB 时钟及 InvalidRecord／私人 HTTP 503；Rust 接口改变、成功线上字符串兼容；完整移除 Chrono、准备层原生 OTP 时钟、Classroom 和 Runner 仍独立待办 |
 | 发现准备 | `engine/src/services/federation_discovery/`、`engine/src/services/federation_mdns/`、`engine/src/bin/cyanrex-discovery/` | 纯声明／缓存／线格式；显式 Linux 浏览／CLI、单播、probe、有限重试及保留复核各持生命周期，无 Session、存储、密钥证明、发布许可或资源命令 |

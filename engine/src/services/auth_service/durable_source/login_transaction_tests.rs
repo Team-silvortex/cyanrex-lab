@@ -68,3 +68,30 @@ fn login_input_bounds_precede_admission_and_do_not_change_existing_empty_input_s
         Err(DurableAuthError::InvalidInput)
     );
 }
+
+#[tokio::test]
+async fn private_login_clock_and_transferred_test_callback_require_owned_utc() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let native: fn(&LoginContext) -> UtcTimestamp = LoginContext::now;
+    let before = UtcTimestamp::now();
+    let sampled = native(&context());
+    let after = UtcTimestamp::now();
+    assert!(before <= sampled && sampled <= after);
+    let pool = sqlx::PgPoolOptions::new()
+        .connect_lazy("postgres://synthetic@127.0.0.1/unused")
+        .unwrap();
+    let mut source = DurableAuthSource::new(pool, Uuid::from_u128(6302).try_into().unwrap());
+    let count = Arc::new(AtomicUsize::new(0));
+    let observed = count.clone();
+    let supplied = UtcTimestamp::from_unix_parts(-1, 1_999_999_999).unwrap();
+    source.otp_clock = Some(Arc::new(move || {
+        observed.fetch_add(1, Ordering::SeqCst);
+        supplied
+    }));
+    let first = LoginContext::from_source(&source);
+    let second = LoginContext::from_source(&source.clone());
+    assert_eq!(first.now(), supplied);
+    assert_eq!(second.now(), supplied);
+    assert_eq!(count.load(Ordering::SeqCst), 2);
+}

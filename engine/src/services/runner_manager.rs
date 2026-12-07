@@ -4,7 +4,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-use chrono::{DateTime, Utc};
 use tokio::sync::Semaphore;
 use uuid::Uuid;
 
@@ -25,6 +24,7 @@ use crate::{
             RunnerExecutionRequest, RunnerOperationError,
         },
     },
+    timestamp::{TimestampSpan, UtcTimestamp},
 };
 
 #[derive(Debug, Clone)]
@@ -66,8 +66,8 @@ struct RunnerManagerInner {
 struct ActiveLease {
     username: String,
     runtime_backend: String,
-    started_at: DateTime<Utc>,
-    deadline: DateTime<Utc>,
+    started_at: UtcTimestamp,
+    deadline: UtcTimestamp,
 }
 
 pub struct RunnerLease {
@@ -156,9 +156,9 @@ impl RunnerManager {
         }
 
         let runner_id = format!("runner-{}", Uuid::new_v4().simple());
-        let started_at = Utc::now();
+        let started_at = UtcTimestamp::now();
         let deadline = started_at
-            + chrono::Duration::from_std(self.inner.config.execution_timeout)
+            + TimestampSpan::from_std(self.inner.config.execution_timeout)
                 .expect("runner timeout is within chrono range");
         active.insert(
             runner_id.clone(),
@@ -380,3 +380,7 @@ fn env_u64(name: &str, fallback: u64) -> u64 {
 #[cfg(test)]
 #[path = "runner_manager/tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "runner_manager/timestamp_tests.rs"]
+mod timestamp_tests;

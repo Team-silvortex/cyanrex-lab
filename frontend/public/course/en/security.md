@@ -3,6 +3,8 @@
 Source **0.6.8** includes F1c–F1o described below. Older `Unreleased` labels retain implementation
 stages, not pending source inclusion or deployed acceptance; no announcement service is enabled.
 
+Source **0.7.2** also includes the Classroom invitation, prepared OTP, local Runner lease and Agent registry time migrations described below. Their `Unreleased` labels retain implementation-stage evidence, not new deployment acceptance; complete Chrono removal and remote job/executor/signing clocks remain separate work.
+
 Included in 0.6.6, [federation F0/F1a](federation-discovery.md) parses bounded claims/TXT and caches only
 inert source-bound hints. Claimed fingerprints and foreign Authority IDs do not prove identity or grant access.
 Private addresses do not prove same-LAN trust; explicit public/relay opt-ins are not egress authority.
@@ -684,7 +686,7 @@ shadow read from falsely confirming logout, but is not public-issuer readiness.
 The later Unreleased Session-time slice uses owned UTC for `DurableSession`, pending login expiry,
 fresh database time, cleanup's expiry/creation snapshots and equivalent MAX guards. The original
 `clock_timestamp()` plus twelve-hour issuance and post-wait expiry checks are unchanged; this is
-not a native Session clock or a merge with prepared OTP's Chrono samples/test-only callbacks.
+not a native Session clock; that Session-only slice left prepared OTP's Chrono samples/callbacks unchanged.
 Selected bad expiry remains `InvalidRecord`: the platform Session-status GET returns private
 503 `service_unavailable`/`unconfirmed`, without a new or cleared Cookie, not live false/401.
 It neither repairs nor deletes the row; trusted manual repair can recover on the same pool. Successful
@@ -692,6 +694,13 @@ status still exposes only `schema_version`/`authenticated`, never expiry. Cleanu
 cutoff, the 128-row cap, whole-batch validation, exact RETURNING snapshots and reinsertion checks;
 SQL finite/MAX slots, standard `Instant` budgets and OTP-consumption policy remain unchanged.
 This supplies no schema conversion, cache fallback, complete Chrono removal or deployed acceptance.
+
+The separate Unreleased prepared-OTP slice now uses owned supplied values, native samples and
+test-only callbacks. It preserves negative floor-second rejection even for raw leap fractions,
+the 30-second/±1 window and exact pending watermark/credential binding. Login/rotation keep all
+three fresh samples and the final recheck immediately before COMMIT; independent database Session
+time and standard `Instant` budgets do not change. No new clock input, schema, recovery, public issuer,
+live-auth cutover or guarantee against clock rollback/uncertain commit is introduced.
 
 Prepared registration, login, password rotation and bootstrap now share a process-local gate of four
 dispatched password jobs and twenty admitted jobs in total. A blocking job retains its capacity after
@@ -844,6 +853,12 @@ The pre-shared Bearer token is accepted only for registration. Registration retu
 256-bit Agent credential once with `Cache-Control: no-store`; re-registering the ID rotates it.
 Heartbeat and job endpoints require HMAC-SHA256 over method, path, Agent ID, Unix timestamp, nonce,
 and body hash. The timestamp has a bounded freshness window and each nonce is accepted once.
+
+The Unreleased Agent registry time migration preserves serde/flatten inputs, the original five
+native clock sites, full TTL/retention spans and capacity/credential rules. Offline still means strictly
+past heartbeat expiry; retention still compares signed age, including future last-seen values.
+Registry time is not signature freshness or a job execution lease. Their clocks and nonce checks
+remain separate; no public clock input, SQL path, new authority or deployment acceptance is added.
 
 A holder of the bootstrap token can still re-register and impersonate an Agent ID, so it remains a
 high-value secret. Jobs have per-claim lease tokens, deadlines, cancellation acknowledgement, and

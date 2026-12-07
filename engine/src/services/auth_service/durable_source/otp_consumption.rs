@@ -1,7 +1,7 @@
 //! Pure counter policy used by the prepared source's atomic OTP-consumption transaction.
 //! Supplied state is not trusted storage, account identity, an authorization proof or a commit receipt.
 use super::super::{decode_base32_secret, hotp_code, TOTP_DIGITS, TOTP_STEP_SECONDS};
-use super::{DateTime, Utc};
+use super::UtcTimestamp;
 use sha2::{Digest, Sha256};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,7 +47,7 @@ impl PendingConsumption {
         &self,
         secret: &str,
         otp: &str,
-        at: DateTime<Utc>,
+        at: UtcTimestamp,
     ) -> Result<(), ConsumptionError> {
         // The caller must separately compare/read back durable state under its transaction.
         // Rechecking with our proposed next watermark would reject our own pending consumption.
@@ -62,11 +62,11 @@ impl PendingConsumption {
 pub(super) fn prepare(
     secret: &str,
     otp: &str,
-    at: DateTime<Utc>,
+    at: UtcTimestamp,
     watermark: Watermark,
 ) -> Result<PendingConsumption, ConsumptionError> {
     // Match the prepared source's existing raw input/record bounds before allocation/normalization.
-    if secret.len() > 128 || otp.len() > 64 || at.timestamp() < 0 {
+    if secret.len() > 128 || otp.len() > 64 || at.unix_seconds() < 0 {
         return Err(ConsumptionError::InvalidCredentials);
     }
     let normalized = otp.trim();
@@ -78,10 +78,10 @@ pub(super) fn prepare(
     let secret = decode_base32_secret(secret)
         .filter(|bytes| !bytes.is_empty())
         .ok_or(ConsumptionError::InvalidCredentials)?;
-    let current = at.timestamp().div_euclid(TOTP_STEP_SECONDS);
+    let current = at.unix_seconds().div_euclid(TOTP_STEP_SECONDS);
     let mut highest = None;
     for drift in -1..=1 {
-        // DateTime's timestamp range fits safely; checked addition also documents no wrap policy.
+        // The legacy timestamp range fits safely; checked addition documents no wrap policy.
         let counter = current
             .checked_add(drift)
             .ok_or(ConsumptionError::InvalidCredentials)?;

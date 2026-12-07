@@ -63,17 +63,18 @@ test("explicit cleanup uses owned full-row times and the same guarded fixed cuto
 test("prepared OTP clocks, supplied-time consumption and monotonic admission remain independent", async () => {
   const module = await read("mod.rs");
   const login = await read("login_transaction.rs");
-  for (const source of [module, login]) assert.match(source, /otp_clock: Option<Arc<dyn Fn\(\) -> DateTime<Utc> \+ Send \+ Sync>>/);
-  assert.match(login, /fn now\(&self\) -> DateTime<Utc>/);
+  for (const source of [module, login]) assert.match(source, /otp_clock: Option<Arc<dyn Fn\(\) -> UtcTimestamp \+ Send \+ Sync>>/);
+  assert.match(login, /fn now\(&self\) -> UtcTimestamp/);
   assert.match(login, /at\.elapsed\(\) < Duration::from_secs\(300\)/);
   assert.match(login, /attempts\.len\(\) >= 1024/);
   const otp = await read("otp.rs");
-  assert.match(otp, /fn otp_now\(&self\) -> DateTime<Utc>/);
-  for (const source of [otp, login]) assert.equal([...source.matchAll(/Utc::now\(\)/g)].length, 1);
+  assert.match(otp, /fn otp_now\(&self\) -> UtcTimestamp/);
+  for (const source of [otp, login]) assert.equal([...source.matchAll(/UtcTimestamp::now\(\)/g)].length, 1);
   const consumption = await read("otp_consumption.rs");
-  assert.equal([...consumption.matchAll(/at: DateTime<Utc>/g)].length, 2);
-  assert.match(consumption, /at\.timestamp\(\) < 0/);
-  assert.match(consumption, /at\.timestamp\(\)\.div_euclid\(TOTP_STEP_SECONDS\)/);
+  assert.equal([...consumption.matchAll(/at: UtcTimestamp/g)].length, 2);
+  assert.match(consumption, /at\.unix_seconds\(\) < 0/);
+  assert.match(consumption, /at\.unix_seconds\(\)\.div_euclid\(TOTP_STEP_SECONDS\)/);
   assert.match(consumption, /\.checked_add\(drift\)/);
-  assert.doesNotMatch(otp + consumption, /UtcTimestamp::|TimestampSpan::/);
+  assert.doesNotMatch(otp + consumption, /chrono::|DateTime\s*<|TimestampSpan::/);
+  assert.doesNotMatch(consumption, /UtcTimestamp::now|clock_timestamp|\.timestamp\(/);
 });

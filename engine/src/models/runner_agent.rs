@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+
+use crate::timestamp::UtcTimestamp;
 
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -58,14 +59,14 @@ pub struct RunnerAgentView {
     pub labels: BTreeMap<String, String>,
     pub kernel_release: Option<String>,
     pub message: Option<String>,
-    pub registered_at: DateTime<Utc>,
-    pub last_seen_at: DateTime<Utc>,
-    pub expires_at: DateTime<Utc>,
+    pub registered_at: UtcTimestamp,
+    pub last_seen_at: UtcTimestamp,
+    pub expires_at: UtcTimestamp,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct RunnerAgentInventory {
-    pub generated_at: DateTime<Utc>,
+    pub generated_at: UtcTimestamp,
     pub enabled: bool,
     pub total_agents: usize,
     pub online_agents: usize,

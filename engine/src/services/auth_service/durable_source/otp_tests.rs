@@ -1,12 +1,12 @@
 use super::*;
-use chrono::{DateTime, Duration, Utc};
+use crate::timestamp::{TimestampSpan as Duration, UtcTimestamp};
 
 // Public RFC test material, not an account's enrollment secret.
 const SECRET: &str = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
 const SECRET_BYTES: &[u8] = b"12345678901234567890";
 
-fn at(seconds: i64) -> DateTime<Utc> {
-    DateTime::from_timestamp(seconds, 0).unwrap()
+fn at(seconds: i64) -> UtcTimestamp {
+    UtcTimestamp::from_unix_parts(seconds, 0).unwrap()
 }
 
 fn code(counter: u64) -> String {

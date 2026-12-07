@@ -4,13 +4,15 @@ use std::{
     time::Duration,
 };
 
-use chrono::{DateTime, Utc};
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
 
-use crate::models::runner_agent::{
-    RunnerAgentHeartbeatRequest, RunnerAgentInventory, RunnerAgentIsolation,
-    RunnerAgentRegisterRequest, RunnerAgentState, RunnerAgentView,
+use crate::{
+    models::runner_agent::{
+        RunnerAgentHeartbeatRequest, RunnerAgentInventory, RunnerAgentIsolation,
+        RunnerAgentRegisterRequest, RunnerAgentState, RunnerAgentView,
+    },
+    timestamp::{TimestampSpan, UtcTimestamp},
 };
 
 const AGENT_PROTOCOL_VERSION: u16 = 1;
@@ -43,8 +45,8 @@ struct AgentRecord {
     labels: BTreeMap<String, String>,
     kernel_release: Option<String>,
     message: Option<String>,
-    registered_at: DateTime<Utc>,
-    last_seen_at: DateTime<Utc>,
+    registered_at: UtcTimestamp,
+    last_seen_at: UtcTimestamp,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -119,7 +121,7 @@ impl RunnerAgentRegistry {
         validate_registration(&request)?;
         request.capabilities.sort();
         request.capabilities.dedup();
-        let now = Utc::now();
+        let now = UtcTimestamp::now();
         let record = AgentRecord {
             agent_id: request.agent_id.clone(),
             protocol_version: request.protocol_version,
@@ -153,7 +155,7 @@ impl RunnerAgentRegistry {
         request: RunnerAgentHeartbeatRequest,
     ) -> Result<RunnerAgentView, RunnerAgentRegistryError> {
         validate_heartbeat(&request)?;
-        let now = Utc::now();
+        let now = UtcTimestamp::now();
         let mut agents = self.agents();
         self.prune(&mut agents, now);
         let record = agents
@@ -177,7 +179,7 @@ impl RunnerAgentRegistry {
     }
 
     pub fn inventory(&self) -> RunnerAgentInventory {
-        let now = Utc::now();
+        let now = UtcTimestamp::now();
         let mut agents = self.agents();
         self.prune(&mut agents, now);
         let mut views = agents
@@ -198,22 +200,22 @@ impl RunnerAgentRegistry {
     }
 
     pub fn active_agent_ids(&self) -> Vec<String> {
-        let now = Utc::now();
+        let now = UtcTimestamp::now();
         let mut agents = self.agents();
         self.prune(&mut agents, now);
         agents.keys().cloned().collect()
     }
 
     pub fn agent(&self, agent_id: &str) -> Option<RunnerAgentView> {
-        let now = Utc::now();
+        let now = UtcTimestamp::now();
         let mut agents = self.agents();
         self.prune(&mut agents, now);
         agents.get(agent_id).map(|record| self.view(record, now))
     }
 
-    fn view(&self, record: &AgentRecord, now: DateTime<Utc>) -> RunnerAgentView {
+    fn view(&self, record: &AgentRecord, now: UtcTimestamp) -> RunnerAgentView {
         let expires_at = record.last_seen_at
-            + chrono::Duration::from_std(self.inner.heartbeat_ttl)
+            + TimestampSpan::from_std(self.inner.heartbeat_ttl)
                 .expect("agent heartbeat TTL is within chrono range");
         RunnerAgentView {
             agent_id: record.agent_id.clone(),
@@ -238,8 +240,8 @@ impl RunnerAgentRegistry {
         }
     }
 
-    fn prune(&self, agents: &mut HashMap<String, AgentRecord>, now: DateTime<Utc>) {
-        let retention = chrono::Duration::from_std(self.inner.retention)
+    fn prune(&self, agents: &mut HashMap<String, AgentRecord>, now: UtcTimestamp) {
+        let retention = TimestampSpan::from_std(self.inner.retention)
             .expect("agent retention is within chrono range");
         agents.retain(|_, record| now - record.last_seen_at <= retention);
     }
@@ -444,7 +446,7 @@ mod tests {
         {
             let mut agents = registry.agents();
             agents.get_mut("lab-vm-01").unwrap().last_seen_at =
-                Utc::now() - chrono::Duration::seconds(11);
+                UtcTimestamp::now() - TimestampSpan::seconds(11);
         }
         let inventory = registry.inventory();
         assert_eq!(inventory.total_agents, 1);
@@ -454,7 +456,7 @@ mod tests {
         {
             let mut agents = registry.agents();
             agents.get_mut("lab-vm-01").unwrap().last_seen_at =
-                Utc::now() - chrono::Duration::seconds(21);
+                UtcTimestamp::now() - TimestampSpan::seconds(21);
         }
         assert_eq!(registry.inventory().total_agents, 0);
     }
@@ -523,3 +525,7 @@ mod tests {
         ));
     }
 }
+
+#[cfg(test)]
+#[path = "runner_agent_registry/timestamp_tests.rs"]
+mod timestamp_tests;

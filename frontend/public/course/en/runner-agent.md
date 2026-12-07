@@ -6,10 +6,15 @@ and the general platform's work model remain separate; see [concepts](concepts.m
 [current status](project-status.md) before extending this protocol.
 
 The standalone `cyanrex-runner-agent` connects a trusted Linux, WSL2, or container node to the
-Engine control plane. Version 0.7.1 executes built-in `control_probe` jobs and can optionally run
+Engine control plane. Version 0.7.2 executes built-in `control_probe` jobs and can optionally run
 compile-only `ebpf_compile_check` jobs. Compile checking is disabled by default. Neither mode
 accepts shell commands or arbitrary executable payloads, and neither needs root or Linux
 capabilities. A compile job never loads eBPF or returns its object file.
+
+Source 0.7.2 includes the owned-time slices for Classroom invitations, prepared OTP, local Runner
+leases and the Agent registry. The `Unreleased` headings below retain their implementation-stage
+meaning. Remote job queue, executor and signature clocks remain separate follow-ups; source inclusion
+is not complete Chrono removal or a new schema, transport, isolation or deployment acceptance result.
 
 ## Engine Preparation
 
@@ -107,7 +112,7 @@ docker run --rm --name cyanrex-runner-agent \
   --entrypoint cyanrex-runner-agent \
   --env-file ./runner-agent.env \
   --mount type=bind,src="$PWD/agent-token",dst=/run/secrets/cyanrex-agent-token,ro \
-  cyanrex/cyanrex-engine:0.7.1
+  cyanrex/cyanrex-engine:0.7.2
 ```
 
 Start from [`docker/runner-agent.env.example`](../../docker/runner-agent.env.example). Rebuild the
@@ -164,6 +169,53 @@ Engine response bodies are checked incrementally while receiving data, including
 error responses without `Content-Length`. The client rejects as soon as the retained body would exceed
 640 KiB, without waiting for the sender to finish; exactly 640 KiB remains valid input. Existing request
 timeouts still apply. This bounds response buffering, not all transport or process memory.
+
+### Unreleased local Runner lease time
+
+The separate local `RunnerManager` uses `UtcTimestamp` for public `RunnerLeaseView` and private
+`ActiveLease` `started_at`/`deadline` values. This Rust source-type change keeps their existing JSON
+timestamp bytes. The original single native wall-clock sample still supplies `started_at`; adding
+the configured execution duration supplies the displayed deadline, without a second wall-clock sample.
+
+Actual `RunnerLease` execution limits still use standard `Instant` and its saturating remaining
+duration, not the displayed UTC deadline. This does not turn wall time into a timeout clock, add a
+public clock override or supplied-time acquisition API, or change capacity/lease ownership.
+Remote job queue, executor and signature clocks remain separate migration
+work. No SQL persistence, scheduler, VM isolation, new authority or deployment acceptance is added.
+
+Focused regression entries are `runner_lease_timestamp_tdd`, private `runner_manager::timestamp_tests`,
+the `routes_tdd` `runner_` selection and `scripts/tests/runnerLeaseTimestampMigration.test.mjs`.
+The route checks use in-process HTTP route requests and an active local lease without executing the kernel;
+these selections do not establish SQL, remote-Agent or deployed-environment acceptance.
+
+### Unreleased Agent registry time
+
+The separate Agent registry slice uses `UtcTimestamp` for `RunnerAgentView.registered_at`,
+`last_seen_at` and `expires_at`, `RunnerAgentInventory.generated_at`, and the private record's
+registration/last-seen values. It keeps five original native clock sites, one sample per method,
+and both complete standard duration-to-span conversions, including fractional precision. DTOs retain Serialize/Deserialize,
+the flattened registration response and client decoding grammar; JSON bytes, required/duplicate/
+unknown-field behavior and field/inventory ordering remain compatible.
+
+An Agent becomes offline only when `now > expires_at`; equality preserves its recorded state.
+Retention still keeps `now - last_seen_at <= retention`, including negative ages, rather than
+rewriting pruning as a last-seen-plus-retention deadline. Environment defaults/clamps remain a
+30-second TTL (10–300 seconds) and 300-second retention (TTL–3600 seconds). The 256-node cap,
+lock/sample ordering, token/HMAC handling, signature replay checks and permissions are unchanged.
+
+This is not migration of the remote job queue, executor or signature clocks, and adds no public
+clock override, SQL path, scheduler or isolation boundary. In-process route checks are not actual
+TCP, kernel or deployed-environment acceptance; the local lease's `Instant` execution limit above
+also remains independent.
+
+Select `runner_agent_timestamp_tdd`, private `runner_agent_registry::timestamp_tests`,
+`scripts/tests/runnerAgentTimestampMigration.test.mjs` and the existing `routes_tdd` case
+`runner_agent_can_register_heartbeat_and_appear_in_admin_inventory` for DTO/registry/source and
+typed registration, signed-heartbeat and inventory coverage. Keep the adjacent signature/permission tests.
+The separate opt-in `runner_agent_client_tdd` case
+`runner_agent_client_completes_signed_probe_and_compile_jobs_over_http` requires a loopback TCP
+listener and Linux Clang with the BPF target; it exercises actual HTTP and compile-only work, not
+kernel loading, real container/VM isolation or deployment acceptance. See the [explicit test selection](testing-guide.md).
 
 ## Teacher Deployment Operations
 

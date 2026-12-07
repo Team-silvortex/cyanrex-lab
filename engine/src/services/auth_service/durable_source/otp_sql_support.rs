@@ -53,7 +53,7 @@ impl Fixture {
             DurableAuthSource::new(pool.clone(), Uuid::new_v4().to_string().parse().unwrap());
         let now = clock.clone();
         source.otp_clock = Some(Arc::new(move || {
-            chrono::DateTime::from_timestamp(now.load(Ordering::SeqCst), 0).unwrap()
+            crate::timestamp::UtcTimestamp::from_unix_parts(now.load(Ordering::SeqCst), 0).unwrap()
         }));
         source.install_empty_schema().await.unwrap();
         source.register(&username(), PASSWORD).await.unwrap();
@@ -143,7 +143,8 @@ impl Fixture {
         let mut source = DurableAuthSource::new(pool, self.source.authority_id);
         let clock = self.clock.clone();
         source.otp_clock = Some(Arc::new(move || {
-            chrono::DateTime::from_timestamp(clock.load(Ordering::SeqCst), 0).unwrap()
+            crate::timestamp::UtcTimestamp::from_unix_parts(clock.load(Ordering::SeqCst), 0)
+                .unwrap()
         }));
         source
     }

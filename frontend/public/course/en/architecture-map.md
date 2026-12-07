@@ -1,8 +1,9 @@
 # Current architecture and change boundaries
 
+Source **0.7.2** includes the native/Runner time rows below; the 0.7.1 time-compatibility row records the earlier checkpoint, not today's remaining migration scope.
+
 **Source 0.6.8 includes F1j–o, reviewed 2026-11-13:** [federated nodes](federation-discovery.md) add explicit diagnostics, original-bound review, pure announcement/query analysis and response-byte preparation:
-untrusted announcements → compatibility/policy selection → `UnverifiedPeerCandidate`, not identity proof,
-pairing or workspace authority. Teaching roles stay domain-local; Source and loopback boundaries stay unchanged.
+untrusted announcements → compatibility/policy selection → `UnverifiedPeerCandidate`, not identity proof, pairing or workspace authority. Teaching roles stay domain-local; Source and loopback boundaries stay unchanged.
 
 The **0.6.2** [bound Session adapter](platform-session-connection.md), included **2026-10-16**, connects
 `platform_host/session_connection.rs` to the shared private Session transaction helpers and an
@@ -13,14 +14,12 @@ Separate [format 3 diagnostics](platform-marker-expectation.md) bind complete ca
 
 Included in source **0.5.9**, API **0.3.0**, reviewed **2026-10-13**. This organization followed the 0.5.8 tag; inclusion changes no storage schema or mounting.
 
-Cyanrex has one teaching application, a local payload editor and an explicitly composed backend. Source
-**0.6.4** includes [retained text publication and HTTP](platform-text-artifact-connection.md), explicitly enabled by plain/TLS CLI hosts; old workspace constructors remain seven-route/six-lane without publication, new composition is eight-route/seven-lane. Code and a Run are optional.
+Cyanrex has one teaching application, a local payload editor and an explicitly composed backend. Source **0.6.4** includes [retained text publication and HTTP](platform-text-artifact-connection.md), explicitly enabled by plain/TLS CLI hosts; old workspace constructors remain seven-route/six-lane without publication, new composition is eight-route/seven-lane. Code and a Run are optional.
 The default-off Session/Task shell also supports dual-flag fixed-slot body saving included in 0.6.6;
 scoped plain/prefix/isolated-TLS checks are not normal-app/SDK, late-ACK/BFCache or LAN acceptance.
 Module groups describe ownership; the live Engine still combines control with privileged Linux execution.
 
-Read this map for responsibilities, [detailed architecture](architecture.md) for decisions, [platform network](platform-network.md) for edges and [capability maturity](capability-maturity.md)
-for dated scores. [Project status](project-status.md) and [testing guide](testing-guide.md) retain
+Read this map for responsibilities, [detailed architecture](architecture.md) for decisions, [platform network](platform-network.md) for edges and [capability maturity](capability-maturity.md) for dated scores. [Project status](project-status.md) and [testing guide](testing-guide.md) retain
 their own progress and evidence scopes; no aggregate completion score is implied here.
 
 ## Runtime wiring
@@ -47,6 +46,8 @@ paths, not two interchangeable login implementations.
 
 | Responsibility | Source entry | Dependency rule |
 |---|---|---|
+| 0.7.2 native time | `engine/src/models/classroom.rs`, `engine/src/services/classroom.rs`, `engine/src/services/auth_service/durable_source/` | Owned invitation expiry retains TTL/per-entry checks/JSON/single use; prepared OTP retains floor-second windows/counter/binding/three-stage samples and separate DB Session/Instant clocks; no schema/discovery/public clock/authority expansion |
+| 0.7.2 Runner time | `engine/src/models/runner.rs`, `engine/src/services/runner_manager.rs`, `engine/src/models/runner_agent.rs`, `engine/src/services/runner_agent_registry.rs` | Local display retains one native sample/full span/JSON/order while execution stays `Instant`-bounded; Agent serde/flatten times retain five native clock sites/full TTL and retention spans/strict offline and signed-age pruning; job/executor/signing clocks remain separate, with no schema/public clock/authority expansion |
 | Shared contracts | `engine/src/models/collaboration/` | Exact identity/reference/Task/Artifact/Review/file values; decoding validates structure, not authority |
 | Time compatibility | `engine/src/timestamp.rs` | Source 0.7.1 includes staged UTC values/grammars/spans/native clock for release tooling, UserScript, ArtifactRevision, ReviewRecord, TaskSnapshot/index/expected DTOs, EnvironmentReport and TeacherLearningOverview generation; prepared EventEnvelope uses values only, no now/default/service wiring; script/policy-audit/identity-audit/retirement and read-only reconciliation observation/cutoff use checked SQL time, resource TEXT JSON retains nanoseconds/raw leaps; Learning feedback/attempt/progress/activity keep guarded/fallible selected reads with owned native/SQL time; live telemetry Event/bounds/clocks keep JSON/CSV profiles, FIFO/SQL precision and checked decode errors without a prepared-event adapter; live teaching AuthService expiry/lockout/OTP preserves seven native samples and 12-hour Sessions, rejecting bad SQL expiry with token-only cache eviction; prepared Session/issuance/cleanup uses owned values with the original guarded fresh DB clock and InvalidRecord/private HTTP 503 policy; Rust APIs change, successful wire strings stay compatible; complete Chrono removal, prepared native OTP clocks, Classroom and Runner remain separate |
 | Prepared discovery | `engine/src/services/federation_discovery/`, `engine/src/services/federation_mdns/`, `engine/src/bin/cyanrex-discovery/` | Pure claims/cache/wire; explicit Linux browser/CLI, unicast, probing, bounded retries and retained review have separate lifetimes; no Session, storage, key proof, publication permit or resource command |
@@ -63,8 +64,7 @@ changes are distinct operations, not automatic transitions.
 
 `prepared_resource_sql` shares private SQL setup and table checks, not policy decisions.
 `legacy_workspace` is an offline permission preview, not live authentication or migration.
-The broad durable_source directory owns account/Session source, transaction authorization and resource commands. Co-location does not authorize moving
-command transactions into a generic permission precheck.
+The broad durable_source directory owns account/Session source, transaction authorization and resource commands. Co-location does not authorize moving command transactions into a generic permission precheck.
 
 ## Platform preparation ownership
 

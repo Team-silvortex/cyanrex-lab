@@ -11,7 +11,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-use chrono::{DateTime, Utc};
 use sqlx_core::transaction::Transaction;
 use sqlx_postgres::PgConnection;
 use uuid::Uuid;
@@ -157,7 +156,7 @@ pub struct DurableAuthSource {
     authority_id: AuthorityId,
     attempts: Arc<Mutex<HashMap<String, (u8, Instant)>>>,
     #[cfg(test)]
-    otp_clock: Option<Arc<dyn Fn() -> DateTime<Utc> + Send + Sync>>,
+    otp_clock: Option<Arc<dyn Fn() -> UtcTimestamp + Send + Sync>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
