@@ -179,7 +179,7 @@ impl VerifiedLogin {
         }
         let token = Uuid::new_v4().to_string();
         let digest = hash_session_token(&token);
-        let expires_at = DurableAuthSource::now(tx).await? + chrono::Duration::hours(12);
+        let expires_at = DurableAuthSource::now(tx).await? + TimestampSpan::hours(12);
         confirmed_one(sqlx::query("INSERT INTO sessions (token, username, account_id, expires_at) VALUES ($1, $2, $3, $4)")
             .bind(&digest).bind(self.username.as_str()).bind(self.verified.account.account_id.as_uuid()).bind(expires_at)
             .execute(&mut **tx).await?.rows_affected())?;
@@ -206,7 +206,7 @@ pub(crate) struct PreparedLoginWrite {
     stock: Option<SessionStock>,
     token: String,
     digest: String,
-    expires_at: DateTime<Utc>,
+    expires_at: UtcTimestamp,
 }
 
 impl PreparedLoginWrite {

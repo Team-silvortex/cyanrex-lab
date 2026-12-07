@@ -71,7 +71,7 @@ async fn event_read_time_overflow_is_bad_request_not_panic() {
         .event_bus
         .publish(cyanrex_engine::models::event::Event {
             username: "network-alice".into(),
-            timestamp: chrono::Utc::now(),
+            timestamp: cyanrex_engine::timestamp::UtcTimestamp::now(),
             source: "fixture".into(),
             event_type: "fixture".into(),
             category: cyanrex_engine::models::event::EventCategory::Kernel,

@@ -1,12 +1,13 @@
 use super::support::*;
 use cyanrex_engine::models::event::{Event, EventCategory, EventSeverity};
+use cyanrex_engine::timestamp::UtcTimestamp;
 use http_body_util::BodyExt;
 use tower::ServiceExt;
 
 fn event(owner: &str, index: usize, severity: EventSeverity) -> Event {
     Event {
         username: owner.into(),
-        timestamp: chrono::Utc::now(),
+        timestamp: UtcTimestamp::now(),
         source: "boundary,\"quoted\"\nline".into(),
         event_type: format!("{owner}.{index}"),
         category: EventCategory::Kernel,
@@ -51,6 +52,8 @@ async fn event_history_export_and_unread_remain_session_scoped() {
         .get("/events/export?format=json&severity=error", &alice)
         .await;
     assert_eq!(exported, selected);
+    // Independent legacy oracle: keep the download clock's exact UTC second spelling.
+    let before_export = chrono::Utc::now();
     let response = f
         .app
         .clone()
@@ -63,15 +66,34 @@ async fn event_history_export_and_unread_remain_session_scoped() {
         )
         .await
         .unwrap();
+    let after_export = chrono::Utc::now();
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(
         response.headers()[header::CONTENT_TYPE],
         "text/csv; charset=utf-8"
     );
-    assert!(response.headers()[header::CONTENT_DISPOSITION]
+    let disposition = response.headers()[header::CONTENT_DISPOSITION]
         .to_str()
+        .unwrap();
+    let compact = disposition
+        .strip_prefix("attachment; filename=\"cyanrex-events-")
+        .and_then(|value| value.strip_suffix(".csv\""))
+        .expect("CSV download keeps the exact attachment filename contract");
+    assert_eq!(compact.len(), 15);
+    assert!(compact
+        .bytes()
+        .enumerate()
+        .all(|(index, byte)| if index == 8 {
+            byte == b'-'
+        } else {
+            byte.is_ascii_digit()
+        }));
+    let filename_time = chrono::NaiveDateTime::parse_from_str(compact, "%Y%m%d-%H%M%S")
         .unwrap()
-        .starts_with("attachment;"));
+        .and_utc();
+    assert_eq!(filename_time.format("%Y%m%d-%H%M%S").to_string(), compact);
+    assert!(before_export.timestamp() <= filename_time.timestamp());
+    assert!(filename_time.timestamp() <= after_export.timestamp());
     let csv = String::from_utf8(
         response
             .into_body()

@@ -16,8 +16,8 @@ impl EventQueryFilters<'_> {
             return Err(EventReadError::InvalidFilters);
         }
         if let Some(minutes) = self.since_minutes.filter(|value| *value > 0) {
-            let cutoff = chrono::Duration::try_minutes(minutes)
-                .and_then(|duration| Utc::now().checked_sub_signed(duration))
+            let cutoff = TimestampSpan::try_minutes(minutes)
+                .and_then(|duration| UtcTimestamp::now().checked_sub(duration))
                 .ok_or(EventReadError::InvalidFilters)?;
             self.start = Some(self.start.map_or(cutoff, |start| start.max(cutoff)));
         }

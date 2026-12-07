@@ -1,6 +1,6 @@
 //! Actual TeacherLearningOverview Serialize output, frozen before generated_at cutover.
 //! Synthetic public values only: no Deserialize/Eq, aggregation, sorting, SQL or authority claim.
-//! Chrono is named only to pin deliberately unchanged nested activity/progress field types.
+//! The nested activity/progress values retain their original literal JSON after their cutover.
 use cyanrex_engine::{
     models::learning::{
         LabDefinition, LabProgress, LabProgressStatus, StudentLearningOverview,
@@ -85,16 +85,11 @@ fn teacher_overview_public_generation_field_is_owned_and_preserves_nanoseconds()
     }
 }
 
-fn legacy_activity(student: &StudentLearningOverview) -> &Option<chrono::DateTime<chrono::Utc>> {
+fn legacy_activity(student: &StudentLearningOverview) -> &Option<UtcTimestamp> {
     &student.last_activity_at
 }
 
-fn legacy_progress_times(
-    progress: &LabProgress,
-) -> (
-    &Option<chrono::DateTime<chrono::Utc>>,
-    &Option<chrono::DateTime<chrono::Utc>>,
-) {
+fn legacy_progress_times(progress: &LabProgress) -> (&Option<UtcTimestamp>, &Option<UtcTimestamp>) {
     (&progress.last_attempt_at, &progress.completed_at)
 }
 

@@ -4,6 +4,7 @@ use crate::{
     services::auth_service::durable_source::{
         DurableAccountRef, DurableAuthError, DurableLogin, DurableSession,
     },
+    timestamp::UtcTimestamp,
 };
 use axum::{
     body::{Body, Bytes},
@@ -11,7 +12,6 @@ use axum::{
     response::Response,
     Router,
 };
-use chrono::{TimeZone, Utc};
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
 use std::{
@@ -116,7 +116,7 @@ impl Backend {
                     username: username.clone(),
                     account_id: Uuid::from_u128(8211).try_into().unwrap(),
                 },
-                expires_at: Utc.timestamp_opt(4_102_444_800, 0).single().unwrap(),
+                expires_at: UtcTimestamp::from_unix_parts(4_102_444_800, 0).unwrap(),
             },
         })
     }

@@ -1,4 +1,3 @@
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::timestamp::UtcTimestamp;
@@ -37,7 +36,7 @@ pub struct LabAttempt {
     pub feedback: Vec<String>,
     #[serde(default)]
     pub teacher_feedback: Option<LabTeacherFeedback>,
-    pub created_at: DateTime<Utc>,
+    pub created_at: UtcTimestamp,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -64,8 +63,8 @@ pub struct LabProgress {
     pub attempts: u32,
     pub latest_stage: Option<String>,
     pub latest_feedback: Vec<String>,
-    pub last_attempt_at: Option<DateTime<Utc>>,
-    pub completed_at: Option<DateTime<Utc>>,
+    pub last_attempt_at: Option<UtcTimestamp>,
+    pub completed_at: Option<UtcTimestamp>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -74,7 +73,7 @@ pub struct StudentLearningOverview {
     pub completed_labs: u32,
     pub total_labs: u32,
     pub total_attempts: u32,
-    pub last_activity_at: Option<DateTime<Utc>>,
+    pub last_activity_at: Option<UtcTimestamp>,
     pub labs: Vec<LabProgress>,
 }
 

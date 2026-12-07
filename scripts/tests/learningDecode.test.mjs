@@ -3,8 +3,8 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const read = path => readFile(new URL(`../../${path}`, import.meta.url), "utf8");
-const maximum = /\.\s*bind\s*\(\s*(?:chrono\s*::\s*)?DateTime\s*::\s*<\s*Utc\s*>\s*::\s*MAX_UTC\s*\)/g;
-function assertSelectBound(source, slot, label) {
+const maximum = /\.\s*bind\s*\(\s*UtcTimestamp\s*::\s*MAX\s*\)/g;
+function assertSelectBound(source, slot, label, expected) {
   const calls = [...source.matchAll(new RegExp(`select_attempts\\(\\s*${slot}\\s*\\)`, "g"))];
   assert.equal(calls.length, 1, `${label}: one shared selected-row projection`);
   const remaining = source.slice(calls[0].index + calls[0][0].length);
@@ -14,9 +14,11 @@ function assertSelectBound(source, slot, label) {
   const binds = [...chain.matchAll(/\.\s*bind\s*\(/g)];
   const maxima = [...chain.matchAll(maximum)];
   assert.equal(binds.length, slot, `${label}: preserve selectors and append only the safe maximum`);
-  assert.equal(maxima.length, 1, `${label}: one legacy Chrono maximum`);
+  assert.equal(maxima.length, 1, `${label}: one equivalent owned maximum`);
   assert.equal(binds.findIndex(bind => bind.index === maxima[0].index) + 1, slot,
     `${label}: maximum stays after the original selector/limit parameters`);
+  assert.deepEqual([...chain.matchAll(/\.bind\(([^\n]+)\)/g)].map(([, value]) => value), expected,
+    `${label}: preserve every selector, owner and original limit binding`);
 }
 function between(source, start, end) {
   const first = source.indexOf(start), last = source.indexOf(end, first);
@@ -29,19 +31,19 @@ test("learning SQL read chains share safe projections and propagate every select
   assert.match(store, /mod decoding;/, "introduce the private selected-row decoding boundary");
   assert.doesNotMatch(store, /\nfn decode_attempt\(/);
   const selected = between(store, "async fn attempts_for_user_with_limit(", "pub async fn progress_for_user(");
-  assertSelectBound(selected, 3, "owner plus original limit");
-  assertSelectBound(selected, 2, "all selected owner rows");
+  assertSelectBound(selected, 3, "owner plus original limit", ["&username", "limit as i64", "UtcTimestamp::MAX"]);
+  assertSelectBound(selected, 2, "all selected owner rows", ["&username", "UtcTimestamp::MAX"]);
   assert.match(selected, /ORDER BY learning_attempts\.created_at DESC LIMIT \$2/);
   assert.match(selected, /ORDER BY learning_attempts\.created_at DESC/);
   assert.match(selected, /\.map\(decode_attempt\)\s*\.collect::<Result<Vec<_>, _>>\(\)/);
   const all = between(store, "async fn all_attempts(", "fn active_pool(");
-  assertSelectBound(all, 1, "all selected rows");
+  assertSelectBound(all, 1, "all selected rows", ["UtcTimestamp::MAX"]);
   assert.match(all, /ORDER BY learning_attempts\.created_at DESC/);
   assert.match(all, /\.map\(decode_attempt\)/);
   assert.match(all, /\.collect::<Result<Vec<_>, _>>\(\)/);
   assert.match(all, /\.map\(Arc::new\)/);
   const single = await read("engine/src/services/learning_store/attempt.rs");
-  assertSelectBound(single, 3, "one exact owner and attempt");
+  assertSelectBound(single, 3, "one exact owner and attempt", ["&username", "attempt_id", "UtcTimestamp::MAX"]);
   assert.match(single, /WHERE username = \$1 AND id = \$2/);
   assert.match(single, /\.and_then\(\|row\| row\.map\(decode_attempt\)\.transpose\(\)\)/);
   const progress = between(store, "pub async fn progress_for_user(", "pub async fn teacher_overview(");
@@ -93,10 +95,10 @@ test("learning feedback keeps revision zero separate from corrupt present feedba
   assert.doesNotMatch(decode, /\.get\s*(?:::|\()|try_get\s*::\s*<\s*Option|\.ok\(\)|unwrap_or_default|catch_unwind/);
   assert.match(decode, /Ok\(Some\(LabTeacherFeedback\s*\{/);
   const model = await read("engine/src/models/learning.rs");
-  assert.match(model, /pub struct LabAttempt\s*\{[^}]*pub created_at: DateTime<Utc>/);
+  assert.match(model, /pub struct LabAttempt\s*\{[^}]*pub created_at: UtcTimestamp/);
   assert.match(model, /pub struct LabTeacherFeedback\s*\{[^}]*pub updated_at: UtcTimestamp/);
-  // Only feedback time is migrated; the attempt clock and guarded Result boundary stay separate.
+  // The two original write samples remain separate; guarded Result reads do not sample time.
   assert.match(feedback, /updated_at: UtcTimestamp::now\(\)/);
   const store = await read("engine/src/services/learning_store.rs");
-  assert.match(store, /created_at: Utc::now\(\)/);
+  assert.match(store, /created_at: UtcTimestamp::now\(\)/);
 });

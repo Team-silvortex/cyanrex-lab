@@ -10,7 +10,6 @@ use crate::models::learning::{
 };
 use crate::services::learning_catalog::lab_definitions;
 use crate::timestamp::UtcTimestamp;
-use chrono::{DateTime, Utc};
 
 #[cfg(test)]
 #[path = "queries_tests.rs"]
@@ -74,7 +73,7 @@ pub(super) fn select_recent<'a>(
 struct LabStats<'a> {
     count: usize,
     latest: Option<&'a LabAttempt>,
-    completed_at: Option<DateTime<Utc>>,
+    completed_at: Option<UtcTimestamp>,
 }
 
 impl<'a> LabStats<'a> {
@@ -136,7 +135,7 @@ pub(super) fn progress_from_attempts<'a>(
 
 struct StudentStats<'a> {
     count: usize,
-    last_activity_at: Option<DateTime<Utc>>,
+    last_activity_at: Option<UtcTimestamp>,
     labs: Vec<LabStats<'a>>,
 }
 

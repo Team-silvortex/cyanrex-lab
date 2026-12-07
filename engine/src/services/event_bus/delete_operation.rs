@@ -8,8 +8,8 @@ impl EventBus {
         category: Option<&str>,
         severity: Option<&str>,
         since_minutes: Option<i64>,
-        start: Option<DateTime<Utc>>,
-        end: Option<DateTime<Utc>>,
+        start: Option<UtcTimestamp>,
+        end: Option<UtcTimestamp>,
     ) -> usize {
         let username = username.to_owned();
         let category = category.map(str::to_owned);
@@ -38,8 +38,8 @@ impl EventBus {
         category: Option<&str>,
         severity: Option<&str>,
         since_minutes: Option<i64>,
-        start: Option<DateTime<Utc>>,
-        end: Option<DateTime<Utc>>,
+        start: Option<UtcTimestamp>,
+        end: Option<UtcTimestamp>,
     ) -> usize {
         use crate::services::event_bus_filter::{
             normalize_category_filter, normalize_severity_filter,
@@ -52,8 +52,8 @@ impl EventBus {
         }
         let mut start = start;
         if let Some(minutes) = since_minutes.filter(|minutes| *minutes > 0) {
-            let Some(cutoff) = chrono::Duration::try_minutes(minutes)
-                .and_then(|duration| Utc::now().checked_sub_signed(duration))
+            let Some(cutoff) = TimestampSpan::try_minutes(minutes)
+                .and_then(|duration| UtcTimestamp::now().checked_sub(duration))
             else {
                 return 0;
             };

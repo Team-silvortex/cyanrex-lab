@@ -230,13 +230,30 @@ delivery: runtime termination, stalled SQL or ambiguous write retries remain out
 
 See [bug hunt 08](functional-network-bug-hunt-08.md), [09](functional-network-bug-hunt-09.md),
 [10](functional-network-bug-hunt-10.md), [11](functional-network-bug-hunt-11.md) and [12](functional-network-bug-hunt-12.md).
-The 52 PostgreSQL cases use disposable schemas, real SQL and controlled queues/locks; CI explicitly selects
+The 55 PostgreSQL cases use disposable schemas, real SQL and controlled queues/locks; CI explicitly selects
 these ignored tests. Cold-cache recreation uses a fresh EventBus against the same schema, not process
 termination. Run only with an explicitly disposable `CYANREX_TEST_DATABASE_URL`, never the deployment URL:
 
 ```bash
 cargo test --manifest-path engine/Cargo.toml --locked --lib services::event_bus::tests -- --ignored --test-threads=1
 ```
+
+### Time compatibility (Unreleased)
+
+Live `Event.timestamp` and `EventQueryFilters.start/end` now use the owned `UtcTimestamp` Rust
+type. Event JSON/WebSocket frames retain eight required fields, the legacy input grammar, UTC `Z`,
+AutoSi precision and raw leap claims. CSV keeps its separate `+00:00` spelling; export filenames keep
+the original compact UTC spelling and single post-read clock. HTTP query times still use trimmed,
+strict RFC3339, not the wider JSON grammar. Positive relative filters validate the span, sample once
+at their original stage and freeze an inclusive cutoff before choosing a backend.
+
+Memory history remains insertion-ordered with raw nanosecond/leap comparisons; SQL keeps timestamp
+plus ID ordering and signed PostgreSQL-epoch-relative microsecond truncation/leap folding. The two
+representations are not unified into a replay key. Existing publication sites sample owned native
+time without changing runtime execution or authorization. Selected invalid SQL timestamps now return
+the existing unavailable error instead of decoder panic, without filtering rows, partial/empty success,
+new fallback or a storage-disable latch. Repairing the stored row permits the same bus to read again.
+No schema/data rewrite, event ID, recording service or prepared `EventEnvelope` adapter is introduced.
 
 ### Remaining replay limits
 

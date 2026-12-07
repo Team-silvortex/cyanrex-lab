@@ -18,6 +18,7 @@ use tokio_tungstenite::{client_async, connect_async, tungstenite::Message as Cli
 
 use crate::models::event::{Event, EventCategory, EventColor, EventSeverity};
 use crate::services::event_bus::UserFanout;
+use crate::timestamp::UtcTimestamp;
 
 #[derive(Deserialize)]
 struct Owner {
@@ -58,7 +59,7 @@ async fn server(sender: UserFanout) -> (Server, SocketAddr, mpsc::UnboundedRecei
 fn event(user: usize, index: usize, payload: &str, done: bool) -> Event {
     Event {
         username: format!("bench-{user}"),
-        timestamp: chrono::Utc::now(),
+        timestamp: UtcTimestamp::now(),
         source: "pressure-test".into(),
         event_type: if done { "bench.end" } else { "bench.event" }.into(),
         category: EventCategory::Kernel,

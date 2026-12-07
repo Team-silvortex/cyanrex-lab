@@ -178,7 +178,7 @@ DropOldest 与纯内存准入不变。计数是单 Engine 元数据，不能协�
 
 见[沿链路抓虫 08](functional-network-bug-hunt-08.md)、[第 9 轮](functional-network-bug-hunt-09.md)、
 [第 10 轮](functional-network-bug-hunt-10.md)、[第 11 轮](functional-network-bug-hunt-11.md) 和
-[第 12 轮](functional-network-bug-hunt-12.md)：52 项 PostgreSQL 回归使用临时 Schema、真实 SQL 和受控
+[第 12 轮](functional-network-bug-hunt-12.md)：55 项 PostgreSQL 回归使用临时 Schema、真实 SQL 和受控
 队列/锁，CI 显式选取这些忽略测试。
 冷缓存重建使用同 Schema 上的新 EventBus，不模拟进程终止。仅可给 `CYANREX_TEST_DATABASE_URL`
 配置一次性测试库，绝不能使用部署数据库：
@@ -186,6 +186,20 @@ DropOldest 与纯内存准入不变。计数是单 Engine 元数据，不能协�
 ```bash
 cargo test --manifest-path engine/Cargo.toml --locked --lib services::event_bus::tests -- --ignored --test-threads=1
 ```
+
+### 时间兼容（未发布）
+
+在线 `Event.timestamp` 和 `EventQueryFilters.start/end` 的 Rust 类型改为自有 `UtcTimestamp`。
+事件 JSON／WebSocket 仍为八个必填字段，保留旧输入语法、UTC `Z`、AutoSi 精度和原始闰秒。
+CSV 仍单独输出 `+00:00`，导出文件名保留原紧凑 UTC 格式及读取成功后的唯一采样。
+HTTP 查询仍先 trim、再严格 RFC3339 解析，不能换成更宽的 JSON 语法；正相对窗口先检查时长，
+在原阶段采样一次，并在选择后端前冻结含端点的截止值。
+
+内存历史仍按插入顺序保留，以原纳秒／闰秒值比较；SQL 仍用时间戳加 ID 排序，并按相对
+PostgreSQL epoch 的有符号微秒向零截断／折叠闰秒，两者不统一成重放键。原事件发布点使用
+自有原生时钟，不改变运行或授权。所选 SQL 行中的非法时间返回原存储不可用错误，不再由
+解码器 panic；不筛掉坏行、伪造部分／空成功、新增回退或锁定存储。修复行后同一 bus 可再次读取。
+这不新增 schema／数据重写、事件 ID、记录服务或准备层 `EventEnvelope` 适配器。
 
 ### 仍有的重放限制
 

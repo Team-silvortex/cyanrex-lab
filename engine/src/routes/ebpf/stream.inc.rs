@@ -139,7 +139,7 @@ async fn publish_empty_kernel_stream(
     event_bus
         .publish(Event {
             username,
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::now(),
             source: "module-ebpf".to_string(),
             event_type: "ebpf.kernel_stream_empty".to_string(),
             category: EventCategory::Kernel,
@@ -183,7 +183,7 @@ async fn stream_aya_ringbuf_events(
                 event_bus
                     .publish(Event {
                         username: username.clone(),
-                        timestamp: Utc::now(),
+                        timestamp: UtcTimestamp::now(),
                         source: "module-ebpf".to_string(),
                         event_type: "ebpf.kernel_ringbuf_error".to_string(),
                         category: EventCategory::Kernel,
@@ -210,7 +210,7 @@ async fn stream_aya_ringbuf_events(
             event_bus
                 .publish(Event {
                     username: username.clone(),
-                    timestamp: Utc::now(),
+                    timestamp: UtcTimestamp::now(),
                     source: "module-ebpf".to_string(),
                     event_type: "ebpf.kernel_ringbuf".to_string(),
                     category: EventCategory::Kernel,

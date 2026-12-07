@@ -5,33 +5,48 @@ All notable changes to Cyanrex Lab are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-07
+
+Continue the owned UTC migration across Learning, live events/authentication and prepared Sessions.
+Public Rust time carriers change while successful HTTP/SDK time strings remain compatible.
+No storage-schema conversion, prepared-service activation or completed Chrono removal is claimed.
+
 ### Added
 
-- Migrate only `TeacherLearningOverview.generated_at` and its final post-aggregation/post-sort
-  native sample to `UtcTimestamp`. Keep the four-field Serialize-only report, load-before-aggregate
-  errors, student-role HTTP filtering and successful JSON strings. Constructed time values and
-  actual aggregate/HTTP checks add no SQL timestamp path, storage-error API, authorization cutover
-  or completed Chrono removal; nested attempt/progress/activity and feedback times remain separate.
-- Migrate `LabTeacherFeedback.updated_at` and its original validated save sample to `UtcTimestamp`,
-  preserving local JSON grammar/nanoseconds/raw leaps and the SQL codec's legacy microsecond
-  truncation/leap folding. Keep CAS parameter four, selected-row decode failures and revision-zero
-  absence; attempt/progress/activity times, schema and authorization clocks remain separate.
+- Migrate prepared Session/issuance/cleanup time to `UtcTimestamp`, retaining fresh database
+  clocks, finite/MAX guards, 12-hour issuance and full-batch cleanup. Bad time remains
+  `InvalidRecord`/private status-GET 503 without writes or Cookie clearing; native OTP/Instant policy
+  remains separate, with no source activation, schema conversion or new wire fields.
+- Migrate live AuthService login/session expiry, lockout and its seven native samples to
+  `UtcTimestamp`, keeping JSON/nulls, twelve-hour issuance, OTP windows and SQL microseconds.
+  Invalid stored expiry denies that token and evicts its cache entry without panic, repair or
+  a new fallback policy; prepared authentication retains its independent boundary.
+- Migrate live telemetry Event timestamps, query bounds and original publication clocks to
+  `UtcTimestamp`, preserving raw JSON/WS, strict HTTP input, CSV `+00:00`, FIFO/SQL ordering and
+  microsecond persistence. Checked SQL decoding reports invalid stored time as unavailable rather
+  than panicking; no schema, replay, authorization or prepared EventEnvelope wiring is added.
+- Migrate `LabAttempt.created_at`, derived progress/completion/activity times, overview `generated_at`
+  and feedback `updated_at` to `UtcTimestamp` in separate slices. Preserve JSON grammar/nanoseconds/
+  raw leaps, SQL microsecond quantization/leap folding, finite/MAX guards, original ranking and
+  owner/limit selection. Keep the original single run sample, post-aggregation/post-sort overview
+  sample and validated feedback save sample. The four-field Serialize-only report, load failures,
+  student-role filtering, CAS parameter four, selected-row errors, revision-zero absence and write
+  policy remain unchanged; no new SQL path, storage-error API or authorization cutover is added.
 
 ### Fixed
 
-- Raise DOMPurify to 3.5.0 for GHSA-qm7q-q8h9-jg8q and GHSA-hrxw-jjj6-2g2j, regenerate
-  Monaco's actual embedded sanitizer and references, and add inert repeated-HTML-parse browser
-  regressions. Preserve the pinned vendor digest, exact replacement inventory and audit threshold.
+- Raise DOMPurify to 3.5.0 for GHSA-qm7q-q8h9-jg8q and GHSA-hrxw-jjj6-2g2j; regenerate Monaco's
+  embedded sanitizer/references and add inert repeated-HTML-parse browser regressions. Preserve the
+  pinned vendor digest, exact replacement inventory and audit threshold.
 - Use portable AWK regexp quotes in the version checker, preserving strict warning-free checks
-  under GNU awk and mawk. Own Chrome lookup/version process groups through completion and
-  cancellation, bound captured output and reap launcher descendants without retries, fallback,
-  wider three-second probe deadlines or changed browser assertions. The earlier remote probe
-  timeout's unique cause is not established by these lifecycle regressions.
+  under GNU awk and mawk. Own bounded Chrome lookup/version processes through completion/cancellation
+  and reap descendants without retries, fallback, wider three-second deadlines or changed browser
+  assertions. The earlier remote probe timeout's unique cause remains unconfirmed.
 - Fail selected Learning SQL reads on invalid row decoding or corrupt nonzero-revision feedback,
-  rather than panicking or hiding feedback. Guard finite/Chrono-maximum times before decoding and
-  preserve original owner/order/limit selection. Keep revision-zero absence, existing Result/HTTP
-  500/no-store boundaries and no read fallback, partial success or DB-disable latch. This separate
-  repair changes no persisted time types, clocks, writes, local JSON or authorization policy.
+  rather than panicking or hiding feedback. Preserve finite/Chrono-maximum guards, owner/order/limit
+  selection, revision-zero absence and Result/HTTP 500/no-store boundaries. No read fallback, partial
+  success or DB-disable latch is added; this separate repair changes no stored types, clocks, writes,
+  local JSON or authorization policy.
 
 ## [0.7.0] - 2026-12-03
 
@@ -1941,8 +1956,9 @@ cross-user collaboration. The frozen public API compatibility baseline remains 0
 The canonical package metadata advanced directly from `0.2.9` to `0.3.1`. Version `0.3.0` identifies
 the frozen API compatibility snapshot only; it was not a package release and must not be tagged.
 
-[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.0...HEAD
-[0.7.0]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.6.9...v0.7.0
+[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/Team-silvortex/cyanrex-lab/compare/ae50141a4c16464b78a810c82d5fa100294f3c20...v0.7.1
+[0.7.0]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.6.9...ae50141a4c16464b78a810c82d5fa100294f3c20
 [0.6.9]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.6.8...v0.6.9
 [0.6.8]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.6.7...v0.6.8
 [0.6.7]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.6.6...v0.6.7

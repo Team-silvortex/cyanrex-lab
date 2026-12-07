@@ -5,8 +5,8 @@ use super::*;
 const BATCH_SIZE: i64 = 128;
 // Bound text/time before transfer/decoding without hiding corrupt candidates behind a WHERE filter.
 // No passwords, OTP state or raw usable tokens are loaded by this maintenance operation.
-// SQLx's binary chrono decoder can panic on infinity or PostgreSQL's larger finite upper range.
-// Finite PostgreSQL's lower range fits chrono; $3 binds chrono's maximum on BOTH query paths.
+// Preserve the original finite/range policy even though the owned codec also checks decoding.
+// Finite PostgreSQL's lower range fits the compatibility type; $3 binds its maximum on BOTH paths.
 const PROJECTION: &str = "CASE WHEN octet_length(s.token) = 64 THEN s.token END AS token,
     CASE WHEN octet_length(s.username) <= 64 THEN s.username END AS username,
     s.account_id,
@@ -20,11 +20,11 @@ struct ExpiredSession {
     token: String,
     username: LegacyUsername,
     account_id: LegacyAccountId,
-    expires_at: DateTime<Utc>,
-    created_at: DateTime<Utc>,
+    expires_at: UtcTimestamp,
+    created_at: UtcTimestamp,
 }
 
-fn decode(row: sqlx_postgres::PgRow, cutoff: DateTime<Utc>) -> Result<ExpiredSession> {
+fn decode(row: sqlx_postgres::PgRow, cutoff: UtcTimestamp) -> Result<ExpiredSession> {
     let token = row
         .try_get::<Option<String>, _>("token")?
         .ok_or(DurableAuthError::InvalidRecord)?;
@@ -34,11 +34,11 @@ fn decode(row: sqlx_postgres::PgRow, cutoff: DateTime<Utc>) -> Result<ExpiredSes
         .parse()?;
     let account_id = LegacyAccountId::try_from(row.try_get::<Uuid, _>("account_id")?)?;
     let expires_at = row
-        .try_get::<Option<DateTime<Utc>>, _>("expires_at")
+        .try_get::<Option<UtcTimestamp>, _>("expires_at")
         .map_err(|_| DurableAuthError::InvalidRecord)?
         .ok_or(DurableAuthError::InvalidRecord)?;
     let created_at = row
-        .try_get::<Option<DateTime<Utc>>, _>("created_at")
+        .try_get::<Option<UtcTimestamp>, _>("created_at")
         .map_err(|_| DurableAuthError::InvalidRecord)?
         .ok_or(DurableAuthError::InvalidRecord)?;
     if token.len() != 64
@@ -77,7 +77,7 @@ impl DurableAuthSource {
             ))
             .bind(cutoff)
             .bind(BATCH_SIZE)
-            .bind(DateTime::<Utc>::MAX_UTC)
+            .bind(UtcTimestamp::MAX)
             .fetch_all(&mut *tx)
             .await?;
             // Validate the entire selected batch before ANY deletion. Corruption is not trash.
@@ -94,7 +94,7 @@ impl DurableAuthSource {
                 ))
                 .bind(&tokens)
                 .bind(cutoff)
-                .bind(DateTime::<Utc>::MAX_UTC)
+                .bind(UtcTimestamp::MAX)
                 .fetch_all(&mut *tx)
                 .await?;
                 pin.verify(self, &mut tx, true).await?;

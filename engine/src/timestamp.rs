@@ -4,8 +4,11 @@
 //! JSON precision are explicit here. Parsing keeps separate legacy input grammars. Release
 //! tooling, UserScript, Artifact, Review, Task, prepared EventEnvelope metadata and identity/policy-audit
 //! recorded times, stored identity retirement, read-only reconciliation observations and native
-//! environment and teacher overview reports and teacher feedback consume this boundary; other
-//! models and authorization clocks remain separate work.
+//! environment and teacher overview reports, teacher feedback, learning attempts and their
+//! progress/activity projections, live telemetry Event/query bounds, live teaching AuthService
+//! session/lockout values and their original clocks consume this boundary. Prepared Session
+//! expiry/issuance/cleanup retains its guarded fresh database clock through the same value type;
+//! prepared native OTP clocks and other remaining models stay separate work.
 //! Existing authorization SQL guards are unchanged.
 use serde::{Serialize, Serializer};
 use time::{Date, Month, Time, UtcDateTime};

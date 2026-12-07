@@ -25,7 +25,7 @@ test("feedback timestamp runner selects all three explicit PostgreSQL compatibil
   assert.match(runner, /--locked --lib "\$feedback_time_case" -- --ignored --exact --nocapture/);
 });
 
-test("learning CI retains its original CAS and all five decode cases before feedback-time acceptance", async () => {
+test("learning CI retains its original CAS and learning read runner before feedback-time acceptance", async () => {
   const workflow = await readFile(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8");
   const marker = "- name: Run real PostgreSQL learning integration";
   const step = workflow.split(marker)[1]?.split("\n      - name:")[0] ?? "";

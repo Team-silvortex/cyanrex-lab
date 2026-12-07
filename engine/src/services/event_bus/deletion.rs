@@ -10,8 +10,8 @@ impl EventBus {
         category: Option<&str>,
         severity: Option<&str>,
         since_minutes: Option<i64>,
-        start: Option<DateTime<Utc>>,
-        end: Option<DateTime<Utc>>,
+        start: Option<UtcTimestamp>,
+        end: Option<UtcTimestamp>,
     ) -> usize {
         let category_filter = normalize_category_filter(category);
         let severity_filter = normalize_severity_filter(severity);
@@ -22,8 +22,8 @@ impl EventBus {
         }
         let since_cutoff = match since_minutes {
             Some(minutes) if minutes > 0 => {
-                let Some(cutoff) = chrono::Duration::try_minutes(minutes)
-                    .and_then(|duration| Utc::now().checked_sub_signed(duration))
+                let Some(cutoff) = TimestampSpan::try_minutes(minutes)
+                    .and_then(|duration| UtcTimestamp::now().checked_sub(duration))
                 else {
                     return 0;
                 };

@@ -75,7 +75,7 @@ pub async fn detach_ebpf(
                 .event_bus
                 .publish(Event {
                     username,
-                    timestamp: Utc::now(),
+                    timestamp: UtcTimestamp::now(),
                     source: "module-ebpf".to_string(),
                     event_type: "ebpf.detached".to_string(),
                     category: EventCategory::Platform,

@@ -2,6 +2,7 @@ use super::*;
 use crate::{
     models::event::{EventCategory, EventSeverity},
     services::event_bus::EventOverflowPolicy,
+    timestamp::UtcTimestamp,
 };
 use serde_json::json;
 use tokio::sync::broadcast::error::TryRecvError;
@@ -9,7 +10,7 @@ use tokio::sync::broadcast::error::TryRecvError;
 fn event(username: &str, seq: usize) -> Event {
     Event {
         username: username.into(),
-        timestamp: chrono::DateTime::from_timestamp(1_700_000_000 + seq as i64, 0).unwrap(),
+        timestamp: UtcTimestamp::from_unix_parts(1_700_000_000 + seq as i64, 0).unwrap(),
         source: "fanout-test".into(),
         event_type: "sequence".into(),
         category: EventCategory::Kernel,

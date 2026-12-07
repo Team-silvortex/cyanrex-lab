@@ -19,7 +19,7 @@ async fn stream_kernel_trace_events(
             event_bus
                 .publish(Event {
                     username,
-                    timestamp: Utc::now(),
+                    timestamp: UtcTimestamp::now(),
                     source: "module-ebpf".to_string(),
                     event_type: "ebpf.kernel_stream_error".to_string(),
                     category: EventCategory::Kernel,
@@ -62,7 +62,7 @@ async fn stream_kernel_trace_events(
                             received_any = true;
                             event_bus.publish(Event {
                                 username: username.clone(),
-                                timestamp: Utc::now(),
+                                timestamp: UtcTimestamp::now(),
                                 source: "module-ebpf".to_string(),
                                 event_type: "ebpf.debug_breakpoint_hit".to_string(),
                                 category: EventCategory::Kernel,
@@ -88,7 +88,7 @@ async fn stream_kernel_trace_events(
                         received_any = true;
                         event_bus.publish(Event {
                             username: username.clone(),
-                            timestamp: Utc::now(),
+                            timestamp: UtcTimestamp::now(),
                             source: "module-ebpf".to_string(),
                             event_type: "ebpf.kernel_trace".to_string(),
                             category: EventCategory::Kernel,
@@ -232,7 +232,7 @@ async fn stream_ringbuf_events(
                 event_bus
                     .publish(Event {
                         username: username.clone(),
-                        timestamp: Utc::now(),
+                        timestamp: UtcTimestamp::now(),
                         source: "module-ebpf".to_string(),
                         event_type: "ebpf.kernel_ringbuf".to_string(),
                         category: EventCategory::Kernel,
@@ -260,7 +260,7 @@ async fn stream_ringbuf_events(
             event_bus
                 .publish(Event {
                     username,
-                    timestamp: Utc::now(),
+                    timestamp: UtcTimestamp::now(),
                     source: "module-ebpf".to_string(),
                     event_type: "ebpf.kernel_ringbuf_error".to_string(),
                     category: EventCategory::Kernel,

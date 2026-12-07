@@ -60,8 +60,11 @@ impl AuthService {
                 .await
                 {
                     Ok(Some(row)) => {
-                        let expires_at: DateTime<Utc> = row.get("expires_at");
-                        if expires_at <= Utc::now() {
+                        let Ok(expires_at) = row.try_get::<UtcTimestamp, _>("expires_at") else {
+                            self.forget_cached_session(token);
+                            return None;
+                        };
+                        if expires_at <= UtcTimestamp::now() {
                             self.forget_cached_session(token);
                             let _ = sqlx::query("DELETE FROM sessions WHERE token = $1")
                                 .bind(&token_hash)
@@ -87,7 +90,7 @@ impl AuthService {
 
         let mut sessions = self.sessions.write().expect("auth sessions lock poisoned");
         if let Some(session) = sessions.get(token).cloned() {
-            if session.expires_at > Utc::now() {
+            if session.expires_at > UtcTimestamp::now() {
                 return Some(session);
             }
             sessions.remove(token);

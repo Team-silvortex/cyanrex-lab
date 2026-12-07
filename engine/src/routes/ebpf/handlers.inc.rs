@@ -32,7 +32,7 @@ pub async fn run_ebpf(
             .event_bus
             .publish(Event {
                 username: username.clone(),
-                timestamp: Utc::now(),
+                timestamp: UtcTimestamp::now(),
                 source: "module-ebpf".to_string(),
                 event_type: "ebpf.validation_failed".to_string(),
                 category: EventCategory::Platform,
@@ -65,7 +65,7 @@ pub async fn run_ebpf(
         .event_bus
         .publish(Event {
             username: username.clone(),
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::now(),
             source: "module-ebpf".to_string(),
             event_type: "ebpf.run_started".to_string(),
             category: EventCategory::Platform,
@@ -174,7 +174,7 @@ pub async fn run_ebpf(
                     .event_bus
                     .publish(Event {
                         username: username.clone(),
-                        timestamp: Utc::now(),
+                        timestamp: UtcTimestamp::now(),
                         source: "module-ebpf".to_string(),
                         event_type: "ebpf.debug_backend_fallback".to_string(),
                         category: EventCategory::Platform,
@@ -259,7 +259,7 @@ pub async fn run_ebpf(
             .event_bus
             .publish(Event {
                 username: username.clone(),
-                timestamp: Utc::now(),
+                timestamp: UtcTimestamp::now(),
                 source: "module-ebpf".to_string(),
                 event_type: event_type.to_string(),
                 category: EventCategory::Platform,
@@ -317,7 +317,7 @@ pub async fn run_ebpf(
             .event_bus
             .publish(Event {
                 username: username.clone(),
-                timestamp: Utc::now(),
+                timestamp: UtcTimestamp::now(),
                 source: "module-ebpf".to_string(),
                 event_type: "ebpf.kernel_stream_skipped".to_string(),
                 category: EventCategory::Platform,
@@ -351,7 +351,7 @@ pub async fn run_ebpf(
         .event_bus
         .publish(Event {
             username,
-            timestamp: Utc::now(),
+            timestamp: UtcTimestamp::now(),
             source: "module-ebpf".to_string(),
             event_type: "ebpf.run_finished".to_string(),
             category: EventCategory::Platform,

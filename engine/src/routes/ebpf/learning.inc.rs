@@ -26,7 +26,7 @@ async fn record_learning_run(
                 .event_bus
                 .publish(Event {
                     username: username.to_string(),
-                    timestamp: Utc::now(),
+                    timestamp: UtcTimestamp::now(),
                     source: "learning".to_string(),
                     event_type: if attempt.completed {
                         "learning.lab_completed".to_string()

@@ -2,8 +2,86 @@ use super::fixture::*;
 use axum::http::{HeaderValue, StatusCode};
 use cyanrex_engine::platform_http::{build_session_lifecycle_router, SessionLifecycleHttpState};
 use serde_json::json;
-use sqlx_core::query::query;
+use sqlx_core::{query::query, row::Row};
 use uuid::Uuid;
+
+#[tokio::test]
+#[ignore = "requires an explicit disposable CYANREX_TEST_DATABASE_URL"]
+async fn postgres_session_http_bad_expiry_remains_private_unavailable_and_same_pool_recovers() {
+    let observations = Fixture::checked(|f| {
+        Box::pin(async move {
+            let original: chrono::DateTime<chrono::Utc> = within(
+                query("SELECT expires_at FROM sessions WHERE token=$1")
+                    .bind(token_hash(&f.token))
+                    .fetch_one(f.pool()),
+            )
+            .await
+            .unwrap()
+            .try_get("expires_at")
+            .unwrap();
+            let mut observations = Vec::new();
+            for invalid in [
+                "infinity",
+                "-infinity",
+                "262143-01-01 00:00:00+00",
+                "294276-12-31 23:59:59+00",
+            ] {
+                within(
+                    query("UPDATE sessions SET expires_at=$1::text::timestamptz WHERE token=$2")
+                        .bind(invalid)
+                        .bind(token_hash(&f.token))
+                        .execute(f.pool()),
+                )
+                .await
+                .unwrap();
+                let before = f.snapshot().await;
+                let reply = capture(f.app(), request("GET", SESSION, &f.token)).await;
+                let other = capture(f.app(), request("GET", SESSION, &f.other_token)).await;
+                let after = f.snapshot().await;
+                // Repair uses the original independently decoded legacy SQL value, not a new clock.
+                within(
+                    query("UPDATE sessions SET expires_at=$1 WHERE token=$2")
+                        .bind(original)
+                        .bind(token_hash(&f.token))
+                        .execute(f.pool()),
+                )
+                .await
+                .unwrap();
+                let repaired_before = f.snapshot().await;
+                let recovered = capture(f.app(), request("GET", SESSION, &f.token)).await;
+                let repaired_after = f.snapshot().await;
+                observations.push((
+                    reply,
+                    other,
+                    recovered,
+                    unchanged(&before, &after),
+                    unchanged(&repaired_before, &repaired_after),
+                ));
+            }
+            observations
+        })
+    })
+    .await;
+    for (reply, other, recovered, unchanged_bad, unchanged_repaired) in observations {
+        denied(
+            &reply,
+            StatusCode::SERVICE_UNAVAILABLE,
+            "service_unavailable",
+            "unconfirmed",
+        );
+        for response in [&other, &recovered] {
+            successful(
+                response,
+                json!({"schema_version":1,"authenticated":true}),
+                false,
+            );
+        }
+        assert!(
+            unchanged_bad && unchanged_repaired,
+            "reads cannot repair, delete or rewrite Session state"
+        );
+    }
+}
 
 #[tokio::test]
 #[ignore = "requires an explicit disposable CYANREX_TEST_DATABASE_URL"]

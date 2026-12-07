@@ -28,7 +28,7 @@ fn ws_request(url: &str, cookie: Option<&str>) -> tokio_tungstenite::tungstenite
 fn ws_test_event(username: &str, index: usize) -> cyanrex_engine::models::event::Event {
     use cyanrex_engine::models::event::{Event, EventCategory, EventColor, EventSeverity};
     Event {
-        username: username.to_owned(), timestamp: chrono::Utc::now(), source: "ws-test".into(),
+        username: username.to_owned(), timestamp: cyanrex_engine::timestamp::UtcTimestamp::now(), source: "ws-test".into(),
         event_type: "test.event".into(), category: EventCategory::Kernel,
         severity: EventSeverity::Success, color: EventColor::Green,
         payload: serde_json::json!({"index": index}),

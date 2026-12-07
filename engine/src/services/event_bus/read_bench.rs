@@ -1,6 +1,7 @@
 //! Manual service benchmark, excluded from normal test runs. No public API seam is needed.
 use super::*;
 use crate::models::event::{EventCategory, EventSeverity};
+use crate::timestamp::UtcTimestamp;
 use serde_json::{json, Value};
 use std::hint::black_box;
 use tokio::sync::Barrier;
@@ -8,7 +9,7 @@ use tokio::sync::Barrier;
 fn event(username: &str, seq: usize) -> Event {
     Event {
         username: username.into(),
-        timestamp: Utc::now(),
+        timestamp: UtcTimestamp::now(),
         source: "read-benchmark".into(),
         event_type: "synthetic".into(),
         category: if seq % 20 == 0 {

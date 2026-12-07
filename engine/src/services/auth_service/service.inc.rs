@@ -66,7 +66,7 @@ impl AuthService {
             if attempts
                 .get(&attempt_key)
                 .and_then(|attempt| attempt.blocked_until)
-                .is_some_and(|until| until > Utc::now())
+                .is_some_and(|until| until > UtcTimestamp::now())
             {
                 return Err(AuthError::RateLimited);
             }
@@ -96,7 +96,7 @@ impl AuthService {
             .remove(&attempt_key);
 
         let token = Uuid::new_v4().to_string();
-        let expires_at = Utc::now() + Duration::hours(SESSION_HOURS);
+        let expires_at = UtcTimestamp::now() + TimestampSpan::hours(SESSION_HOURS);
 
         let session = SessionRecord {
             token: token.clone(),
@@ -126,7 +126,7 @@ impl AuthService {
         });
         attempt.failures = attempt.failures.saturating_add(1);
         if attempt.failures >= MAX_FAILURES {
-            attempt.blocked_until = Some(Utc::now() + Duration::minutes(LOCK_MINUTES));
+            attempt.blocked_until = Some(UtcTimestamp::now() + TimestampSpan::minutes(LOCK_MINUTES));
             attempt.failures = 0;
         }
     }

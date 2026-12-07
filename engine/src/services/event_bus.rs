@@ -2,7 +2,7 @@ use crate::services::event_bus_db;
 use crate::services::event_bus_filter::latest_matching_events;
 use crate::services::event_bus_policy::parse_policy;
 use crate::sqlx_compat::{PgPool, PgPoolOptions, Row};
-use chrono::{DateTime, Utc};
+use crate::timestamp::{TimestampSpan, UtcTimestamp};
 use std::{
     collections::{HashMap, VecDeque},
     sync::{
@@ -79,8 +79,8 @@ pub struct EventQueryFilters<'a> {
     pub severity: Option<&'a str>,
     pub limit: Option<usize>,
     pub since_minutes: Option<i64>,
-    pub start: Option<DateTime<Utc>>,
-    pub end: Option<DateTime<Utc>>,
+    pub start: Option<UtcTimestamp>,
+    pub end: Option<UtcTimestamp>,
 }
 
 impl<'a> EventQueryFilters<'a> {

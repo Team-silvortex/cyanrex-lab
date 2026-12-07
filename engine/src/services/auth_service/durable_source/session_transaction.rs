@@ -88,18 +88,18 @@ pub(super) async fn record(
     connection: &mut PgConnection,
     digest: &str,
 ) -> Result<Option<DurableSession>> {
-    // Guard SQLx's binary chrono decoder from PostgreSQL infinity and its wider finite range.
+    // Preserve selected-row finite/range policy before checked UTC decoding; never hide corruption.
     let row = sqlx::query("SELECT s.username, s.account_id,
         CASE WHEN isfinite(s.expires_at) AND s.expires_at <= $2 THEN s.expires_at END AS expires_at FROM sessions s
         JOIN users u ON u.username = s.username AND u.account_id = s.account_id WHERE s.token = $1 FOR SHARE OF s, u")
-        .bind(digest).bind(DateTime::<Utc>::MAX_UTC).fetch_optional(&mut *connection).await?;
+        .bind(digest).bind(UtcTimestamp::MAX).fetch_optional(&mut *connection).await?;
     let Some(row) = row else {
         return Ok(None);
     };
     let username = row.try_get::<String, _>("username")?.parse()?;
     let account_id = LegacyAccountId::try_from(row.try_get::<Uuid, _>("account_id")?)?;
     let expires_at = row
-        .try_get::<Option<DateTime<Utc>>, _>("expires_at")
+        .try_get::<Option<UtcTimestamp>, _>("expires_at")
         .map_err(|_| DurableAuthError::InvalidRecord)?
         .ok_or(DurableAuthError::InvalidRecord)?;
     if expires_at <= DurableAuthSource::now(connection).await? {

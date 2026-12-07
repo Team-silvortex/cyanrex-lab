@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use crate::timestamp::{TimestampSpan, UtcTimestamp};
 
 use crate::models::event::{Event, EventCategory, EventSeverity};
 use crate::services::event_bus::EventQueryFilters;
@@ -14,7 +14,7 @@ pub(crate) fn latest_matching_events<'a>(
     let since_cutoff = filters
         .since_minutes
         .filter(|minutes| *minutes > 0)
-        .map(|minutes| Utc::now() - chrono::Duration::minutes(minutes));
+        .map(|minutes| UtcTimestamp::now() - TimestampSpan::minutes(minutes));
     let (start, end) = (filters.start, filters.end);
     events
         .rev()
@@ -52,9 +52,9 @@ pub(crate) fn matches_event_filters(
     event: &Event,
     category: Option<&str>,
     severity: Option<&str>,
-    since_cutoff: Option<DateTime<Utc>>,
-    start: Option<&DateTime<Utc>>,
-    end: Option<&DateTime<Utc>>,
+    since_cutoff: Option<UtcTimestamp>,
+    start: Option<&UtcTimestamp>,
+    end: Option<&UtcTimestamp>,
 ) -> bool {
     if let Some(category_filter) = category {
         let expected = match category_filter {
@@ -107,15 +107,15 @@ pub(crate) fn filter_events(
     severity: Option<&str>,
     limit: Option<usize>,
     since_minutes: Option<i64>,
-    start: Option<DateTime<Utc>>,
-    end: Option<DateTime<Utc>>,
+    start: Option<UtcTimestamp>,
+    end: Option<UtcTimestamp>,
 ) -> Vec<Event> {
     let category_filter = normalize_category_filter(category);
     let severity_filter = normalize_severity_filter(severity);
     let since_cutoff = since_minutes.filter(|value| *value > 0).map(|value| {
         // UTC now is intentionally evaluated at filter time so in-memory fallback
         // follows the same semantics as DB-side filter.
-        Utc::now() - chrono::Duration::minutes(value)
+        UtcTimestamp::now() - TimestampSpan::minutes(value)
     });
 
     events.retain(|event| {
@@ -144,7 +144,7 @@ mod tests {
     use serde_json::json;
     use std::{cell::Cell, collections::VecDeque};
 
-    fn event(seq: usize, now: DateTime<Utc>) -> Event {
+    fn event(seq: usize, now: UtcTimestamp) -> Event {
         let severity = if seq % 3 == 0 {
             EventSeverity::Warning
         } else {
@@ -152,7 +152,7 @@ mod tests {
         };
         Event {
             username: "alice".into(),
-            timestamp: now - chrono::Duration::seconds((seq % 11 * 60 + 30) as i64),
+            timestamp: now - TimestampSpan::seconds((seq % 11 * 60 + 30) as i64),
             source: "query-test".into(),
             event_type: "synthetic".into(),
             category: if seq % 10 == 0 {
@@ -180,7 +180,9 @@ mod tests {
 
     #[test]
     fn latest_page_stops_visiting_after_its_limit_and_returns_borrowed_events() {
-        let events: VecDeque<_> = (0..5000).map(|seq| event(seq, Utc::now())).collect();
+        let events: VecDeque<_> = (0..5000)
+            .map(|seq| event(seq, UtcTimestamp::now()))
+            .collect();
         let visited = Cell::new(0);
         let selected: Vec<_> = latest_matching_events(
             events.iter().inspect(|_| visited.set(visited.get() + 1)),
@@ -199,7 +201,9 @@ mod tests {
 
     #[test]
     fn zero_limit_does_not_visit_history() {
-        let events: VecDeque<_> = (0..100).map(|seq| event(seq, Utc::now())).collect();
+        let events: VecDeque<_> = (0..100)
+            .map(|seq| event(seq, UtcTimestamp::now()))
+            .collect();
         let visited = Cell::new(0);
         let selected: Vec<_> = latest_matching_events(
             events.iter().inspect(|_| visited.set(visited.get() + 1)),
@@ -216,7 +220,9 @@ mod tests {
 
     #[test]
     fn selective_page_stops_after_enough_matches_not_enough_scanned_events() {
-        let events: VecDeque<_> = (0..1000).map(|seq| event(seq, Utc::now())).collect();
+        let events: VecDeque<_> = (0..1000)
+            .map(|seq| event(seq, UtcTimestamp::now()))
+            .collect();
         let visited = Cell::new(0);
         let selected: Vec<_> = latest_matching_events(
             events.iter().inspect(|_| visited.set(visited.get() + 1)),
@@ -240,7 +246,9 @@ mod tests {
 
     #[test]
     fn retention_is_applied_before_filtering_older_matches() {
-        let mut events: VecDeque<_> = (0..100).map(|seq| event(seq, Utc::now())).collect();
+        let mut events: VecDeque<_> = (0..100)
+            .map(|seq| event(seq, UtcTimestamp::now()))
+            .collect();
         for event in events.iter_mut().skip(50) {
             event.category = EventCategory::Platform;
         }
@@ -254,18 +262,18 @@ mod tests {
 
     #[test]
     fn time_bounds_are_inclusive_and_do_not_assume_timestamp_order() {
-        let now = Utc::now();
+        let now = UtcTimestamp::now();
         let mut events: VecDeque<_> = (0..4).map(|seq| event(seq, now)).collect();
         for (event, seconds) in events.iter_mut().zip([200, 10, 300, 20]) {
-            event.timestamp = DateTime::from_timestamp(seconds, 0).unwrap();
+            event.timestamp = UtcTimestamp::from_unix_parts(seconds, 0).unwrap();
         }
         let filters = EventQueryFilters {
-            start: DateTime::from_timestamp(150, 0),
+            start: UtcTimestamp::from_unix_parts(150, 0),
             limit: Some(1),
             ..Default::default()
         };
         assert_eq!(snapshot(&events, 4, filters)[0].payload["seq"], 2);
-        let exact = DateTime::from_timestamp(200, 0);
+        let exact = UtcTimestamp::from_unix_parts(200, 0);
         let filters = EventQueryFilters {
             start: exact,
             end: exact,
@@ -278,7 +286,7 @@ mod tests {
 
     #[test]
     fn borrowed_selection_matches_legacy_filters_across_wrapped_histories() {
-        let now = Utc::now();
+        let now = UtcTimestamp::now();
         let mut events = VecDeque::with_capacity(100);
         events.extend((0..100).map(|seq| event(seq, now)));
         for seq in 100..137 {
@@ -293,9 +301,9 @@ mod tests {
                         for since_minutes in [None, Some(-1), Some(5)] {
                             for (start, end) in [
                                 (None, None),
-                                (Some(now - chrono::Duration::minutes(7)), None),
-                                (None, Some(now - chrono::Duration::minutes(3))),
-                                (Some(now), Some(now - chrono::Duration::minutes(1))),
+                                (Some(now - TimestampSpan::minutes(7)), None),
+                                (None, Some(now - TimestampSpan::minutes(3))),
+                                (Some(now), Some(now - TimestampSpan::minutes(1))),
                             ] {
                                 let filters = EventQueryFilters {
                                     category,

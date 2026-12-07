@@ -6,7 +6,6 @@ use std::{
     },
 };
 
-use chrono::Utc;
 use sha2::{Digest, Sha256};
 use tokio::sync::{Mutex, OnceCell, RwLock};
 use uuid::Uuid;
@@ -16,6 +15,7 @@ use crate::models::learning::{LabAttempt, LabProgress, TeacherLearningOverview};
 use crate::services::learning_catalog::{assess_lab_run, find_lab};
 use crate::sqlx_compat as sqlx;
 use crate::sqlx_compat::{PgPool, PgPoolOptions, Row};
+use crate::timestamp::UtcTimestamp;
 
 mod attempt;
 mod decoding;
@@ -126,7 +126,7 @@ impl LearningStore {
             completed: assessment.completed,
             feedback: assessment.feedback,
             teacher_feedback: None,
-            created_at: Utc::now(),
+            created_at: UtcTimestamp::now(),
         };
 
         if let Some(pool) = self.active_pool() {
@@ -206,7 +206,7 @@ impl LearningStore {
                     sqlx::query(&statement)
                         .bind(&username)
                         .bind(limit as i64)
-                        .bind(chrono::DateTime::<Utc>::MAX_UTC)
+                        .bind(UtcTimestamp::MAX)
                         .fetch_all(pool)
                         .await
                 }
@@ -217,7 +217,7 @@ impl LearningStore {
                     );
                     sqlx::query(&statement)
                         .bind(&username)
-                        .bind(chrono::DateTime::<Utc>::MAX_UTC)
+                        .bind(UtcTimestamp::MAX)
                         .fetch_all(pool)
                         .await
                 }
@@ -278,7 +278,7 @@ impl LearningStore {
                 "{} ORDER BY learning_attempts.created_at DESC",
                 select_attempts(1)
             ))
-            .bind(chrono::DateTime::<Utc>::MAX_UTC)
+            .bind(UtcTimestamp::MAX)
             .fetch_all(pool)
             .await
             .map_err(|error| error.to_string())
@@ -366,7 +366,7 @@ fn sanitize_username(username: &str) -> Option<String> {
 mod tests {
     use super::{progress_from_attempts, LabAttempt};
     use crate::models::learning::LabProgressStatus;
-    use chrono::Utc;
+    use crate::timestamp::{TimestampSpan, UtcTimestamp};
 
     #[test]
     fn progress_prefers_completed_state_over_later_failures() {
@@ -384,12 +384,12 @@ mod tests {
             completed: true,
             feedback: vec!["passed".to_string()],
             teacher_feedback: None,
-            created_at: Utc::now(),
+            created_at: UtcTimestamp::now(),
         };
         let mut later_failure = base.clone();
         later_failure.id = "two".to_string();
         later_failure.completed = false;
-        later_failure.created_at += chrono::Duration::seconds(1);
+        later_failure.created_at += TimestampSpan::seconds(1);
         let progress = progress_from_attempts(&[base, later_failure]);
         assert_eq!(progress[0].status, LabProgressStatus::Completed);
         assert_eq!(progress[0].attempts, 2);

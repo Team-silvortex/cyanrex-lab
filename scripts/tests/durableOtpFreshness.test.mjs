@@ -65,6 +65,8 @@ test("the source-only clock seam is test-only and legacy OTP behavior stays sepa
   assert.match(otp, /verify_at\(secret, otp, self\.otp_now\(\)\)/);
   assert.doesNotMatch(otp, /std::env|OnceLock|LazyLock/);
   assert.match(legacy, /fn verify_totp\(secret: &str, otp: &str\) -> bool/);
-  assert.match(legacy, /Utc::now\(\)\.timestamp\(\)/);
+  assert.equal([...legacy.matchAll(/UtcTimestamp::now\(\)\s*\.unix_seconds\(\)\s*\.div_euclid\(TOTP_STEP_SECONDS\)/g)].length, 2);
+  assert.match(legacy, /for drift in -1\.\.=1/);
+  assert.match(legacy, /hotp_code\(&secret_bytes, counter as u64\)/);
   assert.doesNotMatch(legacy, /verify_current_totp|otp_clock|otp::verify_at/);
 });

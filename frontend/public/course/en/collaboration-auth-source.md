@@ -386,6 +386,32 @@ Other timestamp paths are not thereby proven safe. Dependencies, product version
 new CLI or public API is added. Exact test inventory and dated outcomes remain separate in [testing](testing-guide.md)
 and [project status](project-status.md).
 
+### Unreleased owned Session time compatibility
+
+`DurableSession.expires_at`, the private `PreparedLoginWrite` expiry, fresh database-clock results,
+and cleanup's expiry/creation snapshots and cutoff now use `UtcTimestamp`. Equivalent owned MAX
+values retain the existing SQL finite/CASE guards: Session reads still bind MAX at $2, and cleanup
+selection/DELETE RETURNING still bind it at $3. This changes Rust carriers, not source schema or rows.
+Issuance remains fresh `clock_timestamp()` plus twelve hours after the same guard waits; validation
+and password rotation retain their final fresh database expiry checks. SQL microsecond truncation,
+old typed rows, BC/MAX values and the distinction from supplied nanoseconds/raw leaps stay compatible.
+
+A selected invalid expiry still returns `InvalidRecord`, never an absent Session, cache fallback or
+automatic repair. The separately composed platform Session-status GET preserves 503 with
+`service_unavailable`/`unconfirmed` and no new or cleared Cookie, not live AuthService's false/401
+projection. Reads leave rows unchanged; trusted manual repair can restore a finite row on the same
+pool. A successful Session status response still contains only `schema_version` and `authenticated`,
+not expiry, account coordinates or token material; Session/login carriers gain no serde capability.
+
+Maintenance retains the original 128-row cap, one lock-fresh cutoff, whole-batch validation before
+deletion, exact full-row RETURNING comparison and unqualified absence/reinsertion check. Prepared OTP
+verification, native Chrono samples, test-only callbacks and counter-consumption policy are untouched;
+admission/deadline budgets keep their standard `Instant`/`Duration` boundary. This is not complete
+Chrono removal, live/prepared authentication convergence, a deployment or a new acceptance result.
+The [testing guide](testing-guide.md) records six new pure cases, two additions to the original
+17-case Session-boundary runner and one addition to the original seven-case platform Session HTTP
+runner; these are inventories, not claims of newly passing executions.
+
 ### Remaining composition and migration
 
 C1-E established the durable incarnation needed by C1-D. Included in 0.4.6, [C1-F](collaboration-session-commands.md)

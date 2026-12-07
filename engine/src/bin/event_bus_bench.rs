@@ -5,10 +5,10 @@ mod cli;
 #[path = "event_bus_bench/stats.rs"]
 mod stats;
 
-use chrono::Utc;
 use cli::BenchConfig;
 use cyanrex_engine::models::event::{Event, EventCategory, EventColor, EventSeverity};
 use cyanrex_engine::services::event_bus::{EventBus, EventOverflowPolicy};
+use cyanrex_engine::timestamp::UtcTimestamp;
 use serde_json::json;
 use stats::{percentile_ms, WorkerResult};
 use std::env;
@@ -195,7 +195,7 @@ async fn run(config: BenchConfig) -> Result<(), String> {
 fn make_event(username: &str, seq: usize, worker: usize, payload: &str) -> Event {
     Event {
         username: username.to_string(),
-        timestamp: Utc::now(),
+        timestamp: UtcTimestamp::now(),
         source: "bench".to_string(),
         event_type: "publish_bench".to_string(),
         category: EventCategory::Platform,

@@ -9,6 +9,21 @@ teacher comment. Local-memory ownership, query work and file writing retain lear
 authorization, successful HTTP/SDK payloads, PostgreSQL queries and the stored JSON format. The
 2026-09-13 chain-guided fixes make read errors explicit and harden local snapshot creation.
 
+## Unreleased compatible time fields
+
+`LabAttempt.created_at`, `LabProgress.last_attempt_at`/`completed_at` and
+`StudentLearningOverview.last_activity_at` now use the owned `UtcTimestamp` Rust type. JSON/SDK
+strings, required/nullable fields and legacy timestamp input grammar remain compatible. The single
+run sample stays after validation/assessment and before storage; derived times add no clock. Raw
+nanoseconds and leap representations remain in local JSON, without rewriting a file on cold reads.
+SQL keeps its existing signed PostgreSQL-epoch-relative microsecond truncation and leap folding;
+a successful run returns its original native sample, while a cold SQL read reflects stored precision.
+Four reads retain finite/MAX CASE guards with an equivalent owned MAX binding, original owner
+predicates, real-column order/LIMIT and explicit decode failures. The existing run-write fallback
+policy is unchanged. Local stable ties, strict latest selection and earliest completion are preserved;
+SQL still has no new equal-time tie-break. This changes no schema, generic Task mapping, authorization
+clock or deployment, and does not complete Chrono removal.
+
 ## Local snapshots
 
 The local path is `CYANREX_DATA_DIR/learning/<instance>/attempts.json`. On first access the store loads

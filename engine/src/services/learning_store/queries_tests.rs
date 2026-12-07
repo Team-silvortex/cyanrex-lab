@@ -1,6 +1,6 @@
 use super::*;
 use crate::models::learning::{LabProgressStatus, LabTeacherFeedback};
-use crate::timestamp::UtcTimestamp;
+use crate::timestamp::{TimestampSpan, UtcTimestamp};
 use serde_json::{json, Value};
 use std::{cell::Cell, time::SystemTime};
 
@@ -24,8 +24,7 @@ fn attempt(index: usize) -> LabAttempt {
             revision: 1,
             updated_at: UtcTimestamp::from_unix_parts(1_800_000_000, 0).unwrap(),
         }),
-        created_at: chrono::DateTime::from_timestamp(1_700_000_000 + (index % 11) as i64, 0)
-            .unwrap(),
+        created_at: UtcTimestamp::from_unix_parts(1_700_000_000 + (index % 11) as i64, 0).unwrap(),
     }
 }
 
@@ -219,7 +218,7 @@ fn teacher_overview_empty_samples_native_time_after_iterator_exhaustion() {
 
 #[test]
 fn teacher_overview_single_pass_native_time_keeps_unknown_labs_and_username_ties() {
-    let at = chrono::DateTime::from_timestamp(1_700_000_000, 123_456_789).unwrap();
+    let at = UtcTimestamp::from_unix_parts(1_700_000_000, 123_456_789).unwrap();
     let mut rows: Vec<_> = (0..5).map(attempt).collect();
     for (row, name) in rows
         .iter_mut()
@@ -235,7 +234,7 @@ fn teacher_overview_single_pass_native_time_keeps_unknown_labs_and_username_ties
     rows[2].completed = true;
     rows[3].lab_id = "retired-lab".into();
     rows[3].completed = true;
-    rows[4].created_at = at - chrono::Duration::seconds(1);
+    rows[4].created_at = at - TimestampSpan::seconds(1);
     let visits = Cell::new(0);
     let exhausted = Cell::new(0);
     let consumed = Cell::new(None);
@@ -290,4 +289,66 @@ fn teacher_overview_single_pass_native_time_keeps_unknown_labs_and_username_ties
         .labs
         .iter()
         .all(|lab| lab.attempts == 0 && lab.status == LabProgressStatus::NotStarted));
+}
+
+#[test]
+fn learning_raw_leap_bounds_and_equal_times_keep_original_ranking_and_derived_values() {
+    // These literal inputs also run against the old public fields before the cutover.
+    let times = [
+        "-0001-01-01T00:00:00Z",
+        "1969-12-31T23:59:59.999999999Z",
+        "2016-12-31T23:59:59.999999999Z",
+        "2016-12-31T23:59:60.250Z",
+        "2017-01-01T00:00:00.250Z",
+        "2017-01-01T00:00:00.250Z",
+        "+262142-12-31T23:59:59.999999999Z",
+        "+262142-12-31T23:59:60.250Z",
+        "-262143-01-01T00:00:00Z",
+        "+262142-12-31T23:59:60.250Z",
+    ];
+    let mut rows: Vec<_> = (0..times.len()).map(attempt).collect();
+    for (index, (row, time)) in rows.iter_mut().zip(times).enumerate() {
+        row.username = "alpha".into();
+        row.lab_id = lab_definitions()[0].id.clone();
+        row.created_at = time.parse().unwrap();
+        row.completed = matches!(index, 0 | 1 | 3 | 6 | 8);
+    }
+    rows[9].username = "beta".into();
+    rows[9].lab_id = "unknown-lab".into();
+    rows[9].completed = true;
+    let matching = || rows.iter().filter(|row| row.username == "alpha");
+    let order = [7, 6, 4, 5, 3, 2, 1, 0, 8];
+    for limit in [Some(1), Some(3), Some(5), Some(20), None] {
+        let selected = select_recent(matching(), limit);
+        let expected = &order[..limit.unwrap_or(order.len()).min(order.len())];
+        assert_eq!(selected.len(), expected.len());
+        for (row, index) in selected.iter().zip(expected) {
+            assert!(std::ptr::eq(*row, &rows[*index]));
+        }
+    }
+    // The leap and next-minute values flatten to the same POSIX instant, but are not equal.
+    assert!(rows[3].created_at < rows[4].created_at);
+    let progress = progress_from_attempts(matching());
+    assert_eq!(progress[0].attempts, 9);
+    assert_eq!(progress[0].status, LabProgressStatus::Completed);
+    assert_eq!(progress[0].latest_stage, rows[7].stage.clone().into());
+    assert_eq!(progress[0].latest_feedback, rows[7].feedback);
+    assert_eq!(json!(progress[0].last_attempt_at), times[7]);
+    assert_eq!(json!(progress[0].completed_at), times[8]);
+    let report = teacher_overview_from_attempts(rows.iter());
+    assert_eq!(report.active_students, 2);
+    assert_eq!(report.students[0].username, "alpha");
+    assert_eq!(report.students[1].username, "beta");
+    assert_eq!(report.students[0].total_attempts, 9);
+    assert_eq!(report.students[0].completed_labs, 1);
+    assert_eq!(json!(report.students[0].last_activity_at), times[7]);
+    assert_eq!(json!(report.students[0].labs), json!(progress));
+    let unknown = &report.students[1];
+    assert_eq!(unknown.total_attempts, 1);
+    assert_eq!(unknown.completed_labs, 0);
+    assert_eq!(json!(unknown.last_activity_at), times[9]);
+    assert!(unknown.labs.iter().all(|lab| lab.attempts == 0
+        && lab.status == LabProgressStatus::NotStarted
+        && lab.last_attempt_at.is_none()
+        && lab.completed_at.is_none()));
 }

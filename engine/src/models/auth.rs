@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use crate::timestamp::UtcTimestamp;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -23,7 +23,7 @@ pub struct LoginResponse {
     pub message: String,
     pub username: Option<String>,
     pub role: Option<AuthRole>,
-    pub expires_at: Option<DateTime<Utc>>,
+    pub expires_at: Option<UtcTimestamp>,
 }
 
 #[derive(Debug, Serialize)]
@@ -31,7 +31,7 @@ pub struct SessionResponse {
     pub authenticated: bool,
     pub username: Option<String>,
     pub role: Option<AuthRole>,
-    pub expires_at: Option<DateTime<Utc>>,
+    pub expires_at: Option<UtcTimestamp>,
 }
 
 #[derive(Debug, Deserialize)]

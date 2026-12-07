@@ -7,7 +7,6 @@ use axum::{
     response::{IntoResponse, Response},
     Json,
 };
-use chrono::Utc;
 use serde_json::{json, Value};
 use tokio::{
     fs,
@@ -38,6 +37,7 @@ use crate::{
         runner_job_queue::RunnerJobQueueError,
         runner_manager::RunnerExecutionError,
     },
+    timestamp::UtcTimestamp,
     AppState,
 };
 

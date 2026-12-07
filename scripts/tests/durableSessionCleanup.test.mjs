@@ -12,9 +12,9 @@ test("expired Session cleanup pins a bounded complete batch and checks every del
   assert.match(source, /s\.account_id,/);
   for (const field of ["expires_at", "created_at"]) {
     assert.ok(source.includes(`CASE WHEN isfinite(s.${field}) AND s.${field} <= $3 THEN s.${field} END AS ${field}`));
-    assert.ok(source.includes(`try_get::<Option<DateTime<Utc>>, _>("${field}")`));
+    assert.ok(source.includes(`try_get::<Option<UtcTimestamp>, _>("${field}")`));
   }
-  assert.equal((source.match(/\.bind\(DateTime::<Utc>::MAX_UTC\)/g) ?? []).length, 2);
+  assert.equal((source.match(/\.bind\(UtcTimestamp::MAX\)/g) ?? []).length, 2);
   assert.match(source, /EXISTS \(SELECT 1 FROM users u WHERE u\.username = s\.username AND u\.account_id = s\.account_id\)/);
   assert.match(source, /ORDER BY s\.expires_at, s\.token LIMIT \$2 FOR UPDATE OF s/);
   assert.match(source, /WHERE s\.token = ANY\(\$1\) AND s\.expires_at <= \$2 RETURNING \{PROJECTION\}/);

@@ -23,6 +23,7 @@ use super::{
 use crate::{
     models::collaboration::{AuthorityId, ContractError, LegacyAccountId, LegacyUsername},
     sqlx_compat::{self as sqlx, PgPool, Postgres, Row},
+    timestamp::{TimestampSpan, UtcTimestamp},
 };
 use password_work::{derive_password_hash, verify_password};
 
@@ -170,7 +171,7 @@ pub struct DurableAccountRef {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DurableSession {
     pub account: DurableAccountRef,
-    pub expires_at: DateTime<Utc>,
+    pub expires_at: UtcTimestamp,
 }
 
 // Secrets intentionally have no Debug or Serialize implementation.
@@ -288,7 +289,7 @@ impl DurableAuthSource {
         }
         Ok(())
     }
-    async fn now(connection: &mut PgConnection) -> Result<DateTime<Utc>> {
+    async fn now(connection: &mut PgConnection) -> Result<UtcTimestamp> {
         // Fresh database time after lock waits; transaction-start timestamps can already be stale.
         Ok(sqlx::query("SELECT clock_timestamp() AS now")
             .fetch_one(connection)

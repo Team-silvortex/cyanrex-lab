@@ -7,6 +7,18 @@
 算法保留学习验收、权限、HTTP/SDK 成功载荷、PostgreSQL 查询及 JSON 存储格式。
 2026-09-13 的沿链路抓虫使读取错误明确可见，并收紧本地快照创建边界。
 
+## 未发布的兼容时间字段
+
+`LabAttempt.created_at`、`LabProgress.last_attempt_at`／`completed_at` 和
+`StudentLearningOverview.last_activity_at` 现使用项目自有 `UtcTimestamp` Rust 类型。JSON／SDK
+字符串、必填／可空字段及旧时间输入语法保持兼容。唯一运行采样仍在验证／评估后、存储前；
+派生时间不新增时钟。本地 JSON 保留原始纳秒／闰秒表示，冷读不重写文件。
+SQL 延续相对 PostgreSQL epoch 的有符号微秒向零截断／闰秒折叠；运行成功返回原生采样，冷 SQL
+读取反映存储精度。四种读取仍保留有限／MAX CASE 守卫，仅以等值 owned MAX 绑定，所有者条件、
+真实列排序／LIMIT 和明确解码失败不变。原运行写入回退策略不改。本地等时稳定排序、严格 latest
+选择和最早完成时间保留；SQL 不新增等时 tie-break。不改 schema、通用 Task 映射、授权时钟或
+部署，也不表示 Chrono 已全部移除。
+
 ## 本地快照
 
 路径为 `CYANREX_DATA_DIR/learning/<instance>/attempts.json`。首次访问时读取普通 JSON 数组，

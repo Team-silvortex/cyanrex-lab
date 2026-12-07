@@ -1,5 +1,6 @@
 use super::{
-    decode_attempt, sanitize_username, select_attempts, sqlx, Arc, LabAttempt, LearningStore, Utc,
+    decode_attempt, sanitize_username, select_attempts, sqlx, Arc, LabAttempt, LearningStore,
+    UtcTimestamp,
 };
 
 impl LearningStore {
@@ -22,7 +23,7 @@ impl LearningStore {
             ))
             .bind(&username)
             .bind(attempt_id)
-            .bind(chrono::DateTime::<Utc>::MAX_UTC)
+            .bind(UtcTimestamp::MAX)
             .fetch_optional(pool)
             .await
             .map_err(|error| error.to_string())

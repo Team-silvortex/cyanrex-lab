@@ -61,6 +61,14 @@ test("session lifecycle default and disposable SQL regressions have a deliberate
   const sources = await read("engine/tests/platform_session_http/behavior.rs");
   assert.match(sources, /#\[ignore = "requires an explicit disposable CYANREX_TEST_DATABASE_URL"\]/);
   const runner = await read("scripts/test-platform-session-http.sh");
+  const expected = [];
+  for (const name of ["behavior", "faults", "waits", "capacity_sql"]) {
+    const source = await read(`engine/tests/platform_session_http/${name}.rs`);
+    for (const [, testName] of source.matchAll(/async fn (postgres_session_http_\w+)\(/g)) expected.push(`${name}::${testName}`);
+  }
+  assert.equal(expected.length, 8);
+  const selected = [...runner.matchAll(/^  ((?:\w+::)*postgres_session_http_\w+)\b/gm)].map(match => match[1]);
+  assert.deepEqual(selected.sort(), expected.sort(), "include every real Session HTTP case once");
   assert.match(runner, /CYANREX_TEST_DATABASE_URL:\?/);
   assert.match(runner, /--test platform_session_http_tdd/);
   assert.match(runner, /--ignored --exact/);

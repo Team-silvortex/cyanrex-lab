@@ -1,7 +1,10 @@
 use super::*;
 use crate::models::learning::SaveTeacherFeedbackRequest;
+use crate::timestamp::TimestampSpan;
 use serde_json::json;
 
+#[path = "attempt_timestamp_local_tests.rs"]
+mod attempt_timestamp_local_tests;
 #[path = "cancellation_tests.rs"]
 mod cancellation_tests;
 #[path = "feedback_timestamp_local_tests.rs"]
@@ -53,7 +56,7 @@ fn attempt(owner: &str, index: usize) -> LabAttempt {
         completed: false,
         feedback: vec![format!("feedback-{index}")],
         teacher_feedback: None,
-        created_at: chrono::DateTime::from_timestamp(1_700_000_000 + index as i64, 0).unwrap(),
+        created_at: UtcTimestamp::from_unix_parts(1_700_000_000 + index as i64, 0).unwrap(),
     }
 }
 
@@ -227,7 +230,7 @@ async fn recent_pages_keep_timestamp_order_and_stable_ties_without_leaking_owner
         .map(|index| attempt(if index % 3 == 0 { "bob" } else { "alice" }, index))
         .collect();
     for row in &mut input {
-        row.created_at -= chrono::Duration::seconds(row.created_at.timestamp() % 7);
+        row.created_at -= TimestampSpan::seconds(row.created_at.unix_seconds() % 7);
     }
     input.rotate_left(19);
     let store = fixture.store(&input).await;

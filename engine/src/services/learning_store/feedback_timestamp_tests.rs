@@ -59,7 +59,7 @@ impl Fixture {
         );
         store.ensure_schema().await.unwrap();
         for (id, owner) in [(ID, "owner"), (OTHER, "other")] {
-            // Keep the attempt's original Chrono SQL codec and creation clock boundary unchanged.
+            // Retain a genuine old-codec seed after the attempt's own compatible time cutover.
             let created: DateTime<Utc> = "2026-01-01T00:00:00.123456Z".parse().unwrap();
             sqlx::query("INSERT INTO learning_attempts
                 (id,username,lab_id,source,source_sha256,run_success,stage,attach_expected,attach_verified,completed,feedback,created_at)
@@ -141,8 +141,8 @@ async fn untouched_local(store: &LearningStore, bytes: &[u8]) {
 async fn read_feedback(store: &LearningStore, expected: UtcTimestamp) {
     let one = store.attempt_for_user("owner", ID).await.unwrap().unwrap();
     assert_eq!(
-        one.created_at.to_rfc3339(),
-        "2026-01-01T00:00:00.123456+00:00"
+        serde_json::to_value(one.created_at).unwrap(),
+        serde_json::json!("2026-01-01T00:00:00.123456Z")
     );
     for attempt in std::iter::once(one)
         .chain(store.attempts_for_user("owner").await.unwrap())
@@ -316,8 +316,8 @@ async fn postgres_feedback_sql_save_keeps_cas_native_return_and_cold_microsecond
         assert_eq!(feedback.revision, 2);
         assert_eq!(feedback_time(&feedback), quantized(feedback_time(&revised)));
         assert_eq!(
-            loaded.created_at.to_rfc3339(),
-            "2026-01-01T00:00:00.123456+00:00"
+            serde_json::to_value(loaded.created_at).unwrap(),
+            serde_json::json!("2026-01-01T00:00:00.123456Z")
         );
         untouched_local(&store, &bytes).await;
         untouched_local(&cold, &bytes).await;

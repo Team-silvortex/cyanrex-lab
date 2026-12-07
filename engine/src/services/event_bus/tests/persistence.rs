@@ -6,6 +6,7 @@ mod confirmed_mutations;
 mod followup;
 mod reads;
 mod settings;
+mod timestamps;
 
 struct Fixture {
     bus: EventBus,

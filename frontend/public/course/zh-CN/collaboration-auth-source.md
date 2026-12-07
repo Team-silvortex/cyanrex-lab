@@ -298,6 +298,28 @@ panic、不跳过坏行，也不截断成有效时间。这仅保护维护路径
 来源 Schema，不新增在线签发、CLI 或公共 API。准确测试清单和分日期结果仍分别见
 [测试指南](testing-guide.md)及[项目进度](project-status.md)。
 
+### 未发布自有 Session 时间兼容
+
+`DurableSession.expires_at`、私有 `PreparedLoginWrite` 到期值、新鲜数据库时钟结果，以及清理的
+到期／创建快照和截止值现使用 `UtcTimestamp`。等值自有 MAX 保留原 SQL finite／CASE 门禁：
+Session 读取仍在 $2 绑定 MAX，清理选择和 DELETE RETURNING 仍在 $3 绑定。改变的是 Rust
+载体，不是来源 Schema 或数据库行。签发仍在相同守卫等待后取新鲜 `clock_timestamp()` 加十二小时；
+校验和改密仍保留末尾新鲜数据库到期检查。SQL 微秒截断、旧类型行、BC／MAX 及其与所供纳秒／
+原始闰秒的区别保持兼容。
+
+选中坏到期值仍返回 `InvalidRecord`，不变成会话缺失、缓存降级或自动修复。独立组合的平台
+Session 状态 GET 仍为 503、`service_unavailable`／`unconfirmed`，不新发或清除 Cookie，不采用在线
+AuthService 的 false／401 投影。读取不改行；可信人工修复为有限值后，同一 pool 可以恢复。
+成功会话状态仍只含 `schema_version` 和 `authenticated`，不暴露到期值、账号坐标或 token；
+Session／登录载体不新增 serde 能力。
+
+维护仍保留原 128 条上限、锁后单一新鲜截止值、删除前整批验证、RETURNING 完整行准确比较，
+以及不带到期条件的缺席／复插检查。准备层 OTP 验证、Chrono 原生采样、仅测试回调及计数器消费
+策略不变；准入／期限预算保留标准 `Instant`／`Duration` 边界。这不代表完整移除 Chrono、合并
+在线／准备层认证、部署或新增验收结果。[测试指南](testing-guide.md)记录六项新纯测试、原 17 项
+Session 边界 runner 新增两项，以及原七项平台 Session HTTP runner 新增一项；这些是选择库存，
+不是新一轮执行通过声明。
+
 ### 剩余组合与迁移
 
 C1-E 建立 C1-D 所需的持久代次来源。0.4.6 已包含的 [C1-F](collaboration-session-commands.md)

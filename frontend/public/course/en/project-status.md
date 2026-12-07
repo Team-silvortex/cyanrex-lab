@@ -1,14 +1,16 @@
 # Project status
 
-Reviewed **2026-12-03**. Source version is **0.7.0**; the API compatibility baseline remains **0.3.0**. Fixed-slot Session-page saving requires both default-off publication/UI flags.
+Reviewed **2026-12-07**. Source version is **0.7.1**; the API compatibility baseline remains **0.3.0**. Fixed-slot Session-page saving requires both default-off publication/UI flags.
 Scoped plain/prefix/isolated-TLS results and the [previous 0.6.9 report](../../reports/releases/0.6.9/README.md) are not late-ACK/BFCache or deployed acceptance; earlier artifacts and dated evidence retain their scope.
-0.7.0 stages owned-time migration, not completed Chrono removal: live authentication, OTP/Session clocks, Runner, EventBus and learning/feedback still require separate migration.
+0.7.1 advances the staged owned-time migration, not complete Chrono removal: prepared native OTP clocks, Classroom, Runner and other remaining consumers still require separate migration.
 This source-version preparation adds no new passing-run, published-artifact or deployed acceptance evidence.
 
-Cyanrex is a self-hosted **collaboration and teaching platform**. A Task describes work; code is
-one optional payload, not the organizing center. Notes, configuration and code can use the text
-editor without requiring execution, automatic assessment or a Run. eBPF teaching remains the
-first supported domain and its existing workflow stays compatible.
+**0.7.1 source inclusion:** learning feedback/attempt/progress/activity, live EventBus values and query bounds, and the live teaching AuthService expiry/lockout/OTP clocks now use the owned-time boundary.
+Invalid selected SQL Session expiry is denied and evicts only that token's cache; it does not repair the row or enable cached authentication.
+Prepared Session expiry/issuance/cleanup now also use owned time with the original fresh database clock and selected-row guards; prepared native OTP clocks, Classroom and Runner remain separate. This is not a published artifact, deployment acceptance or complete Chrono removal; see the [test scope](testing-guide.md).
+
+Cyanrex is a self-hosted **collaboration and teaching platform**. A Task describes work; code is one optional payload, not the organizing center. Notes, configuration and code can use the text
+editor without requiring execution, automatic assessment or a Run. eBPF teaching remains the first supported domain and its existing workflow stays compatible.
 
 The mainline has an explicit low-privilege private Task host; the normal browser still edits local drafts.
 The [federated direction](federation-discovery.md) in 0.6.8 includes F0/F1a–F1o: original-bound review, explicit diagnostics, pure announcement/query analysis and response bytes, not publication, ownership permission or pairing.
@@ -24,24 +26,20 @@ Three application paths coexist. They are not interchangeable authentication or 
 | Local Task editor | Optional text payload, controlled editors, reviewed import and local JSON export | Page-memory drafts; no generic server save, autosave or browser persistence |
 | Explicit platform host | Linux plain/native-TLS loopback, limited Sessions/private Tasks, metadata saves and dual-flag fixed-slot body saving | Original provisioned storage; scoped plain SQL/browser check, no normal-app/SDK cutover or LAN listener |
 
-Additional Rust stores, HTTP adapters, draft-publication helpers and file-delivery components require
-explicit composition; their existence does not mount them in the normal application. See the
+Additional Rust stores, HTTP adapters, draft-publication helpers and file-delivery components require explicit composition; their existence does not mount them in the normal application. See the
 [architecture map](architecture-map.md) for responsibilities and [platform network](platform-network.md) for missing edges.
 
 ### Teaching and deployment
 
-Existing teaching remains teacher-authoritative. In single-user use, the user is also the teacher
-and manages deployment. Password/TOTP, Cookie Sessions, CSRF, student restrictions and invitation
+Existing teaching remains teacher-authoritative. In single-user use, the user is also the teacher and manages deployment. Password/TOTP, Cookie Sessions, CSRF, student restrictions and invitation
 onboarding belong to that existing instance authority.
 
-Linux, WSL2 and Docker launch paths remain supported. SSH tooling manages explicitly selected,
-preinstalled packages; it is not automatic bare-host installation. Launcher targeting, health
+Linux, WSL2 and Docker launch paths remain supported. SSH tooling manages explicitly selected, preinstalled packages; it is not automatic bare-host installation. Launcher targeting, health
 observations, package-control checks and page-local deployment diagnostics are implemented.
 
 The local Engine still combines control with privileged Linux execution. Shared-kernel limits do
 not isolate students, and registration of a remote compiler worker does not grant remote eBPF loading.
-Use the [security guide](security.md), [runtime reference](runtime-reference.md) and
-[testing guide](testing-guide.md) for current operating and validation requirements.
+Use the [security guide](security.md), [runtime reference](runtime-reference.md) and [testing guide](testing-guide.md) for current operating and validation requirements.
 The [historical acceptance record](acceptance.md) preserves the 2026-09-09 checkpoint only.
 
 ### Local Task payload editing

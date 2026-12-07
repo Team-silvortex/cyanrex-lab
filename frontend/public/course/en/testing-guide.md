@@ -357,14 +357,14 @@ activity order and username ties. The `module_boundaries::learning_reads` teache
 separately covers cold-file reads, current staff/student filtering, 401/403/200, private no-store,
 four HTTP keys/native time and no file write or lab execution. The scoped source guard retains
 load-before-aggregate errors, the final post-sort sample and role filtering before the HTTP response.
-LabAttempt and LabProgress/activity min/max remain Chrono consumers; feedback is a separate slice below. `generated_at`
+At that stage LabAttempt/progress/activity remained separate; their later slice is below. `generated_at`
 has no SQL column/bind/decoder; this adds no SQL runner, storage-error API, chronology rule,
-authorization-clock cutover or fresh passing evidence. Current source version remains 0.7.0.
+authorization-clock cutover or fresh passing evidence. The source version during that slice was 0.7.0.
 
 The separate Unreleased Learning SQL decode repair does not migrate either persisted timestamp or
-write clock. `learningDecode.test.mjs` pins shared explicit projections, finite/Chrono-maximum guards
+write clock. The current `learningDecode.test.mjs` pins shared explicit projections, finite/equivalent-owned-MAX guards
 before binary decoding, MAX parameter slots 3/3/2/1, original owner predicates/real-column order/limit,
-fallible collection/optional-row transpose and the separate attempt Chrono field/clock. SQL NULL or bad required
+fallible collection/optional-row transpose and the separate owned attempt field/clock. SQL NULL or bad required
 `created_at` fails; revision zero still means no feedback without requiring its nullable columns,
 while nonzero feedback requires decodable reviewer/comment/time and a valid u32 revision. All five
 public read paths propagate selected-row failure, never an empty/partial success, missing feedback,
@@ -379,7 +379,7 @@ The later feedback-only slice changes public Rust `LabTeacherFeedback.updated_at
 callers use checked `parse_wire`/`from_unix_parts` and `unix_seconds`/`subsec_nanoseconds` accessors.
 Its one native save sample stays after input/comment and checked revision validation, before schema,
 SQL or local locks. Only CAS bind $4 gains the owned codec; all seven binds, owner/revision predicates,
-the four reads' Chrono MAX bindings and finite projections, revision-zero absence and fallible decode
+the four reads' equivalent MAX bindings and finite projections, revision-zero absence and fallible decode
 rules stay. Local JSON keeps old grammar, offsets, nanoseconds/raw leaps and no cold-read rewrite;
 SQL keeps signed PG-epoch-relative microsecond truncation/leap folding, so the save result retains
 sampled nanoseconds while a cold SQL read reflects stored microseconds. `teacher_feedback_timestamp_tdd`
@@ -387,7 +387,69 @@ freezes the value/serde contract; `learning_store::snapshot_tests` adds cold-fil
 Run `CYANREX_TEST_DATABASE_URL=... CYANREX_DB_FALLBACK=true bash scripts/test-learning-feedback-timestamps.sh`
 for the three explicit legacy-value, native-save/CAS/cold-read and negative-epoch codec SQL selectors.
 Keep the older feedback-write and five selected-read SQL cases. These are not new passing claims,
-schema/data conversion, authorization or attempt/progress/activity-clock migration; source stays 0.7.0.
+schema/data conversion, authorization or attempt/progress/activity-clock migration; that slice was implemented against source 0.7.0.
+
+The subsequent Unreleased attempt slice migrates `LabAttempt.created_at`, both progress times and
+student activity together, including their internal aggregation carriers, without a Chrono bridge.
+`learning_attempt_timestamp_tdd` freezes complete Attempt serde and Progress/Student Serialize
+corpora before cutover, then pins the actual owned fields. Local snapshot tests cover cold-file bytes,
+missing feedback, raw leaps, save/reopen, whole-load failure/recovery and native sample persistence.
+Query tests retain bounded stable selection, raw-leap ordering, first equal-time feedback, earliest
+completion and unknown-lab activity. The run's sole sample, thirteen INSERT binds and four MAX
+parameter slots remain in place; no derived projection samples time. The SQL read runner now selects
+four store cases and both HTTP cases, including genuine old-codec seeds, negative PG-epoch rounding,
+BC/MAX values and native-return versus cold-SQL precision. Keep the three feedback-time cases and
+original feedback-write acceptance. Prepared authentication/OTP/Sessions, Classroom and Runner still require
+separate migration; no new schema, Task mapping, SQL tie-break or authorization-clock cutover is added.
+
+The next live-telemetry slice migrates `Event.timestamp`, public/internal query bounds and the original
+native publication/cutoff samples together. `event_record_timestamp_tdd` freezes complete eight-key
+serde, enum independence and raw times before pinning owned field types; `utc_timestamp_format_tdd`
+pins CSV AutoSi `+00:00` and compact filename profiles independently of JSON `Z`. Actual route tests
+retain CSV bytes and trimmed strict RFC3339 acceptance/rejection. In-memory read tests cover inclusive
+raw-leap bounds, equal-time publication order and a frozen relative-cutoff clock window.
+The three explicit `event_bus::tests::persistence::timestamps` PostgreSQL cases cover old typed seeds,
+public writes/cold SQL microseconds, owner/filter/order boundaries, invalid stored values and same-bus
+repair. CI adds these to the original event SQL loop; run only against a disposable test URL using the
+event command in [Event Stream Recovery](event-stream.md). Existing HTTP/WS permission, storage-failure,
+retention and queue tests remain. Source guards in `eventTimestampMigration.test.mjs` pin owned values,
+strict input, separate output profiles and the original clock sites. This does not connect prepared
+`EventEnvelope`, invent a replay identity or prove kernel execution/federation/deployed acceptance.
+
+The following Unreleased live-auth slice changes `LoginResponse`/`SessionResponse` expiry and
+`LoginOk`/`SessionRecord`/lockout carriers together, not `DurableSession` or prepared OTP/SQL clocks.
+`auth_timestamp_tdd` first freezes complete five-/four-key Serialize-only JSON, explicit nulls,
+roles/messages and raw time values, then pins actual owned fields. Private native tests bracket real
+twelve-hour issuance and five-failure/five-minute lockout, check past/future memory Sessions and the
+original native OTP window without sleeps, retries or clock injection. Source guards separately pin
+all seven samples, SQL `<=`, memory/lockout `>` and unchanged dedicated prepared clocks.
+Three explicit `auth_service::postgres_timestamp_tests` cases extend the original live-auth SQL loop:
+old typed seeds, public UTC/nulls, signed PG-relative microseconds and native-return/cold-read precision;
+bad stored time denies/evicts only that token, leaves rows unchanged and permits same-pool repair;
+later query failure cannot resurrect it while unrelated legacy cached fallback remains intact.
+Actual `/auth/me` still returns 200/false/nulls and protected routes their fixed 401, without new Cookie.
+Run these opt-in selectors only with disposable `CYANREX_TEST_DATABASE_URL` and no `DATABASE_URL`.
+This adds no prepared-source activation, schema conversion, distributed revocation or clock trust.
+
+The subsequent Unreleased prepared Session slice covers `DurableSession`, private
+`PreparedLoginWrite` expiry, database-clock results, cleanup's expiry/creation snapshots and cutoff,
+and equivalent owned MAX values. `durable_session_timestamp_tdd` adds six pure supplied-value/type
+cases without adding Session/login serde or proving authentication. Two `owned_timestamps` SQL cases
+extend `scripts/test-durable-session-boundary.sh` from 17 to 19 exact selectors: genuine legacy typed
+seeds, signed PG-relative microseconds/raw-leap folding, BC/MAX, cold independent reads, real issuance
+bracketed by database `clock_timestamp()` plus twelve hours, unchanged rows and same-pool manual repair.
+One actual HTTP case extends `scripts/test-platform-session-http.sh` from seven to eight selectors:
+selected bad expiry remains `InvalidRecord` and Session-status GET maps to 503 `service_unavailable`/`unconfirmed`, with
+no new or cleared Cookie; successful status keeps only `schema_version`/`authenticated`, not expiry.
+This is not live `/auth/me` false/nulls or its guarded 401. The original boundary/HTTP cases remain.
+Source guards retain fresh DB checks after guard waits, finite CASE/MAX slots $2 for Session reads
+and $3 for both cleanup queries, the original 128-row cap, one cutoff, whole-batch decoding, exact
+RETURNING comparison and reinsertion checks. Keep all nine original cleanup SQL selectors and the
+adjacent OTP freshness/consumption/schema, password, stock and current-Session command suites.
+Prepared OTP inputs, Chrono native samples/test-only callbacks, consumption policy and standard
+`Instant` admission/deadline budgets remain independent. Use only disposable
+`CYANREX_TEST_DATABASE_URL` with `DATABASE_URL` unset; these are test inventories, not new passing-run,
+schema migration, deployment or complete Chrono-removal claims.
 
 ## Module and boundary selection
 

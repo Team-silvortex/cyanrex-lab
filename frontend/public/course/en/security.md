@@ -641,6 +641,17 @@ invalidations cannot reappear merely because a subsequent query fails. The exist
 fallback still cannot discover revocations or credential changes made elsewhere while the database is
 unavailable; this is not a distributed revocation guarantee or a replacement for incident recovery.
 
+The Unreleased live AuthService time migration uses owned UTC values for Session/login expiry and
+lockout, retaining the original seven native samples, twelve-hour issuance, OTP window/casts and
+expiry comparisons. A selected SQL expiry that cannot decode now denies that token and forgets only
+its cached entry, without decoder panic, automatic row repair/deletion or disabling persistence.
+The same pool can authenticate a repaired finite row again. A later query outage cannot resurrect the
+forgotten token; the existing query-error fallback for unrelated cached sessions remains unchanged.
+`/auth/me` still returns HTTP 200 with `authenticated: false` and three null fields; guarded routes
+still return their existing 401. These reads issue no new Cookie. SQL microsecond precision and
+native response/cache nanoseconds remain distinct. This is not distributed revocation, a new storage
+error API, prepared-source migration or evidence that a malformed persistent token has been logged out.
+
 The [C1-H source adapter](collaboration-password-change.md), included in 0.4.7, separately supports atomic
 self-service password change and all-session revocation with current Session/password/TOTP checks.
 It is not wired to the live endpoint described above, does not restore retired identity permissions,
@@ -669,6 +680,18 @@ auth-table identity for login, validation and logout, including login's password
 post-write path drift. Only one effective private schema and unfiltered permanent source tables are
 accepted; no registry, migration or live authentication switch is implied. This prevents an empty
 shadow read from falsely confirming logout, but is not public-issuer readiness.
+
+The later Unreleased Session-time slice uses owned UTC for `DurableSession`, pending login expiry,
+fresh database time, cleanup's expiry/creation snapshots and equivalent MAX guards. The original
+`clock_timestamp()` plus twelve-hour issuance and post-wait expiry checks are unchanged; this is
+not a native Session clock or a merge with prepared OTP's Chrono samples/test-only callbacks.
+Selected bad expiry remains `InvalidRecord`: the platform Session-status GET returns private
+503 `service_unavailable`/`unconfirmed`, without a new or cleared Cookie, not live false/401.
+It neither repairs nor deletes the row; trusted manual repair can recover on the same pool. Successful
+status still exposes only `schema_version`/`authenticated`, never expiry. Cleanup keeps one fresh
+cutoff, the 128-row cap, whole-batch validation, exact RETURNING snapshots and reinsertion checks;
+SQL finite/MAX slots, standard `Instant` budgets and OTP-consumption policy remain unchanged.
+This supplies no schema conversion, cache fallback, complete Chrono removal or deployed acceptance.
 
 Prepared registration, login, password rotation and bootstrap now share a process-local gate of four
 dispatched password jobs and twenty admitted jobs in total. A blocking job retains its capacity after

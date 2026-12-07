@@ -1,5 +1,4 @@
 //! Isolated service-level measurements; never loads eBPF or connects to a database.
-use chrono::Utc;
 use cyanrex_engine::{
     models::{
         event::{Event, EventCategory, EventColor, EventSeverity},
@@ -12,6 +11,7 @@ use cyanrex_engine::{
         runner_driver::{RunnerCheckRequest, RunnerCompletionRequest, RunnerOperationError},
         runner_manager::{RunnerConfig, RunnerManager},
     },
+    timestamp::{TimestampSpan, UtcTimestamp},
 };
 use serde_json::{json, Value};
 use std::{
@@ -54,7 +54,7 @@ fn number(args: &[String], index: usize, min: usize, max: usize) -> usize {
 fn event(username: &str, seq: usize, payload: &str) -> Event {
     Event {
         username: username.into(),
-        timestamp: Utc::now(),
+        timestamp: UtcTimestamp::now(),
         source: "benchmark".into(),
         event_type: "synthetic".into(),
         category: EventCategory::Platform,
@@ -372,7 +372,7 @@ async fn learning(args: &[String]) -> Value {
             completed: false,
             feedback: vec![],
             teacher_feedback: None,
-            created_at: Utc::now() + chrono::Duration::milliseconds(index as i64),
+            created_at: UtcTimestamp::now() + TimestampSpan::milliseconds(index as i64),
         })
         .collect();
     std::fs::write(&path, serde_json::to_vec(&attempts).unwrap()).unwrap();

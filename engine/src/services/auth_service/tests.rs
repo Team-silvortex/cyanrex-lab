@@ -19,7 +19,7 @@ async fn verified_memory_login_cannot_publish_after_credentials_change_or_remova
         let session = SessionRecord {
             token: Uuid::new_v4().to_string(),
             username: verified.username.clone(),
-            expires_at: Utc::now() + Duration::hours(1),
+            expires_at: UtcTimestamp::now() + TimestampSpan::hours(1),
         };
         assert!(matches!(
             auth.issue_verified_session(&verified, session, None).await,

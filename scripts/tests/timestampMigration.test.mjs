@@ -209,7 +209,7 @@ test("nullable retirement keeps guarded SQL slots and its one database statement
   assert.match(retire, /\.as_ref\(\)\s*!= Some\(&expected\)/);
 });
 
-test("read-only reconciliation owns its one observation value without migrating Session clocks", async () => {
+test("read-only reconciliation keeps its one observation separate from the fresh Session database clock", async () => {
   const base = "engine/src/services/auth_service/durable_source/";
   const model = await read(`${base}reconciliation/mod.rs`);
   const schema = await read(`${base}reconciliation/schema.rs`);
@@ -249,8 +249,9 @@ test("read-only reconciliation owns its one observation value without migrating 
   assert.match(source, /try_get::<Option<bool>, _>\("expired"\)\?\s*\.ok_or\(ReconciliationError::InvalidSource\)\?/);
   assert.doesNotMatch(source, /try_get[^;]*\("expires_at"\)/);
   const auth = await read(`${base}mod.rs`);
-  assert.match(auth, /pub struct DurableSession\s*\{[^}]*pub expires_at: DateTime<Utc>/);
-  assert.match(auth, /async fn now\(connection: &mut PgConnection\) -> Result<DateTime<Utc>>/);
+  assert.match(auth, /pub struct DurableSession\s*\{[^}]*pub expires_at: UtcTimestamp/);
+  assert.match(auth, /async fn now\(connection: &mut PgConnection\) -> Result<UtcTimestamp>/);
+  assert.ok(auth.includes('sqlx::query("SELECT clock_timestamp() AS now")'));
 });
 
 test("environment report keeps its five output fields and one final native observation clock", async () => {
@@ -317,7 +318,7 @@ test("teacher learning overview keeps its four output fields and final post-sort
     ["students", "Vec<StudentLearningOverview>"],
   ]);
 
-  // Other learning fields and ordering arithmetic still use Chrono: scope the guard to this report.
+  // Keep the existing report boundary independently pinned from its derived nested fields.
   const queries = await read("engine/src/services/learning_store/queries.rs");
   const aggregate = queries.match(/pub\(super\) fn teacher_overview_from_attempts<'a>\([\s\S]*?\n\}/)?.[0];
   assert.ok(aggregate, "preserve the existing aggregate entry");
@@ -362,9 +363,10 @@ test("teacher feedback owns only its updated time at the original validation-bef
     .map(([, name, type]) => [name, type.replace(/\s/g, "")]), [
     ["reviewer", "String"], ["comment", "String"], ["revision", "u32"], ["updated_at", "UtcTimestamp"],
   ]);
-  assert.match(model, /pub struct LabAttempt\s*\{[^}]*#\[serde\(default\)\]\s*pub teacher_feedback: Option<LabTeacherFeedback>,\s*pub created_at: DateTime<Utc>/);
-  for (const name of ["LabProgress", "StudentLearningOverview"])
-    assert.match(model, new RegExp(`pub struct ${name}\\s*\\{[^}]*DateTime<Utc>`, "s"), name);
+  assert.match(model, /pub struct LabAttempt\s*\{[^}]*#\[serde\(default\)\]\s*pub teacher_feedback: Option<LabTeacherFeedback>,\s*pub created_at: UtcTimestamp/);
+  for (const field of ["last_attempt_at", "completed_at"])
+    assert.match(model, new RegExp(`pub struct LabProgress\\s*\\{[^}]*pub ${field}: Option<UtcTimestamp>`, "s"), field);
+  assert.match(model, /pub struct StudentLearningOverview\s*\{[^}]*pub last_activity_at: Option<UtcTimestamp>/);
 
   const source = await read("engine/src/services/learning_store/feedback.rs");
   const save = source.slice(source.indexOf("pub async fn save_teacher_feedback("), source.indexOf("pub(super) fn decode_feedback("));
@@ -391,5 +393,42 @@ test("teacher feedback owns only its updated time at the original validation-bef
   assert.match(save, /if revision != request\.expected_revision\s*\{\s*return Err\(Conflict\);/);
   assert.match(save, /Some\(feedback\.clone\(\)\)/);
   const store = await read("engine/src/services/learning_store.rs");
-  assert.match(store, /created_at: Utc::now\(\)/, "the separate attempt write clock is not migrated");
+  assert.match(store, /created_at: UtcTimestamp::now\(\)/, "the original attempt write clock stays separate");
+});
+
+test("learning attempts and derived activity own time without moving clocks or changing insert bindings", async () => {
+  const store = await read("engine/src/services/learning_store.rs");
+  const record = store.slice(store.indexOf("pub async fn record_run("), store.indexOf("pub async fn attempts_for_user("));
+  assert.equal([...record.matchAll(/UtcTimestamp\s*::\s*now\s*\(/g)].length, 1);
+  const stages = [
+    "let username = sanitize_username(username)", "find_lab(outcome.lab_id)", "let assessment = assess_lab_run(",
+    "let attempt = LabAttempt", "source_sha256:", "created_at: UtcTimestamp::now()",
+    "if let Some(pool) = self.active_pool()", "self.ensure_schema()", '"INSERT INTO learning_attempts',
+    "self.load_memory().await?;", "self.persist_lock.clone().lock_owned().await",
+  ].map(value => record.indexOf(value));
+  assert.ok(stages.every((position, index) => position >= 0 && (index === 0 || position > stages[index - 1])));
+  const insert = record.slice(record.indexOf('"INSERT INTO learning_attempts'), record.indexOf(".execute(pool)"));
+  assert.match(insert, /VALUES \(\$1, \$2, \$3, \$4, \$5, \$6, \$7, \$8, \$9, \$10, \$11, \$12, \$13\)/);
+  assert.deepEqual([...insert.matchAll(/\.bind\(([^\n]+)\)/g)].map(([, value]) => value), [
+    "&attempt.id", "&attempt.username", "&attempt.lab_id", "&attempt.template_id", "&attempt.source",
+    "&attempt.source_sha256", "attempt.run_success", "&attempt.stage", "attempt.attach_expected",
+    "attempt.attach_verified", "attempt.completed", "feedback", "attempt.created_at",
+  ]);
+  assert.match(record, /Ok\(_\) => return Ok\(attempt\)/, "SQL success returns the unquantized native sample");
+  assert.match(record, /Err\(error\) => self\.disable_db\(/, "preserve the original write policy, not a new fallback");
+  const queries = await read("engine/src/services/learning_store/queries.rs");
+  assert.match(queries, /completed_at: Option<UtcTimestamp>/);
+  assert.match(queries, /last_activity_at: Option<UtcTimestamp>/);
+  assert.match(queries, /\|latest\| attempt\.created_at > latest\.created_at/);
+  assert.match(queries, /\|time\| time\.min\(attempt\.created_at\)/);
+  assert.match(queries, /\|time\| time\.max\(attempt\.created_at\)/);
+  assert.match(queries, /last_attempt_at: self\.latest\.map\(\|row\| row\.created_at\)/);
+  assert.equal([...queries.matchAll(/UtcTimestamp\s*::\s*now\s*\(/g)].length, 1,
+    "the report's existing post-sort clock is not a projection clock");
+  assert.doesNotMatch(queries, /unix_seconds|timestamp_micros|signed_duration_since|to_utc_string|to_rfc3339/);
+  for (const [label, source] of [
+    ["model", await read("engine/src/models/learning.rs")], ["queries", queries],
+    ["store", store.split("#[cfg(test)]\nmod tests")[0]],
+    ["single read", await read("engine/src/services/learning_store/attempt.rs")],
+  ]) assert.doesNotMatch(source, /\bchrono\s*::|\bDateTime\s*<|\bUtc\s*::/, label);
 });

@@ -72,7 +72,7 @@ fn verify_totp(secret: &str, otp: &str) -> bool {
         None => return false,
     };
 
-    let current_counter = Utc::now().timestamp().div_euclid(TOTP_STEP_SECONDS);
+    let current_counter = UtcTimestamp::now().unix_seconds().div_euclid(TOTP_STEP_SECONDS);
 
     for drift in -1..=1 {
         let counter = current_counter + drift;
@@ -90,7 +90,7 @@ fn compute_current_totp_code(secret: &str) -> String {
         return "000000".to_string();
     }
 
-    let counter = Utc::now().timestamp().div_euclid(TOTP_STEP_SECONDS) as u64;
+    let counter = UtcTimestamp::now().unix_seconds().div_euclid(TOTP_STEP_SECONDS) as u64;
     hotp_code(&secret_bytes, counter)
 }
 

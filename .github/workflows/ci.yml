@@ -94,9 +94,7 @@ jobs:
           cargo test --manifest-path engine/Cargo.toml --locked --lib "$task_pg_case" -- --ignored --list | grep -Fx "$task_pg_case: test"
           cargo test --manifest-path engine/Cargo.toml --locked --lib "$task_pg_case" -- --ignored --exact --nocapture && bash scripts/test-learning-sql-reads.sh && bash scripts/test-learning-feedback-timestamps.sh
       - name: Run real PostgreSQL authentication integration
-        env:
-          CYANREX_DB_FALLBACK: "true"
-          CYANREX_TEST_DATABASE_URL: postgres://cyanrex_test:cyanrex-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test
+        env: { CYANREX_DB_FALLBACK: "true", CYANREX_TEST_DATABASE_URL: "postgres://cyanrex_test:cyanrex-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test" }
         run: |
           set -euo pipefail
           for task_auth_pg_case in \
@@ -121,9 +119,11 @@ jobs:
             services::auth_service::postgres_boundary_tests::postgres_login_zero_row_session_insert_cannot_report_success \
             services::auth_service::postgres_boundary_tests::postgres_cancelled_classroom_join_never_reopens_its_consumed_invitation \
             services::auth_service::postgres_boundary_tests::postgres_cancelled_login_rolls_back_without_publishing_a_session \
-            services::auth_service::postgres_boundary_tests::postgres_login_cannot_publish_after_concurrent_password_change; do
-            cargo test --manifest-path engine/Cargo.toml --locked --lib "$task_auth_pg_case" -- --ignored --list | grep -Fx "$task_auth_pg_case: test"
-            cargo test --manifest-path engine/Cargo.toml --locked --lib "$task_auth_pg_case" -- --ignored --exact --nocapture
+            services::auth_service::postgres_boundary_tests::postgres_login_cannot_publish_after_concurrent_password_change \
+            services::auth_service::postgres_timestamp_tests::postgres_live_auth_legacy_expiries_keep_wire_precision_owner_and_native_twelve_hours \
+            services::auth_service::postgres_timestamp_tests::postgres_live_auth_bad_expiries_fail_closed_without_cache_fallback_and_recover \
+            services::auth_service::postgres_timestamp_tests::postgres_live_auth_bad_expiry_eviction_survives_later_query_failure; do
+            cargo test --manifest-path engine/Cargo.toml --locked --lib "$task_auth_pg_case" -- --ignored --list | grep -Fx "$task_auth_pg_case: test" && cargo test --manifest-path engine/Cargo.toml --locked --lib "$task_auth_pg_case" -- --ignored --exact --nocapture || exit
           done
       - name: Run real PostgreSQL event and script boundaries
         env: { CYANREX_DB_FALLBACK: "true", CYANREX_TEST_DATABASE_URL: "postgres://cyanrex_test:cyanrex-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test" }
@@ -137,9 +137,7 @@ jobs:
           cargo test --manifest-path engine/Cargo.toml --locked --test module_boundaries_tdd "$task_script_pg_case" -- --ignored --exact --nocapture
           bash scripts/test-script-timestamps.sh
       - name: Run real PostgreSQL event ordering and retention
-        env:
-          CYANREX_DB_FALLBACK: "true"
-          CYANREX_TEST_DATABASE_URL: postgres://cyanrex_test:cyanrex-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test
+        env: { CYANREX_DB_FALLBACK: "true", CYANREX_TEST_DATABASE_URL: "postgres://cyanrex_test:cyanrex-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test" }
         run: |
           set -euo pipefail
           for task_event_pg_case in \
@@ -175,6 +173,9 @@ jobs:
             services::event_bus::tests::persistence::reads::postgres_latched_fallback_reads_stay_unavailable_until_fresh_state \
             services::event_bus::tests::persistence::reads::postgres_payload_decode_failure_is_not_a_fabricated_empty_object \
             services::event_bus::tests::persistence::reads::postgres_timestamp_decode_failure_is_unavailable_not_a_panic \
+            services::event_bus::tests::persistence::timestamps::postgres_event_legacy_times_keep_owner_bounds_precision_and_public_json \
+            services::event_bus::tests::persistence::timestamps::postgres_event_public_time_writes_keep_legacy_precision_and_fifo \
+            services::event_bus::tests::persistence::timestamps::postgres_event_bad_stored_times_are_unavailable_and_same_store_recovers \
             services::event_bus::tests::persistence::confirmed_mutations::postgres_mark_read_failure_preserves_unread_and_can_be_retried \
             services::event_bus::tests::persistence::confirmed_mutations::postgres_delete_failure_preserves_history_and_can_be_retried \
             services::event_bus::tests::persistence::confirmed_mutations::postgres_mutations_reject_latched_fallback_without_memory_changes \

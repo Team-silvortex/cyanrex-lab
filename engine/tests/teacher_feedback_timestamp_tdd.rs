@@ -62,8 +62,8 @@ fn expected_attempt(feedback: Value) -> Value {
     })
 }
 
-// The enclosing attempt clock deliberately remains outside this owned-time slice.
-fn unchanged_attempt_time(value: &LabAttempt) -> chrono::DateTime<chrono::Utc> {
+// The enclosing attempt now has its own compatible owned-time slice.
+fn unchanged_attempt_time(value: &LabAttempt) -> UtcTimestamp {
     value.created_at
 }
 

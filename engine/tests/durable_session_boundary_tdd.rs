@@ -17,6 +17,8 @@ mod support;
 use support::*;
 #[path = "durable_session_boundary/concurrency.rs"]
 mod concurrency;
+#[path = "durable_session_boundary/owned_timestamps.rs"]
+mod owned_timestamps;
 #[path = "durable_session_boundary/shapes.rs"]
 mod shapes;
 #[path = "durable_session_boundary/timestamps.rs"]

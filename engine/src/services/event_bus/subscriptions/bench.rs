@@ -3,6 +3,7 @@ use super::*;
 use crate::{
     models::event::{EventCategory, EventSeverity},
     services::event_bus::EventOverflowPolicy,
+    timestamp::UtcTimestamp,
 };
 use axum::extract::ws::Utf8Bytes;
 use serde_json::{json, Value};
@@ -50,7 +51,7 @@ impl Consumer {
 fn event(owner: &str, seq: usize, payload: &str) -> Event {
     Event {
         username: owner.into(),
-        timestamp: chrono::DateTime::from_timestamp(1_700_000_000 + seq as i64, 0).unwrap(),
+        timestamp: UtcTimestamp::from_unix_parts(1_700_000_000 + seq as i64, 0).unwrap(),
         source: "fanout-bench".into(),
         event_type: "sequence".into(),
         category: EventCategory::Kernel,

@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md)
 
-Version: `0.7.0`
+Version: `0.7.1`
 
 Cyanrex is a self-hosted collaboration and teaching platform. A Task owns its goal and optional
 content payload; code and execution are not required. eBPF teaching is the first supported domain,

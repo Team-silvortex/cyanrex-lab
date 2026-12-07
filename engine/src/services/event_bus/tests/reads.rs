@@ -1,5 +1,95 @@
 use super::*;
 
+#[test]
+fn relative_time_is_frozen_once_inside_the_original_clock_window() {
+    let before = UtcTimestamp::now() - TimestampSpan::minutes(5);
+    let frozen = EventQueryFilters {
+        since_minutes: Some(5),
+        ..Default::default()
+    }
+    .checked_for_read()
+    .unwrap();
+    let after = UtcTimestamp::now() - TimestampSpan::minutes(5);
+    let cutoff = frozen.start.unwrap();
+    assert!(before <= cutoff && cutoff <= after);
+    assert_eq!(frozen.since_minutes, None);
+    assert_eq!(frozen.checked_for_read().unwrap().start, Some(cutoff));
+
+    let later = cutoff + TimestampSpan::seconds(60);
+    let explicit = EventQueryFilters {
+        since_minutes: Some(5),
+        start: Some(later),
+        end: Some(later),
+        ..Default::default()
+    }
+    .checked_for_read()
+    .unwrap();
+    assert_eq!((explicit.start, explicit.end), (Some(later), Some(later)));
+    assert_eq!(explicit.since_minutes, None);
+}
+
+#[test]
+fn absolute_time_bounds_keep_raw_leaps_and_zero_does_not_sample_a_cutoff() {
+    let leap = serde_json::from_str("\"2016-12-31T23:59:60.999999999Z\"").unwrap();
+    let next = serde_json::from_str("\"2017-01-01T00:00:00Z\"").unwrap();
+    for relative in [None, Some(0)] {
+        let filters = EventQueryFilters {
+            start: Some(leap),
+            end: Some(next),
+            since_minutes: relative,
+            ..Default::default()
+        }
+        .checked_for_read()
+        .unwrap();
+        assert_eq!((filters.start, filters.end), (Some(leap), Some(next)));
+        assert_eq!(filters.since_minutes, None);
+        assert_eq!(
+            EventQueryFilters {
+                start: Some(next),
+                end: Some(leap),
+                since_minutes: relative,
+                ..Default::default()
+            }
+            .checked_for_read()
+            .unwrap_err(),
+            EventReadError::InvalidFilters
+        );
+    }
+}
+
+#[tokio::test]
+async fn memory_event_bounds_keep_raw_leap_order_and_equal_time_publication_order() {
+    let bus = memory_bus();
+    let leap = serde_json::from_str("\"2016-12-31T23:59:60.999999999Z\"").unwrap();
+    let next = serde_json::from_str("\"2017-01-01T00:00:00Z\"").unwrap();
+    for (seq, timestamp) in [leap, next, leap].into_iter().enumerate() {
+        let mut item = event("alice", seq);
+        item.timestamp = timestamp;
+        bus.publish(item).await;
+    }
+    bus.publish(event("bob", 3)).await;
+    for (start, end, expected) in [
+        (Some(leap), Some(leap), vec![0, 2]),
+        (Some(next), None, vec![1]),
+        (None, Some(leap), vec![0, 2]),
+    ] {
+        let selected = bus
+            .read_snapshot_for_user_filtered(
+                "alice",
+                EventQueryFilters {
+                    start,
+                    end,
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(sequences(&selected), expected);
+    }
+    assert_eq!(bus.unread_count_for_user("alice").await, 3);
+    assert_eq!(bus.unread_count_for_user("bob").await, 1);
+}
+
 #[tokio::test]
 async fn authoritative_reads_distinguish_invalid_configuration_from_memory_only() {
     let memory = EventBus::with_database_url(16, None);

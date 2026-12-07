@@ -295,13 +295,13 @@ Session／OTP／共享授权时钟和最终检查未迁移；不暗示 schema／
 用户名同序处理。`module_boundaries::learning_reads` 的 teacher-overview 用例另覆盖冷文件读取、
 当前 staff／student 筛选、401／403／200、private no-store、四个 HTTP 键／原生时间及不写文件／
 不执行实验。局部源码守卫保留先加载再聚合的错误、末尾排序后采样及 HTTP 响应前角色筛选。
-LabAttempt、LabProgress／活动 min／max 仍用 Chrono，反馈另见下方独立切片；`generated_at` 不对应 SQL 列／
+该阶段的 LabAttempt／进度／活动仍为独立工作，后续切片见下文；`generated_at` 不对应 SQL 列／
 绑定／解码，不新增 SQL runner、存储错误 API、年代规则、授权时钟切换或新一轮通过证据。
-当前源码版本仍为 0.7.0。
+该切片实施时的源码版本为 0.7.0。
 
 独立的未发布 Learning SQL 解码修复不迁移持久时间或写入时钟。`learningDecode.test.mjs`
-固定共用显式投影、二进制解码前有限／Chrono 上界门禁、3／3／2／1 上界参数槽、原所有者条件／
-真实列排序／limit、可失败收集／可空行 transpose，以及独立 attempt 的 Chrono 字段和时钟。必填
+固定共用显式投影、二进制解码前有限／等值 owned 上界门禁、3／3／2／1 上界参数槽、原所有者条件／
+真实列排序／limit、可失败收集／可空行 transpose，以及独立 attempt 的 owned 字段和时钟。必填
 `created_at` 为 NULL 或坏值必须失败；修订零仍表示没有反馈，不要求其余可空列，非零反馈则须
 能解码 reviewer／comment／time 且修订可表示为 u32。五条公共读取路径均传播所选行失败，不能
 变成空／部分成功、隐藏反馈、本地回退或 DB 禁用锁存。原 Result 签名、固定 HTTP 500／no-store
@@ -314,7 +314,7 @@ LabAttempt、LabProgress／活动 min／max 仍用 Chrono，反馈另见下方�
 后续反馈切片只将公共 Rust `LabTeacherFeedback.updated_at` 改为 `UtcTimestamp`；调用方使用检查型
 `parse_wire`／`from_unix_parts` 构造及 `unix_seconds`／`subsec_nanoseconds` 访问器。唯一原生保存
 采样仍在输入／comment／修订溢出检查后、schema／SQL／本地锁前；只有 CAS 第四绑定使用自有
-codec。七个绑定、所有者／修订条件、四种读取的 Chrono MAX 绑定／有限投影、修订零无反馈及
+codec。七个绑定、所有者／修订条件、四种读取的等值 MAX 绑定／有限投影、修订零无反馈及
 可失败解码规则不变。本地 JSON 保留旧语法／偏移／纳秒／原始闰秒，冷读不重写；SQL 延续相对
 PG epoch 的有符号微秒向零截断／闰秒折叠，保存返回采样纳秒、冷 SQL 读反映已存微秒。
 `teacher_feedback_timestamp_tdd` 冻结值／serde 契约；`learning_store::snapshot_tests` 增加冷文件／
@@ -322,7 +322,59 @@ COW／CAS／失败用例。显式运行
 `CYANREX_TEST_DATABASE_URL=... CYANREX_DB_FALLBACK=true bash scripts/test-learning-feedback-timestamps.sh`
 选择三项旧值、原生保存／CAS／冷读及负 epoch codec SQL 用例，原反馈写入及五项选中行读取
 SQL 仍保留。这不声明新的通过结果、schema／数据转换、授权或 attempt／progress／活动时钟
-迁移；源码版本仍为 0.7.0。
+迁移；该切片实施时的源码版本为 0.7.0。
+
+之后的未发布 attempt 切片一并迁移 `LabAttempt.created_at`、两个进度时间和学生活动时间，
+包括内部聚合载体，不回桥 Chrono。`learning_attempt_timestamp_tdd` 先在旧实现冻结完整
+Attempt serde 及 Progress／Student Serialize 字面量，再固定实际 owned 字段。本地快照回归
+覆盖冷文件字节、缺省反馈、原始闰秒、保存／重开、整文件失败／恢复和原生采样持久化。
+查询回归保留有界稳定选择、原始闰秒排序、等时首条反馈、最早完成和未知实验活动时间。
+运行的唯一采样、十三个 INSERT 绑定和四个 MAX 参数槽不移位，派生投影不采样时间。
+SQL 读取 runner 现选择四个存储及两个 HTTP 用例，新增真实旧 codec seed、负 PG epoch 舍入、
+BC／MAX 及原生返回与冷 SQL 精度差异；三项反馈时间和原反馈写入验收仍保留。
+准备层认证／OTP／Session、Classroom、Runner 仍需单独迁移；不新增 schema、Task 映射、SQL 等时
+tie-break 或授权时钟切换。
+
+下个在线遥测切片一并迁移 `Event.timestamp`、公共／内部查询起止值和原生发布／截止采样。
+`event_record_timestamp_tdd` 先冻结完整八键 serde、独立枚举及原始时间，再固定自有字段类型；
+`utc_timestamp_format_tdd` 单独固定 CSV 的 AutoSi `+00:00` 和紧凑文件名格式，不混同 JSON `Z`。
+实际路由测试保留 CSV 字节、trim 后严格 RFC3339 的接受／拒绝；内存读取测试覆盖含端点的原始
+闰秒起止值、等时发布顺序及一次冻结的相对截止采样窗口。三项显式
+`event_bus::tests::persistence::timestamps` PostgreSQL 用例覆盖旧类型 seed、事件写入／冷 SQL
+微秒、所有者／筛选／排序、坏存储值与同 bus 修复；CI 将它们加入原事件 SQL 循环，仅可用
+可销毁测试库运行[事件流恢复](event-stream.md)中的命令。原 HTTP／WS 权限、存储失败、保留
+及队列测试仍在；`eventTimestampMigration.test.mjs` 固定自有值、严格输入、独立输出格式和
+原采样点。这不连接准备层 `EventEnvelope`、新增重放身份或证明内核执行／联合／部署验收。
+
+随后的未发布在线认证切片一并迁移 `LoginResponse`／`SessionResponse` 的过期值及
+`LoginOk`／`SessionRecord`／锁定载体，不改 `DurableSession`、准备层 OTP 或数据库时钟。
+`auth_timestamp_tdd` 先冻结完整五／四键 Serialize-only JSON、显式 null、角色／消息与原时间，
+再固定实际自有字段。私有原生回归包围真实十二小时签发、五次失败／五分钟锁定，并检查过去／
+未来内存 Session 及原生 OTP 窗口，不 sleep、重试或注入时钟。源码守卫另固定七处原采样、
+SQL `<=`、内存／锁定 `>` 和独立准备层时钟。三项显式
+`auth_service::postgres_timestamp_tests` 加入原在线认证 SQL 循环：旧类型 seed、UTC／null、
+相对 PG epoch 的有符号微秒与原生返回／冷读精度；坏时间只拒绝／忘记该 token，不改行并允许
+同 pool 修复恢复；后续查询故障不复活它，但其他旧缓存降级不变。实际 `/auth/me` 仍为
+200／false／null，受保护路由为原固定 401，不发新 Cookie。显式选择器只可连接可销毁
+`CYANREX_TEST_DATABASE_URL`，不得带 `DATABASE_URL`。不新增准备层启用、schema 转换、
+分布式撤销或时钟可信保证。
+
+后续未发布准备层 Session 切片覆盖 `DurableSession`、私有 `PreparedLoginWrite` 到期值、
+数据库时钟结果、清理的到期／创建快照和截止值，以及等值自有 MAX。
+`durable_session_timestamp_tdd` 新增六项所供值／类型纯测试，不增加 Session／登录 serde，
+也不证明认证。两项 `owned_timestamps` SQL 将 `scripts/test-durable-session-boundary.sh`
+从原 17 条扩为 19 条准确选择：真实旧类型 seed、相对 PG epoch 的有符号微秒／闰秒折叠、
+BC／MAX、冷独立读取、以数据库 `clock_timestamp()` 加十二小时前后夹住真实签发、不改行及
+同 pool 人工修复恢复。一项实际 HTTP 回归将 `scripts/test-platform-session-http.sh` 从原七条
+扩为八条：选中坏到期值仍为 `InvalidRecord`，在 Session 状态 GET 映射为 503、
+`service_unavailable`／`unconfirmed`，不新发或清除 Cookie；成功状态仅保留
+`schema_version`／`authenticated`，不暴露到期值。这不是在线 `/auth/me` 的 false／null 或受保护
+路由的 401。原边界／HTTP 用例均保留。源码守卫保留等待后的新鲜数据库到期检查、finite CASE／
+MAX 参数槽（Session 读取为 $2，清理两种查询均为 $3）、原 128 条上限、单截止值、整批解码、
+RETURNING 准确比较及复插检查。保留原九项清理 SQL，以及相邻 OTP 时效／消费／Schema、密码、
+存量和当前 Session 命令回归。准备层 OTP 输入、Chrono 原生采样／仅测试回调、消费策略及标准
+`Instant` 准入／期限预算仍独立。仅使用可销毁 `CYANREX_TEST_DATABASE_URL` 且不带
+`DATABASE_URL`；以上是测试库存，不是新增通过、Schema 迁移、部署或完整移除 Chrono 的声明。
 
 ## 按模块选择边界测试
 

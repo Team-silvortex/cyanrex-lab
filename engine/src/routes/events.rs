@@ -9,7 +9,7 @@ use axum::{
 };
 use serde::Deserialize;
 
-use crate::{models::event::Event, AppState};
+use crate::{models::event::Event, timestamp::UtcTimestamp, AppState};
 
 mod stream;
 
@@ -130,7 +130,7 @@ pub async fn export_events(
         Err(error) => return read_error(error),
     };
 
-    let timestamp = chrono::Utc::now().format("%Y%m%d-%H%M%S").to_string();
+    let timestamp = UtcTimestamp::now().to_compact_utc();
     let filename = format!("cyanrex-events-{timestamp}.{format}");
 
     if format == "csv" {
@@ -220,14 +220,12 @@ async fn current_username_from_headers(state: &Arc<AppState>, headers: &HeaderMa
         .unwrap_or_else(|| "unknown".to_string())
 }
 
-fn parse_rfc3339(value: Option<&str>) -> Option<chrono::DateTime<chrono::Utc>> {
+fn parse_rfc3339(value: Option<&str>) -> Option<UtcTimestamp> {
     let raw = value?.trim();
     if raw.is_empty() {
         return None;
     }
-    chrono::DateTime::parse_from_rfc3339(raw)
-        .ok()
-        .map(|datetime| datetime.with_timezone(&chrono::Utc))
+    UtcTimestamp::parse_rfc3339(raw).ok()
 }
 
 fn mutation_error(error: EventMutationError) -> Response {
@@ -307,7 +305,7 @@ fn to_csv(events: &[Event]) -> String {
         let payload = serde_json::to_string(&event.payload).unwrap_or_else(|_| "{}".to_string());
         output.push_str(&format!(
             "{},{},{},{},{},{},{}\n",
-            event.timestamp.to_rfc3339(),
+            event.timestamp.to_rfc3339_utc_offset(),
             escape_csv(&event.source),
             escape_csv(&event.event_type),
             escape_csv(match event.category {
@@ -351,4 +349,130 @@ fn build_download_response(content_type: &str, filename: &str, body: String) -> 
             .unwrap_or_else(|_| HeaderValue::from_static("attachment")),
     );
     private_response(response)
+}
+
+#[cfg(test)]
+mod timestamp_tests {
+    use super::*;
+    use crate::models::event::{EventCategory, EventColor, EventSeverity};
+
+    fn event(timestamp: &str) -> Event {
+        Event {
+            username: "synthetic-owner".into(),
+            timestamp: timestamp.parse().unwrap(),
+            source: "fixture,\"quoted\"\nline".into(),
+            event_type: "time.fixture".into(),
+            category: EventCategory::Kernel,
+            severity: EventSeverity::Warning,
+            color: EventColor::Yellow,
+            payload: serde_json::json!({"seq": 1}),
+        }
+    }
+
+    #[test]
+    fn actual_csv_keeps_offset_time_precision_extended_years_and_raw_leaps() {
+        for (input, expected) in [
+            ("1970-01-01T00:00:00Z", "1970-01-01T00:00:00+00:00"),
+            ("1970-01-01T00:00:01.100Z", "1970-01-01T00:00:01.100+00:00"),
+            (
+                "1970-01-01T00:00:01.123400Z",
+                "1970-01-01T00:00:01.123400+00:00",
+            ),
+            (
+                "1970-01-01T00:00:01.123456789Z",
+                "1970-01-01T00:00:01.123456789+00:00",
+            ),
+            (
+                "1970-01-01T08:00:01.123400+08:00",
+                "1970-01-01T00:00:01.123400+00:00",
+            ),
+            (
+                "1969-12-31T23:59:59.999999999Z",
+                "1969-12-31T23:59:59.999999999+00:00",
+            ),
+            ("0000-01-01T00:00:00Z", "0000-01-01T00:00:00+00:00"),
+            ("-0001-01-01T00:00:00Z", "-0001-01-01T00:00:00+00:00"),
+            ("-4712-01-01T00:00:00Z", "-4712-01-01T00:00:00+00:00"),
+            ("+10000-01-01T00:00:00Z", "+10000-01-01T00:00:00+00:00"),
+            ("-262143-01-01T00:00:00Z", "-262143-01-01T00:00:00+00:00"),
+            (
+                "+262142-12-31T23:59:59.999999999Z",
+                "+262142-12-31T23:59:59.999999999+00:00",
+            ),
+            ("2016-12-31T23:59:60Z", "2016-12-31T23:59:60+00:00"),
+            (
+                "2017-01-01T00:59:60.250+01:00",
+                "2016-12-31T23:59:60.250+00:00",
+            ),
+            (
+                "+262142-12-31T23:59:60.999999999Z",
+                "+262142-12-31T23:59:60.999999999+00:00",
+            ),
+        ] {
+            let row = event(input);
+            assert_eq!(
+                to_csv(&[row.clone()]),
+                [
+                    "timestamp,source,event_type,category,severity,color,payload\n",
+                    expected,
+                    ",\"fixture,\"\"quoted\"\"\nline\",time.fixture,kernel,warning,yellow,\"{\"\"seq\"\":1}\"\n",
+                ].concat(),
+                "{input}"
+            );
+            let wire = format!("{}Z", expected.strip_suffix("+00:00").unwrap());
+            assert_eq!(serde_json::to_value(row).unwrap()["timestamp"], wire);
+        }
+        assert_eq!(
+            to_csv(&[]),
+            "timestamp,source,event_type,category,severity,color,payload\n"
+        );
+    }
+
+    #[test]
+    fn actual_route_parser_retains_trimming_strict_grammar_and_normalized_values() {
+        for (input, expected) in [
+            ("\u{2003}2026-12-03T01:02:03Z\u{a0}", "2026-12-03T01:02:03Z"),
+            ("2026-12-03t01:02:03z", "2026-12-03T01:02:03Z"),
+            ("2026-12-03 01:02:03Z", "2026-12-03T01:02:03Z"),
+            ("2026-12-03T01:02:03\u{2212}01:30", "2026-12-03T02:32:03Z"),
+            (
+                "2026-12-03T01:02:03.12345678999Z",
+                "2026-12-03T01:02:03.123456789Z",
+            ),
+            ("0000-01-01T00:00:00+23:59", "-0001-12-31T00:01:00Z"),
+            ("9999-12-31T23:59:59-23:59", "+10000-01-01T23:58:59Z"),
+            ("2017-01-01T00:59:60.250+01:00", "2016-12-31T23:59:60.250Z"),
+        ] {
+            let value = parse_rfc3339(Some(input)).unwrap();
+            assert_eq!(serde_json::to_value(value).unwrap(), expected, "{input}");
+        }
+        assert!(parse_rfc3339(None).is_none());
+    }
+
+    #[test]
+    fn explicit_invalid_route_times_remain_errors_not_absent_filters() {
+        for input in [
+            "",
+            "\u{2003}",
+            "2026-1-2T1:2:3Z",
+            "-0001-01-01T00:00:00Z",
+            "+10000-01-01T00:00:00Z",
+            "2026-12-03T01:02:03+0800",
+            "2026-12-03T01:02:03 UTC",
+            "2026-02-30T01:02:03Z",
+            "2026-12-03T01:02:03Z trailing",
+        ] {
+            assert!(parse_rfc3339(Some(input)).is_none(), "{input}");
+            let invalid = Some(input.to_string());
+            assert_eq!(
+                read_filters(&None, &None, None, None, &invalid, &None).unwrap_err(),
+                EventReadError::InvalidFilters
+            );
+            assert_eq!(
+                read_filters(&None, &None, None, None, &None, &invalid).unwrap_err(),
+                EventReadError::InvalidFilters
+            );
+        }
+        assert!(read_filters(&None, &None, None, None, &None, &None).is_ok());
+    }
 }

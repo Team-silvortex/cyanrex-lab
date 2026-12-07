@@ -1,6 +1,6 @@
 use crate::sqlx_compat as sqlx;
 use crate::sqlx_compat::{types::Json, PgPool, Postgres, QueryBuilder, Row};
-use chrono::{DateTime, Duration, Utc};
+use crate::timestamp::{TimestampSpan, UtcTimestamp};
 use tokio::sync::mpsc;
 use tokio::time::{sleep, Duration as TokioDuration};
 
@@ -38,8 +38,8 @@ pub(crate) struct EventQueryFilter<'a> {
     pub severity: Option<&'a str>,
     pub limit: Option<usize>,
     pub since_minutes: Option<i64>,
-    pub start: Option<DateTime<Utc>>,
-    pub end: Option<DateTime<Utc>>,
+    pub start: Option<UtcTimestamp>,
+    pub end: Option<UtcTimestamp>,
 }
 
 pub(crate) fn new_persist_request(
@@ -424,7 +424,7 @@ pub(crate) async fn snapshot_from_db_with_filters(
 
     let since_cutoff = since_minutes
         .filter(|minutes| *minutes > 0)
-        .map(|minutes| Utc::now() - Duration::minutes(minutes));
+        .map(|minutes| UtcTimestamp::now() - TimestampSpan::minutes(minutes));
 
     let checked_limit = limit
         .filter(|value| *value > 0)
@@ -534,7 +534,7 @@ pub(crate) async fn delete_events_from_db_with_filters(
 
     let since_cutoff = since_minutes
         .filter(|minutes| *minutes > 0)
-        .map(|minutes| Utc::now() - Duration::minutes(minutes));
+        .map(|minutes| UtcTimestamp::now() - TimestampSpan::minutes(minutes));
 
     let mut next_param = 2usize;
 

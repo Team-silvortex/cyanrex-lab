@@ -4,8 +4,8 @@ use crate::sqlx_compat::postgres::PgRow;
 
 // Callers supply only fixed internal parameter positions, after their original selectors/limit.
 pub(super) fn select_attempts(max_parameter: u8) -> String {
-    // PostgreSQL's finite lower bound is already within Chrono's range. Its upper range and
-    // infinities are not: keep them away from the legacy decoder's unchecked date arithmetic.
+    // Keep the original finite/legacy maximum selection contract even with a checked owned
+    // decoder. PostgreSQL's finite lower bound is already within that compatibility range.
     // CASE preserves the selected row as NULL/error; filtering it would invent partial success.
     format!(
         "SELECT id, username, lab_id, template_id, source, source_sha256, run_success, stage,

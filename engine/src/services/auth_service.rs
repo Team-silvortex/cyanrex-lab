@@ -9,11 +9,11 @@ use std::{
 use crate::models::auth::AuthRole;
 use crate::sqlx_compat as sqlx;
 use crate::sqlx_compat::{PgPool, PgPoolOptions, Row};
+use crate::timestamp::{TimestampSpan, UtcTimestamp};
 use argon2::{
     password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
     Argon2,
 };
-use chrono::{DateTime, Duration, Utc};
 use data_encoding::BASE32;
 use hmac::{Hmac, Mac};
 use sha1::Sha1;
@@ -57,20 +57,20 @@ struct UserRecord {
 #[derive(Clone)]
 struct LoginAttempt {
     failures: u32,
-    blocked_until: Option<DateTime<Utc>>,
+    blocked_until: Option<UtcTimestamp>,
 }
 
 #[derive(Clone)]
 pub struct SessionRecord {
     pub token: String,
     pub username: String,
-    pub expires_at: DateTime<Utc>,
+    pub expires_at: UtcTimestamp,
 }
 
 pub struct LoginOk {
     pub token: String,
     pub username: String,
-    pub expires_at: DateTime<Utc>,
+    pub expires_at: UtcTimestamp,
 }
 
 pub struct TotpBootstrap {
@@ -111,7 +111,11 @@ mod postgres_mutation_tests;
 #[cfg(test)]
 mod postgres_tests;
 #[cfg(test)]
+mod postgres_timestamp_tests;
+#[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod timestamp_tests;
 
 impl AuthService {
     /// Compatibility constructor: the deployment owner now has teacher authority.

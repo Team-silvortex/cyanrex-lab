@@ -1,10 +1,10 @@
-//! Selected PostgreSQL row decode regressions only: no time-type, write-policy or live-data migration.
+//! Selected-row failures and compatible attempt timestamps; no live-data or schema migration.
 use crate::{
     models::learning::{LabAttempt, LabTeacherFeedback},
     services::learning_store::LearningStore,
     sqlx_compat::{self as sqlx, PgPool, PgPoolOptions, Row},
 };
-use chrono::Datelike;
+use chrono::{DateTime, Utc};
 use std::{path::PathBuf, sync::atomic::Ordering};
 use uuid::Uuid;
 
@@ -179,10 +179,7 @@ async fn unchanged_local(store: &LearningStore, bytes: &[u8]) {
 async fn readable(store: &LearningStore, expected: &LabAttempt) {
     let wanted = serde_json::to_value(expected).unwrap();
     let one = store.attempt_for_user("owner", BAD).await.unwrap().unwrap();
-    assert_eq!(
-        one.created_at.timestamp_micros(),
-        expected.created_at.timestamp_micros()
-    );
+    assert_eq!(one.created_at, expected.created_at);
     assert_eq!(
         one.teacher_feedback
             .as_ref()
@@ -208,7 +205,7 @@ async fn readable(store: &LearningStore, expected: &LabAttempt) {
         );
         assert_eq!(
             rows[0].id,
-            if expected.created_at.year() < 2020 {
+            if expected.created_at < attempt(BAD, "owner", "2020-01-01T00:00:00Z").created_at {
                 GOOD
             } else {
                 BAD
@@ -330,7 +327,7 @@ async fn postgres_learning_revision_zero_and_valid_feedback_boundaries_remain_re
             let mut expected = attempt(BAD, "owner", created_json);
             expected.teacher_feedback = Some(LabTeacherFeedback { reviewer: "teacher".into(), comment: "stored comment".into(),
                 revision: u32::MAX, updated_at: updated_json.parse().unwrap() });
-            assert_eq!(expected.created_at.year() < 2020, created_json.starts_with('-'));
+            assert_eq!(expected.created_at < attempt(BAD, "owner", "2020-01-01T00:00:00Z").created_at, created_json.starts_with('-'));
             readable(&store, &expected).await;
             assert!(state(&pool).await == before);
             unchanged_local(&store, &bytes).await;
@@ -383,4 +380,173 @@ async fn postgres_learning_sql_limits_and_owner_selection_never_filter_or_decode
     f.cleanup().await;
     outcome
         .expect("learning SQL selection acceptance failed; owned schema and file were cleaned up");
+}
+
+#[tokio::test]
+#[ignore = "requires explicit disposable CYANREX_TEST_DATABASE_URL"]
+async fn postgres_learning_attempt_timestamps_keep_legacy_sql_precision_and_native_return() {
+    use crate::{services::learning_store::LearningRunOutcome, timestamp::UtcTimestamp};
+    use serde_json::json;
+    use std::time::SystemTime;
+
+    let f = Fixture::new().await;
+    let (pool, store, root, bytes) = (
+        f.pool.clone(),
+        f.store.clone(),
+        f.root.clone(),
+        f.bytes.clone(),
+    );
+    let outcome = tokio::spawn(async move {
+        for (input, expected_time) in [
+            (
+                "2026-12-03T12:34:56.123456789+05:45",
+                "2026-12-03T06:49:56.123456Z",
+            ),
+            ("1999-12-31T23:59:59.999999999Z", "2000-01-01T00:00:00Z"),
+            (
+                "1999-12-31T23:59:59.999998999Z",
+                "1999-12-31T23:59:59.999999Z",
+            ),
+            ("2000-01-01T00:00:00.000000999Z", "2000-01-01T00:00:00Z"),
+            ("2016-12-31T23:59:60.500000999Z", "2017-01-01T00:00:00.500Z"),
+            ("1999-12-31T23:59:60.000000001Z", "2000-01-01T00:00:00Z"),
+            (
+                "-4712-01-01T00:00:00.123456789Z",
+                "-4712-01-01T00:00:00.123457Z",
+            ),
+            (
+                "+262142-12-31T23:59:59.999999999Z",
+                "+262142-12-31T23:59:59.999999Z",
+            ),
+        ] {
+            // Seed through the actual old typed codec, not the candidate's encoder or a text cast.
+            let legacy: DateTime<Utc> = input.parse().unwrap();
+            sqlx::query("UPDATE learning_attempts SET created_at=$1,completed=true WHERE id=$2")
+                .bind(legacy)
+                .bind(BAD)
+                .execute(&pool)
+                .await
+                .unwrap();
+            let before = state(&pool).await;
+            let mut cold = LearningStore::with_local_data_path(root.join("attempts.json"));
+            cold.db_pool = Some(pool.clone());
+            let mut expected = attempt(BAD, "owner", expected_time);
+            expected.completed = true;
+            readable(&cold, &expected).await;
+            let time: UtcTimestamp = expected_time.parse().unwrap();
+            let latest = time.max("2020-01-01T00:00:00Z".parse().unwrap());
+            let progress = cold.progress_for_user("owner").await.unwrap();
+            assert_eq!(json!(progress[0].last_attempt_at), json!(latest));
+            assert_eq!(json!(progress[0].completed_at), json!(time));
+            let overview = cold.teacher_overview().await.unwrap();
+            let owner = overview
+                .students
+                .iter()
+                .find(|student| student.username == "owner")
+                .unwrap();
+            assert_eq!(owner.completed_labs, 1);
+            assert_eq!(json!(owner.last_activity_at), json!(latest));
+            assert!(cold.attempt_for_user("other", BAD).await.unwrap().is_none());
+            assert_eq!(cold.attempts_for_user("other").await.unwrap()[0].id, OTHER);
+            assert!(
+                state(&pool).await == before,
+                "cold SQL projections cannot rewrite historical rows"
+            );
+            unchanged_local(&cold, &bytes).await;
+        }
+
+        let before = UtcTimestamp::try_from(SystemTime::now()).unwrap();
+        let saved = store
+            .record_run(
+                "native-owner",
+                LearningRunOutcome {
+                    lab_id: "01-first-program",
+                    template_id: Some("xdp-pass"),
+                    source: "synthetic native SQL attempt",
+                    run_success: false,
+                    stage: "compile",
+                    attach_expected: false,
+                    attach_verified: false,
+                },
+            )
+            .await
+            .unwrap();
+        let after = UtcTimestamp::try_from(SystemTime::now()).unwrap();
+        // JSON keeps this baseline executable against both the old and new public field types.
+        let returned = json!(&saved);
+        let native: UtcTimestamp = returned["created_at"].as_str().unwrap().parse().unwrap();
+        assert!(before <= native && native <= after);
+        assert!(!native.is_leap_second());
+        let nanos = (i128::from(native.unix_seconds()) - 946_684_800) * 1_000_000_000
+            + i128::from(native.subsec_nanoseconds());
+        let micros = nanos / 1_000;
+        let quantized = UtcTimestamp::from_unix_parts(
+            (micros.div_euclid(1_000_000) + 946_684_800)
+                .try_into()
+                .unwrap(),
+            (micros.rem_euclid(1_000_000) * 1_000).try_into().unwrap(),
+        )
+        .unwrap();
+        let stored: UtcTimestamp =
+            sqlx::query("SELECT created_at FROM learning_attempts WHERE id=$1")
+                .bind(&saved.id)
+                .fetch_one(&pool)
+                .await
+                .unwrap()
+                .try_get("created_at")
+                .unwrap();
+        assert_eq!(stored, quantized);
+        assert_eq!(stored.subsec_nanoseconds() % 1_000, 0);
+        let before_reads = state(&pool).await;
+        let mut cold = LearningStore::with_local_data_path(root.join("attempts.json"));
+        cold.db_pool = Some(pool.clone());
+        let mut expected = returned.clone();
+        expected["created_at"] = json!(quantized);
+        let loaded = cold
+            .attempt_for_user("native-owner", &saved.id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(
+            json!(loaded) == expected,
+            "cold SQL keeps every original attempt field"
+        );
+        for rows in [
+            cold.attempts_for_user("native-owner").await.unwrap(),
+            cold.recent_attempts_for_user("native-owner", 1)
+                .await
+                .unwrap(),
+        ] {
+            assert_eq!(rows.len(), 1);
+            assert!(json!(&rows[0]) == expected);
+        }
+        let progress = cold.progress_for_user("native-owner").await.unwrap();
+        assert_eq!(progress[0].attempts, 1);
+        assert_eq!(json!(progress[0].last_attempt_at), json!(quantized));
+        assert!(progress[0].completed_at.is_none());
+        let overview = cold.teacher_overview().await.unwrap();
+        let owner = overview
+            .students
+            .iter()
+            .find(|student| student.username == "native-owner")
+            .unwrap();
+        assert_eq!(owner.total_attempts, 1);
+        assert_eq!(json!(owner.last_activity_at), json!(quantized));
+        assert!(cold
+            .attempt_for_user("other", &saved.id)
+            .await
+            .unwrap()
+            .is_none());
+        assert!(
+            json!(&saved) == returned,
+            "SQL encoding never quantizes the native return value"
+        );
+        assert!(state(&pool).await == before_reads);
+        unchanged_local(&cold, &bytes).await;
+        unchanged_local(&store, &bytes).await;
+    })
+    .await;
+    f.cleanup().await;
+    outcome
+        .expect("attempt SQL timestamp acceptance failed; owned schema and file were cleaned up");
 }

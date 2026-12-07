@@ -6,12 +6,12 @@ import test from "node:test";
 
 const runnerUrl = new URL("../test-learning-sql-reads.sh", import.meta.url);
 
-test("learning SQL read runner selects all three store and both HTTP decoding regressions exactly", async () => {
+test("learning SQL runner selects all four store and both HTTP regressions exactly", async () => {
   const runner = await readFile(runnerUrl, "utf8");
   const cases = [];
   for (const [kind, file, prefix, mount, expected] of [
     ["lib", "engine/src/services/learning_store/sql_read_tests.rs", "services::learning_store::feedback::tests::sql_read_tests::",
-      "engine/src/services/learning_store/feedback_tests.rs", 3],
+      "engine/src/services/learning_store/feedback_tests.rs", 4],
     ["module_boundaries_tdd", "engine/tests/module_boundaries/learning_decode_errors.rs", "learning_decode_errors::",
       "engine/tests/module_boundaries_tdd.rs", 2],
   ]) {
@@ -27,7 +27,7 @@ test("learning SQL read runner selects all three store and both HTTP decoding re
     cases.push(...all);
   }
   const listed = [...runner.matchAll(/^  '([a-z_]+\|(?:\w+::)*postgres_learning_\w+)'/gm)].map(match => match[1]);
-  assert.equal(cases.length, 5);
+  assert.equal(cases.length, 6);
   assert.deepEqual(listed.sort(), cases.sort(), "no missing, duplicated or wrong-target selectors");
   assert.match(runner, /set -euo pipefail/);
   assert.match(runner, /CYANREX_TEST_DATABASE_URL:\?/);

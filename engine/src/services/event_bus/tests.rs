@@ -1,5 +1,6 @@
 use super::*;
 use crate::models::event::{EventCategory, EventSeverity};
+use crate::timestamp::UtcTimestamp;
 use serde_json::json;
 use tokio::sync::broadcast::error::TryRecvError;
 
@@ -28,7 +29,7 @@ fn event(username: &str, seq: usize) -> Event {
     };
     Event {
         username: username.to_owned(),
-        timestamp: DateTime::from_timestamp(1_700_000_000 + seq as i64, 0).unwrap(),
+        timestamp: UtcTimestamp::from_unix_parts(1_700_000_000 + seq as i64, 0).unwrap(),
         source: "history-test".into(),
         event_type: "sequence".into(),
         category: if seq % 2 == 0 {
