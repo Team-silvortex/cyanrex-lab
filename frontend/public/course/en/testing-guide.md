@@ -2,9 +2,30 @@
 
 Source 0.7.2 includes the owned-time slices for Classroom invitations, prepared OTP, local Runner
 leases and the Agent registry. Their `Unreleased` labels retain implementation-stage context, not
-pending source inclusion. Remote job queue, executor and signature clocks, and complete Chrono removal,
-remain separate work. Earlier SQL/HTTP/gate inventories and dated results keep their original scope;
+pending source inclusion. At that released checkpoint, job/executor/signature clocks and Chrono removal
+remained separate work. Earlier SQL/HTTP/gate inventories and dated results keep their original scope;
 they are not fresh 0.7.2 schema, TLS/LAN, container/kernel, CI, artifact or deployment acceptance.
+
+Unreleased job-time migration covers DTO/queue/executor values; the separate signature slice is below.
+Select `cargo test --manifest-path engine/Cargo.toml --locked --test runner_job_timestamp_tdd` for
+the independent Chrono JSON/input oracle, and the single command `cargo test --manifest-path engine/Cargo.toml --locked --lib services::runner_`
+for the original adjacent tests plus private queue/executor
+timestamp tests. `runnerJobTimestampMigration.test.mjs` guards all original clock sites and comparisons.
+Coverage distinguishes inclusive 35-second queue age, strict lease deadline, signed inclusive
+900-second retention and truncated signed-millisecond compile admission, including raw leaps.
+Synthetic compiler-marker fixtures assert early rejection without dispatch; they are not Clang,
+network, SQL or kernel acceptance. The existing opt-in HTTP/Clang selector remains separate;
+see [Runner scope](runner-agent.md#unreleased-remote-job-time). Inventory is not a passing-run claim.
+
+The separate Unreleased signature slice adds private `runner_agent_authenticator::timestamp_tests`
+and `runner_agent_client::timestamp_tests`, included in the same `--lib services::runner_` selection.
+`runnerSignatureTimestampMigration.test.mjs` guards both original native samples, raw i64/canonical
+HMAC text, freshness/nonce boundaries and credential/serialization/signing/HTTP ordering. Fixed
+floor-second and literal HMAC oracles remain independent; actual verifier grammar/ledger tests do
+not inject a production clock. A bounded synthetic loopback heartbeat captures the real request
+without printing its body, headers or credential and recomputes its HMAC; preflight failures assert
+no dispatch. This is not full registration, Clang, SQL, kernel or deployment acceptance. Normal
+Chrono/SQLx features and existing test oracles remain; see [scope](runner-agent.md#unreleased-signature-floor-second-clocks).
 
 Source **0.6.3** includes explicit loopback/TLS hosting, limited Session issuance and private
 Task create/list/reopen/manifest replacement. Browser/SDK saving, LAN access
@@ -475,7 +496,7 @@ Keep the original local-manager tests and the `routes_tdd` `runner_` selection; 
 requests and an active lease to check wire times and teacher-only visibility, without kernel execution.
 `scripts/tests/runnerLeaseTimestampMigration.test.mjs` guards the source boundary, not deployed behavior.
 No public clock override or supplied-time acquisition API is introduced. Remote job queue, executor
-and signature clocks remain separate work; this adds no SQL runner, scheduling, VM
+and signature clocks are covered by independent follow-ups above; this adds no SQL runner, scheduling, VM
 isolation, authority, deployment acceptance or complete Chrono-removal claim. See the
 [Runner boundary](runner-agent.md#unreleased-local-runner-lease-time).
 
@@ -491,7 +512,7 @@ offline classification with equality retaining the prior state, and pruning by
 `runner_` selection, including typed registration, signed-heartbeat and inventory checks in the original
 `runner_agent_can_register_heartbeat_and_appear_in_admin_inventory`, plus adjacent signature/replay and
 authorization tests. Environment defaults/bounds, the 256-node cap, locks and token/HMAC handling stay
-unchanged. Remote job queue, executor and signing clocks remain separate. In-process route `oneshot`
+unchanged. Job/executor/signing clocks belong to the independent follow-ups above. In-process route `oneshot`
 requests do not establish actual TCP, SQL, kernel, scheduling, isolation or deployment acceptance,
 or complete Chrono removal; see the
 [Agent registry boundary](runner-agent.md#unreleased-agent-registry-time).
@@ -519,7 +540,7 @@ listing the command does not record a passing run.
 | Modules, headers and terminal | `routes_tdd` module/command cases; header/dispatcher service tests; `terminalCommand` frontend tests | Teacher-only mutation, checksum-invalid downloads, selected metadata → compiler, no arbitrary shell dispatch |
 | eBPF editor and execution | Compiler/loader/Runner tests; `compilerCheck`, `semanticCompletion`, runtime/breakpoint browser suites | Check versus run, compiler source freshness, cancellation/lease ownership, exact detach; live kernel acceptance remains separate |
 | Runner Agent | Authenticator, registry, job queue/executor/client tests; `runner_agent_client_tdd`; inventory/admin browser tests | Signature/replay → lease/result, timeout/cancel, owner-bound remote check, no execution fallback |
-| Unreleased local Runner lease time | `runner_lease_timestamp_tdd`, private `runner_manager::timestamp_tests`, `routes_tdd` `runner_` selection and `runnerLeaseTimestampMigration` guards; [scope](runner-agent.md#unreleased-local-runner-lease-time) | Owned display times and one native sample plus configured duration; actual execution remains `Instant`-bounded. Remote job/executor/signing clocks, SQL, scheduling and isolation are not migrated or established |
+| Unreleased local Runner lease time | `runner_lease_timestamp_tdd`, private `runner_manager::timestamp_tests`, `routes_tdd` `runner_` selection and `runnerLeaseTimestampMigration` guards; [scope](runner-agent.md#unreleased-local-runner-lease-time) | Owned display times and one native sample plus configured duration; execution stays `Instant`-bounded. Job/executor/signing clocks belong to separate follow-ups above; this slice adds no SQL, scheduling or isolation |
 | Unreleased Agent registry time | `runner_agent_timestamp_tdd`, private `runner_agent_registry::timestamp_tests`, `runnerAgentTimestampMigration` guards and `routes_tdd` `runner_` selection; [scope](runner-agent.md#unreleased-agent-registry-time) | Original clock sites/full durations, strict TTL and signed-age retention, wire/flatten/client compatibility, capacity/locks and unchanged credential/permission boundaries; in-process routes are separate from the explicit HTTP/Clang check, SQL, kernel or deployment acceptance |
 | AI Agent profiles and SDK helpers | `ai_agent_settings_tdd`, private-store cancellation units, `test:ai-agents`, explicit `test:ai-agents-browser`, SDK Agent runtime/type/package tests | Teacher/CSRF → revision-fenced private metadata → exact reviewed UI acknowledgement; explicit tool selection, per-call approval, hostile calls and no automatic retry. Synthetic formats are not real provider acceptance |
 | Teaching pack and generic catalogue | `task_catalog_tdd`, `teaching_task_adapter_tdd`, `collaboration_contract_tdd` | Typed evidence and exact definition/policy identity; catalogue admission does not execute rules or accept Tasks |

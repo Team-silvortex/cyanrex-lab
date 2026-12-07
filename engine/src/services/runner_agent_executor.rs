@@ -6,7 +6,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-use chrono::Utc;
 use sha2::{Digest, Sha256};
 use tokio::{
     io::{AsyncRead, AsyncReadExt},
@@ -16,6 +15,7 @@ use tokio::{
 use uuid::Uuid;
 
 use crate::models::runner_job::{RunnerCompileReport, RunnerJobClaim, RunnerJobResultState};
+use crate::timestamp::UtcTimestamp;
 
 const MAX_SOURCE_BYTES: usize = 256 * 1024;
 const MAX_OBJECT_BYTES: u64 = 8 * 1024 * 1024;
@@ -96,7 +96,7 @@ pub async fn execute_runner_job(
                     "echo": job.message,
                     "kernel_release": kernel_release(),
                     "arch": std::env::consts::ARCH,
-                    "observed_at": Utc::now(),
+                    "observed_at": UtcTimestamp::now(),
                 })
                 .to_string(),
             ),
@@ -125,7 +125,7 @@ async fn execute_compile_job(
     }
     let remaining_ms = job
         .deadline
-        .signed_duration_since(Utc::now())
+        .signed_duration_since(UtcTimestamp::now())
         .num_milliseconds();
     if remaining_ms <= 0 {
         return failed("compile-check deadline already expired", None);
@@ -517,3 +517,7 @@ mod tests {
     use super::*;
     include!("runner_agent_executor/tests.inc.rs");
 }
+
+#[cfg(test)]
+#[path = "runner_agent_executor/timestamp_tests.rs"]
+mod timestamp_tests;

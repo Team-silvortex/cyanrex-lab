@@ -1,9 +1,26 @@
 # 当前项目测试指南
 
 0.7.2 源码已收录 Classroom 邀请、准备层 OTP、本地 Runner 租约和 Agent 注册表四个自有时间
-切片；其 `Unreleased` 标签保留实施阶段上下文，不表示仍待源码收录。远程作业队列、执行器、
-签名时钟及完整移除 Chrono 仍需另行推进。此前 SQL／HTTP／门禁库存和分日期结果保留原范围，
+切片；其 `Unreleased` 标签保留实施阶段上下文，不表示仍待源码收录。在该发布检查点，远程作业、
+执行器、签名时钟及完整移除 Chrono 仍为后续工作。此前 SQL／HTTP／门禁库存和分日期结果保留原范围，
 不是 0.7.2 新增的 Schema、TLS／局域网、容器／内核、CI、发布产物或部署验收。
+
+未发布作业时间迁移另覆盖 DTO／队列／执行器值，签名时钟由下方独立切片覆盖。
+用 `cargo test --manifest-path engine/Cargo.toml --locked --test runner_job_timestamp_tdd`
+选择独立 Chrono JSON／输入对照；单条命令 `cargo test --manifest-path engine/Cargo.toml --locked --lib services::runner_`
+选择原相邻回归与新增私有队列／执行器时间测试。`runnerJobTimestampMigration.test.mjs` 守住
+原取时点和比较式，区分含等号的 35 秒排队期限、严格租约截止、有符号含等号的 900 秒保留和
+向零截断的带符号毫秒编译准入，包含原始闰秒。合成编译器标记夹具仅确认提前拒绝、不派发，
+不是 Clang、网络、SQL 或内核验收；现有 opt-in HTTP／Clang 选择独立保留。
+[Runner 范围](runner-agent.md#未发布的远程作业时间)及上述库存不等于本轮通过结果。
+
+独立的未发布签名切片增加私有 `runner_agent_authenticator::timestamp_tests` 与
+`runner_agent_client::timestamp_tests`，纳入相同 `--lib services::runner_` 选择。
+`runnerSignatureTimestampMigration.test.mjs` 守住两处原生采样、原始 i64／canonical HMAC
+文本、freshness／nonce 边界及凭据／序列化／签名／HTTP 顺序。固定 floor 秒和字面 HMAC 对照
+保留独立实现，真实验证器语法／账本测试不注入生产时钟。有界合成回环 heartbeat 捕获实际请求
+并重算 HMAC，不打印正文、header 或凭据；前置失败确认不派发。这不代表完整注册、Clang、SQL、
+内核或部署验收。正常 Chrono／SQLx 特性及原测试对照仍保留，[范围](runner-agent.md#未发布的签名-floor-秒时钟)另列。
 
 源码 **0.6.3** 已收录显式回环／TLS 宿主、受限 Session 签发及私人 Task 创建／列举／重开／清单换版。
 不接通浏览器／SDK 保存、局域网或存储迁移；早期实施阶段标签保留原范围与证据。
@@ -396,7 +413,7 @@ RETURNING 准确比较及复插检查。保留原九项清理 SQL，以及相邻
 及活跃租约，检查时间响应与教师专属可见性，不执行内核。
 `scripts/tests/runnerLeaseTimestampMigration.test.mjs` 守卫源码边界，不证明部署行为。
 不新增公开时钟覆盖或所供时间的租约领取 API；远程作业队列、执行器和签名
-时钟仍需分别迁移。不新增 SQL runner、调度、VM 隔离、权威、部署验收或完整移除 Chrono 的
+时钟由上方独立后续切片迁移。不新增 SQL runner、调度、VM 隔离、权威、部署验收或完整移除 Chrono 的
 声明。边界见 [Runner 指南](runner-agent.md#未发布的本地-runner-租约时间)。
 
 独立的未发布 Agent 注册表时间切片覆盖 View 的 `registered_at`／`last_seen_at`／`expires_at`、
@@ -409,7 +426,7 @@ RETURNING 准确比较及复插检查。保留原九项清理 SQL，以及相邻
 `runner_` 选择，包括原 `runner_agent_can_register_heartbeat_and_appear_in_admin_inventory`
 中的带类型注册响应／签名心跳／清单检查，以及相邻签名／防重放和授权回归。
 环境默认／边界、256 节点上限、锁与 Token／HMAC 处理不变。远程作业队列、执行器和签名
-时钟仍需另行迁移。进程内路由 `oneshot` 请求不证明真实 TCP、SQL、内核、调度、隔离或部署
+时钟由上方独立后续切片迁移。进程内路由 `oneshot` 请求不证明真实 TCP、SQL、内核、调度、隔离或部署
 验收，也不代表 Chrono 已完整移除；边界见
 [Agent 注册表指南](runner-agent.md#未发布的-agent-注册表时间)。
 
@@ -435,7 +452,7 @@ VM 隔离或部署验收，列出命令也不代表已执行通过。
 | 模块、头文件和终端 | `routes_tdd` 模块/命令用例、头文件/分发器服务测试、前端 `terminalCommand` | 教师专有修改、校验和错误下载、选用元数据 → 编译器、不得分发任意 shell |
 | eBPF 编辑与执行 | 编译器/加载器/Runner；`compilerCheck`、`semanticCompletion`、运行/断点浏览器套件 | 检查与运行分离、诊断源码新鲜度、取消/租约所有权、精确卸载；真实内核验收另跑 |
 | Runner Agent | 认证器、注册表、作业队列/执行器/客户端；`runner_agent_client_tdd`、清单/管理浏览器测试 | 签名/防重放 → 租约/结果、超时/取消、所有者远程检查、不得回退执行 |
-| 未发布本地 Runner 租约时间 | `runner_lease_timestamp_tdd`、私有 `runner_manager::timestamp_tests`、`routes_tdd` 的 `runner_` 选择与 `runnerLeaseTimestampMigration` 守卫；[范围](runner-agent.md#未发布的本地-runner-租约时间) | 自有展示时间及单次原生采样加配置时长；实际执行仍由 `Instant` 限时。未迁移或证明远程作业／执行器／签名时钟、SQL、调度和隔离 |
+| 未发布本地 Runner 租约时间 | `runner_lease_timestamp_tdd`、私有 `runner_manager::timestamp_tests`、`routes_tdd` 的 `runner_` 选择与 `runnerLeaseTimestampMigration` 守卫；[范围](runner-agent.md#未发布的本地-runner-租约时间) | 自有展示时间及单次原生采样加配置时长；执行仍由 `Instant` 限时。作业／执行器／签名时钟属上方独立切片，本切片不增加 SQL、调度或隔离 |
 | 未发布 Agent 注册表时间 | `runner_agent_timestamp_tdd`、私有 `runner_agent_registry::timestamp_tests`、`runnerAgentTimestampMigration` 守卫及 `routes_tdd` 的 `runner_` 选择；[范围](runner-agent.md#未发布的-agent-注册表时间) | 原取时点／完整时长、严格 TTL／有符号 age 保留、响应／flatten／客户端兼容、容量／锁与原凭据／权限边界；进程内路由与显式 HTTP／Clang 检查、SQL、内核或部署验收分开 |
 | 教学包与通用目录 | `task_catalog_tdd`、`teaching_task_adapter_tdd`、`collaboration_contract_tdd` | 类型化证据、精确定义/策略身份；目录准入不执行规则、不验收 Task |
 | 纯元数据目录组合 | `task_definition_catalog/composition.rs`、`taskCatalogComposition` 公共守卫、会话目录/内容组合 SQL 用例 | 显式包/版本、顺序、完整引用冲突及嵌套 256 定义总上限；已有 Schema 2/3 命令保留私人所有权和完整定义检查，不依赖提供器或执行规则 |

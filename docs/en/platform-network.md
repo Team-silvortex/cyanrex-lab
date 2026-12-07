@@ -1,5 +1,9 @@
 # Current platform feature and module network
 
+Start with the [0.7.2 current network and tensor context](current-capability-network.md) for the
+source-scoped census and explicit missing edges. This detailed guide retains dated component stages;
+its 0.5.4 tensor counts below are historical, not the current network's totals.
+
 **Source 0.6.8 includes F1j–o, reviewed 2026-11-13:** [federation discovery](federation-discovery.md) adds explicit diagnostics, TXT/cache/wire, original-bound review, pure announcement/query analysis and response-byte preparation:
 supplied bounded announcement + local policy/time → compatible `UnverifiedPeerCandidate`.
 It is unmounted; node proof → explicit pairing → scoped workspace grant and direct/traversal/relay
@@ -139,7 +143,7 @@ after capturing the journal in the same authorized transaction, then rechecks th
 and first pins. Body-free output separates recorded status from current metadata agreement; this read
 does access files, unlike C2-V, but grants no receipt, recovery, retry or public/browser connection.
 
-For architecture × capability × implementation × maturity, use the new
+For the historical architecture × capability × implementation × maturity snapshot, use the dated
 [capability tensor and score rubric](capability-maturity.md) and its
 [machine inventory](../platform-capability-tensor.json): 70 implementation coordinates, 114 directed
 edges and 19 representative paths. This page remains the route/module topology view; scores and
@@ -493,7 +497,7 @@ evidence or topology; matching/invisibility does not establish prior commit/roll
 | Durable Session → own Artifact revision → own Task exact inputs → Draft replacement | Dual-flag page plus scoped plain save/503/401-prefix and isolated TLS evidence; normal-app/SDK, late-ACK/BFCache and deployment remain separate. |
 | Durable Session → exact owned Artifact target/evidence → human Review history | Implemented preparatory backend path; cross-user review authority and acceptance remain absent. |
 | Legacy accounts/scripts/attempts → durable identity/Artifacts/Tasks/Reviews | Planned migration, writer fencing and cutover; no implicit dual write or adoption. |
-| Session page → Task-bound publication → existing Draft replacement | Dual flags connect fixed slots through separate strict Artifact/Task receipts, with mock UI, plain/prefix SQL/browser and isolated TLS checks; no create, recovery, normal-app/SDK cutover or deployed acceptance. |
+| Session page → Task-bound publication → existing Draft replacement | Dual flags connect fixed slots through separate strict Artifact/Task receipts, with mock UI, plain/prefix SQL/browser and isolated TLS checks; this replacement path does not create Tasks. Empty Draft creation is separate; recovery, normal-app/SDK cutover and deployed acceptance remain absent. |
 | Supplied Artifact content → draft plan binding → Task content manifest | W02 ⇢ W14 ⇢ W10 checks supplied bytes and metadata only; no storage call, current authorization or proof of prior publication. Local U03 → W14 remains unconnected. |
 | Draft plan → explicit Session publication steps → Task create | W14 ⇢ W15 ⇢ W12 uses I04 and W05 independently for current authorization/publication. Separate transactions, in-memory outcome tracking; no browser bridge or automatic recovery. |
 | Unconfirmed attempt → current target observation | W15 ⇢ W16 uses I04 and one W05 or W12 read. Separate observation times, no returned body or state restoration; this read branch adds no representative write chain. |

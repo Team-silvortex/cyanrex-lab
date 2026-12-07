@@ -25,6 +25,7 @@ Use the map for current wiring, the full architecture for implementation detail,
 
 - [Current project status and next decisions](project-status.md)
 - [Current architecture and change boundaries](architecture-map.md)
+- [Current capability network and tensor context](current-capability-network.md)
 - [Detailed system architecture](architecture.md)
 - [Target platform architecture](next-architecture.md)
 - [Federated nodes, discovery and traversal stages](federation-discovery.md)

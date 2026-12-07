@@ -325,7 +325,8 @@ fixtures or build-cache cleanup targets. The script catalogue below retains indi
   that runtime acceptance passed or failed. It never refreshes hashes or changes a service.
 - `tests/functionalNetwork.test.mjs`: positive/negative inventory and drift-checker regressions,
   included in the common tooling tests. These do not dynamically execute product workflows.
-- `check-capability-tensor.mjs`: read-only validation of the current reviewed
+- `check-current-capability-network.mjs`: read-only schema-2 current source projection, exact historical-cell coverage and confined file references; edge authority/failure/next gates remain separate from endpoint scores. [Interpretation](../docs/en/current-capability-network.md). The common test glob runs its unit and inventory guards; it does not execute referenced module tests. `--markdown en|zh-CN` prints the coordinate table without writing.
+- `check-capability-tensor.mjs`: read-only validation of the dated reviewed
   [architecture/capability/implementation/maturity inventory](../docs/en/capability-maturity.md).
   Checks sparse coordinates, four independent scores, evidence/path references and ordered edges;
   it does not run referenced tests or certify deployment. The exported `renderTensorRows` produces

@@ -1,6 +1,5 @@
 use std::{collections::BTreeMap, fs, time::Duration};
 
-use chrono::Utc;
 use reqwest::{redirect::Policy, StatusCode, Url};
 use serde::{de::DeserializeOwned, Serialize};
 use tokio::time::sleep;
@@ -22,6 +21,7 @@ use crate::{
         runner_agent_authenticator::sign_runner_agent_request,
         runner_agent_executor::{execute_runner_job, kernel_release, RunnerCompileExecutorConfig},
     },
+    timestamp::UtcTimestamp,
 };
 
 const MAX_RESPONSE_BYTES: u64 = 640 * 1024;
@@ -299,7 +299,7 @@ impl RunnerAgentClient {
         })?;
         let body = serde_json::to_vec(request)
             .map_err(|error| RunnerAgentClientError::Protocol(error.to_string()))?;
-        let timestamp = Utc::now().timestamp().to_string();
+        let timestamp = UtcTimestamp::now().unix_seconds().to_string();
         let nonce = format!("nonce-{}", Uuid::new_v4().simple());
         let signature = sign_runner_agent_request(
             credential,
@@ -579,3 +579,7 @@ include!("runner_agent_client/tests.inc.rs");
 #[cfg(test)]
 #[path = "runner_agent_client/boundary_tests.rs"]
 mod boundary_tests;
+
+#[cfg(test)]
+#[path = "runner_agent_client/timestamp_tests.rs"]
+mod timestamp_tests;

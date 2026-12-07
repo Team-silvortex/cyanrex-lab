@@ -1,5 +1,8 @@
 # Platform capability tensor and maturity
 
+For the current 0.7.2 source projection, use the [current capability network](current-capability-network.md).
+The 0.5.4 scores below and subsequent release-inclusion notes are historical, not the current network census.
+
 Source **0.6.4** includes explicit loopback/TLS hosting, limited Sessions, private Task commands,
 retained text publication and a default-off Session/Task shell for reading and manual-Draft metadata saves.
 Raw-text/normal-app/SDK saving, LAN access and migration remain absent; browser TLS is not locally accepted.

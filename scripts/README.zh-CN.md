@@ -284,7 +284,8 @@ Cyanrex 的开发、验证、运维和分发工具，覆盖现有教学运行时
   它绝不刷新 hash 或改变服务。
 - `tests/functionalNetwork.test.mjs`：盘点及漂移检查器的正／负向回归，纳入公共工具测试。
   不动态执行产品工作流。
-- `check-capability-tensor.mjs`：只读验证当前已审阅的[架构／能力／实现／成熟度盘点](../docs/zh-CN/capability-maturity.md)。
+- `check-current-capability-network.mjs`：只读核对 schema 2 当前源码投影、旧坐标完整映射及受限文件引用；边的授权／失败／下一门槛独立于端点分数。[阅读语境](../docs/zh-CN/current-capability-network.md)。单测及清单守卫纳入公共 test glob，不执行引用的模块测试；`--markdown en|zh-CN` 只读输出坐标表。
+- `check-capability-tensor.mjs`：只读验证分日期已审阅的[架构／能力／实现／成熟度盘点](../docs/zh-CN/capability-maturity.md)。
   检查稀疏坐标、四个独立评分、evidence/path reference 和有序边；不运行被引用测试，也不
   认证部署。导出的 `renderTensorRows` 生成双语评分表。
   `tests/capabilityTensor*.test.mjs` 作为公共 test glob 的一部分验证约束、仓库盘点和两个

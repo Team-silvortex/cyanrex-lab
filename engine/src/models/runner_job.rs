@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use crate::timestamp::UtcTimestamp;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
@@ -91,8 +91,8 @@ pub struct RunnerJobClaim {
     pub source: Option<String>,
     pub program_name: Option<String>,
     pub lease_token: String,
-    pub claimed_at: DateTime<Utc>,
-    pub deadline: DateTime<Utc>,
+    pub claimed_at: UtcTimestamp,
+    pub deadline: UtcTimestamp,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -120,15 +120,15 @@ pub struct RunnerJobView {
     pub timeout_seconds: u64,
     pub result_message: Option<String>,
     pub output: Option<String>,
-    pub created_at: DateTime<Utc>,
-    pub claimed_at: Option<DateTime<Utc>>,
-    pub deadline: Option<DateTime<Utc>>,
-    pub completed_at: Option<DateTime<Utc>>,
+    pub created_at: UtcTimestamp,
+    pub claimed_at: Option<UtcTimestamp>,
+    pub deadline: Option<UtcTimestamp>,
+    pub completed_at: Option<UtcTimestamp>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct RunnerJobInventory {
-    pub generated_at: DateTime<Utc>,
+    pub generated_at: UtcTimestamp,
     pub total_jobs: usize,
     pub jobs: Vec<RunnerJobView>,
 }

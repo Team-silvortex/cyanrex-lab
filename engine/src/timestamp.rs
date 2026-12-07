@@ -12,7 +12,10 @@
 //! prepared OTP inputs/native samples/test-only callbacks retain their separate counter policy.
 //! Local Runner lease display values retain one native sample and their full configured span;
 //! execution deadlines remain Instant-based. Agent registry/view/inventory values retain serde inputs,
-//! five native clock sites and their TTL/retention spans; remote job/executor/signing clocks stay separate.
+//! five native clock sites and their TTL/retention spans. Remote job DTOs/queue and executor probe/budget
+//! values retain their original clocks and distinct expiry/truncated-millisecond policies;
+//! Client/authenticator signature clocks retain their two original native floor-second samples,
+//! raw signed timestamp text, HMAC and nonce policy; dependency cleanup remains separate.
 //! Existing authorization SQL guards are unchanged.
 use serde::{Serialize, Serializer};
 use time::{Date, Month, Time, UtcDateTime};

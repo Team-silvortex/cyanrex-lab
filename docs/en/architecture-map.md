@@ -1,6 +1,6 @@
 # Current architecture and change boundaries
 
-Source **0.7.2** includes the native/Runner time rows below; the 0.7.1 time-compatibility row records the earlier checkpoint, not today's remaining migration scope.
+Source **0.7.2** includes the native/Runner time rows below; the 0.7.1 row records the earlier checkpoint. Unreleased job DTO/queue/executor times retain eight/two clock sites and unchanged expiry/retention/millisecond budgets; separate signature verifier/client clocks retain two floor-second samples, raw HMAC text and nonce policy. Normal Chrono/SQLx features and test oracles remain for separate dependency cleanup, without new public clocks, SQL, authorization or scheduling.
 
 **Source 0.6.8 includes F1j–o, reviewed 2026-11-13:** [federated nodes](federation-discovery.md) add explicit diagnostics, original-bound review, pure announcement/query analysis and response-byte preparation:
 untrusted announcements → compatibility/policy selection → `UnverifiedPeerCandidate`, not identity proof, pairing or workspace authority. Teaching roles stay domain-local; Source and loopback boundaries stay unchanged.
@@ -19,7 +19,7 @@ The default-off Session/Task shell also supports dual-flag fixed-slot body savin
 scoped plain/prefix/isolated-TLS checks are not normal-app/SDK, late-ACK/BFCache or LAN acceptance.
 Module groups describe ownership; the live Engine still combines control with privileged Linux execution.
 
-Read this map for responsibilities, [detailed architecture](architecture.md) for decisions, [platform network](platform-network.md) for edges and [capability maturity](capability-maturity.md) for dated scores. [Project status](project-status.md) and [testing guide](testing-guide.md) retain
+Read this map for responsibilities, [detailed architecture](architecture.md) for decisions, [current capability network](current-capability-network.md) for the source projection, [platform network](platform-network.md) for detailed edges and [capability maturity](capability-maturity.md) for dated scores. [Project status](project-status.md) and [testing guide](testing-guide.md) retain
 their own progress and evidence scopes; no aggregate completion score is implied here.
 
 ## Runtime wiring

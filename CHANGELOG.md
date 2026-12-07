@@ -5,6 +5,16 @@ All notable changes to Cyanrex Lab are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-12-07
+
+Continue the owned UTC migration through remote Runner jobs and signing clocks, and collect the project-local capability-network recalibration. Successful wire formats and authorization policies stay unchanged. Normal Chrono/SQLx dependency cleanup remains pending; source inclusion is not new deployment acceptance.
+
+### Changed
+
+- Migrate remote Runner job DTO/queue times and the executor's probe/deadline clocks to `UtcTimestamp`. Preserve serde inputs/JSON, eight queue and two executor samples, inclusive 35-second owned-queue expiry, strict claim deadline and signed 15-minute retention. Execution still truncates the original signed remaining budget to milliseconds and uses the existing monotonic process timeout; the following independent slice covers signing clocks, while SQL, generic scheduling and complete Chrono removal remain separate work.
+- Separately replace the Runner verifier/client's two native signature clock samples with owned floor Unix seconds. Preserve raw timestamp grammar/canonical HMAC, freshness and nonce retention/replay/capacity ordering, exact request bytes and preflight failures. Add independent vectors, native HTTP and no-dispatch regressions without a public clock input or auth/transport policy change; normal Chrono/SQLx features and test oracles remain for separate dependency cleanup.
+- Recalibrate the project-local capability network with a separately reviewed schema-2 inventory, bilingual reading views and guarded tooling: 44 capability coordinates, 61 directed edges, ten representative chains and 23 explicit missing edges. Preserve both dated machine snapshots and all 70 legacy-coordinate mappings; separate three application paths, three Agent roles, authority/persistence and source-only maturity from historical execution or deployment evidence. This changes no service mounting or cross-project contract.
+
 ## [0.7.2] - 2026-12-07
 
 Collect the Classroom, prepared OTP, local Runner lease and Agent registry time migrations. Rust time carriers change; successful wire formats stay compatible. Complete Chrono removal remains pending, with no schema change, authorization expansion or deployment acceptance claimed.
@@ -18,8 +28,7 @@ Collect the Classroom, prepared OTP, local Runner lease and Agent registry time 
 
 ## [0.7.1] - 2026-12-07
 
-Continue the owned UTC migration across Learning, live events/authentication and prepared Sessions.
-Public Rust time carriers change while successful HTTP/SDK time strings remain compatible. No storage-schema conversion, prepared-service activation or completed Chrono removal is claimed.
+Continue the owned UTC migration across Learning, live events/authentication and prepared Sessions. Public Rust time carriers change while successful HTTP/SDK time strings remain compatible. No storage-schema conversion, prepared-service activation or completed Chrono removal is claimed.
 
 ### Added
 
@@ -27,20 +36,12 @@ Public Rust time carriers change while successful HTTP/SDK time strings remain c
 - Migrate live AuthService login/session expiry, lockout and its seven native samples to `UtcTimestamp`, keeping JSON/nulls, twelve-hour issuance, OTP windows and SQL microseconds.
   Invalid stored expiry denies that token and evicts its cache entry without panic, repair or a new fallback policy; prepared authentication retains its independent boundary.
 - Migrate live telemetry Event timestamps, query bounds and original publication clocks to `UtcTimestamp`, preserving raw JSON/WS, strict HTTP input, CSV `+00:00`, FIFO/SQL ordering and microsecond persistence. Checked SQL decoding reports invalid stored time as unavailable rather than panicking; no schema, replay, authorization or prepared EventEnvelope wiring is added.
-- Migrate `LabAttempt.created_at`, derived progress/completion/activity times, overview `generated_at` and feedback `updated_at` to `UtcTimestamp` in separate slices. Preserve JSON grammar/nanoseconds/
-  raw leaps, SQL microsecond quantization/leap folding, finite/MAX guards, original ranking and
-  owner/limit selection. Keep the original single run sample, post-aggregation/post-sort overview
-  sample and validated feedback save sample. The four-field Serialize-only report, load failures,
-  student-role filtering, CAS parameter four, selected-row errors, revision-zero absence and write
-  policy remain unchanged; no new SQL path, storage-error API or authorization cutover is added.
+- Migrate `LabAttempt.created_at`, derived progress/completion/activity times, overview `generated_at` and feedback `updated_at` to `UtcTimestamp` in separate slices. Preserve JSON grammar/nanoseconds/ raw leaps, SQL microsecond quantization/leap folding, finite/MAX guards, original ranking and owner/limit selection. Keep the original single run sample, post-aggregation/post-sort overview sample and validated feedback save sample. The four-field Serialize-only report, load failures, student-role filtering, CAS parameter four, selected-row errors, revision-zero absence and write policy remain unchanged; no new SQL path, storage-error API or authorization cutover is added.
 
 ### Fixed
 
 - Raise DOMPurify to 3.5.0 for GHSA-qm7q-q8h9-jg8q and GHSA-hrxw-jjj6-2g2j; regenerate Monaco's embedded sanitizer/references and add inert repeated-HTML-parse browser regressions. Preserve the pinned vendor digest, exact replacement inventory and audit threshold.
-- Use portable AWK regexp quotes in the version checker, preserving strict warning-free checks
-  under GNU awk and mawk. Own bounded Chrome lookup/version processes through completion/cancellation
-  and reap descendants without retries, fallback, wider three-second deadlines or changed browser
-  assertions. The earlier remote probe timeout's unique cause remains unconfirmed.
+- Use portable AWK regexp quotes in the version checker, preserving strict warning-free checks under GNU awk and mawk. Own bounded Chrome lookup/version processes through completion/cancellation and reap descendants without retries, fallback, wider three-second deadlines or changed browser assertions. The earlier remote probe timeout's unique cause remains unconfirmed.
 - Fail selected Learning SQL reads on invalid row decoding or corrupt nonzero-revision feedback,
   rather than panicking or hiding feedback. Preserve finite/Chrono-maximum guards, owner/order/limit
   selection, revision-zero absence and Result/HTTP 500/no-store boundaries. No read fallback, partial
@@ -49,13 +50,7 @@ Public Rust time carriers change while successful HTTP/SDK time strings remain c
 
 ## [0.7.0] - 2026-12-03
 
-This minor version collects the staged owned UTC timestamp boundary, compatible dependency and CI
-fixes, fallible script-list decoding, explicit local federation identity and reviewed Session-page
-reference removal. Rust timestamp types and the script-list Result API change; successful HTTP JSON
-and SDK timestamp strings retain their contracts. There is no storage-schema conversion or automatic
-deployment. Chrono and SQLx's Chrono feature remain: authentication, OTP, Sessions, Runner, Learning
-and EventBus time paths still need independent migration. This version number does not establish
-completed dependency removal, a clean advisory audit, federation pairing/traversal or kernel acceptance.
+This minor version collects the staged owned UTC timestamp boundary, compatible dependency and CI fixes, fallible script-list decoding, explicit local federation identity and reviewed Session-page reference removal. Rust timestamp types and the script-list Result API change; successful HTTP JSON and SDK timestamp strings retain their contracts. There is no storage-schema conversion or automatic deployment. Chrono and SQLx's Chrono feature remain: authentication, OTP, Sessions, Runner, Learning and EventBus time paths still need independent migration. This version number does not establish completed dependency removal, a clean advisory audit, federation pairing/traversal or kernel acceptance.
 
 ### Added
 
@@ -1955,7 +1950,8 @@ cross-user collaboration. The frozen public API compatibility baseline remains 0
 The canonical package metadata advanced directly from `0.2.9` to `0.3.1`. Version `0.3.0` identifies
 the frozen API compatibility snapshot only; it was not a package release and must not be tagged.
 
-[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.2...HEAD
+[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.3...HEAD
+[0.7.3]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.2...v0.7.3
 [0.7.2]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/Team-silvortex/cyanrex-lab/compare/ae50141a4c16464b78a810c82d5fa100294f3c20...v0.7.1
 [0.7.0]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.6.9...ae50141a4c16464b78a810c82d5fa100294f3c20

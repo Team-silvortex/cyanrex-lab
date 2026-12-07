@@ -3,7 +3,7 @@
 Source **0.6.8** includes F1c–F1o described below. Older `Unreleased` labels retain implementation
 stages, not pending source inclusion or deployed acceptance; no announcement service is enabled.
 
-Source **0.7.2** also includes the Classroom invitation, prepared OTP, local Runner lease and Agent registry time migrations described below. Their `Unreleased` labels retain implementation-stage evidence, not new deployment acceptance; complete Chrono removal and remote job/executor/signing clocks remain separate work.
+Source **0.7.2** also includes the Classroom invitation, prepared OTP, local Runner lease and Agent registry time migrations described below. Their `Unreleased` labels retain implementation-stage evidence, not new deployment acceptance; at that released checkpoint, complete Chrono removal and remote job/executor/signing clocks remained separate work.
 
 Included in 0.6.6, [federation F0/F1a](federation-discovery.md) parses bounded claims/TXT and caches only
 inert source-bound hints. Claimed fingerprints and foreign Authority IDs do not prove identity or grant access.
@@ -843,6 +843,17 @@ it cannot be triggered by a student invitation or discovered command. Neither en
 isolation or listener exposure, or removes the need for trusted ingress and per-student isolation.
 
 ### Runner Agent credential boundary
+
+The separate Unreleased signature clock replacement keeps the two original native floor-second
+samples, raw timestamp HMAC text, strict symmetric freshness and inclusive observed-nonce retention.
+HMAC still precedes nonce mutation, replay precedes capacity, and client preflight/body/header ordering
+is unchanged. No new time input, recovery, authority or transport relaxation is introduced. Normal
+Chrono/SQLx features and test oracles remain; this is not completed dependency removal or a clean audit.
+
+Unreleased job DTO/queue/executor owned time retains the eight queue and two executor clock sites,
+inclusive owned-queue age, strict lease deadline, signed completion retention and truncated signed
+millisecond admission. It does not change HMAC/replay clocks, lease/owner checks, compile-only limits
+or add public clock inputs, SQL, retries, generic scheduling or isolation; [scope](runner-agent.md#unreleased-remote-job-time).
 
 Remote Agent registration is disabled by default. Enabling it requires a secret
 `CYANREX_RUNNER_AGENT_TOKEN` of at least 32 characters. Keep the endpoints on a private management

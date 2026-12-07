@@ -18,11 +18,12 @@ implementation topics and historical records.
 | Author general Task content | The browser editor owns local drafts and reviewed text-file imports; it does not save them to the platform server. |
 | Use the independent platform backend | An explicitly configured low-privilege Linux host exposes limited login, Session and owner-private Task routes on loopback, optionally with native TLS. |
 | Compose resource or file services | Separate stores, commands and transport adapters require explicit callers; their existence does not mount them in the teaching application. |
-| Explore the target platform | General Run and autonomous AI orchestration, browser-to-platform saving and desktop file transfer remain separate development goals. |
+| Explore the target platform | General Run, autonomous AI participants, normal-app/SDK saving and desktop file transfer remain separate development goals. |
 
 The independent host does not replace teaching authentication. Its Task routes can create an empty
 manual Draft, list and reopen owned content, or replace a Draft manifest using existing exact text
-references. They do not publish new Artifact bytes or change Task status.
+references. An explicitly enabled text-publication capability can publish private Artifact bytes;
+the dual-flag Session shell connects bounded text saving. Neither changes Task status or enables normal-app/SDK saving.
 
 ## Teach a class
 
@@ -83,8 +84,8 @@ Use [detailed architecture](architecture.md) for implementation decisions, and
 
 For a change to a module or connection:
 
-1. Locate the existing edge in the [platform feature map](platform-network.md).
-2. Check the [capability and evidence matrix](capability-maturity.md) without treating a dated score as deployment acceptance.
+1. Locate the current capability and missing edge in the [current network and tensor context](current-capability-network.md).
+2. Use the [detailed platform map](platform-network.md) and [dated evidence matrix](capability-maturity.md) without transferring old scores to current deployment.
 3. Select the relevant host, identity, Task, Artifact, Review or file topic from the reference index.
 4. Preserve the separation between local state, trusted direct stores, current-Session commands and HTTP projection.
 

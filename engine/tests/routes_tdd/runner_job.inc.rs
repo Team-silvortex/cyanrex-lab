@@ -71,6 +71,8 @@ async fn mark_runner_agent_healthy(app: &Router, credential: &str) {
 
 #[tokio::test]
 async fn runner_probe_job_supports_claim_cancel_sync_and_result() {
+    use cyanrex_engine::models::runner_job::{RunnerJobClaimResponse, RunnerJobInventory, RunnerJobView};
+
     let state = test_state();
     let app = build_router(state.clone());
     let credential = register_runner_agent(&app).await;
@@ -107,6 +109,10 @@ async fn runner_probe_job_supports_claim_cancel_sync_and_result() {
     let submitted_json: Value = serde_json::from_slice(&bytes).unwrap();
     let job_id = submitted_json["job_id"].as_str().unwrap().to_string();
     assert_eq!(submitted_json["state"], "queued");
+    let submitted_view: RunnerJobView = serde_json::from_value(submitted_json.clone()).unwrap();
+    assert!(submitted_view.claimed_at.is_none());
+    assert!(submitted_view.deadline.is_none());
+    assert!(submitted_view.completed_at.is_none());
 
     let claim_body = serde_json::json!({"agent_id": "lab-vm-01"}).to_string();
     let claimed = signed_agent_post(
@@ -124,6 +130,9 @@ async fn runner_probe_job_supports_claim_cancel_sync_and_result() {
     let bytes = claimed.into_body().collect().await.unwrap().to_bytes();
     let claimed_json: Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(claimed_json["job"]["job_id"], job_id);
+    let claimed_view: RunnerJobClaimResponse = serde_json::from_value(claimed_json.clone()).unwrap();
+    let claim = claimed_view.job.unwrap();
+    assert_eq!((claim.deadline - claim.claimed_at).num_milliseconds(), 30_000);
     let lease_token = claimed_json["job"]["lease_token"]
         .as_str()
         .unwrap()
@@ -184,6 +193,11 @@ async fn runner_probe_job_supports_claim_cancel_sync_and_result() {
     let bytes = result.into_body().collect().await.unwrap().to_bytes();
     let result_json: Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(result_json["state"], "cancelled");
+    let completed_view: RunnerJobView = serde_json::from_value(result_json.clone()).unwrap();
+    assert_eq!(completed_view.created_at, submitted_view.created_at);
+    assert_eq!(completed_view.claimed_at, Some(claim.claimed_at));
+    assert_eq!(completed_view.deadline, Some(claim.deadline));
+    assert!(completed_view.completed_at.is_some());
 
     let inventory = app
         .oneshot(
@@ -200,6 +214,11 @@ async fn runner_probe_job_supports_claim_cancel_sync_and_result() {
     let inventory_json: Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(inventory_json["total_jobs"], 1);
     assert_eq!(inventory_json["jobs"][0]["state"], "cancelled");
+    let inventory_view: RunnerJobInventory = serde_json::from_value(inventory_json).unwrap();
+    assert_eq!(inventory_view.jobs[0].created_at, completed_view.created_at);
+    assert_eq!(inventory_view.jobs[0].claimed_at, completed_view.claimed_at);
+    assert_eq!(inventory_view.jobs[0].deadline, completed_view.deadline);
+    assert_eq!(inventory_view.jobs[0].completed_at, completed_view.completed_at);
 }
 
 #[tokio::test]

@@ -1,6 +1,6 @@
 # 当前架构与变更边界
 
-源码 **0.7.2** 收录下述原生／Runner 时间两行；0.7.1 时间兼容行记录早期检查点，不是当前剩余迁移范围。
+源码 **0.7.2** 收录下述原生／Runner 时间两行，0.7.1 行保留早期检查点。未发布作业 DTO／队列／执行器保留原八／两处取时及过期／清理／毫秒预算；独立签名验证／客户端保留两处 floor 秒采样、原始 HMAC 文本及 nonce 策略。正常 Chrono／SQLx 特性和测试对照仍待独立依赖清理，不新增公共时钟、SQL、授权或调度器。
 
 **源码 0.6.8 收录 F1j–o，2026-11-13 核对：**[联合节点方向](federation-discovery.md)包含显式诊断、原边界复核、纯公告／查询分析及响应字节准备，未自动挂载。
 不可信公告 → 兼容／策略筛选 → `UnverifiedPeerCandidate` 不等于身份证明、配对或工作区授权。
@@ -25,7 +25,7 @@ Cyanrex 有教学应用、本地 payload 编辑器及显式组合的后端，源
 不等于正常应用／SDK、迟到确认／BFCache 或局域网验收。模块分组描述职责，不是进程隔离；
 现用 Engine 仍同时承担控制与 Linux 特权执行。
 
-当前职责先读本图，实施决策见[详细架构](architecture.md)，功能边见[平台网络](platform-network.md)，
+当前职责先读本图，实施决策见[详细架构](architecture.md)，当前源码投影见[功能网络](current-capability-network.md)，详细功能边见[平台网络](platform-network.md)，
 分日期评分见[成熟度](capability-maturity.md)。[项目状态](project-status.md)与[测试指南](testing-guide.md)
 分别保留进度和证据范围；这里不推导总完成度。
 

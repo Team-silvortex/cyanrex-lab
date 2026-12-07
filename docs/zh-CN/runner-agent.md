@@ -4,14 +4,18 @@
 payload，也不实现规划中的持久 Run 编排器。现有在线作业与通用平台工作模型仍然分开；扩展协议前
 先看[概念说明](concepts.md)和[当前状态](project-status.md)。
 
-独立的 `cyanrex-runner-agent` 用于把可信 Linux、WSL2 或容器节点接入 Engine 控制面。0.7.2 版本
+独立的 `cyanrex-runner-agent` 用于把可信 Linux、WSL2 或容器节点接入 Engine 控制面。0.7.3 版本
 执行内置 `control_probe`，并可选择开启只编译的 `ebpf_compile_check`。编译检查默认关闭；两种模式
 都不接受 Shell 命令或任意可执行载荷，也不需要 root 和 Linux Capability。编译作业不会加载 eBPF，
 也不会返回目标文件。
 
 0.7.2 源码已收录 Classroom 邀请、准备层 OTP、本地 Runner 租约和 Agent 注册表四个自有时间
-切片。下文 `Unreleased` 标题保留实施阶段含义；远程作业队列、执行器和签名时钟仍待分别迁移。
+切片。下文 `Unreleased` 标题保留实施阶段含义；在该发布检查点，远程作业队列、执行器和签名时钟仍待分别迁移。
 源码收录不代表 Chrono 已完整移除，也不新增 Schema、传输、隔离或部署验收结果。
+
+0.7.3 已收录下方独立的作业时间与签名时钟切片，保留原执行与认证策略。相应未发布标题只记录
+实施阶段，不表示仍待源码收录；0.7.2 段保留原发布范围。正常 Chrono／SQLx 特性清理仍独立待办，
+测试对照并未移除；不增加 Schema、传输、隔离或部署验收。
 
 ## 准备 Engine
 
@@ -104,7 +108,7 @@ docker run --rm --name cyanrex-runner-agent \
   --entrypoint cyanrex-runner-agent \
   --env-file ./runner-agent.env \
   --mount type=bind,src="$PWD/agent-token",dst=/run/secrets/cyanrex-agent-token,ro \
-  cyanrex/cyanrex-engine:0.7.2
+  cyanrex/cyanrex-engine:0.7.3
 ```
 
 配置可以从 [`docker/runner-agent.env.example`](../../docker/runner-agent.env.example) 开始。源码更新后
@@ -166,7 +170,7 @@ docker run --rm --name cyanrex-runner-agent \
 
 实际 `RunnerLease` 执行期限仍使用标准 `Instant` 及其饱和剩余时长，不使用展示用 UTC 截止值。
 这不把墙钟变成超时时钟，不新增公开时钟覆盖或所供时间的租约领取 API，也不改变容量／租约
-所有权。远程作业队列、执行器和签名时钟仍需分别迁移；不新增 SQL
+所有权。远程作业／执行器／签名时钟由下方独立未发布切片迁移；本切片不新增 SQL
 持久化、调度器、VM 隔离、新权威或部署验收。
 
 焦点回归入口为 `runner_lease_timestamp_tdd`、私有 `runner_manager::timestamp_tests`、
@@ -187,7 +191,7 @@ Serialize／Deserialize、flatten 注册响应与客户端解码语法不变；J
 环境配置默认／钳制仍为 TTL 30 秒（10～300 秒）、保留 300 秒（TTL～3600 秒）；256 节点上限、
 锁／采样顺序、Token／HMAC 处理、签名防重放与权限不变。
 
-这不迁移远程作业队列、执行器或签名时钟，也不新增公开时钟覆盖、SQL 路径、调度器或隔离边界。
+注册表切片不覆盖由下方独立章节迁移的作业／执行器／签名时钟，也不新增公共时钟覆盖、SQL、调度器或隔离边界。
 进程内路由检查不代表真实 TCP、内核或已部署环境验收；上文的本地租约 `Instant` 执行期限仍独立。
 
 DTO／注册表／源码回归入口为 `runner_agent_timestamp_tdd`、私有
@@ -197,6 +201,48 @@ DTO／注册表／源码回归入口为 `runner_agent_timestamp_tdd`、私有
 `runner_agent_client_tdd` 用例 `runner_agent_client_completes_signed_probe_and_compile_jobs_over_http`
 要求回环 TCP 监听器与支持 BPF Target 的 Linux Clang，验证真实 HTTP 和只编译工作，不加载
 内核，也不证明真实容器／VM 隔离或部署验收；[显式选择命令](testing-guide.md)另列。
+
+### 未发布的远程作业时间
+
+`RunnerJobClaim` 两处、`RunnerJobView` 四处与 `RunnerJobInventory` 一处时间使用
+`UtcTimestamp`，保留 serde 输入语法、JSON 字节及可选字段缺失／null 行为。私有队列记录
+保留原八处加锁前原生取时、两个固定期限／保留时长及 claim 配置的整秒期限算术。
+用户拥有的排队作业在有符号年龄 **>= 35 秒**时过期；未绑定用户的教师作业不增加隐式排队期限。
+已认领／待取消作业仅在**超过**截止时间后过期，相等仍保留。完成记录在有符号年龄
+**<= 900 秒**时保留，未来完成值及缺失仍按原规则处理。首次发现过期记录本次扫描时间并丢弃
+源码，后续不刷新完成时间，也不改变租约身份、额度或原始时间排序。
+
+执行器保留 probe `observed_at` 和编译准入两处原生采样；原配置／源码检查之后，对带符号
+剩余时间向零截断到毫秒，零或负毫秒在工作目录／Clang 操作前失败，正亚毫秒也仍失败。
+原 60 秒上限、`Instant` 报告时长、Tokio 超时及进程组收尾保持独立的单调执行限制，不改成
+队列 UTC 比较。此作业时间切片不改变客户端响应解码及凭据／租约授权，签名取时另由下节迁移。
+不增加 SQL 持久化、重试／恢复、通用调度器、公共时钟输入或隔离边界；依赖清理独立待办，
+页首 0.7.2 收录说明保留原发布范围。
+
+回归入口为 `runner_job_timestamp_tdd`、私有 `runner_job_queue::timestamp_tests` 与
+`runner_agent_executor::timestamp_tests`、`runnerJobTimestampMigration` 守卫及现有
+`routes_tdd` Runner 选择。固定采样／serde 和合成不派发测试不证明真实 HTTP 或内核验收；
+上方独立 opt-in HTTP／Clang 选择仍保留自身范围。
+
+### 未发布的签名 floor 秒时钟
+
+验证端与客户端各在原位置采样一次原生 `UtcTimestamp`，读取 floor Unix 秒。验证端仍在
+字段校验及 `parse::<i64>()` 后、freshness 检查与凭据锁之前取时；过去／未来保持对称严格
+`>` 整秒窗口，环境配置仍默认 60 秒、限制 15～300 秒。时间语法和签名原文分开：前导 `+`
+与零可被解析，但 HMAC 仍认证原字节，不重新格式化为整数、RFC3339 或毫秒时间。
+
+仅合法 HMAC 才进入 nonce 清理，记录的是验证观察秒而非请求时间；保留
+`observed_at >= now - window`，随后先检查重放再检查 1024 上限。凭据容量、活跃 ID 清理、
+轮换、固定失败和 canonical 字段顺序不变。客户端先核凭据并仅序列化一次，再采样、生成原
+UUID nonce，将签名的原 body 与同一 timestamp header 发出；不新增时钟输入、重试／恢复、
+TLS 放宽、授权或 Schema。
+
+选择私有 `runner_agent_authenticator::timestamp_tests`、`runner_agent_client::timestamp_tests`
+及 `runnerSignatureTimestampMigration` 守卫，覆盖独立 Chrono floor／十进制对照、固定
+canonical／HMAC 向量、真实验证器状态及有界单请求回环 heartbeat；前置失败另确认不派发。
+夹具只用合成凭据，不记录捕获数据；不是注册、Clang、内核、隔离或部署验收，完整 HTTP／Clang
+选择仍独立保留。正常 Chrono 与 SQLx Chrono 特性仍在配置中，既有测试／SQL 对照保留待独立
+清理；本切片不代表依赖已移除或安全公告审计清零。
 
 ## 教师部署运维
 

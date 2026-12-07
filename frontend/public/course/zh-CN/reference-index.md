@@ -28,6 +28,7 @@
 - [联合节点、发现与穿透阶段](federation-discovery.md)
 - [本机节点身份、密钥存储及显式 CLI](federation-node-identity.md)
 - [当前功能与模块网络](platform-network.md)
+- [当前功能网络与张量语境](current-capability-network.md)
 - [能力张量与分日期成熟度证据](capability-maturity.md)
 - [平台与 eBPF 概念](concepts.md)
 - [桌面与局域网课堂隔离设计](classroom-isolation.md)

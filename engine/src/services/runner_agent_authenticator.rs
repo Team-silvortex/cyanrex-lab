@@ -4,11 +4,12 @@ use std::{
     time::Duration,
 };
 
-use chrono::Utc;
 use data_encoding::HEXLOWER;
 use hmac::{Hmac, Mac};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
+
+use crate::timestamp::UtcTimestamp;
 
 const SIGNATURE_SCHEME: &str = "hmac-sha256-v1";
 const MAX_CREDENTIALS: usize = 256;
@@ -91,7 +92,7 @@ impl RunnerAgentAuthenticator {
             .timestamp
             .parse::<i64>()
             .map_err(|_| RunnerAgentSignatureError::Invalid)?;
-        let now = Utc::now().timestamp();
+        let now = UtcTimestamp::now().unix_seconds();
         if now.abs_diff(timestamp) > self.inner.freshness_window.as_secs() {
             return Err(RunnerAgentSignatureError::Stale);
         }
@@ -206,6 +207,7 @@ fn env_u64(name: &str, fallback: u64) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::Utc;
 
     fn signed<'a>(
         secret: &str,
@@ -277,3 +279,7 @@ mod tests {
         assert_eq!(auth.verify(stale), Err(RunnerAgentSignatureError::Stale));
     }
 }
+
+#[cfg(test)]
+#[path = "runner_agent_authenticator/timestamp_tests.rs"]
+mod timestamp_tests;

@@ -4,7 +4,6 @@ use std::{
     time::Duration,
 };
 
-use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
 use crate::models::runner_job::{
@@ -12,6 +11,7 @@ use crate::models::runner_job::{
     RunnerJobResultState, RunnerJobState, RunnerJobSyncResponse, RunnerJobView,
 };
 use crate::services::runner_agent_executor::validate_compile_source;
+use crate::timestamp::{TimestampSpan, UtcTimestamp};
 
 const PROBE_JOB_KIND: &str = "control_probe";
 const COMPILE_JOB_KIND: &str = "ebpf_compile_check";
@@ -41,10 +41,10 @@ struct JobRecord {
     lease_token: Option<String>,
     result_message: Option<String>,
     output: Option<String>,
-    created_at: DateTime<Utc>,
-    claimed_at: Option<DateTime<Utc>>,
-    deadline: Option<DateTime<Utc>>,
-    completed_at: Option<DateTime<Utc>>,
+    created_at: UtcTimestamp,
+    claimed_at: Option<UtcTimestamp>,
+    deadline: Option<UtcTimestamp>,
+    completed_at: Option<UtcTimestamp>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -73,7 +73,7 @@ impl RunnerJobQueue {
             return invalid("target agent id cannot be empty");
         }
         let timeout_seconds = timeout_seconds.unwrap_or(30).clamp(5, 300);
-        let now = Utc::now();
+        let now = UtcTimestamp::now();
         let mut jobs = self.jobs();
         reap(&mut jobs, now);
         if jobs.len() >= MAX_JOBS {
@@ -169,7 +169,7 @@ impl RunnerJobQueue {
             return invalid("target agent id cannot be empty");
         }
         let timeout_seconds = timeout_seconds.unwrap_or(20).clamp(5, 60);
-        let now = Utc::now();
+        let now = UtcTimestamp::now();
         let mut jobs = self.jobs();
         reap(&mut jobs, now);
         if owner_username.as_ref().is_some_and(|owner| {
@@ -221,7 +221,7 @@ impl RunnerJobQueue {
         if max_active_jobs == 0 || max_active_jobs > 32 {
             return invalid("runner agent claim capacity must be between 1 and 32");
         }
-        let now = Utc::now();
+        let now = UtcTimestamp::now();
         let mut jobs = self.jobs();
         reap(&mut jobs, now);
         let active_jobs = jobs
@@ -254,7 +254,7 @@ impl RunnerJobQueue {
         };
         let job = jobs.get_mut(&job_id).expect("selected job still exists");
         let lease_token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
-        let deadline = now + chrono::Duration::seconds(job.timeout_seconds as i64);
+        let deadline = now + TimestampSpan::seconds(job.timeout_seconds as i64);
         job.state = RunnerJobState::Claimed;
         job.assigned_agent_id = Some(agent_id.to_string());
         job.lease_token = Some(lease_token.clone());
@@ -289,7 +289,7 @@ impl RunnerJobQueue {
         job_id: &str,
         owner_username: Option<&str>,
     ) -> Result<RunnerJobView, RunnerJobQueueError> {
-        let now = Utc::now();
+        let now = UtcTimestamp::now();
         let mut jobs = self.jobs();
         reap(&mut jobs, now);
         let job = jobs.get_mut(job_id).ok_or(RunnerJobQueueError::NotFound)?;
@@ -318,7 +318,7 @@ impl RunnerJobQueue {
         job_id: &str,
         owner_username: &str,
     ) -> Result<RunnerJobView, RunnerJobQueueError> {
-        let now = Utc::now();
+        let now = UtcTimestamp::now();
         let mut jobs = self.jobs();
         reap(&mut jobs, now);
         jobs.get(job_id)
@@ -335,7 +335,7 @@ impl RunnerJobQueue {
         if leases.len() > 32 {
             return invalid("job sync accepts at most 32 leases");
         }
-        let now = Utc::now();
+        let now = UtcTimestamp::now();
         let mut jobs = self.jobs();
         reap(&mut jobs, now);
         let mut cancel_job_ids = Vec::new();
@@ -364,7 +364,7 @@ impl RunnerJobQueue {
         request: RunnerJobResultRequest,
     ) -> Result<RunnerJobView, RunnerJobQueueError> {
         validate_result(&request)?;
-        let now = Utc::now();
+        let now = UtcTimestamp::now();
         let mut jobs = self.jobs();
         reap(&mut jobs, now);
         let job = jobs
@@ -402,7 +402,7 @@ impl RunnerJobQueue {
     }
 
     pub fn inventory(&self) -> RunnerJobInventory {
-        let now = Utc::now();
+        let now = UtcTimestamp::now();
         let mut jobs = self.jobs();
         reap(&mut jobs, now);
         let mut views = jobs.values().map(view).collect::<Vec<_>>();
@@ -454,8 +454,8 @@ fn lease_matches(job: &JobRecord, agent_id: &str, lease_token: &str) -> bool {
         && job.lease_token.as_deref() == Some(lease_token)
 }
 
-fn reap(jobs: &mut HashMap<String, JobRecord>, now: DateTime<Utc>) {
-    let queue_timeout = chrono::Duration::from_std(USER_CHECK_QUEUE_TIMEOUT).unwrap();
+fn reap(jobs: &mut HashMap<String, JobRecord>, now: UtcTimestamp) {
+    let queue_timeout = TimestampSpan::from_std(USER_CHECK_QUEUE_TIMEOUT).unwrap();
     for job in jobs.values_mut() {
         // A lost submission response/cancellation must not occupy a user's two slots forever.
         // Staff-managed unowned jobs retain their existing explicit queue/cancel semantics.
@@ -472,7 +472,7 @@ fn reap(jobs: &mut HashMap<String, JobRecord>, now: DateTime<Utc>) {
             job.completed_at = Some(now);
         }
     }
-    let retention = chrono::Duration::from_std(TERMINAL_RETENTION).unwrap();
+    let retention = TimestampSpan::from_std(TERMINAL_RETENTION).unwrap();
     jobs.retain(|_, job| {
         job.completed_at
             .is_none_or(|completed_at| now - completed_at <= retention)
@@ -533,3 +533,7 @@ mod tests {
     use crate::models::runner_job::{RunnerJobLeaseReference, RunnerJobResultRequest};
     include!("runner_job_queue/tests.inc.rs");
 }
+
+#[cfg(test)]
+#[path = "runner_job_queue/timestamp_tests.rs"]
+mod timestamp_tests;

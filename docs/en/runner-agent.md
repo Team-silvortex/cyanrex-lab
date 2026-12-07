@@ -6,15 +6,21 @@ and the general platform's work model remain separate; see [concepts](concepts.m
 [current status](project-status.md) before extending this protocol.
 
 The standalone `cyanrex-runner-agent` connects a trusted Linux, WSL2, or container node to the
-Engine control plane. Version 0.7.2 executes built-in `control_probe` jobs and can optionally run
+Engine control plane. Version 0.7.3 executes built-in `control_probe` jobs and can optionally run
 compile-only `ebpf_compile_check` jobs. Compile checking is disabled by default. Neither mode
 accepts shell commands or arbitrary executable payloads, and neither needs root or Linux
 capabilities. A compile job never loads eBPF or returns its object file.
 
 Source 0.7.2 includes the owned-time slices for Classroom invitations, prepared OTP, local Runner
 leases and the Agent registry. The `Unreleased` headings below retain their implementation-stage
-meaning. Remote job queue, executor and signature clocks remain separate follow-ups; source inclusion
-is not complete Chrono removal or a new schema, transport, isolation or deployment acceptance result.
+meaning. At that checkpoint, remote job queue, executor and signature clocks remained separate
+follow-ups; source inclusion was not complete Chrono removal or new deployment acceptance.
+
+Source 0.7.3 includes the separate job-time and signature-time slices below, retaining their original
+execution and authentication policies. Their `Unreleased` headings record the implementation stage,
+not pending source inclusion. Normal Chrono/SQLx feature cleanup remains separate; the 0.7.2
+statement retains its released scope and test oracles are not removed. Neither inclusion adds schema,
+transport, isolation or deployment acceptance.
 
 ## Engine Preparation
 
@@ -112,7 +118,7 @@ docker run --rm --name cyanrex-runner-agent \
   --entrypoint cyanrex-runner-agent \
   --env-file ./runner-agent.env \
   --mount type=bind,src="$PWD/agent-token",dst=/run/secrets/cyanrex-agent-token,ro \
-  cyanrex/cyanrex-engine:0.7.2
+  cyanrex/cyanrex-engine:0.7.3
 ```
 
 Start from [`docker/runner-agent.env.example`](../../docker/runner-agent.env.example). Rebuild the
@@ -180,8 +186,8 @@ the configured execution duration supplies the displayed deadline, without a sec
 Actual `RunnerLease` execution limits still use standard `Instant` and its saturating remaining
 duration, not the displayed UTC deadline. This does not turn wall time into a timeout clock, add a
 public clock override or supplied-time acquisition API, or change capacity/lease ownership.
-Remote job queue, executor and signature clocks remain separate migration
-work. No SQL persistence, scheduler, VM isolation, new authority or deployment acceptance is added.
+Remote job queue, executor and signature clocks are covered by separate Unreleased slices below,
+not this local lease boundary. No SQL persistence, scheduler, VM isolation, new authority or deployment acceptance is added.
 
 Focused regression entries are `runner_lease_timestamp_tdd`, private `runner_manager::timestamp_tests`,
 the `routes_tdd` `runner_` selection and `scripts/tests/runnerLeaseTimestampMigration.test.mjs`.
@@ -203,7 +209,7 @@ rewriting pruning as a last-seen-plus-retention deadline. Environment defaults/c
 30-second TTL (10–300 seconds) and 300-second retention (TTL–3600 seconds). The 256-node cap,
 lock/sample ordering, token/HMAC handling, signature replay checks and permissions are unchanged.
 
-This is not migration of the remote job queue, executor or signature clocks, and adds no public
+The registry slice excludes job/executor/signature clocks covered below, and adds no public
 clock override, SQL path, scheduler or isolation boundary. In-process route checks are not actual
 TCP, kernel or deployed-environment acceptance; the local lease's `Instant` execution limit above
 also remains independent.
@@ -216,6 +222,57 @@ The separate opt-in `runner_agent_client_tdd` case
 `runner_agent_client_completes_signed_probe_and_compile_jobs_over_http` requires a loopback TCP
 listener and Linux Clang with the BPF target; it exercises actual HTTP and compile-only work, not
 kernel loading, real container/VM isolation or deployment acceptance. See the [explicit test selection](testing-guide.md).
+
+### Unreleased remote job time
+
+`RunnerJobClaim` (two fields), `RunnerJobView` (four) and `RunnerJobInventory` (one) now use
+`UtcTimestamp`, retaining serde input grammar, JSON bytes and optional missing/null behavior.
+Private queue records use the same values at the original eight native clock sites, before locking;
+the two fixed timeout/retention spans and each claim's configured whole-second timeout keep their arithmetic.
+User-owned queued work expires at signed age **>= 35 seconds**; unowned staff-managed work does not
+gain an implicit queue deadline. Claimed/cancel-pending work expires only **after**, not at, its deadline.
+Completed records remain while signed age **<= 900 seconds**, including future completion values;
+absence remains absence. The first observed expiry records that sweep's time and drops source,
+without refreshing completion on later sweeps or changing lease identity, quotas or raw-time sorting.
+
+The executor retains its two native samples: probe `observed_at` and compile deadline admission.
+After existing config/source checks, signed remaining time is truncated toward zero to milliseconds;
+zero or negative milliseconds fail before workspace/Clang work. A positive sub-millisecond fraction
+therefore still fails. The existing 60-second clamp, `Instant` report duration, Tokio timeout and
+process-group cleanup remain separate monotonic execution limits, not queue UTC comparisons.
+This job-time slice leaves client decoding and credential/lease authorization unchanged; signature
+clock migration is the independent slice below.
+This adds no SQL persistence, retry/recovery, generic scheduler, public clock input or isolation boundary.
+
+Select `runner_job_timestamp_tdd`, private `runner_job_queue::timestamp_tests` and
+`runner_agent_executor::timestamp_tests`, `runnerJobTimestampMigration` guards and the existing
+`routes_tdd` Runner selection. Fixed-sample/serde and synthetic no-dispatch tests are not actual
+HTTP or kernel acceptance; the separate opt-in HTTP/Clang selector above retains its own scope.
+
+### Unreleased signature floor-second clocks
+
+The verifier and client now each use one original native `UtcTimestamp` sample and its floor Unix
+seconds. The verifier still samples after field validation and `parse::<i64>()`, before freshness
+and credential locking. It compares symmetric past/future distance with the original strict `>`
+whole-second window; environment defaults remain 60 seconds clamped to 15–300. Request timestamp
+grammar and original signed text are separate: leading `+` and zeros may parse, but HMAC still
+authenticates those exact bytes, not a reformatted integer, RFC3339 value or millisecond timestamp.
+
+Only a valid HMAC reaches nonce cleanup. Nonces retain observed verification seconds, not supplied
+request time; cleanup keeps `observed_at >= now - window`, then checks replay before the 1024-entry
+limit. Credential capacity, active-ID pruning, rotation, fixed failures and canonical field order stay
+unchanged. The client checks credentials and serializes once before sampling, creates the original
+UUID nonce and signs the exact body bytes sent with the same timestamp header; no clock input,
+retry/recovery, TLS relaxation, new authorization or schema is added.
+
+Select private `runner_agent_authenticator::timestamp_tests`, `runner_agent_client::timestamp_tests`
+and `runnerSignatureTimestampMigration` guards. Independent Chrono floor/decimal comparisons,
+fixed canonical/HMAC vectors, real verifier state tests and a bounded single-request loopback
+heartbeat fixture cover compatibility. Preflight failures assert no request dispatch. The fixture
+uses synthetic credentials without logging captured data; it is not registration, Clang, kernel,
+isolation or deployment acceptance. The independent full HTTP/Clang selector remains separate.
+Normal Chrono and SQLx's Chrono feature remain configured; this is not dependency removal or a
+clean advisory audit, and existing test/SQL oracles are retained for the separate cleanup.
 
 ## Teacher Deployment Operations
 
