@@ -54,14 +54,19 @@ inputs，不认证账号 incarnation、不限制 Task 状态、不读取字节�
 也不修改任务。预检结果无法证明某条委托当前有效或已撤销。正式签发必须在自己的事务中
 重新核验，并在后续命令间持续绑定原始 Source 和根目录。
 
-## 尚未接通的运行边界
+## 运行边界
 
 独立的 [R1a／R1b／R1c 账本](review-delegation-store.md)保存可信意向／历史，可固定 SQL 来源，
-支持 Session 本人元数据读取／撤销，但不认证签发或开放共享读取；R0 本身仍为纯契约。
+支持所有者凭会话查看和撤销元数据。[R1e](review-delegation-store.md) 在独立账本中核验所有者会话并签发委托。
+R0 仍为纯契约。[R2a](review-delegation-store.md) 在每次共享读取时核对指定审阅者的当前会话和原始委托。
+[R2b](review-delegation-store.md) 须由所有者明确邀请，指定审阅者可以提交一份独立意见，所有者可查看当前有效的意见。
+[R3](review-delegation-store.md) 另行记录所有者对审阅通过版本的明确接纳。
+0.7.5 的 [R4a](review-http.md) 为指定的两名参与人提供独立 HTTP 接口。
+R4b1 用宿主原有存储检查分享条件，预检不创建委托。
 
 R0 不进行 IO、取时、身份分配、Session 检查、持久化、授权签发／撤销、共享读取、Review
 写入或 Task 接纳。不增加 SQL schema、HTTP／SDK／UI／宿主接线、监听器、联邦或部署权限。
-下一命令必须把原始 source 事务、当前 actor Session、双方有效人类账号／incarnation 和成员
+所有者接纳命令把原始 source 事务、当前 actor Session、双方有效人类账号／incarnation 和成员
 资格、精确 Task 所有者／revision、全部 Artifact 所有权／字节及当前授权／撤销检查，一起
 保持到最终确认。共享读取、独立归属的 Review 与所有者接纳是不同权限。旧私人 `Approved`、
 复制授权或元数据匹配不能制造权限或早先回执；未知送达不等于回滚，也不允许重试。

@@ -253,6 +253,39 @@ fixtures or build-cache cleanup targets. The script catalogue below retains indi
   and catalogue Tasks on storage schemas 2 and 3, including an expired review window after a Task
   lock wait and an expired owner Session after an Artifact lock wait. A successful check grants
   no access and writes no delegation.
+- `test-session-review-delegation-issue.sh` requires a disposable `CYANREX_TEST_DATABASE_URL`
+  and private temporary Artifact files. It checks the owner's current Session when issuing an
+  exact-version delegation into a fresh schema-3 ledger. Cases cover the Review and acceptance tables,
+  copied records, replacement of the Source or Artifact root, competing requests for one ID, expiry
+  while waiting, rollback after deferred changes and revocation after reviewer or resource loss.
+  A standard delegation permits reading the specified work only.
+- `test-session-review-delegation-read.sh` requires a disposable `CYANREX_TEST_DATABASE_URL`
+  and private temporary Artifact files. It checks that the designated reviewer can open only the
+  delegated Task revision and its pinned contents in the original order, including Tasks without
+  attachments. Cases cover unrelated accounts, retirement, changed or missing content and concurrent
+  revocation. Lock waits cross the delegation expiry on a Task and the reviewer Session expiry on an
+  Artifact. The read command creates no Review or Task acceptance.
+- `test-session-delegated-review.sh` requires a disposable `CYANREX_TEST_DATABASE_URL` and private
+  temporary Artifact files. It checks that the owner must explicitly invite the reviewer to submit
+  one opinion on the exact Task revision. The owner can read that opinion while the delegation and
+  work remain valid. Cases cover competing submissions, altered content, revocation, expiry after
+  writing and rollback after deferred changes. Approval does not automatically accept the Task.
+- `test-session-task-acceptance.sh` requires a disposable `CYANREX_TEST_DATABASE_URL` and private
+  temporary Artifact files. The owner can accept a Task revision only after an invited reviewer
+  approves it under the specified policy. Each ledger allows one acceptance per revision and
+  leaves the Task status unchanged. Cases cover competing invitations, revocation, expiry during
+  a write, rollback and preservation of earlier decisions when the Task changes.
+- `test-session-review-http.sh` requires a disposable `CYANREX_TEST_DATABASE_URL`. It sends
+  requests through a standalone router with independent owner and reviewer Sessions. Cases cover
+  read-only shares, ordered Artifact bytes, invitations, opinions, explicit acceptance of an exact
+  revision, revocation and rejection of unauthorized requests. The tests open no listener and do
+  not exercise a browser or the platform host.
+- `test-platform-review-preflight.sh` requires an explicit disposable `CYANREX_TEST_DATABASE_URL`
+  with permission to create temporary roles and databases. Seven cases exercise the opt-in platform
+  router with a low-privilege connection. They check the original storage, identity and read access
+  for the review schema and its five tables, both participants, the Task revision and pinned content.
+  They also verify that a changed ledger binding or an expired review window stops a preflight
+  waiting for a Task row lock. A successful preflight grants no access and writes no delegation.
 - `test-session-task-storage.sh`: runs all seventeen Session-authorized private manual Task cases,
   including ownership, retirement/recreation, logout/expiry ordering, transaction faults and namespace
   restoration. Requires an explicit disposable `CYANREX_TEST_DATABASE_URL`; CI verifies and executes

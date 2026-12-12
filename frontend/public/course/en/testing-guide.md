@@ -29,6 +29,38 @@ They cover exact participants, policy and catalogue matching, both Task formats,
 historical bytes, SQL origin and root replacement. Separate lock waits cross intent expiry on
 the Task and owner Session expiry on the Artifact. No case issues a grant or gives a reviewer access.
 
+[R1e owner issuance](review-delegation-store.md) adds a default closed-Source check in
+`session_review_delegation_issue_tdd`. With the same disposable database setting, run
+`bash scripts/test-session-review-delegation-issue.sh` for 14 PostgreSQL cases. They cover
+legacy isolation, invitation and acceptance table identities and keys, Source, root or policy changes, same-ID contention, deferred rollback,
+expiry while blocked and revocation after reviewer and content loss.
+
+[R2a reviewer reads](review-delegation-store.md) use the same disposable database setting.
+Run `bash scripts/test-session-review-delegation-read.sh` for 15 PostgreSQL cases. They cover
+payload-free, catalog, text and binary Tasks, pinned order and history, stale work, missing
+content, unrelated accounts, both lock orders during revocation and expiry during Task and
+Artifact waits. These cases exercise internal engine commands without a browser or live account.
+
+[R2b independent review](review-delegation-store.md) uses the same disposable database.
+Run `bash scripts/test-session-delegated-review.sh` for 18 PostgreSQL cases. They cover read-only
+sharing, explicit invitations, opinion attribution, owner inspection, Task changes, unavailable
+content, competing submissions, revocation, expiry after writing and rollback of unexpected edits.
+Approval must leave the Task and its history unchanged.
+
+[R3 owner acceptance](review-delegation-store.md) uses the same disposable database.
+Run `bash scripts/test-session-task-acceptance.sh` for 18 PostgreSQL cases. They cover manual
+and content Tasks, exact opinion and policy selection, competing approvals, changes to the
+manifest before and after acceptance, cancellation, membership, revocation and expiry during
+a write. An earlier decision must survive later revisions without qualifying the new work.
+
+[R4a two-person HTTP](review-http.md) uses `bash scripts/test-session-review-http.sh` with a
+disposable database. Its eight in-process router cases include two role-free Sessions, an empty
+Task, pinned content, shared-ledger pair isolation, explicit decisions and response loss.
+For R4b1 run `bash scripts/test-platform-review-preflight.sh` on a disposable PostgreSQL
+instance that allows role and database creation. Seven cases check the retained host's
+owner preflight, including role-free members, ledger permissions, pinned storage and
+expiry during a Task lock wait. Browser and LAN acceptance are separate.
+
 The 0.7.4 [R0 delegation intent](review-delegation-intent.md) adds pure exact-version contracts;
 its tests do not establish current authority, cross-user access or acceptance. Separately,
 `timestampDependencyBoundary.test.mjs` checks normal/dev dependency declarations. Verify the resolved
@@ -62,7 +94,7 @@ floor-second and literal HMAC oracles remain independent; actual verifier gramma
 not inject a production clock. A bounded synthetic loopback heartbeat captures the real request
 without printing its body, headers or credential and recomputes its HMAC; preflight failures assert
 no dispatch. This is not full registration, Clang, SQL, kernel or deployment acceptance. The
-[compatibility tests](runner-agent.md#unreleased-signature-floor-second-clocks) still use Chrono in 0.7.4.
+[compatibility tests](runner-agent.md#unreleased-signature-floor-second-clocks) still use Chrono in 0.7.5.
 
 Source **0.6.3** includes explicit loopback/TLS hosting, limited Session issuance and private
 Task create/list/reopen/manifest replacement. Browser/SDK saving, LAN access

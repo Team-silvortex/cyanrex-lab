@@ -87,7 +87,15 @@ impl DurableAuthSource {
         tx: &mut Transaction<'_, Postgres>,
         target: &DurableAccountRef,
     ) -> CommandResult<()> {
-        if target.authority_id != self.authority_id {
+        Self::command_target_for(self.authority_id, tx, target).await
+    }
+
+    pub(super) async fn command_target_for(
+        authority_id: AuthorityId,
+        tx: &mut Transaction<'_, Postgres>,
+        target: &DurableAccountRef,
+    ) -> CommandResult<()> {
+        if target.authority_id != authority_id {
             return Err(SessionCommandError::AccountMismatch);
         }
         // Verify identity metadata only; do not pull target credentials into policy operations.

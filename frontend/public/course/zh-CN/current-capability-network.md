@@ -103,7 +103,7 @@ eBPF 教学包仍是受支持范例，不是平台组织中心，也不会因本
 当前私有资源命令在原始[事务守卫](../../engine/src/services/auth_service/durable_source/private_work/authority.rs)
 中由当前 Session 推导所有者。
 可信直接存储接收可信归属信息，不是公共权限 API。
-跨用户 reviewer grant 和版本绑定 Task 接受仍是缺失连接。
+2026-12-07 的快照早于支持跨用户审阅和接纳的 [0.7.5 独立审阅路由](review-http.md)。
 
 ## 私有浏览器保存链已接通，但范围狭窄
 
@@ -137,7 +137,7 @@ Artifact POST／201 与 Task PUT／200 收据。
 
 ## 已接通与缺失的路径
 
-下图实线表示显式私有宿主路径，虚线表示候选缺失边。
+下图实线表示 2026-12-07 快照中的私有宿主路径，虚线表示当时尚未接通的路径。
 这是源码拓扑示意，不是执行轨迹或验收报告。
 
 ```mermaid
@@ -154,10 +154,9 @@ flowchart LR
 
 已有独立[人类私有 Review 命令](../../engine/src/services/auth_service/durable_source/review_commands.rs)
 可处理精确自有内容。
-虚线中的参与者 Review 需要新的跨用户权威，不能由现有私有意见命令推导出来。
-近期候选是 **Task → 显式分享／reviewer grant → 版本 Review → 接受**，
-使用两名已授权参与者和非教学 payload 验证；Run 不是前提。
-这只是下一切片候选，不授权扩大当前权限，也不承诺发布日期。
+跨用户审阅需要单独授权。0.7.5 的独立路由为指定的两人接通了
+**任务 → 明确分享和邀请 → 审阅指定版本 → 所有者接纳**，无需教学角色或运行记录。
+平台宿主目前可以单独检查分享条件，实际分享操作和浏览器界面仍待接入。
 
 ## 文件分发、联合节点与恢复仍然独立
 
@@ -181,7 +180,7 @@ Outbox、发布 intent、journal 和只读观察是各自独立的已实现辅�
 **0.7.4** 增加 [R0 精确版本审阅委托意向](review-delegation-intent.md)。
 [R1a／R1b／R1c 账本](review-delegation-store.md)保存意向和历史，可固定 SQL 来源。
 所有者可查看和撤销本人的记录。[R1d 预检](review-delegation-intent.md)核对双方身份、
-当前任务、已配置的根目录和指定版本的实际字节。认证签发与共享链路尚未接通。
+当前任务、已配置的根目录和指定版本的实际字节。0.7.5 的 R1e 命令允许所有者在独立账本中签发委托。[R2a 审阅者读取](review-delegation-store.md)允许指定审阅者通过引擎打开受委托的版本。所有者通过 [R2b](review-delegation-store.md) 明确邀请后，审阅者可提交一次意见供所有者查看。[R3](review-delegation-store.md) 记录原所有者依据当前通过意见对精确任务版本作出的接纳决定。[R4a](review-http.md) 通过独立 HTTP 路由为指定的两人接通这些命令。R4b1 可按需使用平台宿主原有存储做分享前检查。宿主上的分享操作及浏览器界面仍待接入。
 Chrono 和对应的 SQLx 编解码器已移至测试依赖。快照评分保持不变。
 
 快照评审时，[作业模型](../../engine/src/models/runner_job.rs)、

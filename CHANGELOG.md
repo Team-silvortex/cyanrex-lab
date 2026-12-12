@@ -5,6 +5,10 @@ All notable changes to Cyanrex Lab are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.7.5] - 2026-12-12
+
+- Owners can share and revoke access to an exact Task revision and its verified attachments through a new Session-only ledger. An explicit invitation lets the named reviewer submit one independent opinion. The owner can inspect it and accept the approved revision without changing Task status.
+- Add an opt-in [two-person HTTP router](docs/en/review-http.md) for one configured pair. A separate check on retained platform storage verifies eligibility before sharing. It sends no invitation and grants no access. The default hosts remain unchanged.
 - Update `serde_json` to 1.0.157 and the three Serde crates to 1.0.230. Add offline regression checks for the security fixes and withdrawn versions without changing audit exceptions.
 - Install and verify Rust 1.100.1 through rustup in the scheduled performance workflow. Keep the same benchmark, baseline and thresholds.
 
@@ -50,11 +54,7 @@ Continue the owned UTC migration across Learning, live events/authentication and
 
 - Raise DOMPurify to 3.5.0 for GHSA-qm7q-q8h9-jg8q and GHSA-hrxw-jjj6-2g2j; regenerate Monaco's embedded sanitizer/references and add inert repeated-HTML-parse browser regressions. Preserve the pinned vendor digest, exact replacement inventory and audit threshold.
 - Use portable AWK regexp quotes in the version checker, preserving strict warning-free checks under GNU awk and mawk. Own bounded Chrome lookup/version processes through completion/cancellation and reap descendants without retries, fallback, wider three-second deadlines or changed browser assertions. The earlier remote probe timeout's unique cause remains unconfirmed.
-- Fail selected Learning SQL reads on invalid row decoding or corrupt nonzero-revision feedback,
-  rather than panicking or hiding feedback. Preserve finite/Chrono-maximum guards, owner/order/limit
-  selection, revision-zero absence and Result/HTTP 500/no-store boundaries. No read fallback, partial
-  success or DB-disable latch is added; this separate repair changes no stored types, clocks, writes,
-  local JSON or authorization policy.
+- Fail selected Learning SQL reads on invalid row decoding or corrupt nonzero-revision feedback, rather than panicking or hiding feedback. Preserve finite/Chrono-maximum guards, owner/order/limit selection, revision-zero absence and Result/HTTP 500/no-store boundaries. No read fallback, partial success or DB-disable latch is added; this separate repair changes no stored types, clocks, writes, local JSON or authorization policy.
 
 ## [0.7.0] - 2026-12-03
 
@@ -1952,7 +1952,8 @@ cross-user collaboration. The frozen public API compatibility baseline remains 0
 The canonical package metadata advanced directly from `0.2.9` to `0.3.1`. Version `0.3.0` identifies
 the frozen API compatibility snapshot only; it was not a package release and must not be tagged.
 
-[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.4...HEAD
+[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.5...HEAD
+[0.7.5]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.4...v0.7.5
 [0.7.4]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.3...v0.7.4
 [0.7.3]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.2...v0.7.3
 [0.7.2]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.1...v0.7.2

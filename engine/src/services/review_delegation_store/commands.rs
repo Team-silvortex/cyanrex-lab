@@ -8,6 +8,7 @@ impl ReviewDelegationStore {
         id: ReviewDelegationId,
         intent: TaskReviewDelegationIntent,
     ) -> Result<StoredReviewDelegation> {
+        self.require_direct()?;
         self.check_intent(&intent)?;
         bounded(async {
             let mut tx = self.begin(false).await?;
@@ -27,6 +28,7 @@ impl ReviewDelegationStore {
         owner: ReviewParticipantRef,
         expected_revision: RevisionNumber,
     ) -> Result<Option<StoredReviewDelegation>> {
+        self.require_direct()?;
         self.check_owner(owner)?;
         bounded(async {
             let mut tx = self.begin(false).await?;
@@ -50,6 +52,7 @@ impl ReviewDelegationStore {
         id: ReviewDelegationId,
         owner: ReviewParticipantRef,
     ) -> Result<Option<StoredReviewDelegation>> {
+        self.require_direct()?;
         self.check_owner(owner)?;
         bounded(async {
             let mut tx = self.begin(true).await?;

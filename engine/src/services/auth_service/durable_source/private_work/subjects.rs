@@ -10,6 +10,17 @@ impl PrivateWorkContext {
         principal: PrincipalRef,
         account_id: LegacyAccountId,
     ) -> WorkResult<()> {
+        self.require_private_subject_for(source.authority_id, tx, principal, account_id)
+            .await
+    }
+
+    async fn require_private_subject_for(
+        &self,
+        authority_id: AuthorityId,
+        tx: &mut Transaction<'_, Postgres>,
+        principal: PrincipalRef,
+        account_id: LegacyAccountId,
+    ) -> WorkResult<()> {
         if principal.authority_id != self.scope.authority_id {
             return Err(SessionCommandError::AccountMismatch.into());
         }
@@ -23,16 +34,16 @@ impl PrivateWorkContext {
         if identity.principal.reference != principal || identity.account_id != account_id {
             return Err(SessionCommandError::AccountMismatch.into());
         }
-        source
-            .command_target(
-                tx,
-                &DurableAccountRef {
-                    authority_id: self.scope.authority_id,
-                    username: identity.binding.username.clone(),
-                    account_id,
-                },
-            )
-            .await?;
+        DurableAuthSource::command_target_for(
+            authority_id,
+            tx,
+            &DurableAccountRef {
+                authority_id: self.scope.authority_id,
+                username: identity.binding.username.clone(),
+                account_id,
+            },
+        )
+        .await?;
         let current = Registry::session_private_work_actor(
             tx,
             self.scope,
@@ -43,6 +54,44 @@ impl PrivateWorkContext {
         if current != principal {
             return Err(SessionCommandError::AccountMismatch.into());
         }
+        self.restore_subject_target(tx).await
+    }
+
+    /// A missing counterpart can be a private negative selection. Even then, return to the
+    /// original target before the caller verifies its ledger observation and actor Session.
+    #[cfg(unix)]
+    pub async fn private_subject_available(
+        &self,
+        authority_id: AuthorityId,
+        tx: &mut Transaction<'_, Postgres>,
+        principal: PrincipalRef,
+        account_id: LegacyAccountId,
+    ) -> WorkResult<bool> {
+        if principal.authority_id != self.scope.authority_id {
+            return Ok(false);
+        }
+        match self
+            .require_private_subject_for(authority_id, tx, principal, account_id)
+            .await
+        {
+            Ok(()) => Ok(true),
+            Err(PrivateWorkError::Session(
+                SessionCommandError::AccountMismatch
+                | SessionCommandError::Identity(
+                    IdentityStoreError::StaleIdentity
+                    | IdentityStoreError::IdentityInactive
+                    | IdentityStoreError::IdentityRetired
+                    | IdentityStoreError::AccessDenied,
+                ),
+            )) => {
+                self.restore_subject_target(tx).await?;
+                Ok(false)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    async fn restore_subject_target(&self, tx: &mut Transaction<'_, Postgres>) -> WorkResult<()> {
         self.source.verify(tx).await?;
         self.relations.verify(tx).await?;
         NamespacePin::select(tx, &self.targets[self.selected].name).await?;

@@ -26,6 +26,34 @@ Session 到期。这里只认证元数据管理，不认证历史签发、内容
 替换。两项真实锁等待分别验证等待任务时委托到期、等待附件时所有者会话到期。测试不签发
 授权，也不向审阅者开放内容。
 
+[R1e 所有者签发](review-delegation-store.md)的 `session_review_delegation_issue_tdd`
+默认检查 Source 不可用的情况。在同样的独占测试库配置下运行
+`bash scripts/test-session-review-delegation-issue.sh` 执行 14 项 PostgreSQL 测试，
+覆盖旧记录隔离、邀请表和接纳表的标识与约束、认证来源或根目录被替换、策略更换、同 ID 并发签发、延迟操作回滚、
+等待时过期以及审阅者退役和内容丢失后的撤销。
+
+[R2a 审阅者读取](review-delegation-store.md)使用同样的独占测试库配置。运行
+`bash scripts/test-session-review-delegation-read.sh` 执行 15 项 PostgreSQL 测试，
+覆盖无附件、目录定义、文本和二进制任务，历史版本与顺序，任务换版、内容丢失、无关账号，
+撤销与读取的两种加锁顺序，以及等待任务和附件时分别过期。这些用例只调用引擎内部命令，
+不使用浏览器或现用账号。
+
+[R2b 独立审阅](review-delegation-store.md)使用同一独占测试库配置。运行
+`bash scripts/test-session-delegated-review.sh` 执行 18 项 PostgreSQL 测试，
+覆盖只读分享、明确邀请、意见署名、所有者查看、任务换版、内容丢失、并发提交、撤销、
+写入后过期和意外改动回滚。审阅通过后，任务和任务历史均须保持原样。
+
+[R3 所有者接纳](review-delegation-store.md)使用同一独占测试库。运行
+`bash scripts/test-session-task-acceptance.sh` 执行 18 项 PostgreSQL 测试，覆盖手工任务、
+内容任务、精确意见和策略选择、多份邀请并发接纳、接纳前后清单变化、任务取消、
+成员资格变化、撤销和写入时过期。保存新版后仍要保留旧决定，不能把它沿用到新版。
+
+[R4a 双人审阅 HTTP 接口](review-http.md)使用独占测试库。执行 `bash scripts/test-session-review-http.sh`，
+八项进程内路由测试覆盖无教学角色的独立会话、无附件任务、指定版本的附件、同一账本中不同参与人的隔离、
+明确接纳和响应丢失。R4b1 另需在允许创建角色和数据库的独占 PostgreSQL 实例运行
+`bash scripts/test-platform-review-preflight.sh`。七项宿主预检测试覆盖无教学角色的双方、
+账本权限、存储绑定和等待任务锁期间过期。浏览器和局域网仍需单独验收。
+
 0.7.4 的 [R0 授权意向](review-delegation-intent.md)新增纯精确版本契约；其测试不证明当前权限、
 跨用户读取或验收。独立的 `timestampDependencyBoundary.test.mjs` 检查正常／开发依赖声明。
 解析后的正常依赖图用 `cargo tree --manifest-path engine/Cargo.toml --locked --offline --edges normal,build`
@@ -53,7 +81,7 @@ lockfile／审计仍包含 Chrono，不代表完整移除。
 文本、freshness／nonce 边界及凭据／序列化／签名／HTTP 顺序。固定 floor 秒和字面 HMAC 对照
 保留独立实现，真实验证器语法／账本测试不注入生产时钟。有界合成回环 heartbeat 捕获实际请求
 并重算 HMAC，不打印正文、header 或凭据；前置失败确认不派发。这不代表完整注册、Clang、SQL、
-内核或部署验收。0.7.4 的[兼容性测试](runner-agent.md#未发布的签名-floor-秒时钟)仍使用 Chrono。
+内核或部署验收。0.7.5 的[兼容性测试](runner-agent.md#未发布的签名-floor-秒时钟)仍使用 Chrono。
 
 源码 **0.6.3** 已收录显式回环／TLS 宿主、受限 Session 签发及私人 Task 创建／列举／重开／清单换版。
 不接通浏览器／SDK 保存、局域网或存储迁移；早期实施阶段标签保留原范围与证据。

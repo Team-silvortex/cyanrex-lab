@@ -216,6 +216,30 @@ Cyanrex 的开发、验证、运维和分发工具，覆盖现有教学运行时
   并使用私有临时 Artifact 文件。预检用例核验双方身份、策略、有效期、精确 Task 版本及有序的
   Artifact 引用和实际字节，覆盖存储格式 2 和 3 的手工任务与目录任务。另验证等待 Task 锁时
   审阅窗口到期、等待 Artifact 锁时所有者会话到期后的拒绝行为。预检通过不授予访问权，也不写入委托记录。
+- `test-session-review-delegation-issue.sh` 要求显式指定可丢弃的 `CYANREX_TEST_DATABASE_URL`，
+  并使用私有临时 Artifact 文件。用例验证所有者凭当前会话向新建的格式 3 账本签发精确版本委托，
+  覆盖审阅意见表和接纳表校验、复制旧记录、替换 Source 或 Artifact 根目录、并发争用同一 ID、等待期间
+  过期、延迟变更引发回滚，以及审阅者或资源失效后的撤销。普通委托只允许读取指定版本的内容。
+- `test-session-review-delegation-read.sh` 要求显式指定可丢弃的 `CYANREX_TEST_DATABASE_URL`，
+  并使用私有临时 Artifact 文件。用例验证指定审阅者只能打开受委托的任务版本并按原顺序
+  读取指定版本的内容，支持无附件任务。另覆盖无关账号、账号退役、内容变更或丢失、并发撤销、
+  等待任务锁时委托到期和等待附件锁时审阅者会话到期。读取命令不创建审阅或接纳记录。
+- `test-session-delegated-review.sh` 要求显式指定可丢弃的 `CYANREX_TEST_DATABASE_URL`，
+  并使用私有临时 Artifact 文件。用例验证只有所有者明确发出审阅邀请后，指定审阅者才能
+  对该任务版本提交一次意见。委托和任务版本仍有效时，所有者可以查看意见。另覆盖并发提交、
+  内容替换、撤销、写入后过期及延迟变更引发回滚。审阅通过不会自动接纳任务。
+- `test-session-task-acceptance.sh` 要求显式指定可丢弃的 `CYANREX_TEST_DATABASE_URL`，
+  并使用私有临时 Artifact 文件。受邀审阅者按指定策略审阅通过后，所有者才能明确接纳
+  该任务版本。同一账本中每个版本只能接纳一次，接纳不改变任务状态。用例覆盖多份邀请
+  并发接纳、撤销、写入期间过期、事务回滚和任务换版后的历史保留。
+- `test-session-review-http.sh` 要求显式指定可丢弃的 `CYANREX_TEST_DATABASE_URL`。
+  用例通过独立路由，分别用所有者和审阅者的会话发出请求，覆盖只读分享、按顺序读取
+  Artifact 内容、邀请、提交意见、明确接纳指定版本、撤销和拒绝未授权请求。
+  测试不启动监听，也不涉及浏览器或平台宿主。
+- `test-platform-review-preflight.sh` 要求显式指定可丢弃的 `CYANREX_TEST_DATABASE_URL`，
+  测试账号需有权创建临时角色和数据库。七项用例显式构造平台审阅路由，通过低权限连接
+  核对原有存储、审阅模式及其五张表的身份和读取权限、双方身份、任务版本与指定内容。
+  如果等待任务行锁期间账本绑定改变或审阅窗口到期，预检必须拒绝。预检成功不会写入委托或授予访问权。
 - `test-session-task-storage.sh`：运行全部十七条 Session-authorized private manual Task 用例，
   包括所有权、退役／重建、logout/expiry 顺序、事务故障及 namespace 恢复。要求显式可丢弃
   `CYANREX_TEST_DATABASE_URL`；CI 验证并执行每条精确用例。它们是合成内部授权夹具，

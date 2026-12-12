@@ -103,7 +103,7 @@ Task cancellation does not cancel a Runner job or authorize cleanup of external 
 Current private resource commands derive the owner from the current Session inside the original
 [transaction guard](../../engine/src/services/auth_service/durable_source/private_work/authority.rs).
 Trusted direct stores accept trusted attribution; they are not public permission APIs.
-Cross-user reviewer grants and revision-bound Task acceptance remain missing connections.
+The 2026-12-07 snapshot predates the [0.7.5 review router](review-http.md) for cross-user review and acceptance.
 
 ## The private browser save path is real, but narrow
 
@@ -137,7 +137,7 @@ The [editor guide](editor.md#use-lese-on-the-current-draft) documents that exist
 
 ## Connected and missing paths
 
-Solid arrows below show the explicit private-host path; dotted arrows are candidate missing edges.
+Solid arrows show the private host path in the 2026-12-07 snapshot. Dotted arrows show gaps at that date.
 This is a source topology sketch, not an execution trace or acceptance report.
 
 ```mermaid
@@ -153,11 +153,10 @@ flowchart LR
 ```
 
 Private [human Review commands](../../engine/src/services/auth_service/durable_source/review_commands.rs)
-already exist separately for exact own content. The dotted participant-review edge requires new
-cross-user authority; it must not be inferred from those private opinion commands.
-The near-term candidate is **Task → explicit sharing/reviewer grant → revision Review → acceptance**,
-demonstrated with two authorized participants and a non-teaching payload. A Run is not a prerequisite.
-This is a proposed next slice, not authorization to widen current permissions or a promised release date.
+apply only to the owner's content. Cross-user review requires its own explicit grant.
+In 0.7.5 the standalone router connects **Task → explicit sharing/reviewer grant → revision Review → acceptance**
+for two configured participants, including work without a Run or teaching roles.
+The retained host supports a separate eligibility check. Its sharing commands and browser UI are still pending.
 
 ## File delivery, federation and recovery stay separate
 
@@ -182,8 +181,8 @@ metadata does not recreate an earlier commit receipt. Recovery needs an explicit
 **Version 0.7.4** adds [R0 exact-version review intents](review-delegation-intent.md).
 The [R1a/R1b/R1c ledger](review-delegation-store.md) records intent history with optional SQL origin checks.
 Owners can inspect and revoke their own records. [R1d preflight](review-delegation-intent.md) checks
-participants, the current Task, the configured root and pinned bytes. Authenticated issuance and sharing
-remain open. Chrono and its SQLx codec are now test dependencies. The snapshot scores stay unchanged.
+participants, the current Task, the configured root and pinned bytes. The 0.7.5 R1e command adds owner issuance to an isolated ledger.
+The [R2a reviewer read](review-delegation-store.md) opens only the delegated version in the engine. With an explicit [R2b invitation](review-delegation-store.md), the reviewer can submit one opinion for the owner to inspect. [R3](review-delegation-store.md) records the owner's explicit decision against the exact revision and current approval. [R4a](review-http.md) connects the commands to a standalone HTTP router for one configured pair. R4b1 adds an optional owner preflight on retained storage. Sharing commands on the host and the browser UI remain pending. Chrono and its SQLx codec are now test dependencies. The snapshot scores stay unchanged.
 
 At the time of the snapshot, the [job model](../../engine/src/models/runner_job.rs),
 [queue](../../engine/src/services/runner_job_queue.rs) and executor changes were uncommitted. They use owned UTC values

@@ -5,7 +5,7 @@ use super::{
 use crate::timestamp::UtcTimestamp;
 use serde::{Deserialize, Serialize};
 
-/// Acceptance is deliberately absent until authenticated, revision-bound Review is implemented.
+/// Explicit owner acceptance is recorded separately for one exact revision.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TaskStatus {

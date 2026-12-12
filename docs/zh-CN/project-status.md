@@ -1,9 +1,9 @@
 # 项目进度状态
 
-核对日期为 **2026-12-12**。源码版本为 **0.7.4**，公共 API 兼容基线仍为 **0.3.0**。
+核对日期为 **2026-12-12**。源码版本为 **0.7.5**，公共 API 兼容基线仍为 **0.3.0**。
 0.6.5 在 0.6.4 文本发布／Session 页显示信息保存上增加 Task 绑定连接器、严格 HTTP 及默认关闭的 `--task-text-publication`；[上次 0.6.9 报告](../../reports/releases/0.6.9/README.md)、旧制品和分日期证据保留原范围。
 0.6.6 的 Session 页正文切片复用该开关和 `--session-ui`；限定隔离 TLS 结果见下文，不等于部署验收。
-0.7.4 增加[精确版本审阅的所有者预检](review-delegation-intent.md)，并将 Chrono 和对应的 SQLx 编解码器移至测试依赖。0.7.3 收录的 Runner 作业与签名时钟行为不变，[Schema 2 功能网络](current-capability-network.md)保留原 0.7.2 工作区的评审语境。历史运行结果及源码评分不代表新版本通过 CI、制品或部署验收。
+0.7.5 增加了指定参与人的[双人审阅](review-http.md)和独立的平台宿主分享前检查。默认宿主入口不变。0.7.4 增加[精确版本审阅的所有者预检](review-delegation-intent.md)，并将 Chrono 和对应的 SQLx 编解码器移至测试依赖。0.7.3 收录的 Runner 作业与签名时钟行为不变，[Schema 2 功能网络](current-capability-network.md)保留原 0.7.2 工作区的评审语境。历史运行结果及源码评分不代表新版本通过 CI、制品或部署验收。
 
 **0.7.1 源码收录（历史检查点）：**教学反馈／attempt／progress／活动、在线 EventBus 值及查询起止值，以及现用教学 AuthService 到期／锁定／OTP 时钟已使用自有时间边界。选中 SQL Session 的
 坏到期时间会拒绝该会话且只清除对应 token 缓存，不修复数据库行或启用缓存认证。
@@ -156,7 +156,7 @@ mock API 用例；2026-11-13 独立明文 SQL／浏览器已通过自然登录�
 
 类型化评估仍要求准确的证据 Schema 和策略引用。
 查到定义、payload 合法或 Run 成功都不等于 Task 通过验收。
-通用分配、依赖编排、跨用户验收和自动规则执行尚未实现。
+引擎可记录所有者对已审阅版本的接纳。通用分配、依赖编排、宿主接纳入口和自动规则执行仍待实现。
 
 ### Artifact 与 Review
 
@@ -172,7 +172,7 @@ Artifact 存储支持私人不可变修订、摘要绑定引用和事务元数�
 并保留不可变 Artifact 文件和先前 Review 历史。
 
 Review 支持针对准确 Artifact 目标／证据的修订化私人人工意见。
-它不提供跨用户审阅者授权、通用任务验收、自动评估或 AI 审阅。
+独立的[委托审阅命令](review-delegation-store.md)支持双人审阅和所有者明确接纳。自动评估与 AI 审阅仍待实现。
 正常应用通用保存、真实迟到确认／BFCache 和部署验收仍独立；上述前缀及隔离 TLS 核验范围有限。
 
 ### 草稿发布与恢复
@@ -242,13 +242,13 @@ AI 连接配置与显式选择的 SDK 工具适配，辅助可信宿主工作。
 
 ## 下一阶段决策点
 
-近期主线是完成**私人且不以 payload 类型为中心的任务流程**。0.7.4 的 [R1a／R1b／R1c 账本](review-delegation-store.md)保存精确版本声明，可固定 SQL 来源并支持当前 Session 本人读取／撤销元数据。[R1d 预检](review-delegation-intent.md)按 R0 意向核对双方身份、当前任务、已配置的根目录和指定版本的实际字节。已认证签发、共享读取、独立审阅和接纳仍待接通。Chrono／SQLx Chrono 仅作开发测试对照，仍保留在 lockfile 和审计中。
+近期主线是完成**私人且不以 payload 类型为中心的任务流程**。0.7.4 的 [R1a／R1b／R1c 账本](review-delegation-store.md)保存精确版本声明，可固定 SQL 来源并支持当前 Session 本人读取／撤销元数据。[R1d 预检](review-delegation-intent.md)按 R0 意向核对双方身份、当前任务、已配置的根目录和指定版本的实际字节。0.7.5 的 R1e 引擎命令允许所有者在专用账本中签发委托。[R2a 审阅者读取](review-delegation-store.md)核对审阅者自己的会话后，交付指定版本的任务及附件。[R2b](review-delegation-store.md) 允许受邀者独立提交一次意见，供所有者查看。[R3](review-delegation-store.md) 允许原所有者依据当前有效的人工通过意见，明确接纳该任务版本。Chrono／SQLx Chrono 仅作开发测试对照，仍保留在 lockfile 和审计中。
 建议按此顺序推进：
 
 1. 将已验证明文／前缀／隔离 TLS 链扩展到真实迟到确认／未知交付，
    并核验 Cookie 安全 TLS／Origin／客户端信任，再称私人保存已完成。
    保留独立 Artifact／Task 结果及正常 Next 本地草稿；本地 ID 不授予权限。
-2. 单独增加分享／审阅者授权及定版验收，验证不要求 teacher／student 角色、
+2. 在平台宿主的 [R4b1 分享前检查](review-http.md)基础上接入分享操作及确认界面，验证不要求 teacher／student 角色、
    也不强制 Run 的非教学协作流程。
 3. 在明确的信任、凭据、部署和兼容决策下推进受保护局域网、
    分发界面和桌面交换；回环 TLS 不能代替它们的验收。

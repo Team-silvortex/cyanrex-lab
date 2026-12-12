@@ -56,13 +56,35 @@ impl PrivateWorkContext {
         expires_at: u64,
     ) -> WorkResult<bool> {
         self.finish_retained(source, tx).await?;
+        Self::sample_window(tx, self.session.expires_at, not_before, expires_at).await
+    }
+
+    /// The host has completed its closing storage checks in the original Source.
+    pub(in super::super) async fn finish_from_source_in_window(
+        self,
+        authority_id: AuthorityId,
+        tx: &mut Transaction<'_, Postgres>,
+        not_before: u64,
+        expires_at: u64,
+    ) -> WorkResult<bool> {
+        let session_expiry = self.session.expires_at;
+        self.finish_from_source_for(authority_id, tx).await?;
+        Self::sample_window(tx, session_expiry, not_before, expires_at).await
+    }
+
+    async fn sample_window(
+        tx: &mut Transaction<'_, Postgres>,
+        session_expiry: UtcTimestamp,
+        not_before: u64,
+        expires_at: u64,
+    ) -> WorkResult<bool> {
         let row = sqlx::query(
             "WITH observed AS MATERIALIZED (SELECT pg_catalog.clock_timestamp() AS now)
             SELECT now < $1 AS session_valid,
                 extract(epoch FROM now) >= $2::bigint AND extract(epoch FROM now) < $3::bigint
                 AS window_valid FROM observed",
         )
-        .bind(self.session.expires_at)
+        .bind(session_expiry)
         .bind(i64::try_from(not_before).map_err(|_| DurableAuthError::InvalidInput)?)
         .bind(i64::try_from(expires_at).map_err(|_| DurableAuthError::InvalidInput)?)
         .fetch_one(&mut **tx)

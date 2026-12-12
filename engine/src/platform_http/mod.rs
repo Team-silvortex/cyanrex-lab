@@ -1,5 +1,5 @@
 //! Explicit HTTP adapters for Session login/lifecycle, private Task content,
-//! text Artifacts and files.
+//! text Artifacts, files and two-person review.
 //! These adapters remain unmounted in the normal teaching application.
 //!
 //! Trusted composition supplies an already initialized durable source, typed workspace and browser
@@ -23,6 +23,8 @@ mod file_download_manifest;
 #[cfg(unix)]
 mod file_selectors;
 mod handlers;
+#[cfg(unix)]
+mod review;
 mod security;
 mod session_lifecycle;
 #[cfg(unix)]
@@ -53,6 +55,11 @@ pub use file_distribution::{
 #[cfg(unix)]
 pub use file_download_manifest::{
     build_file_download_manifest_router, FileDownloadManifestHttpState,
+};
+#[cfg(unix)]
+pub use review::{
+    build_platform_review_preflight_router, build_review_router, ReviewHttpConfigError,
+    ReviewHttpState,
 };
 pub use session_lifecycle::{build_session_lifecycle_router, SessionLifecycleHttpState};
 #[cfg(unix)]

@@ -35,6 +35,8 @@ mod catalog_draft_publication;
 #[cfg(unix)]
 pub(crate) mod content_payload;
 mod credentials;
+#[cfg(unix)]
+mod delegated_review;
 mod deletion;
 #[cfg(unix)]
 mod draft_publication;
@@ -64,9 +66,15 @@ mod private_work;
 pub(crate) mod reconciliation;
 #[cfg(unix)]
 mod review_commands;
+#[cfg(unix)]
+mod review_delegation_issue;
 mod review_delegation_metadata;
 #[cfg(unix)]
 mod review_delegation_preflight;
+#[cfg(unix)]
+mod review_delegation_read;
+#[cfg(unix)]
+pub(crate) mod review_preflight_transaction;
 mod schema;
 mod session_cleanup;
 mod session_commands;
@@ -93,6 +101,11 @@ pub use artifact_commands::{SessionArtifactError, SessionArtifactWorkspace};
 pub use bootstrap::{AuthorityBootstrap, BootstrapError};
 #[cfg(unix)]
 pub use catalog_draft_publication::SessionCatalogTaskDraftPublication;
+#[cfg(unix)]
+pub use delegated_review::{
+    SessionDelegatedReview, SessionDelegatedReviewError, SessionTaskAcceptance,
+    SessionTaskAcceptanceError, SessionTaskAcceptanceRequest,
+};
 pub use deletion::SessionDeleteAccountCommand;
 #[cfg(unix)]
 pub use draft_publication::{
@@ -137,6 +150,10 @@ pub(crate) use namespace::valid_name as valid_platform_namespace;
 pub use reconciliation::{AuthorityReconciliation, ReconciliationError};
 #[cfg(unix)]
 pub use review_commands::{SessionReviewError, SessionReviewWorkspace};
+#[cfg(unix)]
+pub use review_delegation_issue::{
+    SessionReviewDelegationIssueError, SessionReviewDelegationIssueWorkspace,
+};
 pub use review_delegation_metadata::{
     SessionReviewDelegationMetadataError, SessionReviewDelegationMetadataWorkspace,
 };
@@ -144,6 +161,10 @@ pub use review_delegation_metadata::{
 pub use review_delegation_preflight::{
     SessionReviewDelegationPreflightError, SessionReviewDelegationPreflightWorkspace,
 };
+#[cfg(unix)]
+pub(crate) use review_delegation_read::SessionReviewAccess;
+#[cfg(unix)]
+pub use review_delegation_read::{SessionReviewReadError, SessionReviewWork};
 pub use session_commands::{SessionBindCommand, SessionCommandError, SessionPolicyCommand};
 pub use session_stock::SessionStockLimits;
 #[cfg(unix)]

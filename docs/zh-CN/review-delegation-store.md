@@ -92,20 +92,139 @@ Reviewer 退役或 Task／Artifact 资源缺失不阻止有效所有者撤销；
 宿主负责可信 Source 连接池路由：R1b 不绑定独立认证 Source 安装，也不阻止刻意物理克隆
 整个 cluster。不新增已认证签发、内容读取、reviewer 权限、HTTP／SDK／UI 挂载或接纳。
 
-## 尚未成为 Session 授权
+## R1e 所有者签发（0.7.5）
 
-独立的 [R1d 所有者预检](review-delegation-intent.md)按配置的 SQL 来源和已持有的根目录
-核验拟委托的任务与本人内容。预检不访问本账本，通过预检也不能认证旧记录或覆盖撤销。
+所有者可以通过 Unix 上的 Rust 引擎，为某个任务的精确版本签发委托。签发时审阅者
+可以离线。读取时需要审阅者自己的有效会话。[R1d 预检](review-delegation-intent.md)
+仍可单独使用，预检结果不能代替签发。
 
-TaskRef／ArtifactRef 不包含数据库 namespace 或安装身份。不同独立资源存储可以拥有相同
-Workspace 和 Task ID；仅账本自身的安装 pin 不证明 Task／Artifact 来源。R1b 另行固定并核验
-SQL 来源；Session 签发／共享使用仍须绑定原认证 Source 与 Artifact 根目录，在同一受守卫事务
-中检查选中 Task 和精确所有者字节。
+### 建立专用账本
 
-后续命令必须把原始 Source 事务、当前 owner Session、双方有效人类账号／incarnation 与成员
-资格、可信 Task／Artifact 来源、精确 Task revision、全部原内容及当前撤销检查保持至最终确认。
-Reviewer 退役或内容丢失后仍须可撤销。已有元数据不能被静默接管为已认证授权。
-本轮不挂载 HTTP／SDK／UI／宿主，也不接通共享 Review 或 Task 接纳。
+1. 用预期工作区、SQL 来源、已持有的 Artifact 句柄、带版本的策略和可选定义目录构造
+   `review_delegation_preflight_workspace`。只有无输入的手工 schema 2 任务可省略 Artifact 存储。
+2. 用全新的随机 v4 安装 UUID、专用命名空间、配额和预检工作区调用
+   `review_delegation_issue_workspace`。宿主负责选择可信 Source。该步骤核对实际配置，
+   不读取或创建账本。
+3. 将 `workspace.binding()` 和原安装配置一起私下保存。在空命名空间调用一次
+   `install_session_review_delegation_ledger` 安装 schema 3。日后重开时按相同配置
+   重新构造工作区即可，无须再安装。
+
+仅凭 TaskRef 和 ArtifactRef 无法区分不同安装。schema 3 保存 SQL 来源和两份 SHA-256
+摘要。第一份固定 Source 命名空间和 14 张认证及身份表的名称、OID 和所有者。第二份
+固定策略、有序定义目录，以及可选的原始文件根目录的路径字节、设备号、inode、所有者、
+组和权限。即使任务没有附件，更换这套配置也无法沿用原账本。宿主仍需信任配置、
+数据库端点、管理员和文件系统，物理克隆或标识重用可能保留相同的身份信息。
+
+旧格式继续独立运行。直接调用旧存储接口无法打开 schema 3。当前记录和每份历史记录
+都在规范 R0 字节前增加 33 字节前缀，用于核对安装、配置、委托 ID 和原始签发时间。
+JSON 上限仍为 32 KiB。该校验能发现复制的旧声明和记录混用，不提供数字签名或投递回执。
+
+### 签发、查看和撤销
+
+`issue_session_review_delegation(token, &workspace, id, intent)` 在同一笔由 Source
+持有的 `READ COMMITTED` 事务中，从当前会话确认所有者，取得账本写锁，检查双方
+人类账号的具体代次和有效成员资格。签发时核验本人任务的精确版本、有序引用、可选清单和
+指定版本的实际字节。教师或管理员身份不能代替任务所有者。数据库签发时间必须落在
+意向指定的左闭右开区间内。
+
+写入当前记录和历史并执行延迟操作后，命令核对账本的全部预期变更，再次检查任务与文件，
+逐项比较写入前后的完整快照与清单。最后一次数据库取时同时检查会话和委托到期时间。
+确认提交后才返回记录。签发不修改原任务，也不创建审阅。相同 ID 再次签发会冲突。
+提交结果未知时，查看当前状态无法恢复先前的回执，不能自动重放。
+
+用 `workspace.metadata()` 调用原有会话本人查看和撤销命令。即便审阅者退役或内容丢失，
+也可按原声明构造 `review_delegation_metadata_workspace` 并调用
+`.with_session_binding(saved_binding)`。这条路径核对原数据库、Source 和当前所有者，
+无须打开任务存储或文件根目录。过期后仍可查看和撤销。
+
+## R2a 审阅者读取（0.7.5）
+
+使用审阅者当前会话和宿主原来的签发工作区调用
+`read_session_review_delegation(token, &workspace, id, expected_revision)`。
+这里的版本号指**委托版本**，有效签发记录的版本为 1。任务版本及附件顺序由账本决定。
+调用方不能另选所有者、任务或附件。
+
+例如，所有者分享会议议程后又单独编辑了附件。只要任务版本未变，审阅者仍会看到原来
+指定的附件版本。如果所有者保存了新版任务，即使只改了标题，也需要重新签发委托。
+所有者可以退出登录，双方账号仍须是原工作区中有效的同一对人类成员。
+
+- `Ok(Some(work))` 返回精确任务快照、可选内容清单和逐份校验过的附件字节。
+  `inputs()` 按 `task().input_refs` 顺序排列，可以为空。返回值不包含附件父版本、
+  账号代次、会话信息或委托历史。
+- 委托不存在、属于别人、版本不符、已经撤销或过期、所有者失效、任务已换版时，
+  统一返回 `Ok(None)`。原有私人任务与所有者元数据接口仍只允许本人访问。
+  教师和管理员没有额外读取权限。
+- 会话校验失败、选中记录的历史不一致、存储或配置被替换、文件缺失或损坏、
+  超时或无法确认提交时，返回错误，不交付部分内容。
+
+命令在解码记录前先用 SQL 匹配审阅者及其账号代次，在同一笔 Source 事务中持有账本
+共享锁，核验任务、原文件根目录和内容。若撤销先取得锁，读取会等它提交后再判断。
+若读取先取得锁，撤销需等这次读取结束。返回前会复核账本、所有者、原安装、审阅者、
+会话与委托的有效期，并确认事务提交。撤销会阻止后续读取，无法收回已经交付的字节。
+
+## R2b 独立审阅（0.7.5）
+
+所有者可以选择只分享内容，也可以请对方提交一次意见。两种操作均核对原安装、所有者
+会话和精确任务版本。
+
+1. 调用 `issue_session_review_delegation(token, &workspace, id, intent)` 仅授予读取权限。
+   调用 `issue_session_review_invitation(token, &workspace, id, intent)` 同时邀请对方审阅。
+   已有分享不能直接升级。发出新邀请需要新的委托编号。
+2. 指定审阅者用自己的会话调用
+   `submit_session_delegated_review(token, &workspace, id, expected_revision, edit)`。
+   用 `HumanReviewEdit::new` 选择通过、要求修改或仅评论，评语最多 8,192 个 UTF-8 字节。
+   只有通过时可留空。引擎根据当前会话和原委托确定审阅人、规则和附件顺序，生成新的
+   Review 编号，版本为 1，采用数据库时间。没有附件的手工任务也可以审阅。
+3. 原所有者调用 `read_session_delegated_review(token, &workspace, id, expected_revision)`。
+   提交和查看都传**委托版本**。`SessionDelegatedReview` 将委托编号、任务引用和任务版本
+   与本人意见一起返回。不接受额外证据或改写意见。审阅通过不会改变任务或任务历史。
+
+例如，同事受邀审阅会议议程后可以要求修改。即使发起者已退出登录，只要双方成员资格和委托
+仍然有效，同事仍可提交。保存新版议程后，需要再次邀请，旧意见仍保存在账本中。
+
+0.7.5 的 schema 3 在同一空命名空间内安装第四张表 `collaboration_delegated_reviews`，
+固定表的物理标识，不接管旧布局。每次邀请占一行，记录待答复状态或唯一一份意见。
+签发邀请时，摘要固定完整任务快照和可选清单。即使版本号和附件引用没有变化，审阅者
+读取、提交意见、所有者查看及接纳时也会重新计算摘要，以发现意外替换。数据库管理员
+仍在信任范围内。
+
+提交时先锁定账本，再核验双方身份和工作内容。写入后执行延迟操作，核对整个账本的预期
+变更，包括其他意见。确认提交前再核对任务、双方身份和有效期。并发提交最多一份成功，
+重复提交返回 `AlreadySubmitted`，不返回旧回执。会话有效时，委托不存在、只有只读权限、
+参与者不匹配、任务换版、委托过期或已撤销均返回 `Ok(None)`。查看尚未答复的邀请也返回
+`Ok(None)`。会话失效、存储不一致、写入后复核失败或提交结果未知会返回错误，不自动重试。
+所有者只能查看当前仍有效的意见。
+
+## R3 所有者接纳（0.7.5）
+
+只有任务原所有者能明确接纳指定版本。审阅者提交“通过”后可以退出登录，任务仍待所有者
+决定。所有者操作时，双方仍须是同一工作区的有效成员。
+
+1. 用 `read_session_delegated_review` 查看受邀者提交的意见。确认前应让所有者核对任务
+   版本、审阅人、评审规则和意见。
+2. 调用 `SessionDelegatedReview::acceptance_request()` 从“通过”的人工意见生成请求。
+   仅评论或要求修改时不生成请求。请求固定委托编号与版本、任务引用与版本、评审规则
+   及其版本和精确的 `ReviewRef`。
+3. 原所有者明确确认后，调用 `accept_session_task_revision(token, &workspace, &request)`。
+   原所有者可用 `read_session_task_acceptance(token, &workspace, &request)` 查看当前决定。
+
+成功时返回原请求中的引用、所有者、审阅者和数据库记录的接纳时间，不含评语、账号代次
+或附件字节。每次操作都复核当前会话、双方身份、原邀请、任务、附件字节及通过意见。
+私人意见、已取消的任务、与请求不符的记录、过期或已撤销的委托及旧版本均不能用于接纳。
+会话校验失败或存储不一致时返回错误。
+
+全新安装的 schema 3 用第五张表 `collaboration_task_acceptances` 保存决定。同一账本中，
+每个任务版本只能接纳一次。摘要绑定原签发记录、完整任务快照、可选清单、通过意见和
+接纳时间。写入后执行延迟操作并核对整个账本，提交前再次核对原任务、意见和有效期。
+接纳不会改写任务状态、任务历史、附件或审阅意见。
+
+例如，两位同事都通过了同一版会议议程，所有者可选择依据其中哪一份意见接纳。并发操作
+只能有一次成功。再次提交返回 `AlreadyAccepted`，不重放旧回执。通过另一份邀请查看
+返回 `Ok(None)`。保存新版议程后需要重新邀请、审阅和接纳。原委托撤销或过期后，
+当前查询不再返回旧决定，历史记录仍然保留，同一版本也不会因此重新开放接纳。
+提交结果未知时不自动重试。
+
+[R4a](review-http.md) 在 Unix 上提供独立 HTTP 路由，供指定的两名参与人使用。R4b1 单独提供基于平台宿主存储的分享前检查。宿主中的实际操作、SDK 和界面仍待接入。
 
 ## 定向验证
 
@@ -119,10 +238,20 @@ node --test scripts/tests/reviewDelegationSqlOrigin.test.mjs
 cargo test --manifest-path engine/Cargo.toml --locked --test session_review_delegation_metadata_tdd
 CYANREX_TEST_DATABASE_URL='postgres://explicit-disposable-test-target' bash scripts/test-session-review-delegation-metadata.sh
 node --test scripts/tests/sessionReviewDelegationMetadata.test.mjs
+cargo test --manifest-path engine/Cargo.toml --locked --test session_review_delegation_issue_tdd
+CYANREX_TEST_DATABASE_URL='postgres://explicit-disposable-test-target' bash scripts/test-session-review-delegation-issue.sh
+node --test scripts/tests/sessionReviewDelegationIssue.test.mjs
+cargo test --manifest-path engine/Cargo.toml --locked --lib review_delegation_store
+CYANREX_TEST_DATABASE_URL='postgres://explicit-disposable-test-target' bash scripts/test-session-review-delegation-read.sh
+node --test scripts/tests/sessionReviewDelegationRead.test.mjs
+CYANREX_TEST_DATABASE_URL='postgres://explicit-disposable-test-target' bash scripts/test-session-delegated-review.sh
+node --test scripts/tests/sessionDelegatedReview.test.mjs
+CYANREX_TEST_DATABASE_URL='postgres://explicit-disposable-test-target' bash scripts/test-session-task-acceptance.sh
+node --test scripts/tests/sessionTaskAcceptance.test.mjs
 ```
 
 Runner 强制显式可丢弃数据库，并精确列出每个 opt-in SQL 用例。
 R1b 的合成管理员需能创建角色及独立数据库，以运行函数权限拒绝用例；不撤销传入基础数据库
 中的 PUBLIC 权限。
 默认 Cargo 只编译、忽略真实 SQL 用例；库存／CI 接线不是远端通过结果。
-这些账本检查不代表当前 Session 共享、双人 Review、Task 接纳、浏览器、制品发布或局域网／部署验收。
+这些检查覆盖引擎存储和命令。浏览器、制品发布和局域网部署需要单独验证。

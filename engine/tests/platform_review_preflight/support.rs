@@ -1,0 +1,401 @@
+use super::{
+    fixture::{snapshot, within, Fixture, Prepared},
+    origins, storage_helpers, *,
+};
+use axum::{
+    body::{to_bytes, Body},
+    http::{HeaderValue, Request, StatusCode as S},
+    Router,
+};
+use cyanrex_engine::{
+    platform_host::{PlatformReviewBinding, PlatformReviewLedgerExpectation},
+    platform_http::build_platform_review_preflight_router,
+    services::{auth_service::durable_source::DurableAuthSource, task_store::TaskContentSnapshot},
+};
+use serde_json::{json, Value};
+use tower::ServiceExt;
+
+pub(super) const LEDGER: &str = "review_private";
+pub(super) const TABLES: [&str; 5] = [
+    "collaboration_review_delegation_schema",
+    "collaboration_review_delegations",
+    "collaboration_review_delegation_changes",
+    "collaboration_delegated_reviews",
+    "collaboration_task_acceptances",
+];
+
+fn policy() -> VersionedName {
+    VersionedName {
+        name: "sample.review".parse().unwrap(),
+        version: 1.try_into().unwrap(),
+    }
+}
+
+#[derive(Clone)]
+pub(super) struct Ledger {
+    namespace: u32,
+    owner: u32,
+    tables: [u32; 5],
+    owners: [u32; 5],
+    installation: Uuid,
+    limit: u32,
+    binding: [u8; 64],
+}
+
+impl Ledger {
+    // Test administrator only. Runtime must use the retained low-privilege connector.
+    async fn install(p: &Prepared<'_>, origins: &origins::OriginData) -> Self {
+        let f = p.f;
+        let scope = f.config().scope();
+        let source = DurableAuthSource::new(f.owner().clone(), scope.authority_id);
+        let artifacts = source
+            .open_artifact_workspace(&f.artifacts, scope, p.root.path())
+            .unwrap();
+        let work = source
+            .review_delegation_preflight_workspace(
+                scope,
+                origins.mapping(true),
+                Some(artifacts),
+                policy(),
+                None,
+            )
+            .unwrap();
+        let installation = Uuid::new_v4();
+        let limit = 8;
+        f.sql(&format!("CREATE SCHEMA {LEDGER}")).await;
+        let workspace = source
+            .review_delegation_issue_workspace(installation, LEDGER, limit, work)
+            .await
+            .unwrap();
+        source
+            .install_session_review_delegation_ledger(&workspace)
+            .await
+            .unwrap();
+        f.sql(&format!("GRANT USAGE ON SCHEMA {LEDGER} TO {}", f.role))
+            .await;
+        let row = query(
+            "SELECT oid::bigint AS namespace, nspowner::bigint AS owner
+             FROM pg_catalog.pg_namespace WHERE nspname=$1",
+        )
+        .bind(LEDGER)
+        .fetch_one(f.owner())
+        .await
+        .unwrap();
+        let mut tables = [0; 5];
+        let mut owners = [0; 5];
+        for (i, name) in TABLES.iter().enumerate() {
+            f.sql(&format!("GRANT SELECT ON {LEDGER}.{name} TO {}", f.role))
+                .await;
+            let entry = query(
+                "SELECT c.oid::bigint AS relation,c.relowner::bigint AS owner
+                FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON c.relnamespace=n.oid
+                WHERE n.nspname=$1 AND c.relname=$2",
+            )
+            .bind(LEDGER)
+            .bind(name)
+            .fetch_one(f.owner())
+            .await
+            .unwrap();
+            tables[i] = entry.get::<i64, _>("relation").try_into().unwrap();
+            owners[i] = entry.get::<i64, _>("owner").try_into().unwrap();
+        }
+        Self {
+            namespace: row.get::<i64, _>("namespace").try_into().unwrap(),
+            owner: row.get::<i64, _>("owner").try_into().unwrap(),
+            tables,
+            owners,
+            installation,
+            limit,
+            binding: workspace.binding(),
+        }
+    }
+
+    pub(super) fn mismatches(&self) -> Vec<Self> {
+        let mut cases = Vec::new();
+        for i in 0..5 {
+            let mut changed = self.clone();
+            changed.tables[i] = u32::MAX;
+            cases.push(changed);
+            let mut changed = self.clone();
+            changed.owners[i] = u32::MAX;
+            cases.push(changed);
+        }
+        let mut changed = self.clone();
+        changed.namespace = u32::MAX;
+        cases.push(changed);
+        let mut changed = self.clone();
+        changed.owner = u32::MAX;
+        cases.push(changed);
+        let mut changed = self.clone();
+        changed.installation = Uuid::new_v4();
+        cases.push(changed);
+        let mut changed = self.clone();
+        changed.limit -= 1;
+        cases.push(changed);
+        for i in [0, 32] {
+            let mut changed = self.clone();
+            changed.binding[i] ^= 1;
+            cases.push(changed);
+        }
+        cases
+    }
+
+    fn expectation(&self) -> PlatformReviewLedgerExpectation {
+        PlatformReviewLedgerExpectation::new(
+            LEDGER,
+            self.namespace,
+            self.owner,
+            self.tables,
+            self.owners,
+            self.installation,
+            self.limit,
+            self.binding,
+        )
+        .unwrap()
+    }
+}
+
+pub(super) struct Harness<'a> {
+    p: Prepared<'a>,
+    origins: origins::OriginData,
+    pub(super) ledger: Ledger,
+}
+impl<'a> std::ops::Deref for Harness<'a> {
+    type Target = Prepared<'a>;
+    fn deref(&self) -> &Self::Target {
+        &self.p
+    }
+}
+
+impl<'a> Harness<'a> {
+    pub(super) async fn new(f: &'a Fixture) -> Self {
+        let p = Prepared::new(f).await;
+        let origins = origins::capture_origins(f.owner(), &f.task, &f.artifacts, 3).await;
+        let ledger = Ledger::install(&p, &origins).await;
+        Self { p, origins, ledger }
+    }
+
+    pub(super) fn participants(&self) -> [ReviewParticipantRef; 2] {
+        // Exact synthetic account IDs from platform_task_index_connection/schema.rs.
+        std::array::from_fn(|i| {
+            ReviewParticipantRef::new(
+                self.owners[i],
+                Uuid::from_u128(8300 + i as u128).try_into().unwrap(),
+            )
+        })
+    }
+
+    pub(super) async fn check_configuration(&self) {
+        use cyanrex_engine::platform_host::PlatformStorageConnectionError::InvalidConfig;
+        let [owner, reviewer] = self.participants();
+        let bind = |origins, other| {
+            PlatformReviewBinding::new(self.ledger.expectation(), origins, policy(), owner, other)
+        };
+        for other in [
+            ReviewParticipantRef::new(owner.principal(), reviewer.account_id()),
+            ReviewParticipantRef::new(reviewer.principal(), owner.account_id()),
+        ] {
+            assert!(matches!(
+                bind(self.origins.mapping(true), other),
+                Err(InvalidConfig)
+            ));
+        }
+        assert!(matches!(
+            bind(self.origins.mapping(false), reviewer),
+            Err(InvalidConfig)
+        ));
+        let mut legacy = self.origins.clone();
+        legacy.task_version = 2;
+        assert!(matches!(
+            bind(legacy.mapping(true), reviewer),
+            Err(InvalidConfig)
+        ));
+        let mut overlap = self.origins.clone();
+        overlap.task_namespace = LEDGER.into();
+        assert!(matches!(
+            bind(overlap.mapping(true), reviewer),
+            Err(InvalidConfig)
+        ));
+        let mut other = self.origins.clone();
+        other.artifact_namespace = "other_artifacts".into();
+        let binding = bind(other.mapping(true), reviewer).unwrap();
+        assert!(matches!(
+            build_platform_review_preflight_router(self.storage().await, binding),
+            Err(InvalidConfig)
+        ));
+    }
+
+    pub(super) async fn bound_router(
+        &self,
+        pins: &Ledger,
+        [owner, reviewer]: [ReviewParticipantRef; 2],
+    ) -> Router {
+        let binding = PlatformReviewBinding::new(
+            pins.expectation(),
+            self.origins.mapping(true),
+            policy(),
+            owner,
+            reviewer,
+        )
+        .unwrap();
+        build_platform_review_preflight_router(self.storage().await, binding).unwrap()
+    }
+    pub(super) async fn router(&self) -> Router {
+        self.bound_router(&self.ledger, self.participants()).await
+    }
+
+    pub(super) async fn intent(&self, task: &TaskContentSnapshot) -> Value {
+        let now: i64 = query("SELECT floor(extract(epoch FROM clock_timestamp()))::bigint")
+            .fetch_one(self.f.owner())
+            .await
+            .unwrap()
+            .get(0);
+        let targets: Vec<_> = task
+            .task
+            .input_refs
+            .iter()
+            .map(|p| {
+                json!({
+                    "artifact_id": p.artifact_id,
+                    "revision_id": p.revision_id,
+                    "sha256": p.sha256
+                })
+            })
+            .collect();
+        json!({
+            "schema_version":1,"task_id":task.task.reference.task_id,"task_revision":task.task.revision,
+            "policy":policy(),"reviewer_id":self.owners[1].principal_id,"targets":targets,
+            "validity":{"not_before":now-60,"expires_at":now+300}
+        })
+    }
+
+    pub(super) fn request(&self, index: usize, body: &Value) -> Request<Body> {
+        let mut cookie =
+            HeaderValue::from_str(&format!("cyanrex_platform_session={}", self.tokens[index]))
+                .unwrap();
+        cookie.set_sensitive(true);
+        Request::builder()
+            .method("POST")
+            .uri("/platform/v1/reviews/preflight")
+            .header("content-type", "application/json")
+            .header("cookie", cookie)
+            .header("x-cyanrex-platform-request", "1")
+            .header("origin", self.f.config().origin())
+            .body(Body::from(body.to_string()))
+            .unwrap()
+    }
+
+    // Only the fixture administrator can edit the marker. A second toggle restores it.
+    pub(super) async fn toggle_binding(&self) {
+        let marker = TABLES[0];
+        self.f
+            .sql(&format!(
+                "UPDATE {LEDGER}.{marker} SET session_binding =
+             set_byte(session_binding, 0, get_byte(session_binding, 0) # 1)"
+            ))
+            .await;
+    }
+
+    // Check the fourth namespace separately. No runtime data privileges beyond SELECT
+    // and no command ever creates a delegation, opinion, change or acceptance.
+    pub(super) async fn ledger_snapshot(&self) -> Vec<String> {
+        let mut snapshot = Vec::new();
+        for (i, name) in TABLES.iter().enumerate() {
+            let row = query(&format!(
+                "SELECT count(*) AS total, md5(coalesce(string_agg(to_jsonb(t)::text,''),'')) AS digest
+                 FROM {LEDGER}.{name} t"
+            ))
+            .fetch_one(self.f.owner())
+            .await
+            .unwrap();
+            assert_eq!(row.get::<i64, _>("total"), if i == 0 { 1 } else { 0 });
+            snapshot.push(row.get("digest"));
+        }
+        let row = query(
+            "SELECT bool_or(
+            pg_catalog.has_table_privilege($1::name,c.oid,'INSERT,UPDATE,DELETE,TRUNCATE,TRIGGER')
+            OR pg_catalog.has_any_column_privilege($1::name,c.oid,'INSERT,UPDATE')) AS writable,
+            md5(string_agg(concat_ws(':', n.oid, n.nspowner, n.nspacl, c.oid, c.relowner, c.relacl),
+                '|' ORDER BY c.oid)) AS acl
+            FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON c.relnamespace=n.oid
+            WHERE n.nspname=$2 AND c.relkind='r'",
+        )
+        .bind(&self.f.role)
+        .bind(LEDGER)
+        .fetch_one(self.f.owner())
+        .await
+        .unwrap();
+        assert!(!row.get::<bool, _>("writable"));
+        snapshot.push(row.get("acl"));
+        snapshot
+    }
+
+    async fn send(&self, app: &Router, req: Request<Body>, expected: S) -> Value {
+        let rows = snapshot(self.f).await;
+        let catalog = self.f.snapshot().await;
+        let ledger = self.ledger_snapshot().await;
+        let files = self.files();
+        let result = self.exchange(app, req, expected).await;
+        assert!(rows == snapshot(self.f).await);
+        assert!(catalog == self.f.snapshot().await);
+        assert!(ledger == self.ledger_snapshot().await);
+        assert!(files == self.files());
+        result
+    }
+
+    pub(super) async fn exchange(&self, app: &Router, req: Request<Body>, expected: S) -> Value {
+        let response = within(app.clone().oneshot(req)).await.unwrap();
+        assert_eq!(response.status(), expected);
+        let headers = response.headers();
+        assert_eq!(headers["cache-control"], "no-store");
+        assert_eq!(headers["pragma"], "no-cache");
+        assert_eq!(headers["x-content-type-options"], "nosniff");
+        assert_eq!(headers["content-type"], "application/json");
+        for name in [
+            "set-cookie",
+            "retry-after",
+            "location",
+            "access-control-allow-origin",
+        ] {
+            assert!(!headers.contains_key(name));
+        }
+        if expected == S::METHOD_NOT_ALLOWED {
+            assert_eq!(headers["allow"], "POST");
+        }
+        let bytes = to_bytes(response.into_body(), 4096).await.unwrap();
+        serde_json::from_slice(&bytes).unwrap()
+    }
+
+    pub(super) async fn rejected(&self, app: &Router, req: Request<Body>, status: S, code: &str) {
+        let body = self.send(app, req, status).await;
+        assert!(
+            body == json!({"schema_version":1,"error":{"code":code,"outcome":"not_attempted"}})
+        );
+    }
+
+    pub(super) async fn post(&self, app: &Router, index: usize, body: &Value, status: S) {
+        let result = self.send(app, self.request(index, body), status).await;
+        if status == S::OK {
+            assert!(
+                result
+                    == json!({"schema_version":1,"eligible":true,
+                "task_id":body["task_id"],"task_revision":body["task_revision"],
+                "reviewer_id":body["reviewer_id"],"policy":body["policy"]})
+            );
+        } else {
+            let code = match status {
+                S::NOT_FOUND => "not_found",
+                S::UNAUTHORIZED => "invalid_session",
+                S::SERVICE_UNAVAILABLE => "service_unavailable",
+                _ => panic!("unexpected status"),
+            };
+            assert!(
+                result == json!({"schema_version":1,"error":{"code":code,"outcome":"unconfirmed"}})
+            );
+        }
+    }
+    pub(super) async fn finish(self) {
+        assert!(storage_helpers::no_connections(self.f).await);
+        assert!(self.p.finish());
+    }
+}

@@ -1,10 +1,29 @@
 use super::*;
 
-pub(super) async fn relations(tx: &mut Tx<'_>, bound: bool) -> Result<[i64; 3]> {
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) struct Relations {
+    pub schema: i64,
+    pub delegations: i64,
+    pub changes: i64,
+    pub reviews: Option<i64>,
+    pub acceptances: Option<i64>,
+}
+
+pub(super) async fn relations(tx: &mut Tx<'_>, version: i32) -> Result<Relations> {
     let rows = sqlx::query("WITH expected(relation, key, position) AS (VALUES
         ('collaboration_review_delegation_schema', ARRAY['singleton'], 0),
         ('collaboration_review_delegations', ARRAY['delegation_id'], 1),
-        ('collaboration_review_delegation_changes', ARRAY['delegation_id','revision'], 2)),
+        ('collaboration_review_delegation_changes', ARRAY['delegation_id','revision'], 2)
+        UNION ALL SELECT 'collaboration_delegated_reviews', ARRAY['delegation_id'], 3 WHERE $1 = 3
+        UNION ALL SELECT 'collaboration_task_acceptances', ARRAY['task_id','task_revision'], 4 WHERE $1 = 3),
+        unique_keys(relation, name) AS (VALUES
+            ('collaboration_delegated_reviews','review_id'),
+            ('collaboration_task_acceptances','delegation_id'),
+            ('collaboration_task_acceptances','review_id')),
+        foreign_keys(relation, name, origin) AS (VALUES
+            ('collaboration_delegated_reviews','delegation_id','collaboration_review_delegations'),
+            ('collaboration_task_acceptances','delegation_id','collaboration_delegated_reviews'),
+            ('collaboration_task_acceptances','review_id','collaboration_delegated_reviews')),
         base_columns(relation, name, type_name, required) AS (VALUES
         ('collaboration_review_delegation_schema','singleton','bool',true),
         ('collaboration_review_delegation_schema','version','int4',true),
@@ -36,7 +55,25 @@ pub(super) async fn relations(tx: &mut Tx<'_>, bound: bool) -> Result<[i64; 3]> 
         ('collaboration_review_delegation_changes','recorded_at','int8',true),
         ('collaboration_review_delegation_changes','intent_payload','bytea',true)),
         columns AS (SELECT * FROM base_columns UNION ALL
-            SELECT 'collaboration_review_delegation_schema','sql_origin_payload','bytea',true WHERE $1)
+            SELECT 'collaboration_review_delegation_schema','sql_origin_payload','bytea',true WHERE $1 >= 2
+            UNION ALL
+            SELECT * FROM (VALUES
+                ('collaboration_review_delegation_schema','session_binding','bytea',true),
+                ('collaboration_review_delegation_schema','reviews_oid','int8',true),
+                ('collaboration_review_delegation_schema','acceptances_oid','int8',true),
+                ('collaboration_delegated_reviews','delegation_id','uuid',true),
+                ('collaboration_delegated_reviews','binding','bytea',true),
+                ('collaboration_delegated_reviews','review_id','uuid',false),
+                ('collaboration_delegated_reviews','recorded_at','int8',false),
+                ('collaboration_delegated_reviews','verdict','int4',false),
+                ('collaboration_delegated_reviews','comment','bytea',false),
+                ('collaboration_task_acceptances','task_id','uuid',true),
+                ('collaboration_task_acceptances','task_revision','int8',true),
+                ('collaboration_task_acceptances','delegation_id','uuid',true),
+                ('collaboration_task_acceptances','review_id','uuid',true),
+                ('collaboration_task_acceptances','accepted_at','int8',true),
+                ('collaboration_task_acceptances','binding','bytea',true)
+            ) session_columns WHERE $1 = 3)
         SELECT c.oid::bigint AS oid,c.relkind::text AS kind,c.relpersistence::text AS persistence,
         c.relrowsecurity AS rls,c.relispartition AS partition,
         to_regclass(c.relname)::oid=c.oid AS resolved,
@@ -49,6 +86,21 @@ pub(super) async fn relations(tx: &mut Tx<'_>, bound: bool) -> Result<[i64; 3]> 
                 AND e.key=ARRAY(SELECT a.attname::text FROM unnest(p.conkey)
                     WITH ORDINALITY k(n,position) JOIN pg_catalog.pg_attribute a
                     ON a.attrelid=c.oid AND a.attnum=k.n ORDER BY k.position))
+            AND NOT EXISTS(SELECT 1 FROM unique_keys k WHERE k.relation=e.relation AND
+                NOT EXISTS(SELECT 1 FROM pg_catalog.pg_constraint u
+                    JOIN pg_catalog.pg_index idx ON idx.indexrelid=u.conindid
+                    JOIN pg_catalog.pg_attribute a ON a.attrelid=c.oid AND a.attname=k.name
+                    WHERE u.conrelid=c.oid AND u.contype='u' AND u.convalidated
+                    AND NOT u.condeferrable AND idx.indisvalid AND idx.indisready
+                    AND u.conkey=ARRAY[a.attnum]))
+            AND NOT EXISTS(SELECT 1 FROM foreign_keys k WHERE k.relation=e.relation AND
+                NOT EXISTS(SELECT 1 FROM pg_catalog.pg_constraint f
+                    JOIN pg_catalog.pg_attribute a ON a.attrelid=c.oid AND a.attname=k.name
+                    JOIN pg_catalog.pg_attribute b ON b.attrelid=f.confrelid AND b.attname=k.name
+                    WHERE f.conrelid=c.oid AND f.contype='f' AND f.convalidated
+                    AND f.confrelid=to_regclass(k.origin)
+                    AND NOT f.condeferrable AND f.confdeltype='a' AND f.confupdtype='a'
+                    AND f.conkey=ARRAY[a.attnum] AND f.confkey=ARRAY[b.attnum]))
             AND (SELECT count(*) FROM pg_catalog.pg_attribute a WHERE a.attrelid=c.oid
                 AND a.attnum>0 AND NOT a.attisdropped)=(SELECT count(*) FROM columns x WHERE x.relation=e.relation)
             AND NOT EXISTS(SELECT 1 FROM columns x LEFT JOIN pg_catalog.pg_attribute a
@@ -58,8 +110,8 @@ pub(super) async fn relations(tx: &mut Tx<'_>, bound: bool) -> Result<[i64; 3]> 
                     OR a.attgenerated<>'' OR a.attidentity<>''))) AS shape
         FROM expected e JOIN pg_catalog.pg_class c ON c.relname=e.relation
         AND c.relnamespace=current_schema()::regnamespace ORDER BY e.position")
-        .bind(bound).fetch_all(&mut **tx).await?;
-    if !prepared_resource_sql::ordinary_tables(&rows, 3)? {
+        .bind(version).fetch_all(&mut **tx).await?;
+    if !prepared_resource_sql::ordinary_tables(&rows, if version == 3 { 5 } else { 3 })? {
         return Err(ReviewDelegationStoreError::UnsupportedSchema);
     }
     for row in &rows {
@@ -67,9 +119,11 @@ pub(super) async fn relations(tx: &mut Tx<'_>, bound: bool) -> Result<[i64; 3]> 
             return Err(ReviewDelegationStoreError::UnsupportedSchema);
         }
     }
-    Ok([
-        rows[0].try_get("oid")?,
-        rows[1].try_get("oid")?,
-        rows[2].try_get("oid")?,
-    ])
+    Ok(Relations {
+        schema: rows[0].try_get("oid")?,
+        delegations: rows[1].try_get("oid")?,
+        changes: rows[2].try_get("oid")?,
+        reviews: rows.get(3).map(|row| row.try_get("oid")).transpose()?,
+        acceptances: rows.get(4).map(|row| row.try_get("oid")).transpose()?,
+    })
 }

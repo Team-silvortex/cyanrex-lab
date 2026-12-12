@@ -1,7 +1,7 @@
-//! R1a/R1b explicit trusted metadata ledger, not runtime authority or a shared-work service.
+//! Separate trusted metadata and Session-bound review delegation ledgers.
 //!
-//! Supplied owner/reviewer claims are not authenticated. No Task, Artifact, Session, membership,
-//! current-validity or byte lookup occurs. Optional SQL origins identify metadata only.
+//! Direct commands accept trusted declarations only. Session-bound operations borrow their
+//! caller's transaction and rely on that caller for authentication and resource checks.
 //! Construction is inert and installation is fresh-only.
 //! Expired and revoked records retain quota. An unconfirmed COMMIT never permits retry/adoption.
 use super::prepared_resource_sql;
@@ -13,11 +13,16 @@ use crate::{
 use sqlx_core::transaction::Transaction;
 use uuid::Uuid;
 
+#[cfg(unix)]
+mod acceptance;
 mod commands;
 mod installation;
 mod ledger;
 mod mutation;
 mod namespace;
+#[cfg(unix)]
+mod opinion;
+mod payload;
 mod read;
 mod records;
 mod schema;
@@ -31,9 +36,17 @@ pub use sql_origin::{
 
 #[cfg(test)]
 mod read_context_tests;
+#[cfg(all(test, unix))]
+mod session_tests;
 #[cfg(test)]
 mod writer_context_tests;
+#[cfg(unix)]
+pub(crate) use acceptance::AcceptanceState;
 pub(crate) use mutation::PendingReviewDelegationMutation;
+#[cfg(unix)]
+pub(crate) use opinion::ReviewInvitation;
+#[cfg(unix)]
+pub(crate) use schema::verify_session_marker;
 
 pub const MAX_REVIEW_DELEGATIONS: u32 = 256;
 
@@ -125,6 +138,8 @@ pub struct ReviewDelegationStore {
     namespace: String,
     max_delegations: u32,
     sql_origins: Option<ReviewDelegationSqlOrigins>,
+    session_binding: Option<[u8; 64]>,
+    participants: Option<(ReviewParticipantRef, ReviewParticipantRef)>,
 }
 
 impl ReviewDelegationStore {
@@ -141,6 +156,71 @@ impl ReviewDelegationStore {
             return Err(ReviewDelegationStoreError::UnsupportedSchema);
         }
         Ok(())
+    }
+
+    fn require_direct(&self) -> Result<()> {
+        if self.session_binding.is_some() {
+            return Err(ReviewDelegationStoreError::UnsupportedSchema);
+        }
+        Ok(())
+    }
+
+    fn schema_version(&self) -> i32 {
+        if self.session_binding.is_some() {
+            3
+        } else if self.sql_origins.is_some() {
+            2
+        } else {
+            1
+        }
+    }
+
+    /// Select a fresh Session-only format before any IO. Never rebind an existing declaration.
+    #[cfg(unix)]
+    pub(crate) fn for_session(mut self, binding: [u8; 64]) -> Result<Self> {
+        self.require_sql_origins()?;
+        self.require_direct()?;
+        self.session_binding = Some(binding);
+        Ok(self)
+    }
+
+    /// Narrow this Session handle to one ordered pair. The ledger, quota and installation
+    /// remain shared. This filter cannot replace the current actor's independent Session checks.
+    #[cfg(unix)]
+    pub(crate) fn for_participants(
+        mut self,
+        owner: ReviewParticipantRef,
+        reviewer: ReviewParticipantRef,
+    ) -> Option<Self> {
+        self.session_binding?;
+        self.check_owner(owner).ok()?;
+        self.check_owner(reviewer).ok()?;
+        if owner.principal() == reviewer.principal()
+            || owner.account_id() == reviewer.account_id()
+            || self
+                .participants
+                .is_some_and(|pair| pair != (owner, reviewer))
+        {
+            return None;
+        }
+        self.participants = Some((owner, reviewer));
+        Some(self)
+    }
+
+    /// Refuse misrouting before consulting any Session, including on metadata-only reopening.
+    #[cfg(unix)]
+    pub(crate) async fn session_source(&self, tx: &mut Tx<'_>) -> Result<Option<[u8; 32]>> {
+        let Some(binding) = self.session_binding else {
+            return Ok(None);
+        };
+        self.sql_origins
+            .as_ref()
+            .ok_or(ReviewDelegationStoreError::UnsupportedSchema)?
+            .verify_database(tx)
+            .await?;
+        let mut source = [0; 32];
+        source.copy_from_slice(&binding[..32]);
+        Ok(Some(source))
     }
 
     /// Freeze explicit trusted configuration without connecting or adopting any ambient schema.
@@ -166,6 +246,8 @@ impl ReviewDelegationStore {
             namespace,
             max_delegations,
             sql_origins: None,
+            session_binding: None,
+            participants: None,
         })
     }
 
@@ -199,7 +281,11 @@ impl ReviewDelegationStore {
     }
 
     fn check_intent(&self, intent: &TaskReviewDelegationIntent) -> Result<()> {
-        if intent.task().workspace != self.scope {
+        if intent.task().workspace != self.scope
+            || self
+                .participants
+                .is_some_and(|pair| pair != (intent.owner(), intent.reviewer()))
+        {
             return Err(ReviewDelegationStoreError::ScopeMismatch);
         }
         self.check_owner(intent.owner())?;

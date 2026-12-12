@@ -82,7 +82,16 @@ test("pool-free reader copies only original descriptors and owns worker admissio
   assert.ok(host.includes("ArtifactContentReader::from_retained_root("));
   assert.ok(host.includes("&self.file"), "the opaque original root lends only a retained reader");
   const units = await read("engine/src/services/artifact_store/reader_tests.rs");
-  assert.equal([...units.matchAll(/#\[tokio::test\]/g)].length, 4);
+  const expected = [
+    "retained_reader_copies_original_root_without_inspecting_contents_or_opening_sql",
+    "retained_reader_refuses_replaced_roots_and_accepts_only_original_restoration",
+    "host_reader_has_no_unbounded_fallback_when_worker_admission_is_full",
+    "cancelled_reader_keeps_worker_permit_until_the_actual_blocking_job_finishes",
+    "review_binding_tracks_the_retained_directory_even_without_any_files",
+  ];
+  assert.equal([...units.matchAll(/#\[tokio::test\]/g)].length, expected.length);
+  const tests = [...units.matchAll(/#\[tokio::test\]\s*async fn (\w+)\(/g)].map(match => match[1]);
+  assert.deepEqual(tests.sort(), expected.sort());
   for (const value of ["task.abort()", "try_acquire_owned().is_err()", "release.send(())",
     "not-an-artifact", "from_retained_root(", "AtomicBool"])
     assert.ok(units.includes(value), value);

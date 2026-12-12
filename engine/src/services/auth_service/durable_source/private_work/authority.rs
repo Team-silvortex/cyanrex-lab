@@ -4,6 +4,8 @@ use super::*;
 enum RelationMode {
     Full,
     Index,
+    #[cfg(unix)]
+    Review([u8; 32]),
 }
 
 impl PrivateWorkContext {
@@ -27,6 +29,26 @@ impl PrivateWorkContext {
         Self::begin(authority_id, tx, token, target, scope, RelationMode::Index).await
     }
 
+    #[cfg(unix)]
+    pub(in super::super) async fn begin_index_for_review(
+        authority_id: AuthorityId,
+        tx: &mut Transaction<'_, Postgres>,
+        token: &str,
+        target: &str,
+        scope: WorkspaceRef,
+        expected: [u8; 32],
+    ) -> WorkResult<Self> {
+        Self::begin(
+            authority_id,
+            tx,
+            token,
+            target,
+            scope,
+            RelationMode::Review(expected),
+        )
+        .await
+    }
+
     async fn begin(
         authority_id: AuthorityId,
         tx: &mut Transaction<'_, Postgres>,
@@ -46,6 +68,10 @@ impl PrivateWorkContext {
         let relations = match relation_mode {
             RelationMode::Full => RelationPin::capture(tx, true).await?,
             RelationMode::Index => RelationPin::capture_private_index(tx).await?,
+            #[cfg(unix)]
+            RelationMode::Review(expected) => {
+                RelationPin::capture_review_index(tx, expected).await?
+            }
         };
         if scope.authority_id != authority_id {
             return Err(DurableAuthError::SourceMismatch.into());

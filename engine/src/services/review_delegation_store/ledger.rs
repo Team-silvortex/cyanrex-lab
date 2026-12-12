@@ -6,6 +6,10 @@ use records::{revision, Selected};
 pub(super) struct Ledger {
     entries: Vec<(ReviewDelegationId, [u8; 32])>,
     changes: Vec<(ReviewDelegationId, u64)>,
+    #[cfg(unix)]
+    pub(super) reviews: std::collections::BTreeMap<ReviewDelegationId, opinion::ReviewStamp>,
+    #[cfg(unix)]
+    pub(super) acceptances: std::collections::BTreeMap<(TaskId, u64), acceptance::AcceptanceStamp>,
 }
 
 impl Ledger {
@@ -61,6 +65,10 @@ impl ReviewDelegationStore {
         let mut ledger = Ledger {
             entries: Vec::with_capacity(heads.len()),
             changes: Vec::new(),
+            #[cfg(unix)]
+            reviews: Default::default(),
+            #[cfg(unix)]
+            acceptances: Default::default(),
         };
         let mut previous = None;
         for head in heads {
@@ -89,6 +97,11 @@ impl ReviewDelegationStore {
         }
         if coordinates != ledger.changes {
             return Err(ReviewDelegationStoreError::InvalidRecord);
+        }
+        #[cfg(unix)]
+        if self.session_binding.is_some() {
+            ledger.read_review_stamps(tx, self.max_delegations).await?;
+            ledger.read_acceptances(tx, self.max_delegations).await?;
         }
         Ok(ledger)
     }

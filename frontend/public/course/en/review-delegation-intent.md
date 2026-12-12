@@ -60,15 +60,22 @@ receipt or change to the work. This observation cannot establish whether a deleg
 or revoked. Issuance must repeat the checks inside its own transaction and bind the original
 Source and root across commands.
 
-## Missing runtime edges
+## Runtime boundaries
 
 The separate [R1a/R1b/R1c ledger](review-delegation-store.md) stores trusted metadata,
-history and optional SQL origins, with Session owner metadata read/revoke but no authenticated issue/shared reads; R0 remains pure.
+history and optional SQL origins. Owners can inspect and revoke those records. [R1e](review-delegation-store.md)
+uses a separate Session-only ledger for authenticated issuance. R0 remains pure. [R2a](review-delegation-store.md)
+checks the named reviewer's current Session and the original delegation on each shared read.
+[R2b](review-delegation-store.md) requires the owner to invite an independent opinion explicitly.
+Only the named reviewer can submit one response. The owner can inspect the current opinion.
+[R3](review-delegation-store.md) separately records an explicit owner decision for an approved version.
+In 0.7.5, [R4a](review-http.md) provides a standalone HTTP interface for one configured pair.
+R4b1 checks eligibility on retained host storage without creating a delegation.
 
 R0 performs no IO, clock sampling, identity allocation, Session checks, persistence, grant issue/
 revoke, shared read, Review write or Task acceptance. It adds no SQL schema, HTTP/SDK/UI/host
 connection, listener, federation or deployment permission.
-The next command must retain the original source transaction, fresh actor Session, both active
+Owner acceptance retains the original source transaction, fresh actor Session, both active
 human accounts/incarnations and memberships, exact Task owner/revision, all Artifact ownership/
 bytes and current grant/revocation checks through final confirmation. Shared reading, independently
 attributed Review and owner acceptance are separate. Old private `Approved` opinions, copied grants

@@ -77,6 +77,10 @@ impl ArtifactContentReader {
         self.blocking(|blobs| blobs.verify()).await
     }
 
+    pub(crate) async fn review_root_binding(&self) -> Result<[u8; 32]> {
+        self.blocking(|blobs| blobs.review_root_binding()).await
+    }
+
     pub(super) async fn read_blob(&self, revision: &ArtifactRevision) -> Result<Vec<u8>> {
         let revision = revision.clone();
         self.blocking(move |blobs| blobs.read(&revision)).await

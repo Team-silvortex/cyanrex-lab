@@ -12,6 +12,11 @@ pub struct HumanReviewEdit {
     pub(super) comment: String,
 }
 impl HumanReviewEdit {
+    #[cfg(unix)]
+    pub(crate) fn into_parts(self) -> (HumanReviewVerdict, String) {
+        (self.verdict, self.comment)
+    }
+
     pub fn new(verdict: HumanReviewVerdict, comment: impl Into<String>) -> Result<Self> {
         let comment = comment.into();
         validate_comment(verdict, &comment)?;

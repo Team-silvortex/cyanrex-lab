@@ -6,6 +6,8 @@ pub(super) struct RelationPin {
     oids: Vec<i64>,
     registry: bool,
     private_index: bool,
+    #[cfg(unix)]
+    review_origin: Option<[u8; 32]>,
 }
 impl RelationPin {
     /// Source-only Session operations require only the three auth tables. Existing private work
@@ -146,7 +148,63 @@ impl RelationPin {
             oids,
             registry,
             private_index,
+            #[cfg(unix)]
+            review_origin: None,
         })
+    }
+
+    /// Use the same fourteen locked tables as private work. Bind names to OIDs in a fixed
+    /// byte order independent of the database locale, including namespace and table owners.
+    #[cfg(unix)]
+    pub async fn review_origin(&self, tx: &mut Transaction<'_, Postgres>) -> Result<[u8; 32]> {
+        use sha2::{Digest, Sha256};
+        if !self.private_index || self.oids.len() != 14 {
+            return Err(DurableAuthError::UnsupportedSchema);
+        }
+        let rows = sqlx::query(
+            "SELECT n.nspname::text AS namespace, n.oid::bigint AS namespace_oid,
+                n.nspowner::bigint AS namespace_owner, t.relname::text AS relation,
+                t.oid::bigint AS relation_oid, t.relowner::bigint AS relation_owner
+             FROM pg_catalog.pg_class t JOIN pg_catalog.pg_namespace n ON n.oid=t.relnamespace
+             WHERE n.oid=pg_catalog.current_schema()::regnamespace AND t.oid::bigint=ANY($1)
+             ORDER BY t.relname::text COLLATE pg_catalog.\"C\"",
+        )
+        .bind(&self.oids)
+        .fetch_all(&mut **tx)
+        .await?;
+        if rows.len() != self.oids.len() {
+            return Err(DurableAuthError::SourceMismatch);
+        }
+        let mut hash = Sha256::new();
+        hash.update(b"cyanrex.review.source.v1\0");
+        for row in rows {
+            for label in ["namespace", "relation"] {
+                hash.update(row.try_get::<String, _>(label)?.as_bytes());
+                hash.update([0]);
+            }
+            for label in [
+                "namespace_oid",
+                "namespace_owner",
+                "relation_oid",
+                "relation_owner",
+            ] {
+                hash.update(row.try_get::<i64, _>(label)?.to_be_bytes());
+            }
+        }
+        Ok(hash.finalize().into())
+    }
+
+    #[cfg(unix)]
+    pub async fn capture_review_index(
+        tx: &mut Transaction<'_, Postgres>,
+        expected: [u8; 32],
+    ) -> Result<Self> {
+        let mut pin = Self::capture_private_index(tx).await?;
+        if pin.review_origin(tx).await? != expected {
+            return Err(DurableAuthError::SourceMismatch);
+        }
+        pin.review_origin = Some(expected);
+        Ok(pin)
     }
 
     pub async fn verify(&self, tx: &mut Transaction<'_, Postgres>) -> Result<()> {
@@ -157,6 +215,12 @@ impl RelationPin {
         };
         if current.oids != self.oids {
             return Err(DurableAuthError::SourceMismatch);
+        }
+        #[cfg(unix)]
+        if let Some(expected) = self.review_origin {
+            if current.review_origin(tx).await? != expected {
+                return Err(DurableAuthError::SourceMismatch);
+            }
         }
         Ok(())
     }

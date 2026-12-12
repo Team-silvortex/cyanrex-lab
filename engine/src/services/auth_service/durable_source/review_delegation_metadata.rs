@@ -32,6 +32,56 @@ pub enum SessionReviewDelegationMetadataError {
 
 type MetadataResult<T> = std::result::Result<T, SessionReviewDelegationMetadataError>;
 
+impl SessionReviewDelegationMetadataWorkspace {
+    #[cfg(unix)]
+    pub(super) fn for_participants(
+        mut self,
+        owner: ReviewParticipantRef,
+        reviewer: ReviewParticipantRef,
+    ) -> Option<Self> {
+        self.store = self.store.for_participants(owner, reviewer)?;
+        Some(self)
+    }
+
+    /// Reopen schema 3 using the host's saved installation binding, without opening resources.
+    /// Matching the binding never replaces authentication or grants issuance access.
+    #[cfg(unix)]
+    pub fn with_session_binding(mut self, binding: [u8; 64]) -> MetadataResult<Self> {
+        self.store = self.store.for_session(binding)?;
+        Ok(self)
+    }
+
+    #[cfg(unix)]
+    pub(super) fn store(&self) -> &ReviewDelegationStore {
+        &self.store
+    }
+
+    pub(super) async fn begin_index_for(
+        &self,
+        authority: AuthorityId,
+        tx: &mut Transaction<'_, Postgres>,
+        token: &str,
+    ) -> MetadataResult<PrivateWorkContext> {
+        let store = &self.store;
+        #[cfg(unix)]
+        if let Some(origin) = store.session_source(tx).await? {
+            return PrivateWorkContext::begin_index_for_review(
+                authority,
+                tx,
+                token,
+                store.namespace(),
+                store.scope(),
+                origin,
+            )
+            .await
+            .map_err(Into::into);
+        }
+        PrivateWorkContext::begin_index_for(authority, tx, token, store.namespace(), store.scope())
+            .await
+            .map_err(Into::into)
+    }
+}
+
 impl From<PrivateWorkError> for SessionReviewDelegationMetadataError {
     fn from(error: PrivateWorkError) -> Self {
         match error {
@@ -92,14 +142,9 @@ impl DurableAuthSource {
         tokio::time::timeout(Duration::from_secs(10), async {
             let mut tx = self.review_metadata_transaction().await?;
             let store = &workspace.store;
-            let context = PrivateWorkContext::begin_index_for(
-                self.authority_id,
-                &mut tx,
-                token,
-                store.namespace(),
-                store.scope(),
-            )
-            .await?;
+            let context = workspace
+                .begin_index_for(self.authority_id, &mut tx, token)
+                .await?;
             let owner = ReviewParticipantRef::new(context.owner, context.account_id());
             let pending = store.read_owned_in_transaction(&mut tx, id, owner).await?;
             sqlx::query("SET CONSTRAINTS ALL IMMEDIATE")
@@ -132,14 +177,9 @@ impl DurableAuthSource {
                 .execute(&mut *tx)
                 .await?;
             let store = &workspace.store;
-            let context = PrivateWorkContext::begin_index_for(
-                self.authority_id,
-                &mut tx,
-                token,
-                store.namespace(),
-                store.scope(),
-            )
-            .await?;
+            let context = workspace
+                .begin_index_for(self.authority_id, &mut tx, token)
+                .await?;
             let owner = ReviewParticipantRef::new(context.owner, context.account_id());
             // Direct writer fence; never first acquire a read fence and then upgrade it.
             let pending = store
@@ -179,7 +219,7 @@ impl DurableAuthSource {
         })?
     }
 
-    fn check_review_metadata_request(
+    pub(super) fn check_review_metadata_request(
         &self,
         token: &str,
         workspace: &SessionReviewDelegationMetadataWorkspace,
@@ -193,7 +233,9 @@ impl DurableAuthSource {
         Ok(())
     }
 
-    async fn review_metadata_transaction(&self) -> MetadataResult<Transaction<'_, Postgres>> {
+    pub(super) async fn review_metadata_transaction(
+        &self,
+    ) -> MetadataResult<Transaction<'_, Postgres>> {
         let mut tx = self.transaction().await?;
         // Fresh reads after waits without overriding a host's configured READ ONLY policy.
         sqlx::query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")

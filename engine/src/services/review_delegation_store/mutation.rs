@@ -1,7 +1,7 @@
 //! Borrowed transaction mutations: no independent transaction, settings, authorization or ACK.
 use super::*;
 use ledger::Ledger;
-use records::{canonical, Change, Selected};
+use records::{Change, Selected};
 use schema::SchemaPin;
 
 /// Move-only original pins, complete selected history and expected whole-ledger delta.
@@ -15,12 +15,69 @@ pub(crate) struct PendingReviewDelegationMutation {
 }
 
 impl PendingReviewDelegationMutation {
+    #[cfg(unix)]
+    pub(super) fn for_review_action(
+        schema: SchemaPin,
+        selected: Selected,
+        ledger: Ledger,
+    ) -> Result<Self> {
+        Ok(Self {
+            schema,
+            fingerprint: selected.fingerprint()?,
+            selected,
+            ledger,
+            verify_resource_origins: true,
+        })
+    }
+
     pub(crate) fn into_record(self) -> StoredReviewDelegation {
         self.selected.record
     }
 }
 
 impl ReviewDelegationStore {
+    /// Only the explicit invitation command adds this row, in the same issuance transaction.
+    #[cfg(unix)]
+    pub(crate) async fn invite_in_transaction(
+        &self,
+        tx: &mut Tx<'_>,
+        pending: &mut PendingReviewDelegationMutation,
+        snapshot: &[u8; 32],
+    ) -> Result<()> {
+        let grant = &pending.selected.record;
+        let binding = self.review_binding(grant, snapshot, None)?;
+        pending.schema.verify(self, tx, true).await?;
+        if pending
+            .ledger
+            .reviews
+            .insert(grant.id, opinion::ReviewStamp::expected(binding, None))
+            .is_some()
+        {
+            return Err(ReviewDelegationStoreError::InvalidRecord);
+        }
+        confirmed_one(
+            sqlx::query(
+                "INSERT INTO collaboration_delegated_reviews(delegation_id,binding) VALUES($1,$2)",
+            )
+            .bind(grant.id.as_uuid())
+            .bind(binding.as_slice())
+            .execute(&mut **tx)
+            .await?
+            .rows_affected(),
+        )
+    }
+
+    /// Acquire the Session writer fence before any Task locks. Issuance repeats the check
+    /// after switching back to the ledger in the same transaction.
+    #[cfg(unix)]
+    pub(crate) async fn lock_session_ledger(&self, tx: &mut Tx<'_>) -> Result<()> {
+        if self.session_binding.is_none() {
+            return Err(ReviewDelegationStoreError::UnsupportedSchema);
+        }
+        self.check_schema(tx, true).await?;
+        Ok(())
+    }
+
     pub(crate) async fn issue_in_transaction(
         &self,
         tx: &mut Tx<'_>,
@@ -78,14 +135,15 @@ impl ReviewDelegationStore {
             .bind(intent.validity().not_before() as i64)
             .bind(intent.validity().expires_at() as i64)
             .bind(issued_at.unix_seconds())
-            .bind(canonical(intent)?)
+            .bind(self.encode_intent(id, intent, issued_at)?)
             .execute(&mut **tx)
             .await?
             .rows_affected(),
         )?;
         // First physical identities survive every unqualified write, including trigger drift.
         schema.verify(self, tx, true).await?;
-        self.insert_change(tx, id, &selected.changes[0]).await?;
+        self.insert_change(tx, id, issued_at, &selected.changes[0])
+            .await?;
         Ok(PendingReviewDelegationMutation {
             schema,
             selected,
@@ -141,7 +199,8 @@ impl ReviewDelegationStore {
             .rows_affected(),
         )?;
         schema.verify(self, tx, true).await?;
-        self.insert_change(tx, id, &selected.changes[1]).await?;
+        self.insert_change(tx, id, selected.record.issued_at, &selected.changes[1])
+            .await?;
         Ok(Some(PendingReviewDelegationMutation {
             schema,
             selected,

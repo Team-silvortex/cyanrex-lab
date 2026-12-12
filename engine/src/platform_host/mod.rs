@@ -8,6 +8,7 @@ mod database_connection;
 mod login_connection;
 #[cfg(target_os = "linux")]
 mod process_startup;
+mod review_connection;
 mod session_connection;
 mod session_pair;
 mod storage_check;
@@ -38,6 +39,8 @@ pub use process_startup::{
     prepare_platform_process, PlatformProcessIdentity, PlatformProcessStartup,
     PlatformProcessStartupError,
 };
+pub(crate) use review_connection::PlatformReviewPreflightConnector;
+pub use review_connection::{PlatformReviewBinding, PlatformReviewLedgerExpectation};
 pub use session_connection::PlatformSessionConnector;
 pub(crate) use session_pair::{
     split_platform_session_connectors, split_platform_task_replace_connectors,

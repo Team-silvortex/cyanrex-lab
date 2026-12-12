@@ -128,6 +128,23 @@ impl BlobDirectory {
         };
         operation().map_err(|_| ArtifactStoreError::BlobUnavailable)
     }
+    /// Bind the original descriptor, never a newly opened baseline or a list of contents.
+    pub(super) fn review_root_binding(&self) -> Result<[u8; 32]> {
+        self.verify()?;
+        let meta = self
+            .directory
+            .metadata()
+            .map_err(|_| ArtifactStoreError::BlobUnavailable)?;
+        let mut hash = Sha256::new();
+        hash.update(b"cyanrex.review.root.v1\0");
+        hash.update(meta.dev().to_be_bytes());
+        hash.update(meta.ino().to_be_bytes());
+        hash.update(meta.uid().to_be_bytes());
+        hash.update(meta.gid().to_be_bytes());
+        hash.update(meta.mode().to_be_bytes());
+        hash.update(self.path.as_os_str().as_bytes());
+        Ok(hash.finalize().into())
+    }
     pub(super) fn write_once(&self, revision: &ArtifactRevision, bytes: &[u8]) -> Result<()> {
         self.verify()?;
         if bytes.len() > MAX_CONTENT

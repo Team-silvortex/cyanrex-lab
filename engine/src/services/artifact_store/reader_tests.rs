@@ -34,6 +34,30 @@ fn reader(root: &Root, workers: Arc<Semaphore>) -> ArtifactContentReader {
 }
 
 #[tokio::test]
+async fn review_binding_tracks_the_retained_directory_even_without_any_files() {
+    let root = Root::new();
+    let workers = Arc::new(Semaphore::new(1));
+    let retained = reader(&root, workers.clone());
+    let first = retained.review_root_binding().await.unwrap();
+    assert_eq!(
+        reader(&root, workers.clone())
+            .review_root_binding()
+            .await
+            .unwrap(),
+        first
+    );
+    let hidden = Root(root.0.with_extension("saved"));
+    fs::rename(&root.0, &hidden.0).unwrap();
+    fs::create_dir(&root.0).unwrap();
+    fs::set_permissions(&root.0, Permissions::from_mode(0o700)).unwrap();
+    assert!(retained.review_root_binding().await.is_err());
+    assert_ne!(
+        reader(&root, workers).review_root_binding().await.unwrap(),
+        first
+    );
+}
+
+#[tokio::test]
 async fn retained_reader_copies_original_root_without_inspecting_contents_or_opening_sql() {
     let root = Root::new();
     // A deliberately invalid private content file cannot matter to a metadata-only constructor.

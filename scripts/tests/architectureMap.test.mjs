@@ -42,7 +42,8 @@ test("service ownership groups retain original visibility and Unix gates plus pu
 test("platform HTTP index describes all explicit adapter families without live mounting", async () => {
   const source = await read("engine/src/platform_http/mod.rs");
   for (const phrase of ["Task content", "text Artifacts", "files", "unmounted"]) assert.ok(source.slice(0, source.indexOf("mod admission")).includes(phrase), phrase);
-  const builders = ["build_task_content_router", "build_catalog_task_content_router", "build_task_content_index_router", "build_text_artifact_router", "build_file_distribution_router"];
+  const builders = ["build_task_content_router", "build_catalog_task_content_router", "build_task_content_index_router",
+    "build_text_artifact_router", "build_file_distribution_router", "build_review_router"];
   const live = (await Promise.all(["main", "state", "application"].map(name => read(`engine/src/${name}.rs`)))).join("\n");
   assert.doesNotMatch(live, /platform_http|DurableAuthSource|SessionTaskContentWorkspace|SessionFileChunkReadWorkspace/);
   for (const builder of builders) { assert.ok(source.includes(builder)); assert.ok(!live.includes(builder)); }

@@ -16,6 +16,48 @@ pub(super) struct Selected {
     pub(super) changes: Vec<Change>,
 }
 
+/// Session reads always carry the same selector across the initial and final observations.
+#[derive(Clone, Copy)]
+pub(super) enum ReadSelector {
+    Owner(ReviewParticipantRef),
+    #[cfg(unix)]
+    Reviewer(ReviewParticipantRef, RevisionNumber),
+}
+
+impl ReadSelector {
+    pub(super) fn validate(self, store: &ReviewDelegationStore) -> Result<()> {
+        match self {
+            Self::Owner(owner) => store.check_owner(owner),
+            #[cfg(unix)]
+            Self::Reviewer(reviewer, _) => {
+                if store.session_binding.is_none() {
+                    return Err(ReviewDelegationStoreError::UnsupportedSchema);
+                }
+                store.check_owner(reviewer)
+            }
+        }
+    }
+
+    pub(super) fn matches(
+        self,
+        owner: ReviewParticipantRef,
+        reviewer: ReviewParticipantRef,
+        revision: RevisionNumber,
+        revoked_at: Option<UtcTimestamp>,
+    ) -> bool {
+        match self {
+            Self::Owner(actor) => actor == owner,
+            #[cfg(unix)]
+            Self::Reviewer(actor, expected) => {
+                actor == reviewer
+                    && expected == revision
+                    && u64::from(revision) == 1
+                    && revoked_at.is_none()
+            }
+        }
+    }
+}
+
 pub(super) fn invalid() -> ReviewDelegationStoreError {
     ReviewDelegationStoreError::InvalidRecord
 }
@@ -41,15 +83,6 @@ pub(super) fn canonical(intent: &TaskReviewDelegationIntent) -> Result<Vec<u8>> 
         return Err(invalid());
     }
     Ok(raw)
-}
-
-fn intent(raw: Option<Vec<u8>>) -> Result<TaskReviewDelegationIntent> {
-    let raw = raw.ok_or_else(invalid)?;
-    let intent = TaskReviewDelegationIntent::from_json(&raw).map_err(|_| invalid())?;
-    if canonical(&intent)? != raw {
-        return Err(invalid());
-    }
-    Ok(intent)
 }
 
 impl Selected {
@@ -104,15 +137,49 @@ impl ReviewDelegationStore {
         id: ReviewDelegationId,
         owner: Option<ReviewParticipantRef>,
     ) -> Result<Option<Selected>> {
-        // Exact owner principal AND incarnation filter before decoding any selected payload.
+        self.read_filtered(tx, id, owner.map(ReadSelector::Owner))
+            .await
+    }
+
+    pub(super) async fn read_filtered(
+        &self,
+        tx: &mut Tx<'_>,
+        id: ReviewDelegationId,
+        selector: Option<ReadSelector>,
+    ) -> Result<Option<Selected>> {
+        // Only internal whole-ledger checks use None. Reviewers can never select owner metadata
+        // or a revoked record, even if they supply the exact revision of the revocation.
+        let (actor, reviewer_only) = match selector {
+            None => (None, false),
+            Some(ReadSelector::Owner(owner)) => (Some(owner), false),
+            #[cfg(unix)]
+            Some(ReadSelector::Reviewer(reviewer, expected)) => {
+                if u64::from(expected) != 1 {
+                    return Ok(None);
+                }
+                (Some(reviewer), true)
+            }
+        };
+        // Restrict actor selections (including revoke) before decoding any payload or history.
+        // Internal full-ledger verification and quota checks must still see every pair.
+        let pair = selector.and(self.participants);
         let row = sqlx::query("SELECT delegation_id,owner_id,owner_account_id,reviewer_id,
             reviewer_account_id,task_id,task_revision,revision,not_before,expires_at,issued_at,revoked_at,
             CASE WHEN octet_length(intent_payload)<=$4 THEN intent_payload ELSE NULL END AS intent_payload
             FROM collaboration_review_delegations WHERE delegation_id=$1
-            AND ($2::uuid IS NULL OR owner_id=$2) AND ($3::uuid IS NULL OR owner_account_id=$3)")
-            .bind(id.as_uuid()).bind(owner.map(|owner| owner.principal().principal_id.as_uuid()))
-            .bind(owner.map(|owner| owner.account_id().as_uuid()))
-            .bind(MAX_REVIEW_DELEGATION_JSON_BYTES as i32).fetch_optional(&mut **tx).await?;
+            AND CASE WHEN $5::boolean THEN reviewer_id=$2 AND reviewer_account_id=$3
+                AND revision=1 AND revoked_at IS NULL
+            ELSE ($2::uuid IS NULL OR owner_id=$2) AND ($3::uuid IS NULL OR owner_account_id=$3) END
+            AND ($6::uuid IS NULL OR (owner_id=$6 AND owner_account_id=$7
+                AND reviewer_id=$8 AND reviewer_account_id=$9))")
+            .bind(id.as_uuid()).bind(actor.map(|actor| actor.principal().principal_id.as_uuid()))
+            .bind(actor.map(|actor| actor.account_id().as_uuid()))
+            .bind(self.payload_limit()).bind(reviewer_only)
+            .bind(pair.map(|(owner, _)| owner.principal().principal_id.as_uuid()))
+            .bind(pair.map(|(owner, _)| owner.account_id().as_uuid()))
+            .bind(pair.map(|(_, reviewer)| reviewer.principal().principal_id.as_uuid()))
+            .bind(pair.map(|(_, reviewer)| reviewer.account_id().as_uuid()))
+            .fetch_optional(&mut **tx).await?;
         let Some(row) = row else {
             return Ok(None);
         };
@@ -130,13 +197,14 @@ impl ReviewDelegationStore {
             .try_get::<Option<i64>, _>("revoked_at")?
             .map(timestamp)
             .transpose()?;
-        let selected_intent = intent(row.try_get("intent_payload")?)?;
+        let selected_intent = self.decode_intent(id, row.try_get("intent_payload")?, issued_at)?;
         let task_revision =
             u64::try_from(row.try_get::<i64, _>("task_revision")?).map_err(|_| invalid())?;
         if selected_id != id
             || selected_intent.task().workspace != self.scope
             || selected_intent.owner() != selected_owner
             || selected_intent.reviewer() != reviewer
+            || pair.is_some_and(|expected| expected != (selected_owner, reviewer))
             || selected_intent.task().task_id.as_uuid() != row.try_get::<Uuid, _>("task_id")?
             || u64::from(selected_intent.task_revision()) != task_revision
             || selected_intent.validity().not_before() as i64
@@ -144,14 +212,16 @@ impl ReviewDelegationStore {
             || selected_intent.validity().expires_at() as i64
                 != row.try_get::<i64, _>("expires_at")?
             || (u64::from(selected_revision) == 1) != revoked_at.is_none()
-            || owner.is_some_and(|owner| owner != selected_owner)
+            || selector.is_some_and(|selector| {
+                !selector.matches(selected_owner, reviewer, selected_revision, revoked_at)
+            })
         {
             return Err(invalid());
         }
         let rows = sqlx::query("SELECT delegation_id,revision,actor_id,actor_account_id,recorded_at,
             CASE WHEN octet_length(intent_payload)<=$2 THEN intent_payload ELSE NULL END AS intent_payload
             FROM collaboration_review_delegation_changes WHERE delegation_id=$1 ORDER BY revision LIMIT 3")
-            .bind(id.as_uuid()).bind(MAX_REVIEW_DELEGATION_JSON_BYTES as i32).fetch_all(&mut **tx).await?;
+            .bind(id.as_uuid()).bind(self.payload_limit()).fetch_all(&mut **tx).await?;
         if rows.len() != u64::from(selected_revision) as usize {
             return Err(invalid());
         }
@@ -163,7 +233,8 @@ impl ReviewDelegationStore {
             let actor =
                 self.decode_account(row.try_get("actor_id")?, row.try_get("actor_account_id")?)?;
             let recorded_at = timestamp(row.try_get("recorded_at")?)?;
-            let history_intent = intent(row.try_get("intent_payload")?)?;
+            let history_intent =
+                self.decode_intent(id, row.try_get("intent_payload")?, issued_at)?;
             let expected_time = if position == 0 {
                 Some(issued_at)
             } else {
@@ -212,6 +283,7 @@ impl ReviewDelegationStore {
         &self,
         tx: &mut Tx<'_>,
         id: ReviewDelegationId,
+        issued_at: UtcTimestamp,
         change: &Change,
     ) -> Result<()> {
         confirmed_one(
@@ -225,7 +297,7 @@ impl ReviewDelegationStore {
             .bind(change.actor.principal().principal_id.as_uuid())
             .bind(change.actor.account_id().as_uuid())
             .bind(change.recorded_at.unix_seconds())
-            .bind(canonical(&change.intent)?)
+            .bind(self.encode_intent(id, &change.intent, issued_at)?)
             .execute(&mut **tx)
             .await?
             .rows_affected(),
