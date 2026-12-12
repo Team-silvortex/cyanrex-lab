@@ -7,6 +7,7 @@ if [[ "$#" -ne 0 ]]; then
 fi
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+source scripts/lib/review-sql.sh
 
 preflight_tests=(
   behavior::postgres_preflight_role_free_empty_and_text
@@ -23,12 +24,4 @@ preflight_tests=(
   resources::postgres_preflight_exact_historical_bytes
   resources::postgres_preflight_foreign_artifact
 )
-preflight_command=(cargo test --manifest-path engine/Cargo.toml --locked --test session_review_delegation_preflight_tdd)
-# Check every compiled name before the first case can touch the disposable database.
-preflight_inventory="$("${preflight_command[@]}" -- --ignored --list)"
-for preflight_case in "${preflight_tests[@]}"; do
-  grep -Fx "$preflight_case: test" <<< "$preflight_inventory"
-done
-for preflight_case in "${preflight_tests[@]}"; do
-  "${preflight_command[@]}" "$preflight_case" -- --ignored --exact --nocapture
-done
+run_review_sql_tests session_review_delegation_preflight_tdd "${preflight_tests[@]}"

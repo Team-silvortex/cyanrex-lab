@@ -212,6 +212,18 @@ impl SessionReviewDelegationPreflightWorkspace {
         })
     }
 
+    pub(super) fn matches_manual_work(
+        &self,
+        origins: &ReviewDelegationSqlOrigins,
+        policy: &VersionedName,
+    ) -> bool {
+        self.definitions.is_none()
+            && self.legacy.is_none()
+            && self.reader.is_some()
+            && &self.origins == origins
+            && &self.policy == policy
+    }
+
     pub(super) fn validate_request(
         &self,
         source: &DurableAuthSource,

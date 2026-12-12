@@ -112,7 +112,7 @@ async fn postgres_platform_review_preflight_participants() {
 
 // Use the manager only for fixture setup. The owner and reviewer below have neither
 // teaching roles nor deployment rights. Only the new owner may make this observation.
-async fn check_ordinary_members(h: &Harness<'_>) {
+pub(super) async fn ordinary_members(h: &Harness<'_>) -> [ReviewParticipantRef; 2] {
     use cyanrex_engine::services::{
         auth_service::durable_source::{
             DurableAccountRef, DurableAuthSource, SessionBindCommand, SessionPolicyCommand,
@@ -166,6 +166,11 @@ async fn check_ordinary_members(h: &Harness<'_>) {
             .await
             .unwrap();
     }
+    pair
+}
+
+async fn check_ordinary_members(h: &Harness<'_>) {
+    let pair = ordinary_members(h).await;
     let task = h.task(3, 1, "Minutes").await;
     let mut body = h.intent(&task).await;
     body["reviewer_id"] = json!(pair[1].principal().principal_id);

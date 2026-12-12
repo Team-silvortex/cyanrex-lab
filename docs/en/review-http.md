@@ -21,9 +21,9 @@ The ledger filters both principal IDs and account incarnations on participant re
 revocations. The original ledger quota still covers every pair. A caller cannot submit
 account IDs, select a different workspace or change the configured recipient.
 
-The adapter opens no listener and installs no schema. The normal teaching application and
-the retained platform host do not mount these routes. Session issuance, secure transport,
-recipient selection, inbox delivery, browser confirmation and SDK integration remain separate.
+The adapter opens no listener and installs no schema. Neither the teaching application nor
+the default platform host mounts these routes. The caller supplies Session issuance and
+secure transport. Recipient selection, inbox delivery and SDK integration remain separate.
 
 ## Owner check before sharing
 
@@ -52,6 +52,43 @@ The marker is checked again after waits. The host rechecks storage and samples S
 window expiry together before commit. Only a confirmed commit permits a positive response.
 The router shares four request slots across clones until each response completes or drops. A cancelled request cannot
 free a file worker's slot before its blocking work ends. There is no automatic resubmission.
+
+## Sharing from the owner page
+
+**R4b2, 0.7.6.** A trusted Unix host can opt into
+`platform_http::build_platform_review_router(storage, binding, state)`. Supply the retained
+`PlatformStorageConnector` and `PlatformReviewBinding` from the owner check, plus the
+`ReviewHttpState` for the eight commands below. Both sides must agree on the browser
+origin, Workspace, ordered participants and account incarnations, resource origins,
+policy, ledger installation, quota and Session binding. The constructor returns an error
+for mismatched configuration. All nine POST operations share one request limit.
+
+The preflight connection retains read-only access to the ledger. Each command uses the
+separately supplied Session source in its own transaction and checks authorization again.
+Commands also check the expected identities and owners of the ledger namespace and five
+tables. The router creates no pool or tables. Both standalone routers remain available.
+
+1. Sign in through the host as the owner. Open `/platform/reviews` on the configured origin
+   without query parameters. The static page supports English, Simplified Chinese and
+   Korean. Each POST checks the current Session independently of loading the page.
+2. Choose read-only sharing (the default) or an invitation for one opinion. Enter the Task
+   UUID and revision, the reviewer's public principal UUID and the policy name and version.
+   For meeting minutes with no attachments, leave the list empty. Otherwise enter up to
+   32 attachments in Task order, each with its Artifact UUID, revision UUID and SHA-256
+   digest in lowercase hex.
+3. Choose a duration and run the eligibility check. The window starts at the device time
+   when you request the check. The server independently verifies that window. Check the
+   UTC times, recipient, access, version and attachments before confirming. Editing,
+   cancelling or expiry requires a new check. Only confirmation generates the delegation
+   UUID and sends the share or invitation.
+4. After a confirmed write, privately pass the three selector fields below to the reviewer.
+   They use their own Session. The page lets you confirm revocation of this receipt only
+   while it remains open. Save the selector before leaving if you will need to revoke via
+   HTTP later. If the response is lost, keep the original delegation ID and treat delivery
+   as unknown. Do not automatically replay a write.
+
+The page covers owner sharing and revocation. Reviewing the work, reading opinions and
+accepting a revision still use the HTTP API. The page supplies no login or inbox.
 
 ## Request contract
 
@@ -120,7 +157,17 @@ revocation, account and pair
 isolation, exact approval, a failed write and shared capacity. They exercise neither a
 browser nor an actual LAN deployment.
 
-Run `bash scripts/test-platform-review-preflight.sh` against a disposable database with
-database and role creation privileges. The seven retained-host cases include two members
+Run `bash scripts/test-platform-review-preflight.sh` on an isolated PostgreSQL instance
+with database and role creation privileges. The seven preflight cases include two members
 without teaching roles, changed grants and table identities, a replaced root and marker or
 expiry changes during a confirmed Task lock wait. The fixture provisions its own ledger.
+Four more cases cover the combined router, including an invitation with an attachment
+through acceptance and revocation, read-only sharing, rejection after preflight, configuration
+mismatches and shared capacity.
+
+Run `node --test scripts/tests/reviewConfirmationPage.test.mjs` for page checks.
+With `CYANREX_PLAYWRIGHT_MODULE` and `CYANREX_CHROMIUM_PATH` configured, run
+`node --test scripts/tests/reviewConfirmation.browser.mjs`. Chrome uses the actual assets
+and content security policy with simulated responses to check mobile confirmation and
+revocation, changes after preflight, language switching and uncertain delivery. Verify the
+database workflow and deployed LAN separately.

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title data-t="title">Share a task revision · Cyanrex</title>
+  <link rel="stylesheet" href="/platform/reviews/review.css">
+  <script type="module" src="/platform/reviews/review.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><span aria-hidden="true">C</span> CYANREX</div>
+    <label class="locale"><span data-t="language">Language</span>
+      <select id="locale"><option value="en">English</option><option value="zh-CN">简体中文</option><option value="ko">한국어</option></select>
+    </label>
+  </header>
+  <main>
+    <p class="kicker" data-t="owner">TASK OWNER</p>
+    <h1 data-t="heading">Share a task revision</h1>
+    <p class="intro" data-t="intro">Use your existing platform session. You can check the details before anyone gets access.</p>
+    <noscript>JavaScript is required to verify and share a revision.</noscript>
+
+    <div class="workspace">
+      <section class="card" aria-labelledby="selection">
+        <h2 id="selection"><span class="step">1</span> <span data-t="selection">Choose the revision</span></h2>
+        <fieldset id="fields" autocomplete="off" disabled>
+          <div class="split">
+            <label><span data-t="task">Task ID</span><input id="task-id" placeholder="UUID" autocomplete="off" spellcheck="false" autocapitalize="none" required></label>
+            <label><span data-t="revision">Revision</span><input id="task-revision" inputmode="numeric" autocomplete="off" required></label>
+          </div>
+          <label><span data-t="reviewer">Recipient’s public ID</span><input id="reviewer-id" placeholder="UUID" autocomplete="off" spellcheck="false" autocapitalize="none" required></label>
+          <div class="split">
+            <label><span data-t="policy">Policy name</span><input id="policy-name" placeholder="sample.review" autocomplete="off" spellcheck="false" autocapitalize="none" required></label>
+            <label><span data-t="version">Version</span><input id="policy-version" inputmode="numeric" autocomplete="off" required></label>
+          </div>
+          <div class="split options">
+            <label><span data-t="access">Access</span>
+              <select id="mode" autocomplete="off">
+                <option value="share" data-t="share">Read only</option><option value="invite" data-t="invite">Read and review once</option>
+              </select>
+            </label>
+            <label><span data-t="duration">Valid from check</span>
+              <select id="duration" autocomplete="off">
+                <option value="900" data-t="quarter">15 minutes</option><option value="3600" data-t="hour" selected>1 hour</option>
+                <option value="86400" data-t="day">24 hours</option><option value="604800" data-t="week">7 days</option>
+              </select>
+            </label>
+          </div>
+          <div class="line">
+            <h3 data-t="attachments">Attachments</h3>
+            <button class="link" id="add-target" data-t="add" type="button">+ Add attachment</button>
+          </div>
+          <p class="hint" data-t="ordered">Include every attachment in task order, up to 32. Leave empty for a task without attachments.</p>
+          <div id="targets"></div>
+          <button class="primary" type="button" id="preflight" data-t="check">Check details</button>
+        </fieldset>
+      </section>
+
+      <section class="card decision" aria-labelledby="decision">
+        <h2 id="decision"><span class="step">2</span> <span data-t="decision">Review and confirm</span></h2>
+        <p id="status" role="status" tabindex="-1" data-state="draft" data-t="draft">No access has been granted by this page.</p>
+        <div id="confirmation" hidden>
+          <dl id="summary"></dl>
+          <ol id="inputs"></ol>
+          <p class="hint" data-t="caution">Revocation blocks future access. Copies already delivered cannot be recalled.</p>
+          <div class="buttons">
+            <button id="cancel" type="button" data-t="cancel">Cancel</button>
+            <button id="confirm" class="primary" type="button"></button>
+          </div>
+        </div>
+        <button id="stop" type="button" data-t="stop" hidden>Cancel check</button>
+        <div id="result" hidden>
+          <p class="label" data-t="delegation">Delegation ID</p>
+          <code id="delegation-id"></code>
+          <div id="receipt" hidden>
+            <p class="label" data-t="selector">Receipt</p>
+            <pre tabindex="0" id="selector"></pre>
+            <p class="hint" id="delivery" data-t="delivery">Send these three fields privately to the named recipient. They will need their own session.</p>
+          </div>
+          <button id="revoke" class="danger" type="button" data-t="revoke" hidden>Revoke access</button>
+          <div id="revoke-question" hidden>
+            <p data-t="question">Stop access to this revision now? Copies already delivered cannot be recalled.</p>
+            <div class="buttons">
+              <button id="cancel-revoke" type="button" data-t="keep">Keep access</button>
+              <button id="confirm-revoke" class="danger" type="button" data-t="confirmRevoke">Confirm revocation</button>
+            </div>
+          </div>
+          <p class="hint" data-t="ephemeral">Save the ID before leaving. This page does not keep a history.</p>
+          <button class="link" id="reset" type="button" data-t="clear">Clear and start over</button>
+        </div>
+      </section>
+    </div>
+  </main>
+  <template id="attachment">
+    <fieldset>
+      <legend><span data-t="attachment">Attachment</span> <span class="number"></span></legend>
+      <label><span data-t="artifact">Artifact ID</span><input class="artifact-id" autocomplete="off" placeholder="UUID" spellcheck="false" autocapitalize="none" required></label>
+      <label><span data-t="revisionId">Revision ID</span><input class="revision-id" autocomplete="off" placeholder="UUID" spellcheck="false" autocapitalize="none" required></label>
+      <label>SHA-256<input class="sha256" autocomplete="off" spellcheck="false" autocapitalize="none" required></label>
+      <button type="button" class="link remove" data-t="remove">Remove</button>
+    </fieldset>
+  </template>
+</body>
+</html>

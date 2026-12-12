@@ -1,11 +1,13 @@
 {
   "name": "@cyanrex/frontend",
-  "version": "0.7.5",
+  "version": "0.7.6",
   "private": true,
   "scripts": {
     "postinstall": "node scripts/sync-monaco-assets.mjs",
-    "predev": "node scripts/clean-macos-metadata.mjs",
-    "prebuild": "node scripts/clean-macos-metadata.mjs && node scripts/sync-course-docs.mjs",
+    "predev": "node scripts/clean-macos-metadata.mjs && node scripts/sync-monaco-assets.mjs --ensure",
+    "prebuild": "node scripts/clean-macos-metadata.mjs && node scripts/sync-course-docs.mjs && node scripts/sync-monaco-assets.mjs --ensure",
+    "prestart": "node scripts/sync-monaco-assets.mjs --ensure",
+    "check:monaco": "node scripts/sync-monaco-assets.mjs --check",
     "sync:course": "node scripts/sync-course-docs.mjs",
     "check:course": "node scripts/sync-course-docs.mjs --check",
     "dev": "next dev",

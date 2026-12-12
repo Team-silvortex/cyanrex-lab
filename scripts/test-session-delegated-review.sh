@@ -7,6 +7,7 @@ if [[ "$#" -ne 0 ]]; then
 fi
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+source scripts/lib/review-sql.sh
 
 review_tests=(
   behavior::postgres_review_manual_approval_is_not_acceptance
@@ -28,16 +29,4 @@ review_tests=(
   waits::postgres_review_session_expires_after_write
   waits::postgres_review_delegation_expires_after_write
 )
-review_command=(cargo test --manifest-path engine/Cargo.toml --locked --test session_delegated_review_tdd)
-# Verify the full compiled inventory before the first case touches the database.
-review_inventory="$("${review_command[@]}" -- --ignored --list)"
-if [[ "$(grep -c ': test$' <<< "$review_inventory")" -ne "${#review_tests[@]}" ]]; then
-  echo "Unexpected delegated Review test count" >&2
-  exit 1
-fi
-for review_case in "${review_tests[@]}"; do
-  grep -Fx "$review_case: test" <<< "$review_inventory"
-done
-for review_case in "${review_tests[@]}"; do
-  "${review_command[@]}" "$review_case" -- --ignored --exact --nocapture
-done
+run_review_sql_tests session_delegated_review_tdd "${review_tests[@]}"

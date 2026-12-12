@@ -90,20 +90,23 @@ Rust 开发和测试构建保留行级调试信息，并关闭增量编译，以
 产物。在仓库根目录先预演准确 target，再执行同一条去掉 `--dry-run` 的命令：
 
 ```bash
-cargo clean --manifest-path engine/Cargo.toml --target-dir engine/target --locked --offline -p cyanrex-engine --dry-run --verbose
-cargo clean --manifest-path engine/Cargo.toml --target-dir engine/target --locked --offline -p cyanrex-engine
+cargo clean --manifest-path engine/Cargo.toml --target-dir engine/target --profile dev --locked --offline -p cyanrex-engine --dry-run --verbose
+cargo clean --manifest-path engine/Cargo.toml --target-dir engine/target --profile dev --locked --offline -p cyanrex-engine
 ```
 
-它会清理本 package 缓存的各版本产物，而非只清某个旧版本；下次仍需重新编译／链接本项目。
-完整 `cargo clean` 还会丢弃依赖构建，属于更大的重置，不是常规清理默认项。紧凑本地验证可显式
-设置 `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_BUILD_JOBS=2`，不改变发布 profile。
+预演包含当前和历史版本的本项目开发、测试产物。下次构建会重新链接。以上参数保留发布目录和第三方依赖产物。
+
+本地可运行 `bash scripts/quality-gate.sh --compact`，检查范围保持不变。Rust 测试构建默认使用两个
+编译任务，关闭增量编译和调试信息，剥离符号。显式设置的 Cargo 环境变量优先。需要函数名和行号
+定位问题时用普通模式。切换构建参数可能另外生成一套产物，门禁不会自动清理。
 
 | 路径 | 所有者与清理边界 |
 |---|---|
 | `engine/target/` | 可重建 Cargo 输出；优先上述按 package 限定的预演 |
 | `frontend/.next/cache/` | 可重建 Next 缓存；确认没有构建／开发进程写入后才删除，保留已构建应用时不删其余 `.next/` |
 | `node_modules/`、`sdk-js/dist/`、`*.tsbuildinfo` | 已安装依赖／构建输出；不打算重新安装／构建时保留仍有用的依赖 |
-| `frontend/public/course/`、`frontend/public/monaco/` | 已跟踪的生成资源；用各自脚本生成／核验，不当缓存删掉 |
+| `frontend/public/course/` | 保留在 Git 中，供仅含前端的 Docker 构建使用。根据 `docs/` 同步，目录与内容一致时跳过写入 |
+| `frontend/public/monaco/` | `vs/` 下为运行所需的离线资源。用 `npm ci --prefix frontend` 生成，运行 `npm --prefix frontend run check:monaco` 校验 |
 | `.git/`、`docs/`、`reports/` | 源码历史、维护文档及验证证据，不是构建缓存 |
 | 运行数据、`.env`、`.run/`、数据库卷、迁移备份、回滚镜像 | 持久／私有或恢复状态，排除在常规清理之外 |
 

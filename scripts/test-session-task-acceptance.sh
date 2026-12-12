@@ -7,6 +7,7 @@ if [[ "$#" -ne 0 ]]; then
 fi
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+source scripts/lib/review-sql.sh
 
 acceptance_tests=(
   behavior::postgres_accept_manual_task_and_one_receipt
@@ -28,15 +29,4 @@ acceptance_tests=(
   waits::postgres_accept_queued_behind_revocation
   waits::postgres_accept_expiry_after_write
 )
-acceptance_command=(cargo test --manifest-path engine/Cargo.toml --locked --test session_task_acceptance_tdd)
-# Compare exact names in both directions before touching the test database.
-inventory="$("${acceptance_command[@]}" -- --ignored --list)"
-listed="$(grep ': test$' <<< "$inventory" | LC_ALL=C sort)"
-expected="$(printf '%s: test\n' "${acceptance_tests[@]}" | LC_ALL=C sort)"
-if [[ "$listed" != "$expected" ]]; then
-  echo 'Unexpected Task acceptance test inventory' >&2
-  exit 1
-fi
-for acceptance_case in "${acceptance_tests[@]}"; do
-  "${acceptance_command[@]}" "$acceptance_case" -- --ignored --exact --nocapture
-done
+run_review_sql_tests session_task_acceptance_tdd "${acceptance_tests[@]}"

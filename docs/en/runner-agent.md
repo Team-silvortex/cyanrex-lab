@@ -6,7 +6,7 @@ and the general platform's work model remain separate; see [concepts](concepts.m
 [current status](project-status.md) before extending this protocol.
 
 The standalone `cyanrex-runner-agent` connects a trusted Linux, WSL2, or container node to the
-Engine control plane. Version 0.7.5 executes built-in `control_probe` jobs and can optionally run
+Engine control plane. Version 0.7.6 executes built-in `control_probe` jobs and can optionally run
 compile-only `ebpf_compile_check` jobs. Compile checking is disabled by default. Neither mode
 accepts shell commands or arbitrary executable payloads, and neither needs root or Linux
 capabilities. A compile job never loads eBPF or returns its object file.
@@ -18,7 +18,7 @@ follow-ups; source inclusion was not complete Chrono removal or new deployment a
 
 Source 0.7.3 includes the separate job-time and signature-time slices below, retaining their original
 execution and authentication policies. Their `Unreleased` headings record the implementation stage,
-not pending source inclusion. In 0.7.5, only the compatibility tests require Chrono and SQLx's
+not pending source inclusion. In 0.7.6, only the compatibility tests require Chrono and SQLx's
 Chrono codec. The transport, isolation and deployment boundaries remain unchanged.
 
 ## Engine Preparation
@@ -117,7 +117,7 @@ docker run --rm --name cyanrex-runner-agent \
   --entrypoint cyanrex-runner-agent \
   --env-file ./runner-agent.env \
   --mount type=bind,src="$PWD/agent-token",dst=/run/secrets/cyanrex-agent-token,ro \
-  cyanrex/cyanrex-engine:0.7.5
+  cyanrex/cyanrex-engine:0.7.6
 ```
 
 Start from [`docker/runner-agent.env.example`](../../docker/runner-agent.env.example). Rebuild the
@@ -270,7 +270,7 @@ fixed canonical/HMAC vectors, real verifier state tests and a bounded single-req
 heartbeat fixture cover compatibility. Preflight failures assert no request dispatch. The fixture
 uses synthetic credentials without logging captured data; it is not registration, Clang, kernel,
 isolation or deployment acceptance. The independent full HTTP/Clang selector remains separate.
-As of 0.7.5, Chrono remains in the lockfile and audits through the compatibility tests.
+As of 0.7.6, Chrono remains in the lockfile and audits through the compatibility tests.
 
 ## Teacher Deployment Operations
 

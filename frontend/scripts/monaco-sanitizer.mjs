@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import * as nativeFilesystem from "node:fs/promises";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
+import { verifyMonacoAssets } from "./monaco-manifest.mjs";
 
 const require = createRequire(import.meta.url);
 // Already installed with Next; no second parser dependency or runtime browser import.
@@ -149,7 +150,7 @@ export function prepareMonacoSanitizer({ files, dompurifySource, monacoVersion, 
   return { chunkFile, replacements };
 }
 
-export async function publishMonacoAssets(root, prepare, filesystem = nativeFilesystem) {
+export async function withStagedMonacoAssets(root, prepare, consume, filesystem = nativeFilesystem) {
   const prepared = await prepare();
   check(/^editor\.api-cyanrex-[a-f0-9]{16}\.js$/.test(prepared.chunkFile)
     && prepared.replacements instanceof Map && prepared.replacements.has(prepared.chunkFile), "invalid prepared assets");
@@ -157,7 +158,7 @@ export async function publishMonacoAssets(root, prepare, filesystem = nativeFile
     check(typeof source === "string" && (file === prepared.chunkFile
       || (file !== MONACO_SANITIZER.originalFile && referenceFiles.includes(file))), "invalid prepared asset path");
   }
-  const source = resolve(root, "node_modules/monaco-editor/min/vs"), target = resolve(root, "public/monaco/vs");
+  const source = resolve(root, "node_modules/monaco-editor/min/vs");
   // mkdtemp creates an owned private directory outside public, on the same filesystem.
   const stagingRoot = await filesystem.mkdtemp(resolve(root, ".monaco-assets-"));
   const stagedAssets = resolve(stagingRoot, "vs");
@@ -167,13 +168,21 @@ export async function publishMonacoAssets(root, prepare, filesystem = nativeFile
     for (const [file, contents] of prepared.replacements) {
       await filesystem.writeFile(resolve(stagedAssets, file), contents, "utf8");
     }
+    return await consume(stagedAssets, prepared);
+  } finally {
+    await filesystem.rm(stagingRoot, { recursive: true, force: true });
+  }
+}
+
+export async function publishMonacoAssets(root, prepare, filesystem = nativeFilesystem, verify = verifyMonacoAssets) {
+  const target = resolve(root, "public/monaco/vs");
+  return withStagedMonacoAssets(root, prepare, async (stagedAssets, prepared) => {
+    await verify(stagedAssets);
     // Only a complete patched tree enters public. Publication errors fail the build;
     // rename is not a transaction with removing the previous generated directory.
     await filesystem.mkdir(resolve(root, "public/monaco"), { recursive: true });
     await filesystem.rm(target, { recursive: true, force: true });
     await filesystem.rename(stagedAssets, target);
     return prepared;
-  } finally {
-    await filesystem.rm(stagingRoot, { recursive: true, force: true });
-  }
+  }, filesystem);
 }

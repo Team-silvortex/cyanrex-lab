@@ -1,26 +1,36 @@
 #!/usr/bin/env node
 
-import { cp, mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
+import { cp, lstat, mkdir, readdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const frontendDir = path.resolve(scriptDir, "..");
 const defaultSource = path.resolve(frontendDir, "..", "docs");
 const defaultDestination = path.resolve(frontendDir, "public", "course");
 
-async function collectFiles(root, allowMissing = false) {
+async function collectTree(root, allowMissing = false) {
+  const absolute = path.resolve(root);
   const files = new Map();
+  const directories = new Set();
+
+  // Check each component before descending, including a potentially linked public/ directory.
+  try {
+    let current = path.parse(absolute).root;
+    for (const part of absolute.slice(current.length).split(path.sep)) {
+      current = path.join(current, part);
+      if ((await lstat(current)).isSymbolicLink())
+        throw new Error(`course documentation contains symbolic link ${current}`);
+    }
+  } catch (error) {
+    if (allowMissing && error?.code === "ENOENT") return { files, directories };
+    throw error;
+  }
 
   const visit = async (directory, relativeDirectory = "") => {
-    let entries;
-    try {
-      entries = await readdir(directory, { withFileTypes: true });
-    } catch (error) {
-      if (allowMissing && error?.code === "ENOENT" && relativeDirectory === "") return;
-      throw error;
-    }
-
+    const entries = await readdir(directory, { withFileTypes: true });
+    directories.add(relativeDirectory);
     entries.sort((left, right) => left.name.localeCompare(right.name));
     for (const entry of entries) {
       const relative = path.posix.join(relativeDirectory, entry.name);
@@ -31,16 +41,13 @@ async function collectFiles(root, allowMissing = false) {
     }
   };
 
-  await visit(path.resolve(root));
-  return files;
+  await visit(absolute);
+  return { files, directories };
 }
 
-export async function compareCourseDocs(source, destination) {
-  await stat(source);
-  const [sourceFiles, destinationFiles] = await Promise.all([
-    collectFiles(source),
-    collectFiles(destination, true),
-  ]);
+async function inspectCourseDocs(source, destination) {
+  const { files: sourceFiles, directories } = await collectTree(source);
+  const { files: destinationFiles, directories: mirrored } = await collectTree(destination, true);
   const differences = [];
 
   for (const [relative, expected] of sourceFiles) {
@@ -51,25 +58,29 @@ export async function compareCourseDocs(source, destination) {
   for (const relative of destinationFiles.keys()) {
     if (!sourceFiles.has(relative)) differences.push(`unexpected: ${relative}`);
   }
-  return differences;
+  return { differences, directories, sameDirectories: isDeepStrictEqual(directories, mirrored) };
+}
+
+export async function compareCourseDocs(source, destination) {
+  return (await inspectCourseDocs(source, destination)).differences;
 }
 
 export async function syncCourseDocs(source, destination) {
-  await stat(source);
-  const parent = path.dirname(path.resolve(destination));
-  await mkdir(parent, { recursive: true });
-  await rm(destination, { recursive: true, force: true });
-  await cp(source, destination, { recursive: true, force: true });
-  return [...(await readdir(source, { withFileTypes: true }))]
-    .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
-    .map((entry) => entry.name)
+  const { differences, directories, sameDirectories } = await inspectCourseDocs(source, destination);
+  if (differences.length > 0 || !sameDirectories) {
+    await mkdir(path.dirname(path.resolve(destination)), { recursive: true });
+    await rm(destination, { recursive: true, force: true });
+    await cp(source, destination, { recursive: true, force: true });
+  }
+  return [...directories]
+    .filter(name => name && !name.includes("/") && !name.startsWith("."))
     .sort();
 }
 
 function usage() {
   console.log(`Usage: node frontend/scripts/sync-course-docs.mjs [--check]
 
-With no arguments, replace frontend/public/course with the authoritative docs tree.
+With no arguments, replace frontend/public/course only if it differs from the authoritative docs tree.
 Use --check to reject missing, changed, or unexpected files without modifying either tree.`);
 }
 
@@ -95,7 +106,8 @@ if (isMain) {
       const locales = await syncCourseDocs(defaultSource, defaultDestination);
       console.log(`[course] synchronized locale copies: ${locales.join(", ")}`);
     } catch (error) {
-      if (error?.code === "ENOENT") {
+      if (error?.code === "ENOENT" && error.path === defaultSource) {
+        await collectTree(defaultDestination, true);
         console.log("[course] source docs are outside this build context; using committed static copy");
       } else {
         throw error;

@@ -1,8 +1,8 @@
 # Project status
 
-Reviewed **2026-12-12**. Source version is **0.7.5**. The API compatibility baseline remains **0.3.0**. Fixed-slot Session-page saving requires both default-off publication/UI flags.
+Reviewed **2026-12-12**. Source version is **0.7.6**. The API compatibility baseline remains **0.3.0**. Fixed-slot Session-page saving requires both default-off publication/UI flags.
 Scoped plain/prefix/isolated-TLS results and the [previous 0.6.9 report](../../reports/releases/0.6.9/README.md) are not late-ACK/BFCache or deployed acceptance; earlier artifacts and dated evidence retain their scope.
-0.7.5 adds [two-person review](review-http.md) for one configured pair and a separate sharing preflight on retained host storage. The default hosts remain unchanged. Version 0.7.4 added [owner preflight for exact-version review](review-delegation-intent.md) and moved Chrono and its SQLx codec to test dependencies. The Runner clocks and [schema 2 capability network](current-capability-network.md) shipped in 0.7.3 retain their original behavior and 0.7.2 review context respectively.
+0.7.6 adds an optional owner page for confirming shares, inviting a reviewer and revoking access. Version 0.7.5 added [two-person review](review-http.md) for one configured pair and a separate sharing preflight on retained host storage. The default hosts remain unchanged. Version 0.7.4 added [owner preflight for exact-version review](review-delegation-intent.md) and moved Chrono and its SQLx codec to test dependencies. The Runner clocks and [schema 2 capability network](current-capability-network.md) shipped in 0.7.3 retain their original behavior and 0.7.2 review context respectively.
 Version inclusion does not reclassify historical runs or source-only network scores as new CI, published-artifact or deployed acceptance evidence.
 
 **0.7.1 source inclusion (historical checkpoint):** learning feedback/attempt/progress/activity, live EventBus values and query bounds, and the live teaching AuthService expiry/lockout/OTP clocks now use the owned-time boundary.
@@ -243,8 +243,8 @@ The immediate mainline is a **private, payload-neutral Task workflow**. The 0.7.
 
 1. Extend verified plain/prefix/isolated-TLS chains to late-confirmation/uncertain delivery and
    Cookie-safe TLS/Origin/client trust. Keep Artifact/Task outcomes and local Next drafts separate; local IDs grant no permission.
-2. Extend [R4b1 owner preflight](review-http.md) on retained storage to sharing commands and a confirmation UI. Demonstrate
-   a non-teaching collaboration workflow that requires neither teacher/student roles nor a Run.
+2. The 0.7.6 [R4b2] router(review-http.md) adds an optional owner page for sharing, invitations and revocation. Add reviewer and acceptance controls next.
+   Verify the full browser workflow with two independent Sessions, no teaching roles and no Run.
 3. Advance protected-LAN operation, distribution UI and desktop exchange only with explicit trust,
    credential, deployment and compatibility decisions; loopback TLS is not their acceptance.
 

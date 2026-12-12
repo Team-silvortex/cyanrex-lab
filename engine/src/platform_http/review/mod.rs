@@ -3,6 +3,10 @@
 use super::{config, errors::HttpError, security, TaskContentHttpConfigError};
 use crate::{
     models::collaboration::ReviewParticipantRef,
+    platform_host::{
+        PlatformReviewBinding, PlatformReviewPreflightConnector, PlatformStorageConnectionError,
+        PlatformStorageConnector,
+    },
     services::auth_service::durable_source::{
         DurableAuthSource, SessionReviewDelegationIssueWorkspace,
     },
@@ -15,10 +19,13 @@ mod errors;
 mod handlers;
 mod preflight;
 mod response;
+mod ui;
 mod wire;
 
 pub use preflight::build_platform_review_preflight_router;
 
+#[cfg(test)]
+mod page_tests;
 #[cfg(test)]
 mod tests;
 
@@ -77,9 +84,36 @@ impl ReviewHttpState {
 }
 
 pub fn build_review_router(state: ReviewHttpState) -> Router {
+    commands(state).layer(middleware::from_fn(security::response_headers))
+}
+
+/// Explicit same-origin composition for one previously provisioned pair. No new connection,
+/// installation or listener. The read-only preflight and the independent Session commands
+/// share admission slots, never an authorization decision or database credentials.
+pub fn build_platform_review_router(
+    storage: PlatformStorageConnector,
+    binding: PlatformReviewBinding,
+    mut state: ReviewHttpState,
+) -> Result<Router, PlatformStorageConnectionError> {
+    let connector = PlatformReviewPreflightConnector::new(storage, binding)?;
+    if connector.origin() != state.origin
+        || connector.owner() != state.owner
+        || connector.reviewer() != state.reviewer
+    {
+        return Err(PlatformStorageConnectionError::InvalidConfig);
+    }
+    connector.bind_commands(&mut state.workspace)?;
+    let page = ui::routes(&state.origin);
+    let checks = preflight::routes(connector, Arc::clone(&state.admission));
+    Ok(commands(state)
+        .merge(checks)
+        .merge(page)
+        .layer(middleware::from_fn(security::response_headers)))
+}
+
+fn commands(state: ReviewHttpState) -> Router {
     Router::new()
         .route("/platform/v1/reviews/{action}", any(handlers::dispatch))
         .fallback(|| async { HttpError::new(StatusCode::NOT_FOUND, "not_found") })
-        .layer(middleware::from_fn(security::response_headers))
         .with_state(Arc::new(state))
 }

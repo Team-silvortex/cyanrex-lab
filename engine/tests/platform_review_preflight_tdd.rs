@@ -1,6 +1,7 @@
 #![cfg(unix)]
 //! Same retained host storage, pre-existing synthetic Sessions and a separately installed
-//! review ledger. No login, grant issuance, opinion, browser or listener in this suite.
+//! review ledger. Only the combined router receives a separate Session command handle.
+//! No login, browser or listener in this suite.
 use cyanrex_engine::{models::collaboration::*, services::review_delegation_store::*};
 use sqlx_core::{query::query, row::Row};
 use sqlx_postgres::{PgPool, PgPoolOptions};
@@ -43,3 +44,5 @@ mod flow;
 mod support;
 #[path = "platform_review_preflight/waits.rs"]
 mod waits;
+#[path = "platform_review_preflight/workflow.rs"]
+mod workflow;

@@ -10,6 +10,16 @@ pub(super) struct Relations {
 }
 
 pub(super) async fn relations(tx: &mut Tx<'_>, version: i32) -> Result<Relations> {
+    checked_relations(tx, version, None).await
+}
+
+/// Compare provisioned OIDs and ownership on the same locked rows as the shape check.
+/// The command role is independent of the retained read-only preflight role.
+pub(super) async fn checked_relations(
+    tx: &mut Tx<'_>,
+    version: i32,
+    pins: Option<ReviewLedgerPins>,
+) -> Result<Relations> {
     let rows = sqlx::query("WITH expected(relation, key, position) AS (VALUES
         ('collaboration_review_delegation_schema', ARRAY['singleton'], 0),
         ('collaboration_review_delegations', ARRAY['delegation_id'], 1),
@@ -75,6 +85,7 @@ pub(super) async fn relations(tx: &mut Tx<'_>, version: i32) -> Result<Relations
                 ('collaboration_task_acceptances','binding','bytea',true)
             ) session_columns WHERE $1 = 3)
         SELECT c.oid::bigint AS oid,c.relkind::text AS kind,c.relpersistence::text AS persistence,
+        c.relowner::bigint AS owner_oid,n.oid::bigint AS namespace_oid,n.nspowner::bigint AS namespace_owner,
         c.relrowsecurity AS rls,c.relispartition AS partition,
         to_regclass(c.relname)::oid=c.oid AS resolved,
         EXISTS(SELECT 1 FROM pg_catalog.pg_inherits i WHERE i.inhrelid=c.oid OR i.inhparent=c.oid) AS inheritance,
@@ -109,12 +120,23 @@ pub(super) async fn relations(tx: &mut Tx<'_>, version: i32) -> Result<Relations
                     OR a.atttypid<>x.type_name::regtype OR a.atttypmod<>-1
                     OR a.attgenerated<>'' OR a.attidentity<>''))) AS shape
         FROM expected e JOIN pg_catalog.pg_class c ON c.relname=e.relation
-        AND c.relnamespace=current_schema()::regnamespace ORDER BY e.position")
+        AND c.relnamespace=current_schema()::regnamespace
+        JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace ORDER BY e.position")
         .bind(version).fetch_all(&mut **tx).await?;
     if !prepared_resource_sql::ordinary_tables(&rows, if version == 3 { 5 } else { 3 })? {
         return Err(ReviewDelegationStoreError::UnsupportedSchema);
     }
-    for row in &rows {
+    for (i, row) in rows.iter().enumerate() {
+        if let Some(pins) = pins {
+            if version != 3
+                || row.try_get::<i64, _>("namespace_oid")? != i64::from(pins.namespace_oid)
+                || row.try_get::<i64, _>("namespace_owner")? != i64::from(pins.namespace_owner)
+                || row.try_get::<i64, _>("oid")? != i64::from(pins.relation_oids[i])
+                || row.try_get::<i64, _>("owner_oid")? != i64::from(pins.relation_owners[i])
+            {
+                return Err(ReviewDelegationStoreError::IncarnationMismatch);
+            }
+        }
         if !row.try_get::<bool, _>("shape")? {
             return Err(ReviewDelegationStoreError::UnsupportedSchema);
         }

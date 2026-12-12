@@ -157,9 +157,8 @@ See [real Source HTTPS](large-file-source-https.md) for combined execution evide
 
 Small cleanup may share pure helpers, clarify ownership and remove exact projection duplication.
 It must preserve state-family budgets, full-version matching, error priority, source transaction pins,
-uncertain outcomes and old API names. This pass shares only the file metadata-error projection.
-That statement describes the 2026-10-13 cleanup; the later platform preparation refactor above
-additionally shares strict record presence and pure Origin policy without combining runtime lifetimes.
+uncertain outcomes and old API names. The 2026-10-13 cleanup shared only file metadata error mapping.
+Later work shared strict record presence and pure Origin policy while keeping runtime lifetimes separate.
 
 Private `engine/src/platform_http/file_selectors.rs` now shares strict 512-byte raw query/decimal
 mechanics; adapters retain six/seven fields, typed IDs/digests, trusted scope, geometry and distinct responses.
@@ -171,14 +170,14 @@ Broader public/UI/SDK/LAN or federation composition needs a separately reviewed 
 authorization/transport acceptance; existing exports or loopback tests cannot substitute. Recovery,
 automatic retry/cleanup, desktop peer transfer and generic scheduling remain separate changes.
 
-## Documentation ownership
+## Documentation ownership and build inputs
 
-Current responsibility lives in this map; detailed architecture preserves earlier decisions.
-The platform network owns feature edges, the tensor owns dated scores, and release reports own
-release acceptance. Execution tails are historical evidence, not text to rewrite during reorganization.
-Sources are `docs/`; `frontend/public/course/` is synchronized, never separately authored.
-Boundary references: [Task/domain separation](task-domain-boundary.md), [AI host adapters](ai-agent-integration.md),
-[security](security.md), [file distribution](large-file-distribution.md).
+This map tracks current responsibilities. Detailed architecture records earlier decisions, the platform network links features and the tensor dates scores.
+Release reports and execution logs preserve historical evidence. [Task/domain separation](task-domain-boundary.md), [AI host adapters](ai-agent-integration.md), [security](security.md) and [file distribution](large-file-distribution.md) define boundaries.
+
+- The seven review SQL runners own case order and prerequisites. `scripts/lib/review-sql.sh` checks the full ignored list before running exact cases in order.
+- Sync `docs/` to `frontend/public/course/` for frontend-only builds. Install rebuilds Monaco and verifies `frontend/scripts/monaco-assets.sha256` before publishing.
+- Docker alone selects Next.js standalone output. The runner receives the server and traced dependencies, static chunks and `public/`.
 
 ## Validation on 2026 10 13
 

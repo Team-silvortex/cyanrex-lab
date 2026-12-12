@@ -3,6 +3,8 @@ const { buildContentSecurityPolicy } = require("./config/security-headers");
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Only the Docker builder packages a self-contained server. Local builds use next start.
+  ...(process.env.CYANREX_NEXT_STANDALONE === "1" ? { output: "standalone" } : {}),
   async headers() {
     return [
       {

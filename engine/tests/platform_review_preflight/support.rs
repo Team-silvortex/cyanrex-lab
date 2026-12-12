@@ -9,8 +9,11 @@ use axum::{
 };
 use cyanrex_engine::{
     platform_host::{PlatformReviewBinding, PlatformReviewLedgerExpectation},
-    platform_http::build_platform_review_preflight_router,
-    services::{auth_service::durable_source::DurableAuthSource, task_store::TaskContentSnapshot},
+    platform_http::{build_platform_review_preflight_router, ReviewHttpState},
+    services::{
+        auth_service::durable_source::{DurableAuthSource, SessionReviewDelegationIssueWorkspace},
+        task_store::TaskContentSnapshot,
+    },
 };
 use serde_json::{json, Value};
 use tower::ServiceExt;
@@ -24,7 +27,7 @@ pub(super) const TABLES: [&str; 5] = [
     "collaboration_task_acceptances",
 ];
 
-fn policy() -> VersionedName {
+pub(super) fn policy() -> VersionedName {
     VersionedName {
         name: "sample.review".parse().unwrap(),
         version: 1.try_into().unwrap(),
@@ -44,7 +47,10 @@ pub(super) struct Ledger {
 
 impl Ledger {
     // Test administrator only. Runtime must use the retained low-privilege connector.
-    async fn install(p: &Prepared<'_>, origins: &origins::OriginData) -> Self {
+    async fn install(
+        p: &Prepared<'_>,
+        origins: &origins::OriginData,
+    ) -> (Self, SessionReviewDelegationIssueWorkspace) {
         let f = p.f;
         let scope = f.config().scope();
         let source = DurableAuthSource::new(f.owner().clone(), scope.authority_id);
@@ -99,7 +105,7 @@ impl Ledger {
             tables[i] = entry.get::<i64, _>("relation").try_into().unwrap();
             owners[i] = entry.get::<i64, _>("owner").try_into().unwrap();
         }
-        Self {
+        let ledger = Self {
             namespace: row.get::<i64, _>("namespace").try_into().unwrap(),
             owner: row.get::<i64, _>("owner").try_into().unwrap(),
             tables,
@@ -107,10 +113,11 @@ impl Ledger {
             installation,
             limit,
             binding: workspace.binding(),
-        }
+        };
+        (ledger, workspace)
     }
 
-    pub(super) fn mismatches(&self) -> Vec<Self> {
+    pub(super) fn physical_mismatches(&self) -> Vec<Self> {
         let mut cases = Vec::new();
         for i in 0..5 {
             let mut changed = self.clone();
@@ -126,6 +133,11 @@ impl Ledger {
         let mut changed = self.clone();
         changed.owner = u32::MAX;
         cases.push(changed);
+        cases
+    }
+
+    pub(super) fn contract_mismatches(&self) -> Vec<Self> {
+        let mut cases = Vec::new();
         let mut changed = self.clone();
         changed.installation = Uuid::new_v4();
         cases.push(changed);
@@ -140,7 +152,13 @@ impl Ledger {
         cases
     }
 
-    fn expectation(&self) -> PlatformReviewLedgerExpectation {
+    pub(super) fn mismatches(&self) -> Vec<Self> {
+        let mut cases = self.physical_mismatches();
+        cases.extend(self.contract_mismatches());
+        cases
+    }
+
+    pub(super) fn expectation(&self) -> PlatformReviewLedgerExpectation {
         PlatformReviewLedgerExpectation::new(
             LEDGER,
             self.namespace,
@@ -157,8 +175,9 @@ impl Ledger {
 
 pub(super) struct Harness<'a> {
     p: Prepared<'a>,
-    origins: origins::OriginData,
+    pub(super) origins: origins::OriginData,
     pub(super) ledger: Ledger,
+    workspace: SessionReviewDelegationIssueWorkspace,
 }
 impl<'a> std::ops::Deref for Harness<'a> {
     type Target = Prepared<'a>;
@@ -171,8 +190,13 @@ impl<'a> Harness<'a> {
     pub(super) async fn new(f: &'a Fixture) -> Self {
         let p = Prepared::new(f).await;
         let origins = origins::capture_origins(f.owner(), &f.task, &f.artifacts, 3).await;
-        let ledger = Ledger::install(&p, &origins).await;
-        Self { p, origins, ledger }
+        let (ledger, workspace) = Ledger::install(&p, &origins).await;
+        Self {
+            p,
+            origins,
+            ledger,
+            workspace,
+        }
     }
 
     pub(super) fn participants(&self) -> [ReviewParticipantRef; 2] {
@@ -225,19 +249,36 @@ impl<'a> Harness<'a> {
         ));
     }
 
-    pub(super) async fn bound_router(
+    pub(super) fn binding(
         &self,
         pins: &Ledger,
         [owner, reviewer]: [ReviewParticipantRef; 2],
-    ) -> Router {
-        let binding = PlatformReviewBinding::new(
+    ) -> PlatformReviewBinding {
+        PlatformReviewBinding::new(
             pins.expectation(),
             self.origins.mapping(true),
             policy(),
             owner,
             reviewer,
         )
-        .unwrap();
+        .unwrap()
+    }
+    // Separate pooled Session commands, with no additional grant to the preflight role.
+    pub(super) fn commands(
+        &self,
+        [owner, reviewer]: [ReviewParticipantRef; 2],
+        origin: &str,
+    ) -> ReviewHttpState {
+        let source =
+            DurableAuthSource::new(self.f.owner().clone(), self.f.config().scope().authority_id);
+        ReviewHttpState::new(source, self.workspace.clone(), owner, reviewer, origin).unwrap()
+    }
+    pub(super) async fn bound_router(
+        &self,
+        pins: &Ledger,
+        pair: [ReviewParticipantRef; 2],
+    ) -> Router {
+        let binding = self.binding(pins, pair);
         build_platform_review_preflight_router(self.storage().await, binding).unwrap()
     }
     pub(super) async fn router(&self) -> Router {
@@ -296,9 +337,13 @@ impl<'a> Harness<'a> {
             .await;
     }
 
-    // Check the fourth namespace separately. No runtime data privileges beyond SELECT
-    // and no command ever creates a delegation, opinion, change or acceptance.
+    // The read-only preflight path must leave the entire ledger empty.
     pub(super) async fn ledger_snapshot(&self) -> Vec<String> {
+        self.check_ledger([1, 0, 0, 0, 0]).await
+    }
+
+    // Assert exact row counts and the read-only role's original grants even after a write.
+    pub(super) async fn check_ledger(&self, expected: [i64; 5]) -> Vec<String> {
         let mut snapshot = Vec::new();
         for (i, name) in TABLES.iter().enumerate() {
             let row = query(&format!(
@@ -308,7 +353,7 @@ impl<'a> Harness<'a> {
             .fetch_one(self.f.owner())
             .await
             .unwrap();
-            assert_eq!(row.get::<i64, _>("total"), if i == 0 { 1 } else { 0 });
+            assert_eq!(row.get::<i64, _>("total"), expected[i], "{name}");
             snapshot.push(row.get("digest"));
         }
         let row = query(

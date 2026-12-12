@@ -1,6 +1,7 @@
 node_modules
 .next
 public/monaco
+.monaco-assets-*
 .git
 .gitignore
 README.md

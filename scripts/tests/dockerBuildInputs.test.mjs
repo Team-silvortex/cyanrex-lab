@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -44,6 +45,36 @@ test("frontend Docker builds carry verified postinstall Monaco assets past check
   assert.ok(ignored.includes("public/monaco"), "COPY merges directories; exclude all stale host Monaco chunks first");
 });
 
+test("frontend standalone output is opt-in and leaves local next start available", async () => {
+  const cwd = path.join(root, "frontend");
+  const { scripts } = JSON.parse(await readFile(path.join(cwd, "package.json"), "utf8"));
+  assert.equal(scripts.build, "next build");
+  assert.equal(scripts.start, "next start");
+  for (const flag of [undefined, "0", "1"]) {
+    const env = { ...process.env };
+    if (flag === undefined) delete env.CYANREX_NEXT_STANDALONE;
+    else env.CYANREX_NEXT_STANDALONE = flag;
+    const result = await run(process.execPath, ["-p", "require('./next.config.js').output"], { cwd, env });
+    assert.equal(result.stdout.trim(), flag === "1" ? "standalone" : "undefined");
+  }
+});
+
+test("frontend Docker runner ships standalone dependencies, static chunks and offline assets only", async () => {
+  const dockerfile = await readFile(path.join(root, "frontend/Dockerfile"), "utf8");
+  const [builder, runner] = dockerfile.split(/^FROM .* AS builder$/m)[1].split(/^FROM .* AS runner$/m);
+  const enabled = builder.indexOf("ENV CYANREX_NEXT_STANDALONE=1");
+  assert.ok(enabled >= 0 && enabled < builder.indexOf("RUN npm run build"));
+  assert.deepEqual(runner.match(/^COPY .+$/gm), [
+    "COPY --from=builder /app/.next/standalone ./",
+    "COPY --from=builder /app/.next/static ./.next/static",
+    "COPY --from=builder /app/public ./public",
+  ]);
+  assert.match(runner, /^ENV HOSTNAME=0\.0\.0\.0$/m);
+  assert.match(runner, /^ENV PORT=3000$/m);
+  assert.match(runner, /^EXPOSE 3000$/m);
+  assert.match(runner, /^CMD \["node", "server\.js"\]$/m);
+});
+
 test("frontend prebuild works with only its Docker context and committed course copy", async () => {
   const fixture = await mkdtemp(path.join(os.tmpdir(), "cyanrex-frontend-context-"));
   const frontend = path.join(fixture, "frontend");
@@ -52,6 +83,11 @@ test("frontend prebuild works with only its Docker context and committed course 
     await mkdir(course, { recursive: true });
     await cp(path.join(root, "frontend/package.json"), path.join(frontend, "package.json"));
     await cp(path.join(root, "frontend/scripts"), path.join(frontend, "scripts"), { recursive: true });
+    const monaco = path.join(frontend, "public/monaco/vs");
+    await mkdir(monaco, { recursive: true });
+    await writeFile(path.join(monaco, "loader.js"), "loader");
+    const hash = createHash("sha256").update("loader").digest("hex");
+    await writeFile(path.join(frontend, "scripts/monaco-assets.sha256"), `${hash}  loader.js\n`);
     await writeFile(path.join(course, "lesson.md"), "committed lesson\n");
     await writeFile(path.join(frontend, "._sidecar"), "remove this");
     await writeFile(path.join(frontend, ".DS_Store"), "remove this too");

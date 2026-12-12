@@ -44,6 +44,22 @@ impl SessionReviewDelegationIssueWorkspace {
         Some(self)
     }
 
+    pub(crate) fn retain_ledger(
+        &mut self,
+        origins: &crate::services::review_delegation_store::ReviewDelegationSqlOrigins,
+        policy: &crate::models::collaboration::VersionedName,
+        namespace: &str,
+        installation: Uuid,
+        limit: u32,
+        pins: crate::services::review_delegation_store::ReviewLedgerPins,
+    ) -> Option<()> {
+        if !self.work.matches_manual_work(origins, policy) {
+            return None;
+        }
+        self.metadata
+            .retain_ledger(namespace, installation, limit, pins)
+    }
+
     pub fn metadata(&self) -> &SessionReviewDelegationMetadataWorkspace {
         &self.metadata
     }

@@ -56,10 +56,14 @@ a write. An earlier decision must survive later revisions without qualifying the
 [R4a two-person HTTP](review-http.md) uses `bash scripts/test-session-review-http.sh` with a
 disposable database. Its eight in-process router cases include two role-free Sessions, an empty
 Task, pinned content, shared-ledger pair isolation, explicit decisions and response loss.
-For R4b1 run `bash scripts/test-platform-review-preflight.sh` on a disposable PostgreSQL
-instance that allows role and database creation. Seven cases check the retained host's
-owner preflight, including role-free members, ledger permissions, pinned storage and
-expiry during a Task lock wait. Browser and LAN acceptance are separate.
+Run `bash scripts/test-platform-review-preflight.sh` on a disposable PostgreSQL instance
+that allows role and database creation. Seven R4b1 cases check the retained host's owner
+preflight, including role-free members, ledger permissions, pinned storage and expiry during
+a Task lock wait. In 0.7.6, R4b2 adds four cases for the combined router. They cover
+two-person review through acceptance and revocation, read-only sharing, rejection after
+preflight, configuration mismatches and shared capacity.
+Run `node --test scripts/tests/reviewConfirmationPage.test.mjs` for the owner confirmation
+flow. Full browser and deployed LAN acceptance remain separate.
 
 The 0.7.4 [R0 delegation intent](review-delegation-intent.md) adds pure exact-version contracts;
 its tests do not establish current authority, cross-user access or acceptance. Separately,
@@ -94,7 +98,7 @@ floor-second and literal HMAC oracles remain independent; actual verifier gramma
 not inject a production clock. A bounded synthetic loopback heartbeat captures the real request
 without printing its body, headers or credential and recomputes its HMAC; preflight failures assert
 no dispatch. This is not full registration, Clang, SQL, kernel or deployment acceptance. The
-[compatibility tests](runner-agent.md#unreleased-signature-floor-second-clocks) still use Chrono in 0.7.5.
+[compatibility tests](runner-agent.md#unreleased-signature-floor-second-clocks) still use Chrono in 0.7.6.
 
 Source **0.6.3** includes explicit loopback/TLS hosting, limited Session issuance and private
 Task create/list/reopen/manifest replacement. Browser/SDK saving, LAN access
@@ -1250,11 +1254,19 @@ Tooling units also inject preparation and patch-write failures to check private 
 The common Docker-input guard also requires dependency-stage generated assets and excludes the host's
 Monaco asset directory from the build context; this source check is not a Docker image build.
 
+The repository stores a SHA-256 manifest instead of the generated Monaco files. Install rebuilds
+and verifies a private tree before replacing public assets. Dev, build and start verify existing
+files and regenerate missing or changed output from installed dependencies. `check:monaco` is
+read-only. For an intentional dependency change, run
+`node frontend/scripts/sync-monaco-assets.mjs --print-manifest` to inspect the candidate without
+publishing it. Review the differences before updating `frontend/scripts/monaco-assets.sha256`.
+
 With matching installed dependencies and Playwright/Chromium available, regenerate the local assets
 before selecting the browser fixture from the repository root:
 
 ```bash
 node frontend/scripts/sync-monaco-assets.mjs
+npm --prefix frontend run check:monaco
 npm --prefix frontend run test:dompurify-browser
 ```
 

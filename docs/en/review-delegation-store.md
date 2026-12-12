@@ -264,7 +264,9 @@ the original delegation hides the decision from the current lookup and preserves
 row. It does not reopen that same version for another decision. Never automatically retry an
 unknown commit outcome.
 
-[R4a](review-http.md) exposes these commands through a standalone Unix HTTP router for one configured pair. R4b1 adds a separate owner check on retained host storage. Command integration with the host, SDK and UI remains pending.
+[R4a](review-http.md) exposes these commands through a standalone Unix HTTP router for one configured pair. R4b1 adds a separate owner check on retained host storage.
+The 0.7.6 R4b2 router combines both with an owner confirmation page. A check grants no access.
+The Session commands still use their own transactions. Default hosts and the SDK remain unchanged.
 
 ## Focused verification
 

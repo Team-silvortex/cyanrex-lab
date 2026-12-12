@@ -286,6 +286,9 @@ fixtures or build-cache cleanup targets. The script catalogue below retains indi
   for the review schema and its five tables, both participants, the Task revision and pinned content.
   They also verify that a changed ledger binding or an expired review window stops a preflight
   waiting for a Task row lock. A successful preflight grants no access and writes no delegation.
+  Four additional cases exercise the combined router, including two-person review with an
+  attachment, read-only sharing, rejection after preflight, binding mismatches and shared
+  request capacity. Session commands use a separate source from the read-only preflight.
 - `test-session-task-storage.sh`: runs all seventeen Session-authorized private manual Task cases,
   including ownership, retirement/recreation, logout/expiry ordering, transaction faults and namespace
   restoration. Requires an explicit disposable `CYANREX_TEST_DATABASE_URL`; CI verifies and executes

@@ -23,6 +23,9 @@ target
 # Node / Next.js
 node_modules/
 .next/
+# Recreated from locked frontend dependencies and verified against monaco-assets.sha256
+/frontend/public/monaco/vs/
+/frontend/.monaco-assets-*/
 out/
 dist/
 coverage/

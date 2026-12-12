@@ -104,21 +104,26 @@ the project package, keeping third-party dependency artifacts. From the reposito
 the exact target before applying the same command without `--dry-run`:
 
 ```bash
-cargo clean --manifest-path engine/Cargo.toml --target-dir engine/target --locked --offline -p cyanrex-engine --dry-run --verbose
-cargo clean --manifest-path engine/Cargo.toml --target-dir engine/target --locked --offline -p cyanrex-engine
+cargo clean --manifest-path engine/Cargo.toml --target-dir engine/target --profile dev --locked --offline -p cyanrex-engine --dry-run --verbose
+cargo clean --manifest-path engine/Cargo.toml --target-dir engine/target --profile dev --locked --offline -p cyanrex-engine
 ```
 
-This removes this package's outputs across cached versions, not just an old version. The next
-build must compile/link the project again. Full `cargo clean` also discards dependency builds;
-it is a larger reset, not the default for routine cleanup. Compact local validation can explicitly
-set `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_BUILD_JOBS=2` without changing release profiles.
+The preview includes current and older development/test outputs for this package. The next build
+relinks them. Keep the release directory and third-party dependencies by using the flags above.
+
+For a smaller local test build, run `bash scripts/quality-gate.sh --compact`. It runs the same
+checks with two Cargo jobs, no incremental compilation, no debug information and stripped symbols
+for Rust tests by default. Explicit Cargo settings take precedence. Backtraces can lose names
+and line numbers. Use the normal gate for debugging. Switching settings can create a second set
+of artifacts. The gate never cleans them automatically.
 
 | Path | Owner and cleanup boundary |
 |---|---|
 | `engine/target/` | Rebuildable Cargo output; prefer the package-scoped preview above |
 | `frontend/.next/cache/` | Rebuildable Next cache; remove only with no active build/dev writer, keeping the rest of `.next/` when preserving a built app |
 | `node_modules/`, `sdk-js/dist/`, `*.tsbuildinfo` | Installed dependencies/build outputs; keep useful installed dependencies unless reinstall/rebuild is intended |
-| `frontend/public/course/`, `frontend/public/monaco/` | Tracked generated assets; regenerate/check with their scripts, do not delete as cache |
+| `frontend/public/course/` | Tracked copy for the frontend-only Docker context. Sync from `docs/` only when content changes |
+| `frontend/public/monaco/` | Generated offline assets under `vs/`. Keep for serving. Install with `npm ci --prefix frontend` and verify with `npm --prefix frontend run check:monaco` |
 | `.git/`, `docs/`, `reports/` | Source history, maintained documentation and validation evidence; not build caches |
 | Runtime data, `.env`, `.run/`, database volumes, migration backups, rollback images | Persistent/private or recovery state; excluded from routine cleanup |
 

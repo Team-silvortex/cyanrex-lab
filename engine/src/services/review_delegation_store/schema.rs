@@ -89,7 +89,7 @@ impl ReviewDelegationStore {
         .await?;
         namespace.verify(self, tx).await?;
         let version = self.schema_version();
-        let relations = shape::relations(tx, version).await?;
+        let relations = shape::checked_relations(tx, version, self.pins).await?;
         let marker = Marker {
             version,
             scope: self.scope,

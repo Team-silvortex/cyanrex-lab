@@ -52,6 +52,18 @@ impl SessionReviewDelegationMetadataWorkspace {
     }
 
     #[cfg(unix)]
+    pub(super) fn retain_ledger(
+        &mut self,
+        namespace: &str,
+        installation: Uuid,
+        limit: u32,
+        pins: crate::services::review_delegation_store::ReviewLedgerPins,
+    ) -> Option<()> {
+        self.store
+            .retain_ledger(namespace, installation, limit, pins)
+    }
+
+    #[cfg(unix)]
     pub(super) fn store(&self) -> &ReviewDelegationStore {
         &self.store
     }

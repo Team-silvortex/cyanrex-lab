@@ -5,6 +5,11 @@ All notable changes to Cyanrex Lab are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.7.6] - 2026-12-12
+
+- Add an opt-in [owner page](docs/en/review-http.md) for checking a Task revision, confirming a share or review invitation and revoking access. Existing Session commands recheck each decision.
+- Verify generated Monaco assets, skip identical course copies, package standalone Next.js in Docker, add `--compact` Rust test builds and share inventory checks across the seven review SQL runners.
+
 ## [0.7.5] - 2026-12-12
 
 - Owners can share and revoke access to an exact Task revision and its verified attachments through a new Session-only ledger. An explicit invitation lets the named reviewer submit one independent opinion. The owner can inspect it and accept the approved revision without changing Task status.
@@ -62,19 +67,13 @@ This minor version collects the staged owned UTC timestamp boundary, compatible 
 
 ### Added
 
-- Prepare a UTC value boundary backed by `time 0.3.55` (`large-dates`, Rust 1.88+),
-  with checked calendar/epoch constructors, legacy leap representation/order and AutoSi JSON output.
-  Extend it with four distinct parsing grammars, serde and bounded `SignedDuration`-backed arithmetic,
-  retaining raw leap behavior and fixed string errors. Migrate release archive/metadata parsing and
-  evidence validation with original lexical gates/error labels. Add a checked SQLx TIMESTAMPTZ codec
-  with pinned built-in OIDs/strict type checks, exact-width binary decoding, finite/range checks,
-  old signed epoch-relative microsecond truncation and a separate SQL text grammar. Real disposable
-  PostgreSQL checks have an exact CI selector. Add checked SystemTime conversion and a separate
-  native clock preserving pre-epoch rejection, plus fixed-three-digit millis output without rounding.
+- Prepare a UTC value boundary backed by `time 0.3.55` (`large-dates`, Rust 1.88+), with checked calendar/epoch constructors, legacy leap representation/order and AutoSi JSON output.
+  Extend it with four distinct parsing grammars, serde and bounded `SignedDuration`-backed arithmetic, retaining raw leap behavior and fixed string errors. Migrate release archive/metadata parsing and
+  evidence validation with original lexical gates/error labels. Add a checked SQLx TIMESTAMPTZ codec with pinned built-in OIDs/strict type checks, exact-width binary decoding, finite/range checks,
+  old signed epoch-relative microsecond truncation and a separate SQL text grammar. Real disposable PostgreSQL checks have an exact CI selector. Add checked SystemTime conversion and a separate native clock preserving pre-epoch rejection, plus fixed-three-digit millis output without rounding.
   Release evidence generation now uses them; release sources no longer call Chrono. Migrate
   `UserScript.created_at`/`updated_at` and its save clock to `UtcTimestamp`, a Rust source-type change
-  preserving successful HTTP JSON and SDK timestamp strings. Cold legacy JSON reads do not rewrite
-  snapshots. Script SQL preserves BC/offset values, signed epoch-relative microsecond truncation and
+  preserving successful HTTP JSON and SDK timestamp strings. Cold legacy JSON reads do not rewrite snapshots. Script SQL preserves BC/offset values, signed epoch-relative microsecond truncation and
   leap folding; save returns sampled nanoseconds while a cold SQL reload reflects stored microseconds.
   Migrate `ArtifactRevision.created_at` and native Artifact create/revise clocks to the same owned
   type. Its revision/outbox snapshots remain TEXT JSON: old lexical forms are read without rewriting,
@@ -1952,7 +1951,8 @@ cross-user collaboration. The frozen public API compatibility baseline remains 0
 The canonical package metadata advanced directly from `0.2.9` to `0.3.1`. Version `0.3.0` identifies
 the frozen API compatibility snapshot only; it was not a package release and must not be tagged.
 
-[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.5...HEAD
+[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.6...HEAD
+[0.7.6]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.5...v0.7.6
 [0.7.5]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.4...v0.7.5
 [0.7.4]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.3...v0.7.4
 [0.7.3]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.2...v0.7.3

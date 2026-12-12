@@ -130,6 +130,16 @@ impl From<sqlx::Error> for ReviewDelegationStoreError {
     }
 }
 
+/// Previously recorded physical identity of a schema-3 ledger, in schema, heads,
+/// changes, opinions and acceptances order. Never learned from a request.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ReviewLedgerPins {
+    pub(crate) namespace_oid: u32,
+    pub(crate) namespace_owner: u32,
+    pub(crate) relation_oids: [u32; 5],
+    pub(crate) relation_owners: [u32; 5],
+}
+
 #[derive(Clone)]
 pub struct ReviewDelegationStore {
     pool: PgPool,
@@ -140,6 +150,7 @@ pub struct ReviewDelegationStore {
     sql_origins: Option<ReviewDelegationSqlOrigins>,
     session_binding: Option<[u8; 64]>,
     participants: Option<(ReviewParticipantRef, ReviewParticipantRef)>,
+    pins: Option<ReviewLedgerPins>,
 }
 
 impl ReviewDelegationStore {
@@ -207,6 +218,27 @@ impl ReviewDelegationStore {
         Some(self)
     }
 
+    /// Narrow an existing two-person command handle without changing its pool or credentials.
+    #[cfg(unix)]
+    pub(crate) fn retain_ledger(
+        &mut self,
+        namespace: &str,
+        installation: Uuid,
+        limit: u32,
+        pins: ReviewLedgerPins,
+    ) -> Option<()> {
+        self.participants?;
+        if self.namespace != namespace
+            || self.installation_id != installation
+            || self.max_delegations != limit
+            || self.pins.is_some_and(|original| original != pins)
+        {
+            return None;
+        }
+        self.pins = Some(pins);
+        Some(())
+    }
+
     /// Refuse misrouting before consulting any Session, including on metadata-only reopening.
     #[cfg(unix)]
     pub(crate) async fn session_source(&self, tx: &mut Tx<'_>) -> Result<Option<[u8; 32]>> {
@@ -248,6 +280,7 @@ impl ReviewDelegationStore {
             sql_origins: None,
             session_binding: None,
             participants: None,
+            pins: None,
         })
     }
 

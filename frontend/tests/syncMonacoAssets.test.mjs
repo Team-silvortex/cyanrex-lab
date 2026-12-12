@@ -64,14 +64,19 @@ function publicationFixture(failure) {
       }
     },
   };
-  return { root, target, stage, files, events, prepared, filesystem };
+  async function verify(directory) {
+    assert.equal(directory, `${stage}/vs`);
+    events.push(["verify", directory]);
+    if (failure === "verify") throw new Error("fixture verification failed");
+  }
+  return { root, target, stage, files, events, prepared, filesystem, verify };
 }
 
-test("preparation, private copy and private write failures leave existing public assets untouched", async () => {
-  for (const failure of ["prepare", "copy", "write"]) {
+test("preparation, copy, write and verification failures leave existing public assets untouched", async () => {
+  for (const failure of ["prepare", "copy", "write", "verify"]) {
     const f = publicationFixture(failure);
     const prepare = async () => { if (failure === "prepare") throw new Error("fixture prepare failed"); return f.prepared; };
-    await assert.rejects(publishMonacoAssets(f.root, prepare, f.filesystem), /fixture .* failed/);
+    await assert.rejects(publishMonacoAssets(f.root, prepare, f.filesystem, f.verify), /fixture .* failed/);
     assert.deepEqual([...f.files], [[`${f.target}/existing.js`, "existing public bytes"]]);
     assert.equal(f.events.some(([operation, target]) => ["rm", "write", "rename", "mkdir"].includes(operation)
       && target.startsWith(`${f.root}/public`)), false, "public output must remain untouched before preparation completes");
@@ -82,7 +87,7 @@ test("preparation, private copy and private write failures leave existing public
 
 test("publication moves only the fully patched private stage and removes no unrelated paths", async () => {
   const f = publicationFixture();
-  assert.equal(await publishMonacoAssets(f.root, async () => f.prepared, f.filesystem), f.prepared);
+  assert.equal(await publishMonacoAssets(f.root, async () => f.prepared, f.filesystem, f.verify), f.prepared);
   assert.deepEqual([...f.files].sort(), [
     [`${f.target}/${f.prepared.chunkFile}`, "patched sanitizer"],
     [`${f.target}/editor/editor.main.js`, "patched reference"],
@@ -92,7 +97,9 @@ test("publication moves only the fully patched private stage and removes no unre
     assert.ok([f.target, f.stage, `${f.stage}/vs/${MONACO_SANITIZER.originalFile}`].includes(target));
   }
   const lastWrite = f.events.findLastIndex(([operation]) => operation === "write");
-  assert.ok(f.events.findIndex(([operation, target]) => operation === "rm" && target === f.target) > lastWrite);
+  const verified = f.events.findIndex(([operation]) => operation === "verify");
+  assert.ok(verified > lastWrite);
+  assert.ok(f.events.findIndex(([operation, target]) => operation === "rm" && target === f.target) > verified);
   assert.deepEqual(f.events.at(-1), ["rm", f.stage, { recursive: true, force: true }]);
 });
 

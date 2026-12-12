@@ -180,7 +180,9 @@ Outbox、发布 intent、journal 和只读观察是各自独立的已实现辅�
 **0.7.4** 增加 [R0 精确版本审阅委托意向](review-delegation-intent.md)。
 [R1a／R1b／R1c 账本](review-delegation-store.md)保存意向和历史，可固定 SQL 来源。
 所有者可查看和撤销本人的记录。[R1d 预检](review-delegation-intent.md)核对双方身份、
-当前任务、已配置的根目录和指定版本的实际字节。0.7.5 的 R1e 命令允许所有者在独立账本中签发委托。[R2a 审阅者读取](review-delegation-store.md)允许指定审阅者通过引擎打开受委托的版本。所有者通过 [R2b](review-delegation-store.md) 明确邀请后，审阅者可提交一次意见供所有者查看。[R3](review-delegation-store.md) 记录原所有者依据当前通过意见对精确任务版本作出的接纳决定。[R4a](review-http.md) 通过独立 HTTP 路由为指定的两人接通这些命令。R4b1 可按需使用平台宿主原有存储做分享前检查。宿主上的分享操作及浏览器界面仍待接入。
+当前任务、已配置的根目录和指定版本的实际字节。0.7.5 的 R1e 命令允许所有者在独立账本中签发委托。[R2a 审阅者读取](review-delegation-store.md)允许指定审阅者通过引擎打开受委托的版本。所有者通过 [R2b](review-delegation-store.md) 明确邀请后，审阅者可提交一次意见供所有者查看。[R3](review-delegation-store.md) 记录原所有者依据当前通过意见对精确任务版本作出的接纳决定。[R4a](review-http.md) 通过独立 HTTP 路由为指定的两人接通这些命令。R4b1 可按需使用平台宿主原有存储做分享前检查。
+0.7.6 的 R4b2 把两者接在一起，增加所有者分享、邀请和撤销页面。
+审阅者界面、接纳界面和默认宿主接入仍待完成。
 Chrono 和对应的 SQLx 编解码器已移至测试依赖。快照评分保持不变。
 
 快照评审时，[作业模型](../../engine/src/models/runner_job.rs)、

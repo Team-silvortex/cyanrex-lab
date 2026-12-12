@@ -7,6 +7,7 @@ if [[ "$#" -ne 0 ]]; then
 fi
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+source scripts/lib/review-sql.sh
 
 issue_tests=(
   behavior::postgres_issue_role_free_empty_and_pinned_work
@@ -24,16 +25,4 @@ issue_tests=(
   faults::postgres_issue_deferred_foreign_deletion_rolls_back
   waits::postgres_issue_window_expires_while_blocked
 )
-issue_command=(cargo test --manifest-path engine/Cargo.toml --locked --test session_review_delegation_issue_tdd)
-# Verify the full compiled inventory before the first case touches the database.
-issue_inventory="$("${issue_command[@]}" -- --ignored --list)"
-if [[ "$(grep -c ': test$' <<< "$issue_inventory")" -ne "${#issue_tests[@]}" ]]; then
-  echo "Unexpected Session review delegation issuance test count" >&2
-  exit 1
-fi
-for issue_case in "${issue_tests[@]}"; do
-  grep -Fx "$issue_case: test" <<< "$issue_inventory"
-done
-for issue_case in "${issue_tests[@]}"; do
-  "${issue_command[@]}" "$issue_case" -- --ignored --exact --nocapture
-done
+run_review_sql_tests session_review_delegation_issue_tdd "${issue_tests[@]}"

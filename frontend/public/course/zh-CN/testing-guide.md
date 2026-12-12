@@ -50,9 +50,12 @@ Session 到期。这里只认证元数据管理，不认证历史签发、内容
 
 [R4a 双人审阅 HTTP 接口](review-http.md)使用独占测试库。执行 `bash scripts/test-session-review-http.sh`，
 八项进程内路由测试覆盖无教学角色的独立会话、无附件任务、指定版本的附件、同一账本中不同参与人的隔离、
-明确接纳和响应丢失。R4b1 另需在允许创建角色和数据库的独占 PostgreSQL 实例运行
-`bash scripts/test-platform-review-preflight.sh`。七项宿主预检测试覆盖无教学角色的双方、
-账本权限、存储绑定和等待任务锁期间过期。浏览器和局域网仍需单独验收。
+明确接纳和响应丢失。另在允许创建角色和数据库的独占 PostgreSQL 实例运行
+`bash scripts/test-platform-review-preflight.sh`。七项 R4b1 宿主预检测试覆盖无教学角色的双方、
+账本权限、存储绑定和等待任务锁期间过期。0.7.6 的 R4b2 增加四项组合路由测试，覆盖双人审阅、
+接纳和撤销，以及只读分享、预检后的拒绝、配置不符和并发名额共享。
+运行 `node --test scripts/tests/reviewConfirmationPage.test.mjs` 检查所有者确认流程。
+浏览器全流程和真实局域网部署仍需单独验收。
 
 0.7.4 的 [R0 授权意向](review-delegation-intent.md)新增纯精确版本契约；其测试不证明当前权限、
 跨用户读取或验收。独立的 `timestampDependencyBoundary.test.mjs` 检查正常／开发依赖声明。
@@ -81,7 +84,7 @@ lockfile／审计仍包含 Chrono，不代表完整移除。
 文本、freshness／nonce 边界及凭据／序列化／签名／HTTP 顺序。固定 floor 秒和字面 HMAC 对照
 保留独立实现，真实验证器语法／账本测试不注入生产时钟。有界合成回环 heartbeat 捕获实际请求
 并重算 HMAC，不打印正文、header 或凭据；前置失败确认不派发。这不代表完整注册、Clang、SQL、
-内核或部署验收。0.7.5 的[兼容性测试](runner-agent.md#未发布的签名-floor-秒时钟)仍使用 Chrono。
+内核或部署验收。0.7.6 的[兼容性测试](runner-agent.md#未发布的签名-floor-秒时钟)仍使用 Chrono。
 
 源码 **0.6.3** 已收录显式回环／TLS 宿主、受限 Session 签发及私人 Task 创建／列举／重开／清单换版。
 不接通浏览器／SDK 保存、局域网或存储迁移；早期实施阶段标签保留原范围与证据。
@@ -1066,11 +1069,17 @@ DOMPurify 3.4.16 下限，与 sharp、source-map-js 一并检查。单测核对�
 公共 Docker 输入守卫另要求从依赖阶段取得生成资源，并从构建上下文排除宿主机 Monaco 资源目录；
 此源码检查不是实际 Docker 镜像构建。
 
+仓库只保存 Monaco 的 SHA-256 清单。安装时先在私有目录生成并完整校验，再替换公开资源。
+开发、构建和启动前会核验已有内容，缺失或变更时用已安装的依赖恢复。`check:monaco` 只读。
+有意升级依赖时可运行 `node frontend/scripts/sync-monaco-assets.mjs --print-manifest`
+查看候选清单，不会发布文件。审阅差异后再更新 `frontend/scripts/monaco-assets.sha256`。
+
 安装依赖与锁文件一致且 Playwright/Chromium 可用时，从仓库根目录先生成本地资源，再显式选择
 浏览器夹具：
 
 ```bash
 node frontend/scripts/sync-monaco-assets.mjs
+npm --prefix frontend run check:monaco
 npm --prefix frontend run test:dompurify-browser
 ```
 

@@ -58,8 +58,8 @@ pub use file_download_manifest::{
 };
 #[cfg(unix)]
 pub use review::{
-    build_platform_review_preflight_router, build_review_router, ReviewHttpConfigError,
-    ReviewHttpState,
+    build_platform_review_preflight_router, build_platform_review_router, build_review_router,
+    ReviewHttpConfigError, ReviewHttpState,
 };
 pub use session_lifecycle::{build_session_lifecycle_router, SessionLifecycleHttpState};
 #[cfg(unix)]

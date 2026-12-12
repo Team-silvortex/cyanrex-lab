@@ -5,10 +5,11 @@ PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MODE="all"
 SKIP_NPM_INSTALL=0
 RUN_SECURITY_AUDIT=0
+COMPACT=0
 
 print_help() {
   cat <<'EOF'
-Usage: ./scripts/quality-gate.sh [--backend-only|--frontend-only|--sdk-only|--format-only|--security|--security-only|--permissions-only|--no-npm-install]
+Usage: ./scripts/quality-gate.sh [mode] [--security] [--no-npm-install] [--compact]
 
 Runs project quality checks used before commit/CI. Every mode starts with file-length, version,
 course-document, and OpenAPI drift, Runner Agent tooling, and distribution tooling checks.
@@ -25,6 +26,10 @@ Modes:
 
 Flags:
   --no-npm-install Skip npm install steps in frontend and SDK checks.
+  --compact        Reduce local Rust test output size. Defaults to two build jobs,
+                   no incremental compilation or debug info, and stripped symbols.
+                   Backtraces may lack function names and line numbers.
+                   Explicit Cargo environment settings take precedence.
 EOF
 }
 
@@ -53,6 +58,9 @@ while [[ $# -gt 0 ]]; do
       ;;
     --no-npm-install)
       SKIP_NPM_INSTALL=1
+      ;;
+    --compact)
+      COMPACT=1
       ;;
     -h|--help)
       print_help
@@ -100,10 +108,23 @@ run_distribution_tool_checks() {
   "$PROJECT_ROOT/scripts/test-release-candidate.sh"
 }
 
-run_backend_checks() {
-  cargo fmt --manifest-path "$PROJECT_ROOT/engine/Cargo.toml" -- --check
-  cargo test --manifest-path "$PROJECT_ROOT/engine/Cargo.toml" --locked
+configure_test_build() {
+  if [[ "$COMPACT" == "1" ]]; then
+    export CARGO_PROFILE_DEV_DEBUG="${CARGO_PROFILE_DEV_DEBUG-0}"
+    export CARGO_PROFILE_TEST_DEBUG="${CARGO_PROFILE_TEST_DEBUG-0}"
+    export CARGO_PROFILE_DEV_STRIP="${CARGO_PROFILE_DEV_STRIP-symbols}"
+    export CARGO_PROFILE_TEST_STRIP="${CARGO_PROFILE_TEST_STRIP-symbols}"
+    export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS-2}"
+    export CARGO_INCREMENTAL="${CARGO_INCREMENTAL-0}"
+  fi
 }
+
+# Keep the test environment local to each backend check.
+run_backend_checks() (
+  cargo fmt --manifest-path "$PROJECT_ROOT/engine/Cargo.toml" -- --check
+  configure_test_build
+  cargo test --manifest-path "$PROJECT_ROOT/engine/Cargo.toml" --locked
+)
 
 run_security_check() {
   "$PROJECT_ROOT/scripts/check-security-audit.sh"
@@ -155,9 +176,10 @@ run_format_only() {
   cargo fmt --manifest-path "$PROJECT_ROOT/engine/Cargo.toml" -- --check
 }
 
-run_permissions_backend_check() {
+run_permissions_backend_check() (
+  configure_test_build
   cargo test --manifest-path "$PROJECT_ROOT/engine/Cargo.toml" --test routes_tdd -- --nocapture
-}
+)
 
 run_permissions_frontend_check() {
   run_frontend_dependencies

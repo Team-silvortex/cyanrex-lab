@@ -30,15 +30,22 @@ pub fn build_platform_review_preflight_router(
     storage: PlatformStorageConnector,
     binding: PlatformReviewBinding,
 ) -> Result<Router, PlatformStorageConnectionError> {
-    let state = Preflight {
-        connector: PlatformReviewPreflightConnector::new(storage, binding)?,
-        admission: Arc::new(Semaphore::new(4)),
-    };
-    Ok(Router::new()
-        .route("/platform/v1/reviews/preflight", any(check))
+    let connector = PlatformReviewPreflightConnector::new(storage, binding)?;
+    Ok(routes(connector, Arc::new(Semaphore::new(4)))
         .fallback(|| async { HttpError::new(StatusCode::NOT_FOUND, "not_found") })
-        .layer(middleware::from_fn(security::response_headers))
-        .with_state(Arc::new(state)))
+        .layer(middleware::from_fn(security::response_headers)))
+}
+
+pub(super) fn routes(
+    connector: PlatformReviewPreflightConnector,
+    admission: Arc<Semaphore>,
+) -> Router {
+    Router::new()
+        .route("/platform/v1/reviews/preflight", any(check))
+        .with_state(Arc::new(Preflight {
+            connector,
+            admission,
+        }))
 }
 
 async fn check(

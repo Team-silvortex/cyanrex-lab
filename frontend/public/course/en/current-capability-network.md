@@ -182,7 +182,10 @@ metadata does not recreate an earlier commit receipt. Recovery needs an explicit
 The [R1a/R1b/R1c ledger](review-delegation-store.md) records intent history with optional SQL origin checks.
 Owners can inspect and revoke their own records. [R1d preflight](review-delegation-intent.md) checks
 participants, the current Task, the configured root and pinned bytes. The 0.7.5 R1e command adds owner issuance to an isolated ledger.
-The [R2a reviewer read](review-delegation-store.md) opens only the delegated version in the engine. With an explicit [R2b invitation](review-delegation-store.md), the reviewer can submit one opinion for the owner to inspect. [R3](review-delegation-store.md) records the owner's explicit decision against the exact revision and current approval. [R4a](review-http.md) connects the commands to a standalone HTTP router for one configured pair. R4b1 adds an optional owner preflight on retained storage. Sharing commands on the host and the browser UI remain pending. Chrono and its SQLx codec are now test dependencies. The snapshot scores stay unchanged.
+The [R2a reviewer read](review-delegation-store.md) opens only the delegated version in the engine. With an explicit [R2b invitation](review-delegation-store.md), the reviewer can submit one opinion for the owner to inspect. [R3](review-delegation-store.md) records the owner's explicit decision against the exact revision and current approval. [R4a](review-http.md) connects the commands to a standalone HTTP router for one configured pair. R4b1 adds an optional owner preflight on retained storage.
+The 0.7.6 R4b2 router connects the two and adds an owner page for sharing, invitations and revocation.
+Reviewer and acceptance pages and default host integration remain open.
+Chrono and its SQLx codec are now test dependencies. The snapshot scores stay unchanged.
 
 At the time of the snapshot, the [job model](../../engine/src/models/runner_job.rs),
 [queue](../../engine/src/services/runner_job_queue.rs) and executor changes were uncommitted. They use owned UTC values

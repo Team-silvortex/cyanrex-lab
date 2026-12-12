@@ -10,10 +10,10 @@ use crate::{
         auth_service::durable_source::{
             review_preflight_transaction::{PreflightLedger, PreparedReviewPreflight},
             valid_token, DurableAuthError, SessionCommandError,
-            SessionReviewDelegationPreflightError as Error,
+            SessionReviewDelegationIssueWorkspace, SessionReviewDelegationPreflightError as Error,
             SessionReviewDelegationPreflightWorkspace as Work, SessionTaskError,
         },
-        review_delegation_store::ReviewDelegationSqlOrigins,
+        review_delegation_store::{ReviewDelegationSqlOrigins, ReviewLedgerPins},
     },
 };
 pub use ledger::PlatformReviewLedgerExpectation;
@@ -87,6 +87,33 @@ impl PlatformReviewPreflightConnector {
             binding,
             workers: Arc::new(Semaphore::new(4)),
         })
+    }
+
+    /// Require the independently provisioned Session commands to refer to this installation.
+    /// Never transfer the command pool, credentials or write permissions to the preflight.
+    pub(crate) fn bind_commands(
+        &self,
+        workspace: &mut SessionReviewDelegationIssueWorkspace,
+    ) -> Result<(), ConfigError> {
+        let ledger = &self.binding.ledger;
+        if workspace.scope() != self.scope() || workspace.binding() != ledger.binding {
+            return Err(ConfigError::InvalidConfig);
+        }
+        workspace
+            .retain_ledger(
+                &self.binding.origins,
+                &self.binding.policy,
+                &ledger.namespace,
+                ledger.installation_id,
+                ledger.max_delegations,
+                ReviewLedgerPins {
+                    namespace_oid: ledger.namespace_oid,
+                    namespace_owner: ledger.namespace_owner,
+                    relation_oids: ledger.relation_oids,
+                    relation_owners: ledger.relation_owner_oids,
+                },
+            )
+            .ok_or(ConfigError::InvalidConfig)
     }
 
     pub(crate) fn origin(&self) -> &str {
