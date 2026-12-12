@@ -1,6 +1,5 @@
 #![cfg(unix)]
 //! Separate catalogue publication attempt; never an imported manual checkpoint or journal.
-use chrono::Utc;
 use cyanrex_engine::{
     models::collaboration::*,
     services::{

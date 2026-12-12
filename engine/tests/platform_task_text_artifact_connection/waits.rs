@@ -1,4 +1,5 @@
 use super::fixture::*;
+use cyanrex_engine::timestamp::{TimestampSpan, UtcTimestamp};
 use sqlx_core::{connection::Connection, query::query, row::Row};
 use sqlx_postgres::PgConnection;
 use std::time::Duration;
@@ -29,7 +30,7 @@ async fn blocked(f: &Fixture, blocker: i32, statement: &str) -> i32 {
     }}).await.expect("must observe the exact database/role/app/backend statement and blocker")
 }
 
-async fn crossed(f: &Fixture, deadline: chrono::DateTime<chrono::Utc>) {
+async fn crossed(f: &Fixture, deadline: UtcTimestamp) {
     tokio::time::timeout(Duration::from_secs(5), async {
         loop {
             if within(
@@ -94,7 +95,7 @@ async fn postgres_platform_task_text_artifact_observed_task_wait_rechecks_sessio
         let connector = p.connector().await;
         let (marker, marker_pid) = holder(f, &format!("SELECT singleton FROM {}.collaboration_task_schema WHERE singleton FOR UPDATE", f.task)).await;
         let (task, task_pid) = holder(f, &format!("SELECT task_id FROM {}.collaboration_tasks WHERE task_id='{}' FOR UPDATE", f.task, old.task.reference.task_id)).await;
-        let expiry: chrono::DateTime<chrono::Utc> = within(query(&format!("UPDATE {}.sessions SET expires_at=clock_timestamp()+interval '3 seconds' WHERE token=$1 RETURNING expires_at", f.source))
+        let expiry: UtcTimestamp = within(query(&format!("UPDATE {}.sessions SET expires_at=clock_timestamp()+interval '3 seconds' WHERE token=$1 RETURNING expires_at", f.source))
             .bind(token_hash(&p.tokens[0])).fetch_one(f.owner())).await.unwrap().get("expires_at");
         let before = snapshot(f).await; let files = p.files();
         let original = old.clone(); let token = p.tokens[0].clone();
@@ -108,7 +109,7 @@ async fn postgres_platform_task_text_artifact_observed_task_wait_rechecks_sessio
         assert_eq!(files, p.files(), "no new bytes while waiting for the original Task marker");
         // Two observed locks widen initial validity without exceeding the unchanged product
         // lock_timeout=2s at either fence. Both releases follow absolute database-clock times.
-        crossed(f, expiry - chrono::Duration::milliseconds(1250)).await;
+        crossed(f, expiry.checked_sub(TimestampSpan::milliseconds(1250)).unwrap()).await;
         release(marker).await;
         assert_eq!(blocked(f, task_pid, "FROM collaboration_tasks WHERE task_id").await, backend);
         assert_eq!(files, p.files(), "no new bytes before Task ownership and fresh Session check");

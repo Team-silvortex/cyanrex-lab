@@ -1,55 +1,22 @@
 //! Serialize-only Runner display compatibility, frozen before the owned-time cutover.
 //! Supplied DTO values do not acquire slots, authorize execution or define monotonic deadlines.
-use chrono::{DateTime, Utc};
+#[path = "runner_time/wire.rs"]
+mod wire;
 use cyanrex_engine::{
     models::runner::{RunnerLeaseView, RunnerOverview, RunnerStatus},
     timestamp::UtcTimestamp,
 };
 use serde::Serialize;
 use serde_json::{json, Value};
-
-const TIMES: &[(&str, &str)] = &[
-    ("1970-01-01T00:00:00Z", "1970-01-01T00:00:00Z"),
-    ("1970-01-01T00:00:01.000000000Z", "1970-01-01T00:00:01Z"),
-    ("1970-01-01T00:00:01.001000000Z", "1970-01-01T00:00:01.001Z"),
-    ("1970-01-01T00:00:01.123400Z", "1970-01-01T00:00:01.123400Z"),
-    (
-        "1970-01-01T00:00:01.123456789Z",
-        "1970-01-01T00:00:01.123456789Z",
-    ),
-    (
-        "1970-01-01T08:00:01.123400+08:00",
-        "1970-01-01T00:00:01.123400Z",
-    ),
-    (
-        "1969-12-31T23:59:59.999999999Z",
-        "1969-12-31T23:59:59.999999999Z",
-    ),
-    ("0000-01-01T00:00:00Z", "0000-01-01T00:00:00Z"),
-    ("-0001-01-01T00:00:00Z", "-0001-01-01T00:00:00Z"),
-    ("-4712-01-01T00:00:00Z", "-4712-01-01T00:00:00Z"),
-    ("+10000-01-01T00:00:00Z", "+10000-01-01T00:00:00Z"),
-    ("-262143-01-01T00:00:00Z", "-262143-01-01T00:00:00Z"),
-    (
-        "+262142-12-31T23:59:59.999999999Z",
-        "+262142-12-31T23:59:59.999999999Z",
-    ),
-    ("1969-12-31T23:59:60.250Z", "1969-12-31T23:59:60.250Z"),
-    ("2016-12-31T23:59:60.250Z", "2016-12-31T23:59:60.250Z"),
-    ("2017-01-01T00:59:60.250+01:00", "2016-12-31T23:59:60.250Z"),
-    (
-        "+262142-12-31T23:59:60.999999999Z",
-        "+262142-12-31T23:59:60.999999999Z",
-    ),
-];
+use wire::{FrozenTime, TIMES};
 
 #[derive(Debug, Clone, Serialize)]
 struct LegacyLeaseView {
     runner_id: String,
     username: String,
     runtime_backend: String,
-    started_at: DateTime<Utc>,
-    deadline: DateTime<Utc>,
+    started_at: FrozenTime,
+    deadline: FrozenTime,
 }
 
 fn legacy_view(started_at: &str, deadline: &str) -> LegacyLeaseView {

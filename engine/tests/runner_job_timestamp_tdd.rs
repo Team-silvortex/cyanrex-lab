@@ -1,57 +1,15 @@
-//! Job DTO serde compatibility against independent legacy Chrono carriers.
+//! Job DTO serde compatibility against the frozen legacy wire corpus.
 //! Supplied values are not queue admission, lease ownership, execution or transport evidence.
-use chrono::{DateTime, Utc};
+#[path = "runner_time/wire.rs"]
+mod wire;
 use cyanrex_engine::models::runner_job::{
     RunnerJobClaim, RunnerJobClaimResponse, RunnerJobInventory, RunnerJobState, RunnerJobView,
 };
 use cyanrex_engine::timestamp::UtcTimestamp;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::{json, Value};
+use wire::{FrozenTime, TIMES};
 
-const TIMES: &[(&str, &str)] = &[
-    ("1970-01-01T00:00:00Z", "1970-01-01T00:00:00Z"),
-    ("1970-01-01T00:00:01.000000000Z", "1970-01-01T00:00:01Z"),
-    ("1970-01-01T00:00:01.001000000Z", "1970-01-01T00:00:01.001Z"),
-    (
-        "1970-01-01T08:00:00.123400+08:00",
-        "1970-01-01T00:00:00.123400Z",
-    ),
-    (
-        "1970-01-01T00:00:01.000000001Z",
-        "1970-01-01T00:00:01.000000001Z",
-    ),
-    (
-        "1970-01-01T00:59:59.999999999+01:00",
-        "1969-12-31T23:59:59.999999999Z",
-    ),
-    (
-        "\u{2003}2026-12-03T01:02:03 uTc\u{a0}",
-        "2026-12-03T01:02:03Z",
-    ),
-    ("2026-1-2T1:2:3Z", "2026-01-02T01:02:03Z"),
-    ("2026-12-03t01:02:03z", "2026-12-03T01:02:03Z"),
-    ("2026-12-03T09:02:03+0800", "2026-12-03T01:02:03Z"),
-    ("-0001-01-01T00:00:00Z", "-0001-01-01T00:00:00Z"),
-    ("-4712-01-01T00:00:00Z", "-4712-01-01T00:00:00Z"),
-    ("0000-01-01T00:00:00Z", "0000-01-01T00:00:00Z"),
-    ("+10000-01-01T00:00:00Z", "+10000-01-01T00:00:00Z"),
-    ("-262143-01-01T00:00:00Z", "-262143-01-01T00:00:00Z"),
-    (
-        "+262142-12-31T23:59:59.999999999Z",
-        "+262142-12-31T23:59:59.999999999Z",
-    ),
-    ("1969-12-31T23:59:60.250Z", "1969-12-31T23:59:60.250Z"),
-    ("2016-12-31T23:59:60.250Z", "2016-12-31T23:59:60.250Z"),
-    ("2017-01-01T00:59:60.250+01:00", "2016-12-31T23:59:60.250Z"),
-    (
-        "+262142-12-31T23:59:60.999999999Z",
-        "+262142-12-31T23:59:60.999999999Z",
-    ),
-    (
-        "2016-12-31T23:59:60.123456789999Z",
-        "2016-12-31T23:59:60.123456789Z",
-    ),
-];
 const CLAIM_TIMES: &[&str] = &["claimed_at", "deadline"];
 const VIEW_TIMES: &[&str] = &["created_at", "claimed_at", "deadline", "completed_at"];
 const CLAIM_FIELDS: &[&str] = &[
@@ -91,8 +49,8 @@ struct LegacyClaim {
     source: Option<String>,
     program_name: Option<String>,
     lease_token: String,
-    claimed_at: DateTime<Utc>,
-    deadline: DateTime<Utc>,
+    claimed_at: FrozenTime,
+    deadline: FrozenTime,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -109,15 +67,15 @@ struct LegacyView {
     timeout_seconds: u64,
     result_message: Option<String>,
     output: Option<String>,
-    created_at: DateTime<Utc>,
-    claimed_at: Option<DateTime<Utc>>,
-    deadline: Option<DateTime<Utc>>,
-    completed_at: Option<DateTime<Utc>>,
+    created_at: FrozenTime,
+    claimed_at: Option<FrozenTime>,
+    deadline: Option<FrozenTime>,
+    completed_at: Option<FrozenTime>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 struct LegacyInventory {
-    generated_at: DateTime<Utc>,
+    generated_at: FrozenTime,
     total_jobs: usize,
     jobs: Vec<LegacyView>,
 }

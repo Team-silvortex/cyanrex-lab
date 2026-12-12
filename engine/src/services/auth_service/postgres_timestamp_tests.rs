@@ -1,5 +1,6 @@
 //! Live authentication time compatibility on private, disposable PostgreSQL schemas only.
 use super::*;
+use crate::timestamp_fixtures::{historical, native_json};
 use crate::{
     models::auth::{LoginResponse, SessionResponse},
     timestamp::UtcTimestamp,
@@ -11,10 +12,10 @@ use axum::{
     routing::get,
     Router,
 };
-use chrono::{DateTime as LegacyDateTime, Duration as LegacyDuration, Utc as LegacyUtc};
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
 use std::{future::Future, time::Duration as StdDuration};
+use time::{format_description::well_known::Rfc3339, OffsetDateTime};
 use tower::ServiceExt;
 
 const ALICE: &str = "timestamp-alice";
@@ -74,8 +75,8 @@ struct Fixture {
 
 impl Fixture {
     async fn seed(&self, token: &str, owner: &str, value: &str) {
-        // The historical producer remains the old typed SQL codec, not text or the new type.
-        let legacy: LegacyDateTime<LegacyUtc> = value.parse().unwrap();
+        // Bind the original typed SQL bytes independently of the new codec.
+        let legacy = historical(value);
         sqlx::query("INSERT INTO sessions(token,username,expires_at) VALUES($1,$2,$3)
             ON CONFLICT(token) DO UPDATE SET username=EXCLUDED.username, expires_at=EXCLUDED.expires_at")
             .bind(hash_session_token(token)).bind(owner).bind(legacy)
@@ -225,7 +226,8 @@ async fn postgres_live_auth_legacy_expiries_keep_wire_precision_owner_and_native
             assert_eq!(time.to_utc_string(), stored);
             let before = f.digest().await;
             let selected = f.auth.validate_session(&f.alice).await;
-            let expired = stored.parse::<LegacyDateTime<LegacyUtc>>().unwrap() <= LegacyUtc::now();
+            let stored_micros = i128::from(historical(input).0) + 946_684_800_000_000;
+            let expired = stored_micros * 1_000 <= OffsetDateTime::now_utc().unix_timestamp_nanos();
             if expired {
                 assert!(selected.is_none());
                 assert!(!f.auth.sessions.read().unwrap().contains_key(&f.alice));
@@ -246,31 +248,30 @@ async fn postgres_live_auth_legacy_expiries_keep_wire_precision_owner_and_native
         }
         assert!(json!(SessionResponse { authenticated:false, username:None, role:None, expires_at:None })
             == json!({"authenticated":false,"username":null,"role":null,"expires_at":null}));
-        // Independent legacy clock/oracle brackets the actual production issuance, not supplied time.
-        let before = LegacyUtc::now() + LegacyDuration::hours(12);
+        // Bracket production issuance with independent native samples.
+        let before = OffsetDateTime::now_utc() + time::Duration::hours(12);
         let login = f.auth.login(ALICE, PASSWORD, &f.otp).await.unwrap();
-        let after = LegacyUtc::now() + LegacyDuration::hours(12);
+        let after = OffsetDateTime::now_utc() + time::Duration::hours(12);
         let issued = json!(login.expires_at);
-        let native: LegacyDateTime<LegacyUtc> = issued.as_str().unwrap().parse().unwrap();
+        let native = OffsetDateTime::parse(issued.as_str().unwrap(), &Rfc3339).unwrap();
+        assert_eq!(issued, native_json(native));
         assert!(before <= native && native <= after, "issuance remains exactly the native twelve-hour window");
         assert!(f.auth.sessions.read().unwrap().get(&login.token).is_some_and(|cached| json!(cached.expires_at) == issued));
-        let row = sqlx::query("SELECT token,expires_at FROM sessions WHERE token=$1")
+        let row = sqlx::query("SELECT token,pg_catalog.timestamptz_send(expires_at) AS raw_expiry FROM sessions WHERE token=$1")
             .bind(hash_session_token(&login.token)).fetch_one(&f.pool).await.unwrap();
         assert!(row.try_get::<String,_>("token").unwrap() == hash_session_token(&login.token));
-        let legacy: LegacyDateTime<LegacyUtc> = row.try_get("expires_at").unwrap();
-        assert_eq!(legacy.timestamp_subsec_nanos() % 1_000, 0);
-        let pg_micros = ((i128::from(native.timestamp()) - 946_684_800) * 1_000_000_000
-            + i128::from(native.timestamp_subsec_nanos())) / 1_000;
-        let quantized = LegacyDateTime::<LegacyUtc>::from_timestamp(
-            (pg_micros.div_euclid(1_000_000) + 946_684_800) as i64,
-            pg_micros.rem_euclid(1_000_000) as u32 * 1_000).unwrap();
-        assert_eq!(legacy, quantized);
+        let raw: Vec<u8> = row.try_get("raw_expiry").unwrap();
+        let pg_micros = (native.unix_timestamp_nanos() - 946_684_800_000_000_000) / 1_000;
+        assert_eq!(raw, i64::try_from(pg_micros).unwrap().to_be_bytes());
+        let quantized = OffsetDateTime::from_unix_timestamp_nanos(
+            (pg_micros + 946_684_800_000_000) * 1_000).unwrap();
+        assert_eq!(quantized.nanosecond() % 1_000, 0);
         let mut cold = AuthService::new_with_default_teacher();
         cold.db_pool = Some(f.pool.clone());
         assert!(cold.sessions.read().unwrap().is_empty());
         let session = cold.validate_session(&login.token).await.unwrap();
         assert!(session.username == ALICE && session.token == login.token);
-        assert!(json!(session.expires_at) == json!(legacy));
+        assert!(json!(session.expires_at) == native_json(quantized));
     }).await;
 }
 

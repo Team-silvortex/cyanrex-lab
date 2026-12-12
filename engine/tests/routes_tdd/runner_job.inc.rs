@@ -27,7 +27,7 @@ async fn signed_agent_post(
     path: &str,
     body: &str,
 ) -> axum::response::Response {
-    let timestamp = chrono::Utc::now().timestamp().to_string();
+    let timestamp = time::OffsetDateTime::now_utc().unix_timestamp().to_string();
     let nonce = format!("nonce-{}", uuid::Uuid::new_v4().simple());
     let signature = agent_signature(
         credential,
@@ -228,7 +228,7 @@ async fn runner_agent_signed_requests_cannot_be_replayed() {
     mark_runner_agent_healthy(&app, &credential).await;
     let path = "/runner/agent/jobs/claim";
     let body = serde_json::json!({"agent_id": "lab-vm-01"}).to_string();
-    let timestamp = chrono::Utc::now().timestamp().to_string();
+    let timestamp = time::OffsetDateTime::now_utc().unix_timestamp().to_string();
     let nonce = "nonce-replay-1234567890";
     let signature = agent_signature(
         &credential,

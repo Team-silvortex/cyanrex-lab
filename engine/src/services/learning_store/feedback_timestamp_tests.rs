@@ -1,11 +1,11 @@
 //! Real SQL feedback-time compatibility only; attempt clocks and selected-row guards stay separate.
+use crate::timestamp_fixtures::{historical, FrozenPg};
 use crate::{
     models::learning::{LabTeacherFeedback, SaveTeacherFeedbackRequest},
     services::learning_store::{LearningFeedbackError, LearningStore},
     sqlx_compat::{self as sqlx, PgPool, PgPoolOptions, Row},
     timestamp::UtcTimestamp,
 };
-use chrono::{DateTime, Utc};
 use std::{path::PathBuf, sync::atomic::Ordering, time::SystemTime};
 use uuid::Uuid;
 
@@ -60,7 +60,7 @@ impl Fixture {
         store.ensure_schema().await.unwrap();
         for (id, owner) in [(ID, "owner"), (OTHER, "other")] {
             // Retain a genuine old-codec seed after the attempt's own compatible time cutover.
-            let created: DateTime<Utc> = "2026-01-01T00:00:00.123456Z".parse().unwrap();
+            let created = historical("2026-01-01T00:00:00.123456Z");
             sqlx::query("INSERT INTO learning_attempts
                 (id,username,lab_id,source,source_sha256,run_success,stage,attach_expected,attach_verified,completed,feedback,created_at)
                 VALUES ($1,$2,'01-first-program','synthetic SQL source','hash',false,'compile',false,false,false,'accepted',$3)")
@@ -170,7 +170,7 @@ async fn read_feedback(store: &LearningStore, expected: UtcTimestamp) {
     assert_eq!(store.attempts_for_user("other").await.unwrap()[0].id, OTHER);
 }
 
-async fn update_legacy(pool: &PgPool, time: DateTime<Utc>) {
+async fn update_legacy(pool: &PgPool, time: FrozenPg) {
     sqlx::query(
         "UPDATE learning_attempts SET teacher_feedback_reviewer='teacher',
         teacher_feedback_comment='stored comment',teacher_feedback_revision=4294967295,
@@ -197,8 +197,8 @@ async fn postgres_feedback_legacy_timestamps_keep_typed_sql_precision_and_owner_
             ("+262142-12-31T23:59:59.999999Z", "+262142-12-31T23:59:59.999999Z"),
             ("2016-12-31T23:59:60.500Z", "2017-01-01T00:00:00.500Z"),
         ] {
-            // Historical rows are produced by the actual old typed SQL codec, not fake clock data.
-            update_legacy(&pool, legacy.parse().unwrap()).await;
+            // Historical rows use the frozen typed SQL bytes.
+            update_legacy(&pool, historical(legacy)).await;
             let before = digest(&pool).await;
             let cold = Fixture::cold_at(&root, &pool);
             read_feedback(&cold, expected.parse().unwrap()).await;
@@ -369,7 +369,7 @@ async fn postgres_feedback_owned_sql_codec_matches_old_negative_epoch_quantizati
                 "2017-01-01T00:00:00.123456Z",
             ),
         ] {
-            let old: DateTime<Utc> = input.parse().unwrap();
+            let old = historical(input);
             let owned: UtcTimestamp = input.parse().unwrap();
             let expected: UtcTimestamp = expected.parse().unwrap();
             assert_eq!(quantized(owned), expected);

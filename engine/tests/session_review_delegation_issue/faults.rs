@@ -11,6 +11,14 @@ async fn assert_rollback(fault: Fault) {
     let original = f.create(vec![]).await;
     let other_id = id();
     let existing = f.issue(other_id, f.intent(&original.task)).await.unwrap();
+    let source = &f.auth.source;
+    let owner = &f.auth.learner_token;
+    let workspace = f.issue_workspace.metadata();
+    let before = source
+        .read_session_review_delegation_outbox(owner, workspace, &[])
+        .await
+        .unwrap();
+    assert_eq!(before.events().len(), 1);
     let task = f.create(vec![f.artifact(b"memo").await]).await;
     let body = match fault {
         Fault::Reviewer => format!(
@@ -47,6 +55,11 @@ async fn assert_rollback(fault: Fault) {
     let snapshot = f.counts().await;
     let absent = f.get(key).await;
     let retained = f.get(other_id).await;
+    let after = source
+        .read_session_review_delegation_outbox(owner, workspace, &[])
+        .await
+        .unwrap();
+    assert!(after.events() == before.events());
     f.unchanged(&task, 2).await;
     let status = f
         .auth
@@ -89,4 +102,61 @@ async fn postgres_issue_deferred_same_revision_change_rolls_back() {
 #[ignore = "requires explicit disposable CYANREX_TEST_DATABASE_URL"]
 async fn postgres_issue_deferred_foreign_deletion_rolls_back() {
     assert_rollback(Fault::OtherDelegation).await;
+    check_revocation_outbox().await;
+}
+
+async fn check_revocation_outbox() {
+    let f = Fixture::ready().await;
+    let key = id();
+    let task = f.create(vec![]).await;
+    let issued = f.issue(key, f.intent(&task.task)).await.unwrap();
+    let source = &f.auth.source;
+    let owner = &f.auth.learner_token;
+    let workspace = f.issue_workspace.metadata();
+    let initial = source
+        .read_session_review_delegation_outbox(owner, workspace, &[])
+        .await
+        .unwrap();
+    assert_eq!(initial.events().len(), 1);
+    let done = [initial.events()[0].id()];
+    // The trigger removes just the new transition. The head must roll back too.
+    f.deferred(&format!(
+        "DELETE FROM {}.{CHANGES} WHERE delegation_id=NEW.delegation_id AND revision=2;
+         IF NOT FOUND THEN RAISE EXCEPTION 'missing revocation'; END IF;",
+        f.namespace
+    ))
+    .await;
+    let revoke = source
+        .revoke_session_review_delegation_metadata(owner, workspace, key, origins::rev(1))
+        .await;
+    assert!(f.remove_fault().await);
+    assert!(revoke.is_err());
+    assert_eq!(f.get(key).await, Some(issued));
+    let replay = source
+        .read_session_review_delegation_outbox(owner, workspace, &[])
+        .await
+        .unwrap();
+    assert!(replay.events() == initial.events());
+
+    // Even an acknowledged event must still have intact history and a head.
+    f.sql(&format!("UPDATE {CHANGES} SET recorded_at=recorded_at-1"))
+        .await;
+    assert!(source
+        .read_session_review_delegation_outbox(owner, workspace, &done)
+        .await
+        .is_err());
+    f.sql(&format!("UPDATE {CHANGES} SET recorded_at=recorded_at+1"))
+        .await;
+    f.sql(&format!("DELETE FROM {HEADS}")).await;
+    assert!(source
+        .read_session_review_delegation_outbox(owner, workspace, &[])
+        .await
+        .is_err());
+    // A different account must never decode or learn this owner's orphan.
+    let foreign = source
+        .read_session_review_delegation_outbox(&f.auth.target_token, workspace, &[])
+        .await
+        .unwrap();
+    assert!(foreign.events().is_empty());
+    f.cleanup().await;
 }

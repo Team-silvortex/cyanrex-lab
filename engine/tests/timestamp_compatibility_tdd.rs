@@ -1,10 +1,11 @@
-//! T0 migration oracle: freeze public synthetic Chrono behavior, not a Chrono replacement.
-//! Keep these literal expectations when the subject becomes the project-owned UTC type.
+//! T0 migration oracle: exercise the original synthetic Chrono 0.4.45 expectations
+//! directly against the project-owned UTC type and its consumers.
 //! No network, wall-clock reads, database, production data or automatic migration is involved.
-use chrono::{DateTime, Duration, SecondsFormat, Utc};
 use cyanrex_engine::models::{collaboration::TaskSnapshot, script::UserScript};
+use cyanrex_engine::timestamp::{TimestampSpan, UtcTimestamp};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::time::{Duration, UNIX_EPOCH};
 
 // Exercise the existing release parsers, rather than recreating their date/shape validation.
 // The wrappers expose only private timestamp helpers inside this test compilation unit.
@@ -36,11 +37,26 @@ mod release_evidence {
     }
 }
 
-fn instant(text: &str) -> DateTime<Utc> {
+fn instant(text: &str) -> UtcTimestamp {
     serde_json::from_value(json!(text)).unwrap()
 }
 
-// Shared spelling assertion for the old oracle and the release readers migrated to the new value.
+// The new public value exposes the two raw parts separately. Check their old integer
+// projections, including floor semantics before 1970 and collisions across leap seconds.
+fn nanos_i64(value: UtcTimestamp) -> Option<i64> {
+    let nanos =
+        i128::from(value.unix_seconds()) * 1_000_000_000 + i128::from(value.subsec_nanoseconds());
+    nanos.try_into().ok()
+}
+
+fn millis(value: UtcTimestamp) -> i64 {
+    value.unix_seconds() * 1000 + i64::from(value.subsec_nanoseconds() / 1_000_000)
+}
+
+fn micros(value: UtcTimestamp) -> i64 {
+    value.unix_seconds() * 1_000_000 + i64::from(value.subsec_nanoseconds() / 1000)
+}
+
 fn wire(value: impl Serialize) -> String {
     serde_json::to_value(value)
         .unwrap()
@@ -60,7 +76,7 @@ fn utc_serde_autosi_keeps_zero_three_six_or_nine_fraction_digits() {
         (1, "1970-01-01T00:00:01.000000001Z"),
         (123_456_789, "1970-01-01T00:00:01.123456789Z"),
     ] {
-        let value = DateTime::from_timestamp(1, nanoseconds).unwrap();
+        let value = UtcTimestamp::from_unix_parts(1, nanoseconds).unwrap();
         assert_eq!(wire(value), expected);
         assert_eq!(instant(expected), value);
     }
@@ -92,8 +108,8 @@ fn utc_serde_normalizes_offsets_without_losing_the_instant_or_precision() {
     ] {
         let value = instant(source);
         assert_eq!(wire(value), expected, "{source}");
-        assert_eq!(value.timestamp(), seconds, "{source}");
-        assert_eq!(value.timestamp_subsec_nanos(), nanoseconds, "{source}");
+        assert_eq!(value.unix_seconds(), seconds, "{source}");
+        assert_eq!(value.subsec_nanoseconds(), nanoseconds, "{source}");
     }
 }
 
@@ -127,9 +143,9 @@ fn existing_utc_json_parser_acceptance_is_not_silently_tightened() {
 
 #[test]
 fn negative_epoch_rounding_uses_floor_seconds_and_nonnegative_subseconds() {
-    for (value, expected, seconds, subsecond, nanos, micros) in [
+    for (value, expected, seconds, subsecond, nanos, expected_micros) in [
         (
-            DateTime::from_timestamp(-1, 999_999_999).unwrap(),
+            UtcTimestamp::from_unix_parts(-1, 999_999_999).unwrap(),
             "1969-12-31T23:59:59.999999999Z",
             -1,
             999_999_999,
@@ -137,7 +153,7 @@ fn negative_epoch_rounding_uses_floor_seconds_and_nonnegative_subseconds() {
             -1,
         ),
         (
-            DateTime::from_timestamp_millis(-1).unwrap(),
+            UtcTimestamp::try_from(UNIX_EPOCH - Duration::from_millis(1)).unwrap(),
             "1969-12-31T23:59:59.999Z",
             -1,
             999_000_000,
@@ -145,7 +161,7 @@ fn negative_epoch_rounding_uses_floor_seconds_and_nonnegative_subseconds() {
             -1_000,
         ),
         (
-            DateTime::from_timestamp_micros(-1).unwrap(),
+            UtcTimestamp::try_from(UNIX_EPOCH - Duration::from_micros(1)).unwrap(),
             "1969-12-31T23:59:59.999999Z",
             -1,
             999_999_000,
@@ -154,11 +170,11 @@ fn negative_epoch_rounding_uses_floor_seconds_and_nonnegative_subseconds() {
         ),
     ] {
         assert_eq!(wire(value), expected);
-        assert_eq!(value.timestamp(), seconds);
-        assert_eq!(value.timestamp_subsec_nanos(), subsecond);
-        assert_eq!(value.timestamp_nanos_opt(), Some(nanos));
-        assert_eq!(value.timestamp_millis(), -1);
-        assert_eq!(value.timestamp_micros(), micros);
+        assert_eq!(value.unix_seconds(), seconds);
+        assert_eq!(value.subsec_nanoseconds(), subsecond);
+        assert_eq!(nanos_i64(value), Some(nanos));
+        assert_eq!(millis(value), -1);
+        assert_eq!(micros(value), expected_micros);
     }
 }
 
@@ -176,25 +192,22 @@ fn extended_years_and_full_utc_bounds_remain_representable() {
     ] {
         assert_eq!(wire(instant(source)), source);
     }
-    assert_eq!(wire(DateTime::<Utc>::MIN_UTC), "-262143-01-01T00:00:00Z");
+    assert_eq!(wire(UtcTimestamp::MIN), "-262143-01-01T00:00:00Z");
+    assert_eq!(wire(UtcTimestamp::MAX), "+262142-12-31T23:59:59.999999999Z");
+    assert_eq!(UtcTimestamp::MIN.unix_seconds(), -8_334_601_228_800);
+    assert_eq!(UtcTimestamp::MAX.unix_seconds(), 8_210_266_876_799);
+    assert_eq!(nanos_i64(UtcTimestamp::MIN), None);
+    assert_eq!(nanos_i64(UtcTimestamp::MAX), None);
     assert_eq!(
-        wire(DateTime::<Utc>::MAX_UTC),
-        "+262142-12-31T23:59:59.999999999Z"
-    );
-    assert_eq!(DateTime::<Utc>::MIN_UTC.timestamp(), -8_334_601_228_800);
-    assert_eq!(DateTime::<Utc>::MAX_UTC.timestamp(), 8_210_266_876_799);
-    assert_eq!(DateTime::<Utc>::MIN_UTC.timestamp_nanos_opt(), None);
-    assert_eq!(DateTime::<Utc>::MAX_UTC.timestamp_nanos_opt(), None);
-    assert_eq!(
-        DateTime::<Utc>::MIN_UTC.checked_sub_signed(Duration::nanoseconds(1)),
+        UtcTimestamp::MIN.checked_sub(TimestampSpan::nanoseconds(1)),
         None
     );
     assert_eq!(
-        DateTime::<Utc>::MAX_UTC.checked_add_signed(Duration::nanoseconds(1)),
+        UtcTimestamp::MAX.checked_add(TimestampSpan::nanoseconds(1)),
         None
     );
     for source in ["-262144-12-31T23:59:59Z", "+262143-01-01T00:00:00Z"] {
-        assert!(serde_json::from_value::<DateTime<Utc>>(json!(source)).is_err());
+        assert!(serde_json::from_value::<UtcTimestamp>(json!(source)).is_err());
     }
 }
 
@@ -208,7 +221,7 @@ fn nanosecond_integer_boundaries_are_narrower_than_valid_calendar_dates() {
     ] {
         let value = instant(text);
         assert_eq!(wire(value), text);
-        assert_eq!(value.timestamp_nanos_opt(), expected, "{text}");
+        assert_eq!(nanos_i64(value), expected, "{text}");
     }
 }
 
@@ -216,16 +229,22 @@ fn nanosecond_integer_boundaries_are_narrower_than_valid_calendar_dates() {
 fn leap_second_wire_and_constructor_retain_the_extra_second() {
     let leap = instant("2016-12-31T23:59:60.250Z");
     assert_eq!(wire(leap), "2016-12-31T23:59:60.250Z");
-    assert_eq!(leap.timestamp(), 1_483_228_799);
-    assert_eq!(leap.timestamp_subsec_nanos(), 1_250_000_000);
-    assert_eq!(leap.timestamp_millis(), 1_483_228_800_250);
-    assert_eq!(leap.timestamp_nanos_opt(), Some(1_483_228_800_250_000_000));
+    assert_eq!(leap.unix_seconds(), 1_483_228_799);
+    assert_eq!(leap.subsec_nanoseconds(), 1_250_000_000);
+    assert_eq!(millis(leap), 1_483_228_800_250);
+    assert_eq!(nanos_i64(leap), Some(1_483_228_800_250_000_000));
     assert_eq!(
-        DateTime::from_timestamp(1_483_228_799, 1_250_000_000),
+        UtcTimestamp::from_unix_parts(1_483_228_799, 1_250_000_000),
         Some(leap)
     );
-    assert_eq!(DateTime::from_timestamp(1_483_228_800, 1_250_000_000), None);
-    assert_eq!(DateTime::from_timestamp(1_483_228_799, 2_000_000_000), None);
+    assert_eq!(
+        UtcTimestamp::from_unix_parts(1_483_228_800, 1_250_000_000),
+        None
+    );
+    assert_eq!(
+        UtcTimestamp::from_unix_parts(1_483_228_799, 2_000_000_000),
+        None
+    );
     assert_eq!(
         wire(instant("2017-01-01T00:59:60.250+01:00")),
         "2016-12-31T23:59:60.250Z"
@@ -245,11 +264,8 @@ fn leap_second_order_is_not_replaceable_with_a_posix_nanosecond_integer() {
     let same_posix_nanos = instant("2017-01-01T00:00:00.250Z");
     assert!(before < leap && leap < midnight && midnight < same_posix_nanos);
     assert_ne!(leap, same_posix_nanos);
-    assert_eq!(leap.timestamp_nanos_opt(), Some(1_483_228_800_250_000_000));
-    assert_eq!(
-        same_posix_nanos.timestamp_nanos_opt(),
-        Some(1_483_228_800_250_000_000)
-    );
+    assert_eq!(nanos_i64(leap), Some(1_483_228_800_250_000_000));
+    assert_eq!(nanos_i64(same_posix_nanos), Some(1_483_228_800_250_000_000));
     // Freeze the old non-injective semantics, including its counterintuitive cross-day result.
     assert_eq!((midnight - leap).num_nanoseconds(), Some(-250_000_000));
     assert_eq!((same_posix_nanos - leap).num_nanoseconds(), Some(0));
@@ -259,18 +275,21 @@ fn leap_second_order_is_not_replaceable_with_a_posix_nanosecond_integer() {
 fn leap_second_arithmetic_preserves_fractional_motion_but_is_not_associative() {
     let leap = instant("2016-12-31T23:59:60.250Z");
     for (delta, expected) in [
-        (Duration::nanoseconds(1), "2016-12-31T23:59:60.250000001Z"),
-        (Duration::milliseconds(500), "2016-12-31T23:59:60.750Z"),
-        (Duration::seconds(1), "2017-01-01T00:00:00.250Z"),
-        (Duration::seconds(-1), "2016-12-31T23:59:59.250Z"),
+        (
+            TimestampSpan::nanoseconds(1),
+            "2016-12-31T23:59:60.250000001Z",
+        ),
+        (TimestampSpan::milliseconds(500), "2016-12-31T23:59:60.750Z"),
+        (TimestampSpan::seconds(1), "2017-01-01T00:00:00.250Z"),
+        (TimestampSpan::seconds(-1), "2016-12-31T23:59:59.250Z"),
     ] {
-        assert_eq!(wire(leap.checked_add_signed(delta).unwrap()), expected);
+        assert_eq!(wire(leap.checked_add(delta).unwrap()), expected);
     }
-    let round_trip = (leap + Duration::seconds(1)) - Duration::seconds(1);
+    let round_trip = (leap + TimestampSpan::seconds(1)) - TimestampSpan::seconds(1);
     assert_eq!(wire(round_trip), "2016-12-31T23:59:59.250Z");
     assert_ne!(round_trip, leap);
     assert_eq!(
-        wire(instant("2016-12-31T23:59:60.999999999Z") + Duration::nanoseconds(1)),
+        wire(instant("2016-12-31T23:59:60.999999999Z") + TimestampSpan::nanoseconds(1)),
         "2017-01-01T00:00:00Z"
     );
 }
@@ -311,8 +330,8 @@ fn old_task_snapshot_json_keeps_extended_years_without_a_storage_rewrite() {
 fn optional_old_json_timestamps_preserve_null_and_present_values() {
     #[derive(Debug, Serialize, Deserialize)]
     struct Record {
-        occurred_at: Option<DateTime<Utc>>,
-        recorded_at: DateTime<Utc>,
+        occurred_at: Option<UtcTimestamp>,
+        recorded_at: UtcTimestamp,
     }
     for occurred_at in [Value::Null, json!("2016-12-31T23:59:60Z")] {
         let source = json!({"occurred_at": occurred_at, "recorded_at": "1970-01-01T00:00:00Z"});
@@ -331,7 +350,7 @@ fn optional_old_json_timestamps_preserve_null_and_present_values() {
         json!("+262143-01-01T00:00:00Z"),
     ] {
         assert!(
-            serde_json::from_value::<DateTime<Utc>>(invalid.clone()).is_err(),
+            serde_json::from_value::<UtcTimestamp>(invalid.clone()).is_err(),
             "{invalid}"
         );
     }
@@ -444,9 +463,6 @@ fn release_evidence_creation_keeps_fixed_milliseconds_even_for_zero_fraction() {
         ("2026-12-03T01:02:03.123999999Z", "2026-12-03T01:02:03.123Z"),
         ("2016-12-31T23:59:60.250999999Z", "2016-12-31T23:59:60.250Z"),
     ] {
-        assert_eq!(
-            instant(source).to_rfc3339_opts(SecondsFormat::Millis, true),
-            expected
-        );
+        assert_eq!(instant(source).to_rfc3339_millis_utc(), expected);
     }
 }

@@ -1,24 +1,25 @@
-//! T1c arithmetic only: differential tests for the UTC compatibility value.
+//! T1c arithmetic against signed integer units and frozen Chrono 0.4.45 results.
 //! No production clock, parser, database, network or call-site migration is exercised.
-use chrono::{DateTime, Duration as LegacySpan, Utc};
 use cyanrex_engine::timestamp::{TimestampSpan, UtcTimestamp};
 use std::{panic::catch_unwind, time::Duration as StdDuration};
 
 const MIN_SECONDS: i64 = -8_334_601_228_800;
 const MAX_SECONDS: i64 = 8_210_266_876_799;
 
-fn assert_span(actual: TimestampSpan, expected: LegacySpan) {
-    assert_eq!(actual.num_seconds(), expected.num_seconds());
-    assert_eq!(actual.num_milliseconds(), expected.num_milliseconds());
-    assert_eq!(actual.num_microseconds(), expected.num_microseconds());
-    assert_eq!(actual.num_nanoseconds(), expected.num_nanoseconds());
-    assert_eq!(actual.to_std().ok(), expected.to_std().ok());
-}
+const SECOND: i128 = 1_000_000_000;
+const MAX_MILLIS: i128 = i64::MAX as i128;
 
-fn assert_value(actual: Option<UtcTimestamp>, expected: Option<DateTime<Utc>>) {
+fn assert_span(actual: TimestampSpan, nanos: i128) {
+    assert_eq!(actual.num_seconds(), i64::try_from(nanos / SECOND).unwrap());
     assert_eq!(
-        actual.map(|value| (value.unix_seconds(), value.subsec_nanoseconds())),
-        expected.map(|value| (value.timestamp(), value.timestamp_subsec_nanos()))
+        actual.num_milliseconds(),
+        i64::try_from(nanos / 1_000_000).unwrap()
+    );
+    assert_eq!(actual.num_microseconds(), i64::try_from(nanos / 1000).ok());
+    assert_eq!(actual.num_nanoseconds(), i64::try_from(nanos).ok());
+    assert_eq!(
+        actual.to_std().ok().map(|d| d.as_nanos()),
+        u128::try_from(nanos).ok()
     );
 }
 
@@ -37,22 +38,22 @@ fn calendar(
 #[test]
 fn span_constructors_and_signed_truncation_match_legacy_duration() {
     for (actual, expected) in [
-        (TimestampSpan::seconds(0), LegacySpan::seconds(0)),
-        (TimestampSpan::seconds(-1), LegacySpan::seconds(-1)),
-        (TimestampSpan::minutes(5), LegacySpan::minutes(5)),
-        (TimestampSpan::minutes(-5), LegacySpan::minutes(-5)),
-        (TimestampSpan::hours(12), LegacySpan::hours(12)),
-        (TimestampSpan::hours(-12), LegacySpan::hours(-12)),
+        (TimestampSpan::seconds(0), 0),
+        (TimestampSpan::seconds(-1), -SECOND),
+        (TimestampSpan::minutes(5), 300 * SECOND),
+        (TimestampSpan::minutes(-5), -300 * SECOND),
+        (TimestampSpan::hours(12), 43_200 * SECOND),
+        (TimestampSpan::hours(-12), -43_200 * SECOND),
+        (TimestampSpan::milliseconds(1234), 1_234_000_000),
+        (TimestampSpan::milliseconds(-1234), -1_234_000_000),
         (
-            TimestampSpan::milliseconds(1234),
-            LegacySpan::milliseconds(1234),
+            TimestampSpan::milliseconds(i64::MAX),
+            MAX_MILLIS * 1_000_000,
         ),
         (
-            TimestampSpan::milliseconds(-1234),
-            LegacySpan::milliseconds(-1234),
+            TimestampSpan::milliseconds(-i64::MAX),
+            -MAX_MILLIS * 1_000_000,
         ),
-        (TimestampSpan::milliseconds(i64::MAX), LegacySpan::MAX),
-        (TimestampSpan::milliseconds(-i64::MAX), LegacySpan::MIN),
     ] {
         assert_span(actual, expected);
     }
@@ -71,10 +72,7 @@ fn span_constructors_and_signed_truncation_match_legacy_duration() {
         1_000_000_001,
         i64::MAX,
     ] {
-        assert_span(
-            TimestampSpan::nanoseconds(nanos),
-            LegacySpan::nanoseconds(nanos),
-        );
+        assert_span(TimestampSpan::nanoseconds(nanos), i128::from(nanos));
     }
     assert_eq!(TimestampSpan::nanoseconds(-999_999_999).num_seconds(), 0);
     assert_eq!(TimestampSpan::nanoseconds(-999_999).num_milliseconds(), 0);
@@ -100,9 +98,9 @@ fn span_try_minutes_and_panicking_constructors_keep_old_range() {
         i64::MAX,
     ] {
         let actual = TimestampSpan::try_minutes(minutes);
-        let expected = LegacySpan::try_minutes(minutes);
-        assert_eq!(actual.is_some(), expected.is_some());
-        if let (Some(actual), Some(expected)) = (actual, expected) {
+        let expected = i128::from(minutes) * 60 * SECOND;
+        assert_eq!(actual.is_some(), expected.abs() <= MAX_MILLIS * 1_000_000);
+        if let Some(actual) = actual {
             assert_span(actual, expected);
         }
     }
@@ -127,9 +125,9 @@ fn std_conversion_keeps_exact_legacy_limit_and_rejects_negative_duration() {
         StdDuration::MAX,
     ] {
         let actual = TimestampSpan::from_std(duration);
-        let expected = LegacySpan::from_std(duration);
-        assert_eq!(actual.is_ok(), expected.is_ok());
-        if let (Ok(actual), Ok(expected)) = (actual, expected) {
+        let expected = duration.as_nanos() as i128;
+        assert_eq!(actual.is_ok(), expected <= MAX_MILLIS * 1_000_000);
+        if let Ok(actual) = actual {
             assert_span(actual, expected);
             assert_eq!(actual.to_std().unwrap(), duration);
         }
@@ -147,7 +145,7 @@ fn span_microsecond_and_nanosecond_overflow_is_an_option_not_a_wrap() {
     for millis in [i64::MAX, -i64::MAX, i64::MAX / 1000, -i64::MAX / 1000, 0] {
         assert_span(
             TimestampSpan::milliseconds(millis),
-            LegacySpan::milliseconds(millis),
+            i128::from(millis) * 1_000_000,
         );
     }
     assert_eq!(
@@ -179,24 +177,21 @@ fn span_microsecond_and_nanosecond_overflow_is_an_option_not_a_wrap() {
 #[test]
 fn checked_operations_preserve_ordinary_bounds_negative_epoch_and_huge_spans() {
     let deltas = [
-        (TimestampSpan::seconds(0), LegacySpan::seconds(0)),
-        (TimestampSpan::nanoseconds(1), LegacySpan::nanoseconds(1)),
-        (TimestampSpan::nanoseconds(-1), LegacySpan::nanoseconds(-1)),
-        (
-            TimestampSpan::milliseconds(999),
-            LegacySpan::milliseconds(999),
-        ),
-        (
-            TimestampSpan::milliseconds(-999),
-            LegacySpan::milliseconds(-999),
-        ),
-        (TimestampSpan::seconds(1), LegacySpan::seconds(1)),
-        (TimestampSpan::seconds(-1), LegacySpan::seconds(-1)),
-        (TimestampSpan::minutes(1), LegacySpan::minutes(1)),
-        (TimestampSpan::hours(-24), LegacySpan::hours(-24)),
-        (TimestampSpan::milliseconds(i64::MAX), LegacySpan::MAX),
-        (TimestampSpan::milliseconds(-i64::MAX), LegacySpan::MIN),
+        TimestampSpan::seconds(0),
+        TimestampSpan::nanoseconds(1),
+        TimestampSpan::nanoseconds(-1),
+        TimestampSpan::milliseconds(999),
+        TimestampSpan::milliseconds(-999),
+        TimestampSpan::seconds(1),
+        TimestampSpan::seconds(-1),
+        TimestampSpan::minutes(1),
+        TimestampSpan::hours(-24),
+        TimestampSpan::milliseconds(i64::MAX),
+        TimestampSpan::milliseconds(-i64::MAX),
     ];
+    // Each source tuple precedes the checked add and subtract results of all deltas.
+    // "-" is overflow. Other cells store second displacement and raw result nanos.
+    let mut rows = include_str!("fixtures/utc/shifts.txt").lines();
     for seconds in [
         MIN_SECONDS,
         MIN_SECONDS + 1,
@@ -222,22 +217,36 @@ fn checked_operations_preserve_ordinary_bounds_negative_epoch_and_huge_spans() {
             1_250_000_000,
             1_999_999_999,
         ] {
-            let Some(legacy) = DateTime::<Utc>::from_timestamp(seconds, nanos) else {
+            let actual = UtcTimestamp::from_unix_parts(seconds, nanos);
+            if nanos >= 1_000_000_000 && seconds.rem_euclid(60) != 59 {
+                assert!(actual.is_none());
                 continue;
-            };
-            let actual = UtcTimestamp::from_unix_parts(seconds, nanos).unwrap();
-            for (span, legacy_span) in deltas {
-                assert_value(
-                    actual.checked_add(span),
-                    legacy.checked_add_signed(legacy_span),
-                );
-                assert_value(
-                    actual.checked_sub(span),
-                    legacy.checked_sub_signed(legacy_span),
-                );
             }
+            let actual = actual.unwrap();
+            let mut row = rows.next().unwrap().split_whitespace();
+            assert_eq!(row.next().unwrap().parse::<i64>().unwrap(), seconds);
+            assert_eq!(row.next().unwrap().parse::<u32>().unwrap(), nanos);
+            for span in deltas {
+                for result in [actual.checked_add(span), actual.checked_sub(span)] {
+                    let cell = row.next().unwrap();
+                    let expected = (cell != "-").then(|| {
+                        let (delta, raw) = cell.split_once(':').unwrap();
+                        (
+                            seconds + delta.parse::<i64>().unwrap(),
+                            raw.parse::<u32>().unwrap(),
+                        )
+                    });
+                    assert_eq!(
+                        result.map(|v| (v.unix_seconds(), v.subsec_nanoseconds())),
+                        expected,
+                        "{actual:?}, span {span:?}"
+                    );
+                }
+            }
+            assert_eq!(row.next(), None);
         }
     }
+    assert_eq!(rows.next(), None);
     assert_eq!(
         UtcTimestamp::MIN.checked_sub(TimestampSpan::nanoseconds(1)),
         None
@@ -326,25 +335,35 @@ fn timestamp_difference_matches_day_local_leap_corrections_not_flattened_posix()
             1_250_000_000,
             1_999_999_999,
         ] {
-            if let Some(legacy) = DateTime::<Utc>::from_timestamp(seconds, nanos) {
-                values.push((
-                    UtcTimestamp::from_unix_parts(seconds, nanos).unwrap(),
-                    legacy,
-                ));
+            let value = UtcTimestamp::from_unix_parts(seconds, nanos);
+            if nanos >= 1_000_000_000 && seconds.rem_euclid(60) != 59 {
+                assert!(value.is_none());
+                continue;
             }
+            let flat = i128::from(seconds) * SECOND + i128::from(nanos);
+            values.push((value.unwrap(), flat));
         }
     }
-    for &(actual, legacy) in &values {
-        for &(actual_rhs, legacy_rhs) in &values {
+    // The legacy day-local correction to a signed POSIX difference is -1, 0 or +1
+    // second. Preserve a separate result for every ordered pair, including ties.
+    let corrections: Vec<_> = include_str!("fixtures/utc/difference.txt")
+        .lines()
+        .collect();
+    assert_eq!(corrections.len(), values.len());
+    for (&(actual, left), row) in values.iter().zip(corrections) {
+        assert_eq!(row.len(), values.len());
+        for (&(actual_rhs, right), cell) in values.iter().zip(row.bytes()) {
+            let correction = match cell {
+                b'-' => -SECOND,
+                b'0' => 0,
+                b'+' => SECOND,
+                _ => panic!("invalid legacy leap correction"),
+            };
+            let expected = left - right + correction;
             let difference = actual.signed_duration_since(actual_rhs);
-            assert_span(difference, legacy.signed_duration_since(legacy_rhs));
+            assert_span(difference, expected);
             assert_eq!(actual - actual_rhs, difference);
-            assert_eq!(
-                difference.cmp(&TimestampSpan::seconds(0)),
-                legacy
-                    .signed_duration_since(legacy_rhs)
-                    .cmp(&LegacySpan::seconds(0))
-            );
+            assert_eq!(difference.cmp(&TimestampSpan::seconds(0)), expected.cmp(&0));
         }
     }
     let leap = calendar(2016, 12, 31, 23, 59, 60, 250_000_000);

@@ -1,5 +1,6 @@
 //! Real timestamp boundaries on this fixture's private PostgreSQL schema, never application data.
 use super::*;
+use crate::timestamp_fixtures::historical;
 use crate::{models::event::EventColor, timestamp::UtcTimestamp};
 use axum::{
     body::Body,
@@ -7,7 +8,6 @@ use axum::{
     response::Response,
     Router,
 };
-use chrono::{DateTime, Utc};
 use http_body_util::BodyExt;
 use serde_json::Value;
 use tower::ServiceExt;
@@ -57,8 +57,8 @@ fn expected(owner: &str, seq: usize, timestamp: &str) -> Value {
 }
 
 async fn insert_legacy(pool: &PgPool, owner: &str, seq: usize, timestamp: &str) -> i64 {
-    // Keep the old SQL encoder as a genuinely independent historical-row producer.
-    let timestamp: DateTime<Utc> = timestamp.parse().unwrap();
+    // Supply historical SQL bytes independently of current event encoding.
+    let timestamp = historical(timestamp);
     sqlx::query(
         "INSERT INTO event_records
          (username,timestamp,source,event_type,category,severity,color,payload,is_read)
@@ -356,7 +356,7 @@ async fn postgres_event_bad_stored_times_are_unavailable_and_same_store_recovers
                 99
             );
             sqlx::query("UPDATE event_records SET timestamp=$1 WHERE id=$2")
-                .bind("2026-01-02T00:00:00Z".parse::<DateTime<Utc>>().unwrap())
+                .bind(historical("2026-01-02T00:00:00Z"))
                 .bind(bad)
                 .execute(&f.pool)
                 .await

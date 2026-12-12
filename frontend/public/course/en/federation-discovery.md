@@ -8,7 +8,7 @@ operate their own nodes and workspaces; code remains one optional Task payload. 
 stays local to its teaching domain, not a global owner of peers or their private resources.
 
 **F0 and F1a in 0.6.6 are pure Rust preparation modules**, not a running federation service.
-F1a adds compact TXT data handling and a bounded local candidate cache; product version is 0.6.8.
+F1a adds compact TXT data handling and a bounded local candidate cache.
 The separate F1b adapter adds an explicitly called Linux IPv4 single-query browser;
 it is not mounted in either application. Device pairing, traversal, relay transport and cross-authority
 workspace access are subsequent slices.
@@ -25,6 +25,7 @@ Included in source 0.6.8, F1l adds a pure two-announcement timing plan, without 
 Included in source 0.6.8, F1m adds pure response-conflict comparison against three frozen records, without a listener or sender.
 Included in source 0.6.8, F1n adds pure direct-query selection and single-packet known-answer suppression, without a responder.
 Included in source 0.6.8, F1o prepares bounded multicast response bytes from fresh private query analysis, without sending them.
+**Version 0.7.8** includes F1p and [F1q announcement and withdrawal](#f1q-announcement-and-withdrawal). The isolated tests exercise a UDP round trip. The product starts no announcer.
 Older `Unreleased` labels below preserve implementation stages and dated evidence, not pending source inclusion.
 
 ## Trust and responsibility
@@ -740,13 +741,49 @@ name ownership, sending permission, send timing or rate control. QU/legacy handl
 live I/O and a responder lifecycle remain separate. The old CLI, probe and schedule paths do not
 call this entry; no application startup, dependency or version changes are added.
 
+## F1p response lifetime
+
+**0.7.8.** Call `MdnsAnnouncement::response_lifetime(initial_wall)` to prepare several
+responses against one frozen local declaration. Each instance starts at elapsed zero.
+Supply a fresh monotonic elapsed duration and Unix wall time to each `prepare` call.
+At each step the effective time is the later of the wall sample and the previous effective
+time plus the elapsed increment. A forward wall jump spends the lease immediately.
+A stalled wall clock cannot return that time to the budget.
+
+- Closing is local and idempotent. Cancellation, either clock moving backwards, overflow
+  or reaching the original expiry ends this instance permanently. Later calls return `Closed`.
+- A malformed query still consumes its time sample. The next request can proceed if the
+  lifetime remains valid. F1o uses the same effective whole second for the record TTL and
+  known-answer suppression. The existing one-shot API still accepts independent samples.
+- The caller supplies the clocks. Identical samples cannot detect real time passing.
+  The lifetime creates no timer, sends no packets and grants no node identity or workspace access.
+
+Run `cargo test --locked --manifest-path engine/Cargo.toml --test federation_mdns_query_response_tdd lifetime::`
+for the offline cases.
+
+## F1q announcement and withdrawal
+
+**0.7.8.** `MdnsAnnouncement::publication_plan(initial_wall, startup_timeout)` coordinates announcements, query replies, conflict checks and withdrawal for one frozen declaration. Every operation on the resulting `MdnsPublicationPlan` takes total elapsed time since construction, current Unix time and cancellation status. All operations share the F1p effective clock and original declaration expiry.
+
+| Operation | Behavior |
+|---|---|
+| `poll` | Returns the first announcement with ordinal 1. Report completion for each announcement before polling again. The next poll may return a bounded wait. |
+| `record_completion` | Records caller progress. The second announcement is due at least one second after the first completion. After both completions, polling returns `Ready` without more announcements. |
+| `prepare_query` | Returns `None` until the first completion. Then F1o processes the raw question, preserving known-answer suppression and any request for additional context. |
+| `observe_response` | Checks the complete response with F1m. A conflicting unique record stops both announcements and replies, even with completion pending. Identical records and shared PTR differences do not stop the plan. |
+| `withdraw` | Ends a live plan. After at least one reported completion it prepares a single matching goodbye with zero TTL. Before then it returns `None`. |
+
+Both announcements must complete within the two-to-five-second startup budget. After that the original declaration expiry still applies. Invalid call order, cancellation, clock rollback, expiry and `close()` permanently stop this instance without a goodbye. Malformed input consumes a clock sample and allows the next operation. Previously returned bytes cannot be recalled.
+
+The plan reads no clock, opens no port and accepts no probe result as permission to publish. Completion records local progress without proving ownership or delivery. An isolated test peer relays real questions and responses. The receiver still checks source and compatibility and produces only an unverified candidate. See the [testing guide](testing-guide.md).
+
 ## Delivery stages
 
 | Stage | Scope | State |
 |---|---|---|
 | F0 | Bounded announcements, compatibility and policy-filtered unverified hints | Pure preparation module; not mounted |
-| F1 | Opt-in LAN mDNS/DNS-SD adapter, bounded candidate cache, expiry and interface controls | Source 0.6.8 includes F1a–F1o: F1j preserves controller quiet bounds, F1k exposes one diagnostic probe round, F1l prepares announcement timing, F1m compares response RDATA, F1n plans direct queries and F1o prepares response bytes only; sending/publication lifecycle, broader interop and UI remain |
-| F2 | Persistent node key, challenge proof, explicit invitation/approval, revocation and replay defense | Unreleased F2a adds explicit local key create/read and `cyanrex-node`; mutual proof, pairing registry, rotation/revocation and replay defense remain absent |
+| F1 | Opt-in LAN mDNS/DNS-SD adapter, bounded candidate cache, expiry and interface controls | Source 0.6.8 includes F1a–F1o. In 0.7.8, F1p/F1q coordinate the lifetime of announcements, replies and withdrawal. A production sender, physical LAN interoperability and UI remain open |
+| F2 | Persistent node key, challenge proof, explicit invitation/approval, revocation and replay defense | F2a in 0.7.0 adds explicit local key create/read and `cyanrex-node`; mutual proof, pairing registry, rotation/revocation and replay defense remain absent |
 | F3 | Native direct connection and traversal, explicitly configured self-hosted encrypted relay fallback | Planned; no transport dependency selected |
 | F4 | Narrow cross-authority workspace grants and separately verified resource commands | Planned; current same-authority rejection remains |
 | F5 | Multiple-node/offline/relay failure acceptance, Android/browser bridging and operational controls | Planned; no decentralized deployment acceptance |

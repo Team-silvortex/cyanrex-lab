@@ -1,4 +1,5 @@
 use super::fixture::*;
+use cyanrex_engine::timestamp::UtcTimestamp;
 use sqlx_core::{connection::Connection, query::query, row::Row};
 use sqlx_postgres::PgConnection;
 use std::{fs, os::unix::fs::PermissionsExt, sync::Arc, time::Duration};
@@ -55,7 +56,7 @@ async fn postgres_platform_text_artifact_observed_deferred_waits_recheck_expiry_
             let (fence,pid)=holder(f).await;
             let expiry=if mode=="expiry" {
                 Some(within(query(&format!("UPDATE {}.sessions SET expires_at=clock_timestamp()+interval '800 milliseconds' WHERE token=$1 RETURNING expires_at",f.source))
-                    .bind(token_hash(&p.tokens[0])).fetch_one(f.owner())).await.unwrap().get::<chrono::DateTime<chrono::Utc>,_>("expires_at"))
+                    .bind(token_hash(&p.tokens[0])).fetch_one(f.owner())).await.unwrap().get::<UtcTimestamp,_>("expires_at"))
             } else {None};
             let before=snapshot(f).await; let text="Unconfirmed exact text"; let reference=p.reference(2,text.as_bytes());
             let c=Arc::clone(&connector); let token=p.tokens[0].clone();

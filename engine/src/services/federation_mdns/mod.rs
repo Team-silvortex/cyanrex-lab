@@ -14,8 +14,9 @@ mod socket;
 mod wire;
 
 pub use announcement::{
-    AnnouncementStep, MdnsAnnouncement, MdnsAnnouncementSchedule, MdnsQueryContext, MdnsQueryPlan,
-    MdnsQueryRecordSet, MdnsQueryResponse, ProbeObservation, ResponseConflictObservation,
+    AnnouncementStep, MdnsAnnouncement, MdnsAnnouncementSchedule, MdnsPublicationPlan,
+    MdnsQueryContext, MdnsQueryPlan, MdnsQueryRecordSet, MdnsQueryResponse, MdnsResponseLifetime,
+    ProbeObservation, PublicationStep, ResponseConflictObservation,
 };
 pub use controller::{MdnsProbeController, ProbeControllerState};
 pub use interface::VerifiedInterface;

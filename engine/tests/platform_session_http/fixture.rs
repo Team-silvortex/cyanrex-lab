@@ -3,7 +3,6 @@ use axum::{
     http::{HeaderMap, HeaderValue, Request, StatusCode},
     Router,
 };
-use chrono::Utc;
 use cyanrex_engine::{
     models::collaboration::{AuthorityId, LegacyUsername},
     platform_http::{build_session_lifecycle_router, SessionLifecycleHttpState},
@@ -41,7 +40,12 @@ fn otp(secret: &str) -> String {
     let mut mac =
         Hmac::<Sha1>::new_from_slice(&data_encoding::BASE32.decode(secret.as_bytes()).unwrap())
             .unwrap();
-    mac.update(&(Utc::now().timestamp().div_euclid(30) as u64).to_be_bytes());
+    mac.update(
+        &(::time::OffsetDateTime::now_utc()
+            .unix_timestamp()
+            .div_euclid(30) as u64)
+            .to_be_bytes(),
+    );
     let digest = mac.finalize().into_bytes();
     let offset = (digest[19] & 15) as usize;
     let number = u32::from_be_bytes(digest[offset..offset + 4].try_into().unwrap()) & 0x7fff_ffff;

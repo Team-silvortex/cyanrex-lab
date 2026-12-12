@@ -321,6 +321,8 @@ test("Rust CI explicitly runs read-only lifecycle reconciliation and corruption 
   assert.match(step, /CYANREX_TEST_DATABASE_PASSWORD: cyanrex-ci-only/);
   assert.match(step, /run: bash scripts\/test-durable-reconciliation\.sh/);
   assert.match(runner, /CYANREX_TEST_DATABASE_URL:\?/);
+  // The CLI fixture needs the password separately. Explicit empty is valid, absent is not.
+  assert.match(runner.split("for reconcile_pg_case")[0], /\$\{CYANREX_TEST_DATABASE_PASSWORD\?/);
   assert.match(runner, /--test durable_reconciliation_tdd/);
   assert.match(runner, /--ignored --list/);
   assert.match(runner, /grep -Fx/);

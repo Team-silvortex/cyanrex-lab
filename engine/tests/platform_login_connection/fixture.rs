@@ -7,7 +7,6 @@ use argon2::{
     password_hash::{PasswordHasher, SaltString},
     Argon2,
 };
-use chrono::Utc;
 use cyanrex_engine::{
     models::collaboration::LegacyUsername,
     platform_host::{PlatformLoginConnector, PlatformSessionConnector, PlatformStorageConnector},
@@ -51,7 +50,10 @@ fn password_hash() -> &'static str {
 pub(super) fn otp() -> String {
     // A real RFC 6238 secret and next permitted drift counter keep a full 30s margin;
     // no KDF-duration sleep or production clock override is involved.
-    let counter = Utc::now().timestamp().div_euclid(30) as u64 + 1;
+    let counter = ::time::OffsetDateTime::now_utc()
+        .unix_timestamp()
+        .div_euclid(30) as u64
+        + 1;
     let mut mac = Hmac::<Sha1>::new_from_slice(b"12345678901234567890").unwrap();
     mac.update(&counter.to_be_bytes());
     let bytes = mac.finalize().into_bytes();

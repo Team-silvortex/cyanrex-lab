@@ -1,24 +1,27 @@
 //! Native clock compatibility on synthetic samples; no clock mutation, authority or SQL cutover.
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use chrono::{DateTime, SecondsFormat, Utc};
 use cyanrex_engine::timestamp::UtcTimestamp;
 
-fn assert_old_parts(reading: SystemTime) {
-    let old = DateTime::<Utc>::from(reading);
+fn assert_old_parts(reading: SystemTime, expected_millis: &str) {
+    // Obtain the signed interval independently of the clock implementation's borrow rule.
+    let signed_nanos = match reading.duration_since(UNIX_EPOCH) {
+        Ok(d) => d.as_nanos() as i128,
+        Err(e) => -(e.duration().as_nanos() as i128),
+    };
     let value = UtcTimestamp::try_from(reading).unwrap();
     assert_eq!(
         (value.unix_seconds(), value.subsec_nanoseconds()),
-        (old.timestamp(), old.timestamp_subsec_nanos())
+        (
+            signed_nanos.div_euclid(1_000_000_000) as i64,
+            signed_nanos.rem_euclid(1_000_000_000) as u32
+        )
     );
     assert!(
         !value.is_leap_second(),
         "SystemTime cannot supply an independent leap claim"
     );
-    assert_eq!(
-        value.to_rfc3339_millis_utc(),
-        old.to_rfc3339_opts(SecondsFormat::Millis, true)
-    );
+    assert_eq!(value.to_rfc3339_millis_utc(), expected_millis);
 }
 
 #[test]
@@ -37,10 +40,8 @@ fn fixed_millis_always_has_three_digits_and_truncates_without_carrying() {
         let original_json = serde_json::to_string(&value).unwrap();
         assert_eq!(value.to_rfc3339_millis_utc(), expected);
         assert_eq!(
-            value.to_rfc3339_millis_utc(),
-            DateTime::from_timestamp(seconds, nanos)
-                .unwrap()
-                .to_rfc3339_opts(SecondsFormat::Millis, true)
+            (value.unix_seconds(), value.subsec_nanoseconds()),
+            (seconds, nanos)
         );
         assert_eq!(
             serde_json::to_string(&value).unwrap(),
@@ -69,38 +70,73 @@ fn fixed_millis_preserves_extended_years_full_bounds_and_independent_leap_spelli
         ),
     ] {
         let value = UtcTimestamp::parse_wire(source).unwrap();
-        let old: DateTime<Utc> = source.parse().unwrap();
         assert_eq!(value.to_rfc3339_millis_utc(), expected);
-        assert_eq!(
-            value.to_rfc3339_millis_utc(),
-            old.to_rfc3339_opts(SecondsFormat::Millis, true)
-        );
+        assert_eq!(value.is_leap_second(), source.contains(":60"));
         assert_eq!(value.to_string(), source);
     }
 }
 
 #[test]
 fn checked_system_time_conversion_keeps_epoch_and_signed_whole_seconds() {
-    for reading in [
-        UNIX_EPOCH,
-        UNIX_EPOCH + Duration::from_secs(1),
-        UNIX_EPOCH - Duration::from_secs(1),
-        UNIX_EPOCH - Duration::from_secs(86_401),
-        UNIX_EPOCH + Duration::new(1, 123_400_000),
-        UNIX_EPOCH - Duration::new(1, 123_400_000),
+    for (reading, expected) in [
+        (UNIX_EPOCH, "1970-01-01T00:00:00.000Z"),
+        (
+            UNIX_EPOCH + Duration::from_secs(1),
+            "1970-01-01T00:00:01.000Z",
+        ),
+        (
+            UNIX_EPOCH - Duration::from_secs(1),
+            "1969-12-31T23:59:59.000Z",
+        ),
+        (
+            UNIX_EPOCH - Duration::from_secs(86_401),
+            "1969-12-30T23:59:59.000Z",
+        ),
+        (
+            UNIX_EPOCH + Duration::new(1, 123_400_000),
+            "1970-01-01T00:00:01.123Z",
+        ),
+        (
+            UNIX_EPOCH - Duration::new(1, 123_400_000),
+            "1969-12-31T23:59:58.876Z",
+        ),
     ] {
-        assert_old_parts(reading);
+        assert_old_parts(reading, expected);
     }
 }
 
 #[cfg(unix)]
 #[test]
 fn checked_system_time_before_epoch_borrows_one_second_without_precision_loss() {
-    for (duration, expected_seconds, expected_nanos) in [
-        (Duration::from_nanos(1), -1, 999_999_999),
-        (Duration::new(1, 1), -2, 999_999_999),
-        (Duration::new(60, 123_456_789), -61, 876_543_211),
-        (Duration::new(0, 999_999_999), -1, 1),
+    for (duration, expected_seconds, expected_nanos, before, after) in [
+        (
+            Duration::from_nanos(1),
+            -1,
+            999_999_999,
+            "1969-12-31T23:59:59.999Z",
+            "1970-01-01T00:00:00.000Z",
+        ),
+        (
+            Duration::new(1, 1),
+            -2,
+            999_999_999,
+            "1969-12-31T23:59:58.999Z",
+            "1970-01-01T00:00:01.000Z",
+        ),
+        (
+            Duration::new(60, 123_456_789),
+            -61,
+            876_543_211,
+            "1969-12-31T23:58:59.876Z",
+            "1970-01-01T00:01:00.123Z",
+        ),
+        (
+            Duration::new(0, 999_999_999),
+            -1,
+            1,
+            "1969-12-31T23:59:59.000Z",
+            "1970-01-01T00:00:00.999Z",
+        ),
     ] {
         let reading = UNIX_EPOCH.checked_sub(duration).unwrap();
         let value = UtcTimestamp::try_from(reading).unwrap();
@@ -108,8 +144,8 @@ fn checked_system_time_before_epoch_borrows_one_second_without_precision_loss() 
             (value.unix_seconds(), value.subsec_nanoseconds()),
             (expected_seconds, expected_nanos)
         );
-        assert_old_parts(reading);
-        assert_old_parts(UNIX_EPOCH.checked_add(duration).unwrap());
+        assert_old_parts(reading, before);
+        assert_old_parts(UNIX_EPOCH.checked_add(duration).unwrap(), after);
     }
 }
 
@@ -148,6 +184,8 @@ fn checked_system_time_full_legacy_bounds_and_adjacent_invalid_values_never_pani
 #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
 #[test]
 fn checked_system_time_deterministic_samples_match_old_conversion_across_the_range() {
+    // Ordered Chrono 0.4.45 millis output for every generated SystemTime.
+    let mut expected = include_str!("fixtures/utc/clock.txt").split_whitespace();
     let mut seed = 0x2f43_85bd_197c_a106_u64;
     for _ in 0..1024 {
         seed ^= seed << 13;
@@ -166,8 +204,9 @@ fn checked_system_time_deterministic_samples_match_old_conversion_across_the_ran
                 .checked_add(Duration::new(seconds as u64, nanos))
                 .unwrap()
         };
-        assert_old_parts(reading);
+        assert_old_parts(reading, expected.next().unwrap());
     }
+    assert_eq!(expected.next(), None);
 }
 
 #[test]

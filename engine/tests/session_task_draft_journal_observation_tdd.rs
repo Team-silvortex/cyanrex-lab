@@ -1,6 +1,5 @@
 #![cfg(unix)]
 //! Current authorized resource observation of one recorded ordinal, never acknowledgement/retry.
-use chrono::Utc;
 use cyanrex_engine::{
     models::collaboration::*,
     services::{

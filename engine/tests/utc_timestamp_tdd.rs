@@ -1,50 +1,21 @@
 //! T1 value boundary only: a project-owned UTC value, not a production cutover.
-//! Chrono remains a differential oracle for the checked constructors and output format.
+//! Frozen Chrono 0.4.45 tuples and text pin checked constructors and output format.
 //! This target exercises no parser, arithmetic, SQL, deserialization, clock, network or storage.
-use chrono::{DateTime, NaiveDate, SecondsFormat, Utc};
 use cyanrex_engine::timestamp::UtcTimestamp;
 use serde_json::Value;
 
 const MIN_SECONDS: i64 = -8_334_601_228_800;
 const MAX_SECONDS: i64 = 8_210_266_876_799;
 
-fn assert_legacy_value(actual: &UtcTimestamp, expected: &DateTime<Utc>) {
-    assert_eq!(actual.unix_seconds(), expected.timestamp());
-    assert_eq!(
-        actual.subsec_nanoseconds(),
-        expected.timestamp_subsec_nanos()
-    );
-    assert_eq!(
-        actual.is_leap_second(),
-        expected.timestamp_subsec_nanos() >= 1_000_000_000
-    );
-    let expected_wire = expected.to_rfc3339_opts(SecondsFormat::AutoSi, true);
-    assert_eq!(actual.to_utc_string(), expected_wire);
+fn assert_legacy_value(actual: UtcTimestamp, seconds: i64, nanos: u32, expected: &str) {
+    assert_eq!(actual.unix_seconds(), seconds);
+    assert_eq!(actual.subsec_nanoseconds(), nanos);
+    assert_eq!(actual.is_leap_second(), nanos >= 1_000_000_000);
+    assert_eq!(actual.to_utc_string(), expected);
     assert_eq!(
         serde_json::to_value(actual).unwrap(),
-        Value::String(expected_wire)
+        Value::String(expected.to_owned())
     );
-}
-
-fn legacy_calendar(
-    year: i32,
-    month: u8,
-    day: u8,
-    hour: u8,
-    minute: u8,
-    second: u8,
-    nanos: u32,
-) -> DateTime<Utc> {
-    let (second, nanos) = if second == 60 {
-        (59, nanos + 1_000_000_000)
-    } else {
-        (second, nanos)
-    };
-    NaiveDate::from_ymd_opt(year, month.into(), day.into())
-        .unwrap()
-        .and_hms_nano_opt(hour.into(), minute.into(), second.into(), nanos)
-        .unwrap()
-        .and_utc()
 }
 
 #[test]
@@ -64,7 +35,7 @@ fn ordinary_wire_and_json_keep_autosi_zero_three_six_or_nine_digits() {
             serde_json::to_string(&actual).unwrap(),
             format!("\"{expected}\"")
         );
-        assert_legacy_value(&actual, &DateTime::from_timestamp(1, nanos).unwrap());
+        assert_legacy_value(actual, 1, nanos, expected);
     }
 }
 
@@ -78,19 +49,58 @@ fn negative_epoch_preserves_floor_seconds_and_nonnegative_subseconds() {
         (-60, 1, "1969-12-31T23:59:00.000000001Z"),
     ] {
         let actual = UtcTimestamp::from_unix_parts(seconds, nanos).unwrap();
-        assert_eq!(actual.to_utc_string(), expected);
-        assert_legacy_value(&actual, &DateTime::from_timestamp(seconds, nanos).unwrap());
+        assert_legacy_value(actual, seconds, nanos, expected);
     }
 }
 
 #[test]
 fn calendar_constructor_preserves_astronomical_and_extended_years() {
-    for (year, month, day, hour, minute, second, nanos, expected) in [
-        (0, 1, 1, 0, 0, 0, 0, "0000-01-01T00:00:00Z"),
-        (-1, 1, 1, 0, 0, 0, 0, "-0001-01-01T00:00:00Z"),
-        (-4712, 1, 1, 0, 0, 0, 0, "-4712-01-01T00:00:00Z"),
-        (9999, 12, 31, 23, 59, 59, 0, "9999-12-31T23:59:59Z"),
-        (10000, 1, 1, 0, 0, 0, 0, "+10000-01-01T00:00:00Z"),
+    for (year, month, day, hour, minute, second, nanos, seconds, expected) in [
+        (0, 1, 1, 0, 0, 0, 0, -62_167_219_200, "0000-01-01T00:00:00Z"),
+        (
+            -1,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0,
+            -62_198_755_200,
+            "-0001-01-01T00:00:00Z",
+        ),
+        (
+            -4712,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0,
+            -210_863_520_000,
+            "-4712-01-01T00:00:00Z",
+        ),
+        (
+            9999,
+            12,
+            31,
+            23,
+            59,
+            59,
+            0,
+            253_402_300_799,
+            "9999-12-31T23:59:59Z",
+        ),
+        (
+            10000,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0,
+            253_402_300_800,
+            "+10000-01-01T00:00:00Z",
+        ),
         (
             262142,
             12,
@@ -99,31 +109,24 @@ fn calendar_constructor_preserves_astronomical_and_extended_years() {
             59,
             59,
             999_999_000,
+            MAX_SECONDS,
             "+262142-12-31T23:59:59.999999Z",
         ),
     ] {
         let actual =
             UtcTimestamp::from_calendar(year, month, day, hour, minute, second, nanos).unwrap();
-        assert_eq!(actual.to_utc_string(), expected);
-        assert_legacy_value(
-            &actual,
-            &legacy_calendar(year, month, day, hour, minute, second, nanos),
-        );
+        assert_legacy_value(actual, seconds, nanos, expected);
     }
 }
 
 #[test]
 fn min_and_max_constants_retain_legacy_normal_calendar_anchors() {
-    assert_legacy_value(&UtcTimestamp::MIN, &DateTime::<Utc>::MIN_UTC);
-    assert_legacy_value(&UtcTimestamp::MAX, &DateTime::<Utc>::MAX_UTC);
-    assert_eq!(UtcTimestamp::MIN.unix_seconds(), MIN_SECONDS);
-    assert_eq!(UtcTimestamp::MIN.subsec_nanoseconds(), 0);
-    assert_eq!(UtcTimestamp::MIN.to_utc_string(), "-262143-01-01T00:00:00Z");
-    assert_eq!(UtcTimestamp::MAX.unix_seconds(), MAX_SECONDS);
-    assert_eq!(UtcTimestamp::MAX.subsec_nanoseconds(), 999_999_999);
-    assert_eq!(
-        UtcTimestamp::MAX.to_utc_string(),
-        "+262142-12-31T23:59:59.999999999Z"
+    assert_legacy_value(UtcTimestamp::MIN, MIN_SECONDS, 0, "-262143-01-01T00:00:00Z");
+    assert_legacy_value(
+        UtcTimestamp::MAX,
+        MAX_SECONDS,
+        999_999_999,
+        "+262142-12-31T23:59:59.999999999Z",
     );
     assert!(!UtcTimestamp::MIN.is_leap_second() && !UtcTimestamp::MAX.is_leap_second());
     assert_eq!(
@@ -141,23 +144,24 @@ fn unix_parts_bound_seconds_independently_from_the_max_normal_anchor() {
     for seconds in [i64::MIN, MIN_SECONDS - 1, MAX_SECONDS + 1, i64::MAX] {
         for nanos in [0, 999_999_999, 1_000_000_000, 1_999_999_999, u32::MAX] {
             assert!(UtcTimestamp::from_unix_parts(seconds, nanos).is_none());
-            assert!(DateTime::<Utc>::from_timestamp(seconds, nanos).is_none());
         }
     }
-    for nanos in [0, 1, 999_999_999] {
+    for (nanos, wire) in [
+        (0, "-262143-01-01T00:00:00Z"),
+        (1, "-262143-01-01T00:00:00.000000001Z"),
+        (999_999_999, "-262143-01-01T00:00:00.999999999Z"),
+    ] {
         let actual = UtcTimestamp::from_unix_parts(MIN_SECONDS, nanos).unwrap();
-        assert_legacy_value(
-            &actual,
-            &DateTime::from_timestamp(MIN_SECONDS, nanos).unwrap(),
-        );
+        assert_legacy_value(actual, MIN_SECONDS, nanos, wire);
     }
-    // MAX is Chrono's ordinary-nanosecond anchor, not an upper bound on raw leap tuples.
-    for nanos in [999_999_999, 1_000_000_000, 1_999_999_999] {
+    // MAX is the ordinary-nanosecond anchor, not an upper bound on raw leap tuples.
+    for (nanos, wire) in [
+        (999_999_999, "+262142-12-31T23:59:59.999999999Z"),
+        (1_000_000_000, "+262142-12-31T23:59:60Z"),
+        (1_999_999_999, "+262142-12-31T23:59:60.999999999Z"),
+    ] {
         let actual = UtcTimestamp::from_unix_parts(MAX_SECONDS, nanos).unwrap();
-        assert_legacy_value(
-            &actual,
-            &DateTime::from_timestamp(MAX_SECONDS, nanos).unwrap(),
-        );
+        assert_legacy_value(actual, MAX_SECONDS, nanos, wire);
         if nanos >= 1_000_000_000 {
             assert!(actual > UtcTimestamp::MAX);
         }
@@ -166,11 +170,24 @@ fn unix_parts_bound_seconds_independently_from_the_max_normal_anchor() {
 
 #[test]
 fn raw_leap_parts_use_euclidean_minute_boundaries_even_before_epoch() {
-    for seconds in [-121, -61, -1, 59, 119, 1_483_228_799, MAX_SECONDS] {
-        for nanos in [1_000_000_000, 1_000_000_001, 1_250_000_000, 1_999_999_999] {
+    for (seconds, base) in [
+        (-121, "1969-12-31T23:57:60"),
+        (-61, "1969-12-31T23:58:60"),
+        (-1, "1969-12-31T23:59:60"),
+        (59, "1970-01-01T00:00:60"),
+        (119, "1970-01-01T00:01:60"),
+        (1_483_228_799, "2016-12-31T23:59:60"),
+        (MAX_SECONDS, "+262142-12-31T23:59:60"),
+    ] {
+        for (nanos, suffix) in [
+            (1_000_000_000, "Z"),
+            (1_000_000_001, ".000000001Z"),
+            (1_250_000_000, ".250Z"),
+            (1_999_999_999, ".999999999Z"),
+        ] {
             let actual = UtcTimestamp::from_unix_parts(seconds, nanos).unwrap();
             assert!(actual.is_leap_second());
-            assert_legacy_value(&actual, &DateTime::from_timestamp(seconds, nanos).unwrap());
+            assert_legacy_value(actual, seconds, nanos, &format!("{base}{suffix}"));
         }
     }
     for (seconds, expected) in [
@@ -191,7 +208,6 @@ fn invalid_raw_parts_are_rejected_without_normalization() {
     for seconds in [-120, -62, -60, -2, 0, 58, 60, 1_483_228_800] {
         for nanos in [1_000_000_000, 1_999_999_999, 2_000_000_000, u32::MAX] {
             assert!(UtcTimestamp::from_unix_parts(seconds, nanos).is_none());
-            assert!(DateTime::<Utc>::from_timestamp(seconds, nanos).is_none());
         }
     }
     for seconds in [-61, -1, 59, MAX_SECONDS] {
@@ -203,20 +219,37 @@ fn invalid_raw_parts_are_rejected_without_normalization() {
 
 #[test]
 fn calendar_leap_second_keeps_fractions_without_a_historical_registry() {
-    for (year, month, day, hour, minute) in [
-        (2016, 12, 31, 23, 59),
-        (2016, 12, 31, 12, 34),
-        (1969, 12, 31, 23, 59),
-        (-4712, 1, 1, 0, 0),
-        (262142, 12, 31, 23, 59),
+    for (year, month, day, hour, minute, seconds, base) in [
+        (2016, 12, 31, 23, 59, 1_483_228_799, "2016-12-31T23:59:60"),
+        (2016, 12, 31, 12, 34, 1_483_187_699, "2016-12-31T12:34:60"),
+        (1969, 12, 31, 23, 59, -1, "1969-12-31T23:59:60"),
+        (-4712, 1, 1, 0, 0, -210_863_519_941, "-4712-01-01T00:00:60"),
+        (
+            262142,
+            12,
+            31,
+            23,
+            59,
+            MAX_SECONDS,
+            "+262142-12-31T23:59:60",
+        ),
     ] {
-        for nanos in [0, 1, 1_000_000, 123_400_000, 250_000_000, 999_999_999] {
+        for (nanos, suffix) in [
+            (0, "Z"),
+            (1, ".000000001Z"),
+            (1_000_000, ".001Z"),
+            (123_400_000, ".123400Z"),
+            (250_000_000, ".250Z"),
+            (999_999_999, ".999999999Z"),
+        ] {
             let actual =
                 UtcTimestamp::from_calendar(year, month, day, hour, minute, 60, nanos).unwrap();
             assert!(actual.is_leap_second());
             assert_legacy_value(
-                &actual,
-                &legacy_calendar(year, month, day, hour, minute, 60, nanos),
+                actual,
+                seconds,
+                1_000_000_000 + nanos,
+                &format!("{base}{suffix}"),
             );
         }
     }
@@ -256,9 +289,14 @@ fn calendar_constructor_rejects_invalid_fields_instead_of_carrying_them() {
             "invalid calendar fields must not normalize: {year}/{month}/{day} {hour}:{minute}:{second} {nanos}"
         );
     }
-    for year in [0, -400, 2000, 2024] {
+    for (year, seconds, wire) in [
+        (0, -62_162_121_600, "0000-02-29T00:00:00Z"),
+        (-400, -74_784_902_400, "-0400-02-29T00:00:00Z"),
+        (2000, 951_782_400, "2000-02-29T00:00:00Z"),
+        (2024, 1_709_164_800, "2024-02-29T00:00:00Z"),
+    ] {
         let actual = UtcTimestamp::from_calendar(year, 2, 29, 0, 0, 0, 0).unwrap();
-        assert_legacy_value(&actual, &legacy_calendar(year, 2, 29, 0, 0, 0, 0));
+        assert_legacy_value(actual, seconds, 0, wire);
     }
 }
 
@@ -302,13 +340,8 @@ fn total_order_matches_legacy_seconds_then_raw_nanoseconds_across_full_range() {
         for right in parts {
             let actual_left = UtcTimestamp::from_unix_parts(left.0, left.1).unwrap();
             let actual_right = UtcTimestamp::from_unix_parts(right.0, right.1).unwrap();
-            let legacy_left = DateTime::<Utc>::from_timestamp(left.0, left.1).unwrap();
-            let legacy_right = DateTime::<Utc>::from_timestamp(right.0, right.1).unwrap();
-            assert_eq!(
-                actual_left.cmp(&actual_right),
-                legacy_left.cmp(&legacy_right)
-            );
-            assert_eq!(actual_left == actual_right, legacy_left == legacy_right);
+            assert_eq!(actual_left == actual_right, left == right);
+            assert_eq!(actual_left < actual_right, left < right);
             assert_eq!(actual_left.cmp(&actual_right), left.cmp(&right));
         }
     }

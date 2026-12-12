@@ -102,16 +102,15 @@ async fn postgres_session_boundary_validate_rejects_unrepresentable_expiry_witho
     }
     let rows = f.count("sessions").await;
     f.cleanup().await;
-    // Keep the actual old MAX-to-microsecond oracle independent of the owned literal.
-    let legacy_maximum = chrono::DateTime::<Utc>::from_timestamp_micros(
-        chrono::DateTime::<Utc>::MAX_UTC.timestamp_micros(),
-    )
-    .unwrap();
+    // Frozen Chrono 0.4.45 MAX_UTC after SQL microsecond truncation.
+    const MAX_SQL_WIRE: &str = "+262142-12-31T23:59:59.999999Z";
     let mut latest = login.session;
-    latest.expires_at = "+262142-12-31T23:59:59.999999Z".parse().unwrap();
+    latest.expires_at =
+        cyanrex_engine::timestamp::UtcTimestamp::from_unix_parts(8_210_266_876_799, 999_999_000)
+            .unwrap();
     assert_eq!(
         serde_json::to_value(latest.expires_at).unwrap(),
-        serde_json::to_value(legacy_maximum).unwrap(),
+        serde_json::json!(MAX_SQL_WIRE),
         "SQL expiry retains the old maximum at microsecond precision"
     );
     for ((result, before, after), expected) in

@@ -158,6 +158,27 @@ async fn postgres_issue_isolates_untrusted_ledger_and_copied_rows() {
         .await
         .is_err());
     let token = &f.auth.learner_token;
+    let legacy = source
+        .review_delegation_metadata_workspace(
+            scope(),
+            f.installation,
+            &old_namespace,
+            8,
+            mapping.clone(),
+        )
+        .unwrap();
+    assert!(matches!(
+        source
+            .read_session_review_delegation_outbox(token, &legacy, &[])
+            .await,
+        Err(MetadataError::Store(
+            ReviewDelegationStoreError::UnsupportedSchema
+        ))
+    ));
+    assert!(source
+        .read_session_review_delegation_outbox(token, misplaced.metadata(), &[])
+        .await
+        .is_err());
     assert!(source
         .get_session_review_delegation_metadata(token, misplaced.metadata(), key)
         .await
@@ -180,6 +201,10 @@ async fn postgres_issue_isolates_untrusted_ledger_and_copied_rows() {
     }
     assert_eq!(f.counts().await, (1, 1));
     let workspace = f.issue_workspace.metadata();
+    assert!(source
+        .read_session_review_delegation_outbox(token, workspace, &[])
+        .await
+        .is_err());
     assert!(source
         .get_session_review_delegation_metadata(token, workspace, key)
         .await

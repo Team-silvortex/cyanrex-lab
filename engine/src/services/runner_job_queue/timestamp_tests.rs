@@ -1,6 +1,5 @@
 //! Private queue policy, frozen before replacing its clock carrier; no SQL or kernel execution.
 use super::*;
-use chrono::{DateTime as LegacyTime, Duration as LegacySpan, Utc as LegacyUtc};
 
 type Stamp = crate::timestamp::UtcTimestamp;
 type Span = crate::timestamp::TimestampSpan;
@@ -182,22 +181,23 @@ fn first_observed_expiry_uses_that_sweep_time_and_later_sweeps_never_extend_it()
 
 #[test]
 fn raw_leap_signed_age_and_ordered_deadline_match_independent_chrono_policy() {
+    // Frozen Chrono 0.4.45 decision thresholds. Each row holds a canonical time
+    // and the first sample index strictly past it, at least 35 s old, and over
+    // 900 s old respectively. An index of 8 is beyond the last sample.
     let values = [
-        "1969-12-31T23:59:59.999999999Z",
-        "1969-12-31T23:59:60.250Z",
-        "1970-01-01T00:00:00.250Z",
-        "2016-12-31T23:59:59.999999999Z",
-        "2016-12-31T23:59:60.250Z",
-        "2017-01-01T00:00:00.250Z",
-        "2017-01-01T00:00:35.250Z",
-        "2017-01-01T00:15:00.250Z",
+        ("1969-12-31T23:59:59.999999999Z", 1, 3, 3),
+        ("1969-12-31T23:59:60.250Z", 2, 3, 3),
+        ("1970-01-01T00:00:00.250Z", 3, 3, 3),
+        ("2016-12-31T23:59:59.999999999Z", 4, 6, 7),
+        ("2016-12-31T23:59:60.250Z", 5, 6, 8),
+        ("2017-01-01T00:00:00.250Z", 6, 6, 8),
+        ("2017-01-01T00:00:35.250Z", 7, 7, 8),
+        ("2017-01-01T00:15:00.250Z", 8, 8, 8),
     ];
-    for seen_input in values {
+    for (seen_input, past_deadline, queue_expiry, eviction) in values {
         let seen = stamp(seen_input);
-        let old_seen: LegacyTime<LegacyUtc> = seen_input.parse().unwrap();
-        for now_input in values {
+        for (index, (now_input, ..)) in values.into_iter().enumerate() {
             let now = stamp(now_input);
-            let old_now: LegacyTime<LegacyUtc> = now_input.parse().unwrap();
             for state in states() {
                 for owned in [false, true] {
                     for with_deadline in [false, true] {
@@ -206,22 +206,19 @@ fn raw_leap_signed_age_and_ordered_deadline_match_independent_chrono_policy() {
                             job.owner_username = owned.then(|| "synthetic-owner".into());
                             job.deadline = with_deadline.then_some(seen);
                             job.completed_at = with_completion.then_some(seen);
-                            let expired = (state == RunnerJobState::Queued
-                                && owned
-                                && old_now - old_seen >= LegacySpan::seconds(35))
-                                || (matches!(
-                                    state,
-                                    RunnerJobState::Claimed | RunnerJobState::CancelRequested
-                                ) && with_deadline
-                                    && old_now > old_seen);
+                            let expired =
+                                (state == RunnerJobState::Queued && owned && index >= queue_expiry)
+                                    || (matches!(
+                                        state,
+                                        RunnerJobState::Claimed | RunnerJobState::CancelRequested
+                                    ) && with_deadline
+                                        && index >= past_deadline);
                             let expected_completed = if expired {
-                                Some(old_now)
+                                Some(now_input)
                             } else {
-                                with_completion.then_some(old_seen)
+                                with_completion.then_some(seen_input)
                             };
-                            let retained = expected_completed.is_none_or(|completed| {
-                                old_now - completed <= LegacySpan::seconds(900)
-                            });
+                            let retained = expired || !with_completion || index < eviction;
                             let mut jobs = HashMap::from([("synthetic-job".into(), job)]);
                             reap(&mut jobs, now);
                             assert_eq!(jobs.len(), usize::from(retained));

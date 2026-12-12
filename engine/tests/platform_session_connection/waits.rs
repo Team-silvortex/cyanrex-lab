@@ -5,7 +5,7 @@ use super::{
     storage_helpers::no_connections,
 };
 use axum::http::StatusCode;
-use chrono::{DateTime, Utc};
+use cyanrex_engine::timestamp::UtcTimestamp;
 use sqlx_core::{connection::Connection, query::query, row::Row};
 use sqlx_postgres::PgConnection;
 use std::time::Duration;
@@ -51,7 +51,7 @@ async fn postgres_platform_session_connection_uses_fresh_expiry_after_real_sourc
             let (result,(waited,elapsed,released))=tokio::join!(connector.validate_session(&prepared.token),async {
                 let waited=pending(fixture,pid).await;
                 // The business transaction demonstrably exists before this deadline.
-                let expiry:DateTime<Utc>=within(query(&format!("UPDATE {}.sessions SET expires_at=clock_timestamp()+interval '100 milliseconds'
+                let expiry:UtcTimestamp=within(query(&format!("UPDATE {}.sessions SET expires_at=clock_timestamp()+interval '100 milliseconds'
                     WHERE token=$1 RETURNING expires_at",fixture.source)).bind(token_hash(&prepared.token))
                     .fetch_one(&mut holder)).await.unwrap().get("expires_at");
                 let elapsed=tokio::time::timeout(Duration::from_millis(500),async {

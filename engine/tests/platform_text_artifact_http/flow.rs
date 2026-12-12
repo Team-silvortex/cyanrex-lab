@@ -1,5 +1,6 @@
 use super::fixture::*;
 use axum::{body::HttpBody, http::StatusCode, response::Response};
+use cyanrex_engine::timestamp::UtcTimestamp;
 use http_body_util::BodyExt;
 use serde_json::Value;
 use sqlx_core::{connection::Connection, query::query, row::Row};
@@ -59,7 +60,7 @@ async fn postgres_platform_text_artifact_http_observed_sql_wait_expiry_cancel_an
         Fixture::checked(|f|Box::pin(async move {
             let p=Prepared::new(f).await;let route=router(&p,1).await;
             let files=p.files();let (fence,pid)=holder(f).await;
-            let expiry=if mode=="expiry" {Some(within(query(&format!("UPDATE {}.sessions SET expires_at=clock_timestamp()+interval '800 milliseconds' WHERE token=$1 RETURNING expires_at",f.source)).bind(token_hash(&p.tokens[0])).fetch_one(f.owner())).await.unwrap().get::<chrono::DateTime<chrono::Utc>,_>("expires_at"))}else{None};
+            let expiry=if mode=="expiry" {Some(within(query(&format!("UPDATE {}.sessions SET expires_at=clock_timestamp()+interval '800 milliseconds' WHERE token=$1 RETURNING expires_at",f.source)).bind(token_hash(&p.tokens[0])).fetch_one(f.owner())).await.unwrap().get::<UtcTimestamp,_>("expires_at"))}else{None};
             let before=snapshot(f).await;
             let mut pending=Pending(tokio::spawn(route.clone().oneshot(request(&p,0,"POST",PATH,wire(1,"Observed real SQL wait","Unconfirmed waiting bytes")))));
             blocked(f,pid).await;assert!(!pending.0.is_finished());p.old_files_unchanged(&files,1);

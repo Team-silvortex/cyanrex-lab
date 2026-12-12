@@ -1,6 +1,5 @@
 #![cfg(unix)]
 //! Recipient-only shared reads of a delegation issued in the original Session ledger.
-use chrono::Utc;
 use cyanrex_engine::{
     models::collaboration::*,
     services::{

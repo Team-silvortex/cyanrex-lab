@@ -1,6 +1,5 @@
 #![cfg(unix)]
 //! Exact-version owner acceptance is a separate decision from a human opinion.
-use chrono::Utc;
 use cyanrex_engine::{
     models::collaboration::*,
     services::{

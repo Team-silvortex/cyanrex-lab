@@ -187,7 +187,7 @@ Outbox、发布 intent、journal 和只读观察是各自独立的已实现辅�
 R4b4 和 R4b5 让审阅者从收件箱找到有效分享，所有者从发件箱跟进每条邀请的审阅和接纳进度。打开条目时再次核对本人会话与精确版本。
 R4b6 保留固定双人模式，另允许宿主配置最多 8 名审阅者。所有者按需查看可选名单，逐人分享和跟进，审阅者只查看自己的收件箱。主动通知和默认宿主接入仍待完成。
 
-Chrono 和对应的 SQLx 编解码器已移至测试依赖。快照评分保持不变。
+0.7.8 新增独立的[委托事件](review-delegation-store.md#委托事件)读取接口，所有者可拉取已提交的签发和撤销事件。快照评分保持不变。
 
 快照评审时，[作业模型](../../engine/src/models/runner_job.rs)、
 [队列](../../engine/src/services/runner_job_queue.rs) 和执行器的改动尚未提交。它们使用自有 UTC 值，
@@ -195,7 +195,7 @@ Chrono 和对应的 SQLx 编解码器已移至测试依赖。快照评分保持�
 独立的[签名验证器](../../engine/src/services/runner_agent_authenticator.rs) 与
 [客户端](../../engine/src/services/runner_agent_client.rs) 替换原生 floor 秒采样，
 保留原始时间戳／HMAC 文本和 nonce 策略；这不是新协议或公共时钟输入。
-兼容性测试仍使用 Chrono，锁文件和审计范围仍包含它。
+0.7.8 的[时间兼容测试](testing-guide.md#时间兼容性)保留旧版结果，不再依赖 Chrono 或其 SQLx 编解码器。
 
 证据归属于特定坐标、命令和源码范围。
 源码入口不证明生产挂载；测试定义只证明预期覆盖，不证明运行通过。

@@ -10,7 +10,6 @@ use argon2::{
     password_hash::{PasswordHasher, SaltString},
     Argon2,
 };
-use chrono::Utc;
 use hmac::{Hmac, Mac};
 use reqwest::{
     header::{HeaderMap, HeaderValue},
@@ -33,7 +32,10 @@ use std::{
 const PASSWORD: &str = "synthetic-task-bound-host-login-password-only";
 
 fn otp() -> String {
-    let counter = Utc::now().timestamp().div_euclid(30) as u64 + 1;
+    let counter = ::time::OffsetDateTime::now_utc()
+        .unix_timestamp()
+        .div_euclid(30) as u64
+        + 1;
     let mut mac = Hmac::<Sha1>::new_from_slice(b"12345678901234567890").unwrap();
     mac.update(&counter.to_be_bytes());
     let bytes = mac.finalize().into_bytes();

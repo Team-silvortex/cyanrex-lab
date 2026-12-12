@@ -22,14 +22,15 @@ const features = value => [...(value.match(/\bfeatures\s*=\s*\[([^\]]*)\]/)?.[1]
   .matchAll(/"([^"]+)"/g)].map(([, feature]) => feature);
 const version = value => value.match(/\bversion\s*=\s*"([^"]+)"/)?.[1];
 
-// These checks inspect declarations, not a resolved build graph. Default Cargo graphs unify
-// dev/test features; normal-only cargo tree/build checks must be selected separately.
-test("normal and build dependencies do not reintroduce Chrono or SQLx Chrono features", () => {
-  const normal = tables.filter(({ name }) => /(?:^|\.)(?:build-)?dependencies$/.test(name));
-  assert.ok(normal.some(({ name }) => name === "dependencies"));
-  for (const { name, body } of normal) {
+test("normal, build and dev dependencies exclude Chrono and SQLx Chrono features", () => {
+  const dependencies = tables.filter(({ name }) => /(?:^|\.)(?:build-|dev-)?dependencies(?:\.|$)/.test(name));
+  assert.ok(dependencies.some(({ name }) => name === "dependencies"));
+  assert.ok(dependencies.some(({ name }) => name === "dev-dependencies"));
+  for (const { name, body } of dependencies) {
+    assert.doesNotMatch(name, /\.chrono$/, name);
     assert.doesNotMatch(body, /^\s*chrono\s*=/m, name);
     assert.doesNotMatch(body, /\bpackage\s*=\s*"chrono"/, `${name}: renamed Chrono`);
+    assert.doesNotMatch(body, /["'](?:sqlx(?:-core|-postgres)?\??\/)?chrono["']/, name);
     for (const sqlx of ["sqlx-core", "sqlx-postgres"]) {
       if (!new RegExp(`^${sqlx}\\s*=`, "m").test(body)) continue;
       assert.equal(features(dependency(body, sqlx)).includes("chrono"), false, `${name}: ${sqlx}`);
@@ -44,13 +45,15 @@ test("normal PostgreSQL UUID and owned-time features stay unchanged", () => {
   assert.deepEqual(features(dependency(table("dependencies"), "time")), ["large-dates"]);
 });
 
-test("independent legacy oracles retain Chrono serde and the matching dev-only SQLx codec", () => {
-  const development = table("dev-dependencies");
-  const legacy = dependency(development, "chrono");
-  assert.equal(version(legacy), "0.4");
-  assert.deepEqual(features(legacy), ["serde"]);
-  const postgres = dependency(development, "sqlx-postgres");
-  assert.equal(version(postgres), version(dependency(table("dependencies"), "sqlx-postgres")));
-  assert.match(postgres, /\bdefault-features\s*=\s*false/);
-  assert.deepEqual(features(postgres), ["chrono"]);
+test("the locked graph includes no direct or transitive Chrono package", async () => {
+  const lock = await readFile(new URL("../../engine/Cargo.lock", import.meta.url), "utf8");
+  const packages = [...lock.matchAll(/^name\s*=\s*"([^"]+)"\s*$/gm)].map(match => match[1]);
+  assert.ok(packages.includes("cyanrex-engine"));
+  assert.equal(packages.includes("chrono"), false);
+});
+
+test("test-only formatting and parsing use the same pinned time release as production", () => {
+  const reference = dependency(table("dev-dependencies"), "time");
+  assert.equal(version(reference), version(dependency(table("dependencies"), "time")));
+  assert.deepEqual(features(reference), ["parsing", "formatting"]);
 });

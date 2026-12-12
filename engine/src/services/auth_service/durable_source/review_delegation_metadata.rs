@@ -3,6 +3,8 @@ use super::{
     private_work::{valid_namespace, PrivateWorkContext, PrivateWorkError},
     *,
 };
+#[cfg(unix)]
+use crate::services::review_delegation_store::ReviewDelegationOutbox;
 use crate::{
     models::collaboration::{
         ReviewDelegationId, ReviewParticipantRef, RevisionNumber, WorkspaceRef,
@@ -150,6 +152,43 @@ impl DurableAuthSource {
                 origins,
             )?,
         })
+    }
+
+    /// Explicit owner pull for schema-3 issuance and revocation events. An empty
+    /// acknowledgement set includes previously committed transitions on this ledger.
+    /// Consumers persist exact IDs after handling events, including earlier batches.
+    /// IDs must be unique and visible within this owner and host configuration,
+    /// at most twice the configured delegation quota. The ledger never consumes
+    /// rows, starts delivery or interprets a receipt as authority.
+    #[cfg(unix)]
+    pub async fn read_session_review_delegation_outbox(
+        &self,
+        token: &str,
+        workspace: &SessionReviewDelegationMetadataWorkspace,
+        acknowledged: &[[u8; 32]],
+    ) -> MetadataResult<ReviewDelegationOutbox> {
+        self.check_review_metadata_request(token, workspace)?;
+        let store = &workspace.store;
+        let confirmed = store.check_event_ids(acknowledged)?;
+        tokio::time::timeout(Duration::from_secs(10), async {
+            let mut tx = self.review_metadata_transaction().await?;
+            let context = workspace
+                .begin_index_for(self.authority_id, &mut tx, token)
+                .await?;
+            let owner = ReviewParticipantRef::new(context.owner, context.account_id());
+            let pending = store.pending_outbox(&mut tx, owner).await?;
+            sqlx::query("SET CONSTRAINTS ALL IMMEDIATE")
+                .execute(&mut *tx)
+                .await?;
+            store.verify_outbox(&mut tx, &pending).await?;
+            context.finish(self, &mut tx).await?;
+            tx.commit().await?;
+            Ok(pending.batch(confirmed)?)
+        })
+        .await
+        .map_err(|_| {
+            SessionReviewDelegationMetadataError::from(DurableAuthError::StorageUnavailable)
+        })?
     }
 
     /// Selected own metadata, including expired/revoked intents, not a reusable read capability.

@@ -1,7 +1,6 @@
 //! Actual signed client bytes and native floor seconds; this is not a production clock override.
 //! Fixtures bind only their own loopback listener and never print credentials, headers or bodies.
 use super::*;
-use chrono::{DateTime, Utc};
 use data_encoding::HEXLOWER;
 use futures_util::FutureExt;
 use hmac::{Hmac, Mac};
@@ -16,6 +15,7 @@ use std::{
     },
     time::SystemTime,
 };
+use time::OffsetDateTime;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
@@ -214,9 +214,9 @@ async fn actual_heartbeat_signs_exact_raw_body_with_native_floor_seconds_and_ori
         message: None,
     })
     .expect("synthetic expected body serialization");
-    let before: DateTime<Utc> = SystemTime::now().into();
+    let before: OffsetDateTime = SystemTime::now().into();
     let result = client.heartbeat(RunnerAgentState::Degraded, 2).await;
-    let after: DateTime<Utc> = SystemTime::now().into();
+    let after: OffsetDateTime = SystemTime::now().into();
     assert!(result.is_ok(), "synthetic signed heartbeat succeeds");
     let returned = result.unwrap();
     assert!(
@@ -253,7 +253,7 @@ async fn actual_heartbeat_signs_exact_raw_body_with_native_floor_seconds_and_ori
         "timestamp header is canonical decimal seconds"
     );
     assert!(
-        before.timestamp() <= seconds && seconds <= after.timestamp(),
+        before.unix_timestamp() <= seconds && seconds <= after.unix_timestamp(),
         "actual signer samples native floor seconds within the call"
     );
     let nonce = header(&request, "x-cyanrex-agent-nonce");

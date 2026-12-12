@@ -17,6 +17,8 @@ pub mod services;
 mod sqlx_compat;
 pub mod state;
 pub mod timestamp;
+#[cfg(test)]
+mod timestamp_fixtures;
 
 pub use application::{build_allowed_origins, build_router};
 pub use state::{build_state, AppState};

@@ -23,12 +23,23 @@ pub fn token_hash(token: &str) -> String {
     format!("{:x}", Sha256::digest(token.as_bytes()))
 }
 pub fn otp(secret: &str) -> String {
-    otp_at_counter(secret, Utc::now().timestamp().div_euclid(30))
+    otp_at_counter(
+        secret,
+        ::time::OffsetDateTime::now_utc()
+            .unix_timestamp()
+            .div_euclid(30),
+    )
 }
 /// A distinct next-step code for a second real authentication within the accepted drift window.
 /// Never use this to claim arbitrary repeated logins or to reset a consumed counter.
 pub fn next_otp(secret: &str) -> String {
-    otp_at_counter(secret, Utc::now().timestamp().div_euclid(30) + 1)
+    otp_at_counter(
+        secret,
+        ::time::OffsetDateTime::now_utc()
+            .unix_timestamp()
+            .div_euclid(30)
+            + 1,
+    )
 }
 fn otp_at_counter(secret: &str, counter: i64) -> String {
     let mut mac =

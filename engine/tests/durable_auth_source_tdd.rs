@@ -1,4 +1,4 @@
-use chrono::{Duration, Utc};
+use cyanrex_engine::timestamp::{TimestampSpan, UtcTimestamp};
 use cyanrex_engine::{
     models::collaboration::{AuthorityId, LegacyUsername},
     services::auth_service::durable_source::{DurableAuthError, DurableAuthSource},
@@ -247,7 +247,11 @@ async fn postgres_source_logout_and_expiration_never_resurrect_cached_sessions()
         .await
         .unwrap();
     query("UPDATE sessions SET expires_at = $1")
-        .bind(Utc::now() - Duration::seconds(1))
+        .bind(
+            UtcTimestamp::now()
+                .checked_sub(TimestampSpan::seconds(1))
+                .unwrap(),
+        )
         .execute(&f.pool)
         .await
         .unwrap();

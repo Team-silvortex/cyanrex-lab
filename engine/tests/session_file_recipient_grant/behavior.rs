@@ -75,7 +75,7 @@ async fn postgres_session_recipient_metadata_is_private_not_role_time_or_downloa
                     record.grant().file(),
                     record.grant().publisher(),
                     f.recipient(),
-                    Utc::now().timestamp() as u64
+                    ::time::OffsetDateTime::now_utc().unix_timestamp() as u64
                 ));
                 assert_eq!(
                     read(f, &f.auth.learner_token, seed).await.unwrap(),

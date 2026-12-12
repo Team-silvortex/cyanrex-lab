@@ -1,5 +1,4 @@
 //! Owned SQL codec contracts. Real protocol cases require explicitly disposable PostgreSQL.
-use chrono::{DateTime, Utc};
 use cyanrex_engine::timestamp::UtcTimestamp;
 use sqlx_core::{encode::Encode, types::Type};
 use sqlx_postgres::types::Oid;
@@ -15,11 +14,11 @@ fn encoded<T: for<'q> Encode<'q, Postgres>>(value: T) -> Vec<u8> {
 fn postgres_timestamp_type_is_timestamptz_not_naive_timestamp_or_text() {
     assert_eq!(
         <UtcTimestamp as Type<Postgres>>::type_info(),
-        <DateTime<Utc> as Type<Postgres>>::type_info()
+        PgTypeInfo::with_oid(Oid(1184))
     );
     assert_eq!(
         <UtcTimestamp as PgHasArrayType>::array_type_info(),
-        <DateTime<Utc> as PgHasArrayType>::array_type_info()
+        PgTypeInfo::with_oid(Oid(1185))
     );
     for wrong in ["timestamp", "text", "int8", "date"] {
         assert!(!<UtcTimestamp as Type<Postgres>>::compatible(
@@ -74,28 +73,37 @@ fn postgres_encoding_keeps_signed_epoch_relative_truncation_and_leap_folding() {
         ("1969-12-31T23:59:59.999999999Z", -946_684_800_000_000),
         ("2016-12-31T23:59:60.500Z", 536_544_000_500_000),
     ] {
-        let old: DateTime<Utc> = text.parse().unwrap();
         let value = UtcTimestamp::parse_wire(text).unwrap();
         assert_eq!(encoded(value), micros.to_be_bytes(), "{text}");
-        assert_eq!(encoded(value), encoded(old), "{text}");
+        assert_eq!(encoded(Some(value)), micros.to_be_bytes(), "{text}");
         assert_eq!(value.size_hint(), 8);
     }
 }
 
 #[test]
 fn postgres_encoding_matches_legacy_bytes_across_full_value_range() {
-    for text in [
-        "-262143-01-01T00:00:00Z",
-        "-4712-01-01T00:00:00Z",
-        "0000-01-01T00:00:00Z",
-        "9999-12-31T23:59:59.999999999Z",
-        "+10000-01-01T00:00:00Z",
-        "+262142-12-31T23:59:59.999999999Z",
-        "+262142-12-31T23:59:60.999999999Z",
+    // SQLx 0.8.6 + Chrono 0.4.45, captured from the actual PgArgumentBuffer.
+    for (text, micros) in [
+        ("-262143-01-01T00:00:00Z", -8_335_547_913_600_000_000_i64),
+        ("-4712-01-01T00:00:00Z", -211_810_204_800_000_000_i64),
+        ("0000-01-01T00:00:00Z", -63_113_904_000_000_000_i64),
+        (
+            "9999-12-31T23:59:59.999999999Z",
+            252_455_615_999_999_999_i64,
+        ),
+        ("+10000-01-01T00:00:00Z", 252_455_616_000_000_000_i64),
+        (
+            "+262142-12-31T23:59:59.999999999Z",
+            8_209_320_191_999_999_999_i64,
+        ),
+        (
+            "+262142-12-31T23:59:60.999999999Z",
+            8_209_320_192_000_999_999_i64,
+        ),
     ] {
-        let old: DateTime<Utc> = text.parse().unwrap();
         let value = UtcTimestamp::parse_wire(text).unwrap();
-        assert_eq!(encoded(value), encoded(old), "{text}");
+        assert_eq!(encoded(value), micros.to_be_bytes(), "{text}");
+        assert_eq!(encoded(Some(value)), micros.to_be_bytes(), "{text}");
     }
 }
 

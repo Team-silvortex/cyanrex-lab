@@ -1,6 +1,6 @@
-//! Old typed producers and read-only Session compatibility, never a live-auth adapter.
+//! Frozen legacy Session rows and an independent database clock for issuance.
 use super::*;
-use chrono::{DateTime as LegacyTime, Utc as LegacyUtc};
+use ::time::{format_description::well_known::Rfc3339, OffsetDateTime};
 use cyanrex_engine::{
     services::auth_service::durable_source::{DurableAccountRef, DurableSession},
     timestamp::UtcTimestamp,
@@ -97,24 +97,28 @@ async fn snapshot(f: &Fixture) -> Vec<String> {
     hashes
 }
 
-async fn seed(f: &Fixture, token: &str, account: &DurableAccountRef, input: &str) {
-    let old: LegacyTime<LegacyUtc> = input.parse().unwrap();
-    // Intentionally retain the independent historical SQL encoder after the production cutover.
+async fn seed(f: &Fixture, token: &str, account: &DurableAccountRef, stored: &str) {
+    // The last column in TIMES freezes SQLx 0.8.6's Chrono results, including signed
+    // truncation around 2000 and leap folding. Let PostgreSQL seed them independently.
+    let literal = match stored {
+        "-4712-01-01T00:00:00.123457Z" => "4713-01-01 00:00:00.123457+00 BC",
+        other => other.trim_start_matches('+'),
+    };
     query(
-        "INSERT INTO sessions(token,username,account_id,expires_at) VALUES($1,$2,$3,$4)
+        "INSERT INTO sessions(token,username,account_id,expires_at) VALUES($1,$2,$3,$4::text::timestamptz)
         ON CONFLICT(token) DO UPDATE SET expires_at=EXCLUDED.expires_at",
     )
     .bind(token_hash(token))
     .bind(account.username.as_str())
     .bind(account.account_id.as_uuid())
-    .bind(old)
+    .bind(literal)
     .execute(&f.pool)
     .await
     .unwrap();
 }
 
-async fn database_bound(pool: &PgPool) -> LegacyTime<LegacyUtc> {
-    query("SELECT clock_timestamp() + INTERVAL '12 hours' AS bound")
+async fn database_bound(pool: &PgPool) -> i64 {
+    query("SELECT (extract(epoch FROM clock_timestamp() + INTERVAL '12 hours') * 1000000)::bigint AS bound")
         .fetch_one(pool)
         .await
         .unwrap()
@@ -147,19 +151,21 @@ async fn postgres_session_boundary_owned_times_keep_legacy_precision_and_databas
         let cold_pool = scoped_pool(&f.schema, "owned_session_time_cold").await;
         let cold = DurableAuthSource::new(cold_pool.clone(), authority());
         for (input, wire, stored) in TIMES {
-            seed(&f, &supplied.token, &created.account, input).await;
+            seed(&f, &supplied.token, &created.account, stored).await;
             let mut raw = supplied.session.clone();
             raw.expires_at = input.parse().unwrap();
             assert!(
                 json!(raw.expires_at) == json!(wire),
                 "the carrier retains raw leap/nanos and canonical UTC projection"
             );
-            let sql_time: UtcTimestamp = query("SELECT expires_at FROM sessions WHERE token=$1")
+            let row = query("SELECT expires_at, expires_at = $2::timestamptz AS same FROM sessions WHERE token=$1")
                 .bind(token_hash(&supplied.token))
+                .bind(raw.expires_at)
                 .fetch_one(&f.pool)
                 .await
-                .unwrap()
-                .get("expires_at");
+                .unwrap();
+            assert!(row.get::<bool,_>("same"), "binary write changed from the frozen SQL fixture");
+            let sql_time: UtcTimestamp = row.get("expires_at");
             assert_eq!(sql_time.to_utc_string(), stored);
             assert_eq!(sql_time.subsec_nanoseconds() % 1_000, 0);
             let before = snapshot(&f).await;
@@ -199,20 +205,21 @@ async fn postgres_session_boundary_owned_times_keep_legacy_precision_and_databas
             .unwrap();
         let after = database_bound(&f.pool).await;
         let encoded = json!(login.session.expires_at);
-        let expiry: LegacyTime<LegacyUtc> = encoded.as_str().unwrap().parse().unwrap();
+        let expiry = OffsetDateTime::parse(encoded.as_str().unwrap(), &Rfc3339).unwrap();
+        assert_eq!(expiry.nanosecond() % 1_000, 0);
+        let expiry = i64::try_from(expiry.unix_timestamp_nanos() / 1_000).unwrap();
         assert!(
             before <= expiry && expiry <= after,
             "issuance remains database time plus exactly twelve hours"
         );
-        assert_eq!(expiry.timestamp_subsec_nanos() % 1_000, 0);
         assert!(login.session.account == created.account);
-        let row = query("SELECT token,expires_at FROM sessions WHERE token=$1")
+        let row = query("SELECT token, (extract(epoch FROM expires_at) * 1000000)::bigint AS expires_at FROM sessions WHERE token=$1")
             .bind(token_hash(&login.token))
             .fetch_one(&f.pool)
             .await
             .unwrap();
         assert!(row.get::<String, _>("token") == token_hash(&login.token));
-        assert!(row.get::<LegacyTime<LegacyUtc>, _>("expires_at") == expiry);
+        assert!(row.get::<i64, _>("expires_at") == expiry);
         let before = snapshot(&f).await;
         assert!(
             f.source.validate_session(&login.token).await.unwrap() == Some(login.session.clone())

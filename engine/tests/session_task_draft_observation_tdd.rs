@@ -1,6 +1,5 @@
 #![cfg(unix)]
 //! Current authorized observations are neither historical receipts nor permission to retry.
-use chrono::Utc;
 use cyanrex_engine::{
     models::collaboration::*,
     services::{

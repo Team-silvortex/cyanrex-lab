@@ -190,7 +190,7 @@ In **0.7.7 (2026-12-12)**, R4b3 adds a [receipt page](review-http.md) where revi
 R4b4 and R4b5 let the reviewer find current shares in the inbox and the owner track each invitation through acceptance in the outbox. Opening a row checks the caller's Session and exact revision again.
 R4b6 retains the fixed pair and lets hosts opt into a roster of up to eight reviewers. Only the owner can load available choices, share and track by recipient. Reviewers see their own inbox. Push notifications and default host integration remain open.
 
-Chrono and its SQLx codec are now test dependencies. The snapshot scores stay unchanged.
+In 0.7.8, a separate [event outbox](review-delegation-store.md#delegation-events) lets owners pull committed issue and revoke events. The snapshot scores stay unchanged.
 
 At the time of the snapshot, the [job model](../../engine/src/models/runner_job.rs),
 [queue](../../engine/src/services/runner_job_queue.rs) and executor changes were uncommitted. They use owned UTC values
@@ -198,7 +198,7 @@ without adding scheduling or changing existing expiry, retention and process bud
 The separate [signature verifier](../../engine/src/services/runner_agent_authenticator.rs) and
 [client](../../engine/src/services/runner_agent_client.rs) preserve raw timestamp/HMAC text and nonce
 policy while replacing native floor-second samples. This is not a new protocol or public clock input.
-Chrono remains in the lockfile and audit scope through the compatibility tests.
+The 0.7.8 [timestamp tests](testing-guide.md#timestamp-compatibility) retain legacy results without depending on Chrono or its SQLx codec.
 
 Evidence belongs to one coordinate, command and source scope. A source path demonstrates an entry,
 not production mounting; a test definition demonstrates intended coverage, not a passing run.

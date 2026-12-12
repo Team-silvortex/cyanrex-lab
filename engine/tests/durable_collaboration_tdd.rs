@@ -1,4 +1,4 @@
-use chrono::{Duration, Utc};
+use cyanrex_engine::timestamp::{TimestampSpan, UtcTimestamp};
 use cyanrex_engine::{
     models::collaboration::*,
     services::{
@@ -243,7 +243,11 @@ async fn postgres_session_commands_invalid_expired_revoked_and_recreated_session
         );
     }
     query("UPDATE sessions SET expires_at = $1 WHERE token = $2")
-        .bind(Utc::now() - Duration::seconds(1))
+        .bind(
+            UtcTimestamp::now()
+                .checked_sub(TimestampSpan::seconds(1))
+                .unwrap(),
+        )
         .bind(source_fixture::token_hash(&f.manager_token))
         .execute(&f.base.pool)
         .await

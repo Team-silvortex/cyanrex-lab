@@ -1,10 +1,10 @@
 //! Selected-row failures and compatible attempt timestamps; no live-data or schema migration.
+use crate::timestamp_fixtures::historical;
 use crate::{
     models::learning::{LabAttempt, LabTeacherFeedback},
     services::learning_store::LearningStore,
     sqlx_compat::{self as sqlx, PgPool, PgPoolOptions, Row},
 };
-use chrono::{DateTime, Utc};
 use std::{path::PathBuf, sync::atomic::Ordering};
 use uuid::Uuid;
 
@@ -419,8 +419,8 @@ async fn postgres_learning_attempt_timestamps_keep_legacy_sql_precision_and_nati
                 "+262142-12-31T23:59:59.999999Z",
             ),
         ] {
-            // Seed through the actual old typed codec, not the candidate's encoder or a text cast.
-            let legacy: DateTime<Utc> = input.parse().unwrap();
+            // Send the frozen bytes from the historical typed codec.
+            let legacy = historical(input);
             sqlx::query("UPDATE learning_attempts SET created_at=$1,completed=true WHERE id=$2")
                 .bind(legacy)
                 .bind(BAD)

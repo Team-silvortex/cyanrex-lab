@@ -53,7 +53,7 @@ async fn event_history_export_and_unread_remain_session_scoped() {
         .await;
     assert_eq!(exported, selected);
     // Independent legacy oracle: keep the download clock's exact UTC second spelling.
-    let before_export = chrono::Utc::now();
+    let before_export = time::OffsetDateTime::now_utc();
     let response = f
         .app
         .clone()
@@ -66,7 +66,7 @@ async fn event_history_export_and_unread_remain_session_scoped() {
         )
         .await
         .unwrap();
-    let after_export = chrono::Utc::now();
+    let after_export = time::OffsetDateTime::now_utc();
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(
         response.headers()[header::CONTENT_TYPE],
@@ -88,12 +88,15 @@ async fn event_history_export_and_unread_remain_session_scoped() {
         } else {
             byte.is_ascii_digit()
         }));
-    let filename_time = chrono::NaiveDateTime::parse_from_str(compact, "%Y%m%d-%H%M%S")
+    let filename_format =
+        time::format_description::parse_borrowed::<2>("[year][month][day]-[hour][minute][second]")
+            .unwrap();
+    let filename_time = time::PrimitiveDateTime::parse(compact, &filename_format)
         .unwrap()
-        .and_utc();
-    assert_eq!(filename_time.format("%Y%m%d-%H%M%S").to_string(), compact);
-    assert!(before_export.timestamp() <= filename_time.timestamp());
-    assert!(filename_time.timestamp() <= after_export.timestamp());
+        .assume_utc();
+    assert_eq!(filename_time.format(&filename_format).unwrap(), compact);
+    assert!(before_export.unix_timestamp() <= filename_time.unix_timestamp());
+    assert!(filename_time.unix_timestamp() <= after_export.unix_timestamp());
     let csv = String::from_utf8(
         response
             .into_body()

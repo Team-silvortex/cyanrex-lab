@@ -553,3 +553,47 @@ test("F1o response preparation reanalyzes raw input once and encodes only bounde
       assert.ok(text.includes(required), `${locale}: ${required}`);
   }
 });
+
+test("F1p binds query preparation to one caller-owned lifetime without publishing or starting services", async () => {
+  const directory = "engine/src/services/federation_mdns";
+  const lifetime = await read(`${directory}/announcement/lifetime.rs`);
+  assert.match(lifetime, /announcement: &'a MdnsAnnouncement/);
+  assert.match(lifetime, /pub fn close\(&mut self\)/);
+  assert.match(lifetime, /pub fn prepare\(\s*&mut self,/);
+  assert.equal(lifetime.match(/\.prepare_query_response\(/g)?.length, 1);
+  assert.doesNotMatch(lifetime,
+    /\b(?:Clone|Copy|SystemTime|Instant|tokio|libc|UdpSocket|MdnsSocket|VerifiedInterface|SessionToken|WorkspaceGrant)\b|std::(?:fs|env|thread|process)|\.(?:send_to|recv_from|send_query|bind|connect)\s*\(/);
+  const prepared = /\b(?:response_lifetime|MdnsResponseLifetime)\b/;
+  assert.match(await read(`${directory}/mod.rs`), /\bMdnsResponseLifetime\b/);
+  for (const file of ["runtime", "socket", "controller", "probing", "announcement/schedule"])
+    assert.doesNotMatch(await read(`${directory}/${file}.rs`), prepared);
+  assert.doesNotMatch((await sources("engine/src/bin/cyanrex-discovery")).join("\n"), prepared);
+  for (const locale of ["en", "zh-CN"]) {
+    const doc = await read(`docs/${locale}/federation-discovery.md`);
+    assert.match(doc, /F1p/);
+    assert.match(doc, /response_lifetime/);
+  }
+});
+
+test("F1q coordinates prepared packets without giving the browser or a quiet probe a publisher", async () => {
+  const directory = "engine/src/services/federation_mdns";
+  const plan = await read(`${directory}/announcement/publication.rs`);
+  assert.match(plan, /pub struct MdnsPublicationPlan<'a>/);
+  assert.doesNotMatch(plan,
+    /\b(?:Clone|Copy|SystemTime|Instant|libc|tokio|UdpSocket|MdnsSocket|VerifiedInterface|MdnsRetainedProbe|MdnsProbeController|SessionToken|WorkspaceGrant)\b|std::(?:fs|env|thread|process)|\.(?:send_to|recv_from|send_query|bind|connect)\s*\(/);
+  const symbols = /\b(?:publication_plan|MdnsPublicationPlan|PublicationStep)\b/;
+  for (const file of ["runtime", "socket", "controller", "probing", "probing/retained"])
+    assert.doesNotMatch(await read(`${directory}/${file}.rs`), symbols, file);
+  assert.doesNotMatch((await sources("engine/src/bin/cyanrex-discovery")).join("\n"), symbols);
+  const network = await read("engine/tests/federation_mdns_network/publication.rs");
+  const cases = network.split("#[test]").slice(1);
+  assert.ok(cases.length > 0);
+  for (const item of cases) {
+    assert.match(item, /^\s*#\[ignore[^\]]*\]\s*fn \w+\(\)\s*\{\s*isolated\(false\);/);
+  }
+  for (const locale of ["en", "zh-CN"]) {
+    const doc = await read(`docs/${locale}/federation-discovery.md`);
+    for (const name of ["F1q", "publication_plan", "record_completion", "observe_response", "withdraw"])
+      assert.ok(doc.includes(name), `${locale}: ${name}`);
+  }
+});

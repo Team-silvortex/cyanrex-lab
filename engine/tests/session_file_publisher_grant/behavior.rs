@@ -78,9 +78,11 @@ async fn postgres_session_publisher_grant_own_metadata_is_not_role_or_current_pe
         .await
         .unwrap();
     for (seed, expected) in [(4, revoked), (5, expired), (6, future)] {
-        assert!(!expected
-            .grant()
-            .matches(scope(), f.subject(), Utc::now().timestamp() as u64));
+        assert!(!expected.grant().matches(
+            scope(),
+            f.subject(),
+            ::time::OffsetDateTime::now_utc().unix_timestamp() as u64
+        ));
         assert_eq!(read(&f, &f.auth.learner_token, seed).await.unwrap(), Some(expected), "revoked/expired/not-yet-valid own metadata is readable without authorizing publication");
     }
     assert_eq!(read(&f, &f.auth.learner_token, 99).await.unwrap(), None);

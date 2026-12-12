@@ -435,4 +435,5 @@ async fn invitations_and_opinions_are_bound_to_one_original_session_grant() {
 }
 
 mod acceptance;
+mod events;
 mod roster;

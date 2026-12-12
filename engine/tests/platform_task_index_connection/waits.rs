@@ -1,5 +1,5 @@
 use super::fixture::*;
-use chrono::{DateTime, Utc};
+use cyanrex_engine::timestamp::UtcTimestamp;
 use sqlx_core::{connection::Connection, query::query, row::Row};
 use sqlx_postgres::PgConnection;
 use std::time::Duration;
@@ -80,7 +80,7 @@ async fn postgres_platform_task_index_observed_task_wait_rechecks_expiry_and_ori
             let connector = p.connector().await;
             assert_eq!(p.page(&connector, 0, None, None).await.unwrap().entries, vec![entry(&task)]);
             let (fence, pid) = holder(f, task.task.reference).await;
-            let expiry: Option<DateTime<Utc>> = if mode == "expiry" {
+            let expiry: Option<UtcTimestamp> = if mode == "expiry" {
                 Some(within(query(&format!("UPDATE {}.sessions SET expires_at=clock_timestamp()+interval '800 milliseconds' WHERE token=$1 RETURNING expires_at", f.source))
                     .bind(token_hash(&p.tokens[0])).fetch_one(f.owner())).await.unwrap().get("expires_at"))
             } else { None };

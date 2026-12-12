@@ -12,6 +12,10 @@ const SERVICE: &str = "_cyanrex._udp.local.";
 const INSTANCE: &str = "node-one._cyanrex._udp.local.";
 const HOST: &str = "host-one.local.";
 
+#[path = "federation_mdns_query_response/lifetime.rs"]
+mod lifetime;
+#[path = "federation_mdns_query_response/publication.rs"]
+mod publication;
 #[path = "federation_mdns_query_response/selection.rs"]
 mod selection;
 #[path = "federation_mdns_query_response/time_and_wire.rs"]

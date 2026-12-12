@@ -1,10 +1,12 @@
 //! T1b contract: four deliberately distinct legacy parsing modes.
-//! Chrono is only the migration oracle. Every accepted row also pins a literal UTC spelling.
+//! The accepted spelling and exact epoch tuple for each row were recorded with Chrono 0.4.45.
 //! Synthetic inputs only; actual release-reader wiring is tested by timestamp_compatibility_tdd.
-use chrono::{DateTime, NaiveDateTime, SecondsFormat, Utc};
+
 use cyanrex_engine::timestamp::{TimestampParseError, UtcTimestamp};
 use serde_json::{json, Value};
 
+#[path = "fixtures/utc/frozen.rs"]
+mod frozen;
 #[path = "utc_timestamp_parse/robustness.rs"]
 mod robustness;
 
@@ -41,59 +43,66 @@ impl Mode {
             Self::Archive => UtcTimestamp::parse_archive_utc(source),
         }
     }
+}
 
-    fn oracle(self, source: &str) -> Option<DateTime<Utc>> {
-        match self {
-            Self::Wire => source.parse().ok(),
-            Self::Rfc3339 => DateTime::parse_from_rfc3339(source)
-                .ok()
-                .map(|value| value.with_timezone(&Utc)),
-            Self::Release => NaiveDateTime::parse_from_str(source, "%Y-%m-%dT%H:%M:%SZ")
-                .ok()
-                .map(|value| value.and_utc()),
-            Self::Archive => {
-                // Actual reachable release_archive input, not the naive parser's broader grammar.
-                if source.len() != 15
-                    || source.as_bytes()[8] != b'-'
-                    || !source
-                        .bytes()
-                        .enumerate()
-                        .all(|(i, b)| i == 8 || b.is_ascii_digit())
-                {
-                    return None;
-                }
-                NaiveDateTime::parse_from_str(source, "%Y%m%d-%H%M%S")
-                    .ok()
-                    .map(|value| value.and_utc())
-            }
-        }
+// These are expected outputs, never parsed by the code under test to derive the time.
+fn frozen_parts(canonical: &str) -> (i64, u32) {
+    match canonical {
+        "+10000-01-01T00:00:00Z" => (253_402_300_800, 0),
+        "+10000-01-01T23:58:59Z" => (253_402_387_139, 0),
+        "+262142-12-31T23:59:59.999999999Z" => (8_210_266_876_799, 999_999_999),
+        "+262142-12-31T23:59:59Z" => (8_210_266_876_799, 0),
+        "+262142-12-31T23:59:60.999999999Z" => (8_210_266_876_799, 1_999_999_999),
+        "+262142-12-31T23:59:60Z" => (8_210_266_876_799, 1_000_000_000),
+        "-0001-01-01T00:00:00Z" => (-62_198_755_200, 0),
+        "-0001-12-31T00:01:00Z" => (-62_167_305_540, 0),
+        "-262143-01-01T00:00:00Z" => (-8_334_601_228_800, 0),
+        "-4712-01-01T00:00:00Z" => (-210_863_520_000, 0),
+        "0000-01-01T00:00:00Z" => (-62_167_219_200, 0),
+        "0001-01-01T00:00:00Z" => (-62_135_596_800, 0),
+        "1969-12-31T23:59:59.999999999Z" => (-1, 999_999_999),
+        "1969-12-31T23:59:59Z" => (-1, 0),
+        "1969-12-31T23:59:60.250Z" => (-1, 1_250_000_000),
+        "1970-01-01T00:00:00Z" => (0, 0),
+        "2016-12-31T00:00:60.500Z" => (1_483_142_459, 1_500_000_000),
+        "2016-12-31T12:34:60Z" => (1_483_187_699, 1_000_000_000),
+        "2016-12-31T23:58:60.500Z" => (1_483_228_739, 1_500_000_000),
+        "2016-12-31T23:59:60.123456789Z" => (1_483_228_799, 1_123_456_789),
+        "2016-12-31T23:59:60.250Z" => (1_483_228_799, 1_250_000_000),
+        "2016-12-31T23:59:60Z" => (1_483_228_799, 1_000_000_000),
+        "2024-02-29T01:02:03Z" => (1_709_168_523, 0),
+        "2024-02-29T12:34:56Z" => (1_709_210_096, 0),
+        "2026-01-02T01:02:03Z" => (1_767_315_723, 0),
+        "2026-12-02T01:03:03Z" => (1_796_173_383, 0),
+        "2026-12-02T23:32:03Z" => (1_796_254_323, 0),
+        "2026-12-03T01:02:03.000000001Z" => (1_796_259_723, 1),
+        "2026-12-03T01:02:03.100Z" => (1_796_259_723, 100_000_000),
+        "2026-12-03T01:02:03.123400Z" => (1_796_259_723, 123_400_000),
+        "2026-12-03T01:02:03.123456789Z" => (1_796_259_723, 123_456_789),
+        "2026-12-03T01:02:03Z" => (1_796_259_723, 0),
+        "2026-12-03T02:32:03Z" => (1_796_265_123, 0),
+        "9999-12-31T23:59:59Z" => (253_402_300_799, 0),
+        "9999-12-31T23:59:60Z" => (253_402_300_799, 1_000_000_000),
+        _ => panic!("missing literal timestamp fixture for {canonical}"),
     }
 }
 
 fn check(source: &str, accepted: u8, expected: &str) {
     for mode in Mode::ALL {
-        let oracle = mode.oracle(source);
         let actual = mode.parse(source);
         let should_accept = accepted & mode.bit() != 0;
-        assert_eq!(
-            oracle.is_some(),
-            should_accept,
-            "oracle {mode:?}: {source:?}"
-        );
         assert_eq!(
             actual.is_ok(),
             should_accept,
             "candidate {mode:?}: {source:?}"
         );
-        if let Some(oracle) = oracle {
-            let actual = actual.unwrap();
-            assert_eq!(
-                oracle.to_rfc3339_opts(SecondsFormat::AutoSi, true),
-                expected
-            );
+        if let Ok(actual) = actual {
             assert_eq!(actual.to_utc_string(), expected, "{mode:?}: {source:?}");
-            assert_eq!(actual.unix_seconds(), oracle.timestamp());
-            assert_eq!(actual.subsec_nanoseconds(), oracle.timestamp_subsec_nanos());
+            assert_eq!(
+                (actual.unix_seconds(), actual.subsec_nanoseconds()),
+                frozen_parts(expected),
+                "{mode:?}: {source:?}"
+            );
             assert_eq!(serde_json::to_value(actual).unwrap(), json!(expected));
         }
     }
@@ -355,11 +364,12 @@ fn serde_deserialization_uses_wire_rules_but_rejects_nonstring_json_values() {
         "\"2016-12-31T23:59:60.250Z\"",
         "\"+262142-12-31T23:59:60.999999999Z\"",
     ] {
-        let legacy: DateTime<Utc> = serde_json::from_str(source).unwrap();
+        let canonical: String = serde_json::from_str(source).unwrap();
         let candidate: UtcTimestamp = serde_json::from_str(source).unwrap();
+        assert_eq!(candidate.to_utc_string(), canonical);
         assert_eq!(
-            candidate.to_utc_string(),
-            legacy.to_rfc3339_opts(SecondsFormat::AutoSi, true)
+            (candidate.unix_seconds(), candidate.subsec_nanoseconds()),
+            frozen_parts(&canonical)
         );
         assert_eq!(serde_json::to_string(&candidate).unwrap(), source);
     }

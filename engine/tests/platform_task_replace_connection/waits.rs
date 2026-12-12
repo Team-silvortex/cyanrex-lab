@@ -1,5 +1,6 @@
 use super::fixture::*;
 use cyanrex_engine::models::collaboration::*;
+use cyanrex_engine::timestamp::UtcTimestamp;
 use sqlx_core::{connection::Connection, query::query, row::Row};
 use sqlx_postgres::PgConnection;
 use std::{fs, os::unix::fs::PermissionsExt, time::Duration};
@@ -80,7 +81,7 @@ async fn postgres_platform_task_replace_observed_waits_expiry_cancellation_and_o
             let(fence,pid)=holder(f,lock_kind,old.task.reference.task_id,a.reference.artifact_id).await;
             let expiry=if matches!(kind,"task"|"artifact"|"event"){
                 Some(within(query(&format!("UPDATE {}.sessions SET expires_at=clock_timestamp()+interval '800 milliseconds' WHERE token=$1 RETURNING expires_at",f.source))
-                    .bind(token_hash(&p.tokens[0])).fetch_one(f.owner())).await.unwrap().get::<chrono::DateTime<chrono::Utc>,_>("expires_at"))
+                    .bind(token_hash(&p.tokens[0])).fetch_one(f.owner())).await.unwrap().get::<UtcTimestamp,_>("expires_at"))
             }else{None};
             let before=snapshot(f).await;let mut files=p.files();let token=p.tokens[0].clone();let original=old.clone();let new_reference=b.reference.clone();
             let pending=tokio::spawn(async move {connector.replace_session_content_task(&token,original.task.reference.task_id,original.task.revision,manifest("Requested edit",vec![b.reference.clone()])).await});

@@ -1,6 +1,9 @@
 use super::*;
 use serde_json::json;
 
+#[path = "runtime_tests/publication.rs"]
+mod publication;
+
 fn intake() -> Intake {
     Intake::new(
         DiscoveryPolicy::new(
@@ -17,18 +20,20 @@ fn intake() -> Intake {
 fn time(wall: u64, monotonic: u64) -> CacheTime {
     CacheTime::new(wall, monotonic).unwrap()
 }
-fn event(address: &str, alias: &str, port: u16) -> MdnsEvent {
-    let advertisement = serde_json::to_vec(&json!({
+fn raw_advertisement(address: &str) -> Vec<u8> {
+    serde_json::to_vec(&json!({
         "schema_version":1,"node_fingerprint":"b".repeat(64),
         "authority_id":"8b075b0b-8118-4c37-9224-337ba22f40c6",
         "protocol":{"min":1,"max":3},"offered_capabilities":[],"required_capabilities":[],
         "issued_at":1000,"expires_at":1100,
         "hints":[{"kind":"direct","address":format!("{address}:4433")}]
     }))
-    .unwrap();
+    .unwrap()
+}
+fn event(address: &str, alias: &str, port: u16) -> MdnsEvent {
     MdnsEvent::Resolved {
         instance: alias.into(),
-        advertisement,
+        advertisement: raw_advertisement(address),
         addresses: vec![address.parse().unwrap()],
         port,
         ttl: 30,

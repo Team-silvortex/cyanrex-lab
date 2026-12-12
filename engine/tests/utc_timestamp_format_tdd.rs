@@ -1,6 +1,5 @@
 //! Event export's two old text profiles are distinct from the existing JSON spelling.
-//! Literal synthetic expectations remain fixed while Chrono becomes only an oracle.
-use chrono::{DateTime, SecondsFormat, Utc};
+//! These synthetic profiles and epoch tuples were recorded with Chrono 0.4.45.
 use cyanrex_engine::timestamp::UtcTimestamp;
 
 const CASES: &[(&str, &str, &str)] = &[
@@ -83,14 +82,31 @@ const CASES: &[(&str, &str, &str)] = &[
 
 #[test]
 fn legacy_event_offset_and_compact_profiles_match_literal_expectations() {
-    for &(input, offset, compact) in CASES {
-        let old: DateTime<Utc> = input.parse().unwrap();
-        assert_eq!(old.to_rfc3339(), offset, "offset: {input}");
-        assert_eq!(
-            old.format("%Y%m%d-%H%M%S").to_string(),
-            compact,
-            "compact: {input}"
-        );
+    // Construct independently from raw parts so parser errors cannot compensate for
+    // formatting errors, including two differently offset spellings of one instant.
+    let parts = [
+        (0, 0),
+        (1, 100_000_000),
+        (1, 123_400_000),
+        (1, 123_456_789),
+        (1, 123_400_000),
+        (-1, 999_999_999),
+        (-62_167_219_200, 0),
+        (-62_198_755_200, 0),
+        (-210_863_520_000, 0),
+        (253_402_300_800, 0),
+        (-8_334_601_228_800, 0),
+        (8_210_266_876_799, 999_999_999),
+        (1_483_228_799, 1_000_000_000),
+        (1_483_228_799, 1_250_000_000),
+        (8_210_266_876_799, 1_999_999_999),
+    ];
+    assert_eq!(parts.len(), CASES.len());
+    for (&(input, offset, compact), (seconds, nanos)) in CASES.iter().zip(parts) {
+        let value = UtcTimestamp::from_unix_parts(seconds, nanos).unwrap();
+        assert_eq!(value.to_rfc3339_utc_offset(), offset, "offset: {input}");
+        assert_eq!(value.to_compact_utc(), compact, "compact: {input}");
+        assert_eq!(UtcTimestamp::parse_wire(input).unwrap(), value);
     }
 }
 
@@ -114,13 +130,14 @@ fn owned_compact_profile_preserves_signed_years_leaps_and_second_truncation() {
 fn existing_owned_display_json_and_millis_profiles_remain_unchanged() {
     for &(input, offset, _) in CASES {
         let value = UtcTimestamp::parse_wire(input).unwrap();
-        let old: DateTime<Utc> = input.parse().unwrap();
         let expected = format!("{}Z", offset.strip_suffix("+00:00").unwrap());
+        let canonical = expected.strip_suffix('Z').unwrap();
+        let (base, fraction) = canonical.split_once('.').unwrap_or((canonical, "000"));
         assert_eq!(value.to_string(), expected, "{input}");
         assert_eq!(serde_json::to_value(value).unwrap(), expected, "{input}");
         assert_eq!(
             value.to_rfc3339_millis_utc(),
-            old.to_rfc3339_opts(SecondsFormat::Millis, true),
+            format!("{base}.{}Z", &fraction[..3]),
             "{input}"
         );
     }

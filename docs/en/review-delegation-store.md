@@ -56,9 +56,37 @@ is restored before requesting COMMIT. Only a confirmed COMMIT returns success me
 
 A trigger fault, replacement relation, suppressed write or unconfirmed commit is not success.
 Timeout, cancellation or lost acknowledgement does not prove rollback or authorize retry,
-adoption, deletion or repair. The change table is atomic history, **not a delivery outbox or
-durable business-event delivery service**. Borrowed pending mutations retain their original pins;
+adoption, deletion or repair. In schemas 1 and 2 the change table is atomic history,
+**not a delivery outbox**. Borrowed pending mutations retain their original pins;
 the eventual composing caller owns authority, deferred flush, final checks and commit.
+
+## Delegation events
+
+**0.7.8, Unix, schema 3.** An owner can pull committed issuance and revocation events through
+`DurableAuthSource::read_session_review_delegation_outbox(token, workspace, acknowledged)`.
+Use this engine API to process transitions. The [owner page](review-http.md#owner-outbox) lists
+current invitations for a person and omits past transitions.
+
+The original transaction appends an immutable change and verifies the event derived from that
+row before commit. Rollback removes both the change and the event. A later pull checks the
+original installation, current owner Session and account, participant configuration and history
+again before returning a batch. Each event carries a stable 32-byte ID, delegation ID, revision,
+state and recorded time. It conveys no content, credentials or permission to read the Task.
+Existing schema 3 rows are readable without a migration. Opening a ledger sends nothing.
+
+1. Start with an empty list to include historical events. Process up to eight events from
+   `events()`, ordered by delegation ID then revision. Revocation leaves issuance visible.
+   Events for different grants have no global commit order.
+2. Save each ID durably **after** handling its event. Pass all saved IDs for that installation,
+   owner and participant configuration on the next pull. If `has_more()` is true, continue
+   with the updated set. An empty batch describes that observation only.
+3. Account for repeated delivery after a crash or a lost response. A consumer can use the
+   exact event ID as an idempotency key. A single highest ID can miss a later grant.
+
+The caller owns acknowledgement storage. The reader rejects duplicate or unknown IDs, a
+revocation acknowledged before issuance, or more than twice the configured delegation quota
+(at most 512 IDs). Reconcile changes to the roster explicitly. The engine does not mark events
+delivered, run a background publisher or recover the outcome of an uncertain write.
 
 ## R1b: explicit SQL metadata origins
 

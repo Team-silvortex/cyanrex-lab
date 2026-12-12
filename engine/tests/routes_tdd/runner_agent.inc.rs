@@ -171,7 +171,7 @@ async fn runner_agent_can_register_heartbeat_and_appear_in_admin_inventory() {
         "message": "classroom warmup"
     })
     .to_string();
-    let timestamp = chrono::Utc::now().timestamp().to_string();
+    let timestamp = time::OffsetDateTime::now_utc().unix_timestamp().to_string();
     let nonce = format!("nonce-{}", uuid::Uuid::new_v4().simple());
     let signature = agent_signature(
         &credential,

@@ -1,6 +1,5 @@
 use super::*;
 use crate::timestamp::{TimestampSpan as Duration, UtcTimestamp};
-use chrono::{DateTime, Utc};
 
 // Public algorithm fixtures only, never a user's enrollment material.
 const SECRET: &str = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
@@ -283,7 +282,7 @@ fn large_counters_and_the_last_chrono_window_do_not_truncate_or_overflow() {
     )
     .unwrap();
     assert_eq!(pending.next().stored(), counter);
-    let last_counter = DateTime::<Utc>::MAX_UTC.timestamp().div_euclid(30);
+    let last_counter = 8_210_266_876_799_i64.div_euclid(30);
     let pending = prepare(
         SECRET,
         &code((last_counter + 1) as u64),

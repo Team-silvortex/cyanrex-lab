@@ -62,6 +62,21 @@ pub(super) fn invalid() -> ReviewDelegationStoreError {
     ReviewDelegationStoreError::InvalidRecord
 }
 
+// Callers zip these UUID arrays in SQL. Independent membership tests would accept
+// one reviewer's principal together with a different reviewer's account.
+pub(super) fn reviewer_columns(people: Option<&Participants>) -> (Vec<Uuid>, Vec<Uuid>) {
+    people
+        .into_iter()
+        .flat_map(|bound| bound.reviewers.iter())
+        .map(|reviewer| {
+            (
+                reviewer.principal().principal_id.as_uuid(),
+                reviewer.account_id().as_uuid(),
+            )
+        })
+        .unzip()
+}
+
 pub(super) fn revision(value: i64) -> Result<RevisionNumber> {
     let value = u64::try_from(value).map_err(|_| invalid())?;
     if !(1..=2).contains(&value) {
@@ -163,18 +178,7 @@ impl ReviewDelegationStore {
         // Restrict actor selections (including revoke) before decoding any payload or history.
         // Internal full-ledger verification and quota checks must still see every pair.
         let people = selector.and(self.participants.as_ref());
-        // Zip the two columns in SQL. Independent membership tests would accept one
-        // reviewer's principal together with a different reviewer's account.
-        let (reviewer_ids, reviewer_accounts): (Vec<Uuid>, Vec<Uuid>) = people
-            .into_iter()
-            .flat_map(|bound| bound.reviewers.iter())
-            .map(|reviewer| {
-                (
-                    reviewer.principal().principal_id.as_uuid(),
-                    reviewer.account_id().as_uuid(),
-                )
-            })
-            .unzip();
+        let (reviewer_ids, reviewer_accounts) = reviewer_columns(people);
         let row = sqlx::query("SELECT delegation_id,owner_id,owner_account_id,reviewer_id,
             reviewer_account_id,task_id,task_revision,revision,not_before,expires_at,issued_at,revoked_at,
             CASE WHEN octet_length(intent_payload)<=$4 THEN intent_payload ELSE NULL END AS intent_payload

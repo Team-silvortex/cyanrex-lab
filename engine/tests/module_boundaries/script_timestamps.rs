@@ -1,6 +1,7 @@
 //! Real ScriptStore SQL timestamp compatibility, not authentication or live-data migration.
 use super::support::*;
-use chrono::{DateTime, Utc};
+#[path = "../../src/timestamp_fixtures/pg.rs"]
+mod pg;
 use cyanrex_engine::{
     models::script::UserScript, services::script_store::ScriptStore, timestamp::UtcTimestamp,
 };
@@ -109,9 +110,9 @@ async fn postgres_script_owned_timestamps_read_legacy_rows_and_keep_cold_owner_b
             .await
             .unwrap();
         }
-        // Produce a historical row using the old binary codec: independent leap claims have
+        // Use the legacy binary bytes recorded for this leap. SQL values have
         // always folded into the next SQL minute rather than round-tripping as raw leap values.
-        let legacy_leap: DateTime<Utc> = "2016-12-31T23:59:60.500Z".parse().unwrap();
+        let legacy_leap = pg::historical("2016-12-31T23:59:60.500Z");
         query(&format!(
             "INSERT INTO {schema}.user_scripts
              (id, username, title, script, created_at, updated_at)

@@ -59,35 +59,65 @@ async fn check_builtin_type_pins() {
 async fn postgres_owned_timestamp_binary_roundtrips_finite_boundaries_and_nullable_arrays() {
     check_builtin_type_pins().await;
     let pool = pool().await;
-    for (text, expected) in [
-        ("-4712-01-01T00:00:00Z", "-4712-01-01T00:00:00Z"),
-        ("0000-01-01T00:00:00Z", "0000-01-01T00:00:00Z"),
-        ("1999-12-31T23:59:59.999999999Z", "2000-01-01T00:00:00Z"),
-        ("2016-12-31T23:59:60.500Z", "2017-01-01T00:00:00.500Z"),
-        ("+10000-01-01T00:00:00Z", "+10000-01-01T00:00:00Z"),
+    for (text, expected, server_literal) in [
+        (
+            "-4712-01-01T00:00:00Z",
+            "-4712-01-01T00:00:00Z",
+            "4713-01-01 00:00:00+00 BC",
+        ),
+        (
+            "0000-01-01T00:00:00Z",
+            "0000-01-01T00:00:00Z",
+            "0001-01-01 00:00:00+00 BC",
+        ),
+        (
+            "1999-12-31T23:59:59.999999999Z",
+            "2000-01-01T00:00:00Z",
+            "2000-01-01 00:00:00+00",
+        ),
+        (
+            "2016-12-31T23:59:60.500Z",
+            "2017-01-01T00:00:00.500Z",
+            "2017-01-01 00:00:00.5+00",
+        ),
+        (
+            "+10000-01-01T00:00:00Z",
+            "+10000-01-01T00:00:00Z",
+            "10000-01-01 00:00:00+00",
+        ),
         (
             "+262142-12-31T23:59:59.999999999Z",
             "+262142-12-31T23:59:59.999999Z",
+            "262142-12-31 23:59:59.999999+00",
         ),
     ] {
         let value = UtcTimestamp::parse_wire(text).unwrap();
-        let old: DateTime<Utc> = text.parse().unwrap();
-        let row = query("SELECT $1::timestamptz AS owned, $2::timestamptz AS old")
-            .bind(value)
-            .bind(old)
-            .fetch_one(&pool)
-            .await
-            .unwrap();
+        // A second parameter enters via PostgreSQL's own text parser and binary sender.
+        // EXTRACT uses exact numeric microseconds even beyond f64's precision.
+        let row = query(
+            "SELECT $1::timestamptz AS owned,
+                    pg_catalog.timestamptz_send($2::text::timestamptz) AS bytes,
+                    (EXTRACT(EPOCH FROM $2::text::timestamptz)*1000000)::bigint AS epoch_us",
+        )
+        .bind(value)
+        .bind(server_literal)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
         assert_eq!(
             row.try_get_raw("owned").unwrap().format(),
             PgValueFormat::Binary
         );
         let observed: UtcTimestamp = row.try_get("owned").unwrap();
-        let legacy: DateTime<Utc> = row.try_get("old").unwrap();
+        assert_eq!(encoded(value), row.get::<Vec<u8>, _>("bytes"), "{text}");
+        let epoch_us = row.get::<i64, _>("epoch_us");
         assert_eq!(observed.to_string(), expected);
         assert_eq!(
             (observed.unix_seconds(), observed.subsec_nanoseconds()),
-            (legacy.timestamp(), legacy.timestamp_subsec_nanos())
+            (
+                epoch_us.div_euclid(1_000_000),
+                epoch_us.rem_euclid(1_000_000) as u32 * 1_000
+            )
         );
     }
     let value = UtcTimestamp::parse_wire("2026-12-03T01:02:03.123456Z").unwrap();
@@ -174,11 +204,10 @@ async fn postgres_owned_timestamp_text_protocol_keeps_existing_normal_iso_output
         PgValueFormat::Text
     );
     let value: UtcTimestamp = row.try_get("value").unwrap();
-    let old: DateTime<Utc> = row.try_get("value").unwrap();
     assert_eq!(value.to_string(), "2026-12-03T01:02:03.123456Z");
     assert_eq!(
         (value.unix_seconds(), value.subsec_nanoseconds()),
-        (old.timestamp(), old.timestamp_subsec_nanos())
+        (1_796_259_723, 123_456_000)
     );
     for statement in [
         "SELECT 'infinity'::timestamptz AS value",
@@ -194,7 +223,7 @@ async fn postgres_owned_timestamp_text_protocol_keeps_existing_normal_iso_output
         );
         assert!(row.try_get::<UtcTimestamp, _>("value").is_err());
         assert!(
-            row.try_get::<DateTime<Utc>, _>("value").is_err(),
+            row.try_get::<Option<UtcTimestamp>, _>("value").is_err(),
             "old text limitation is retained"
         );
     }

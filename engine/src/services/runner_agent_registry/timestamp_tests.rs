@@ -1,6 +1,5 @@
 //! Registry wall-clock policy remains distinct from signatures, job leases and execution clocks.
 use super::*;
-use chrono::{DateTime, Utc};
 use std::{
     panic::{catch_unwind, AssertUnwindSafe},
     time::SystemTime,
@@ -159,36 +158,67 @@ fn raw_leap_expiry_and_retention_match_independent_chrono_operand_local_arithmet
         "2017-01-01T00:00:00.250Z",
         "2017-01-01T00:00:01Z",
     ];
-    for timeout in [
+    let timeouts = [
         Duration::ZERO,
         Duration::from_nanos(1),
         Duration::from_millis(750),
         Duration::new(1, 250_000_000),
-    ] {
-        let registry = registry(timeout, timeout);
-        for input in cases {
-            let old_seen: DateTime<Utc> = input.parse().unwrap();
-            let old_span = chrono::Duration::from_std(timeout).unwrap();
-            let seen: UtcTimestamp = input.parse().unwrap();
-            let stored = record("synthetic-agent", seen);
-            for now_input in cases {
+    ];
+    // Chrono 0.4.45 observations indexed by (seen, timeout). Each tuple stores the
+    // expiry and the first sample index where the agent is offline or pruned.
+    // Index 6 means no sample crosses that boundary. These can differ at leaps.
+    let observations = [
+        [
+            ("1969-12-31T23:59:59.999999999Z", 1, 1),
+            ("1970-01-01T00:00:00Z", 2, 1),
+            ("1970-01-01T00:00:00.749999999Z", 2, 2),
+            ("1970-01-01T00:00:01.249999999Z", 2, 2),
+        ],
+        [
+            ("1969-12-31T23:59:60.250Z", 2, 2),
+            ("1969-12-31T23:59:60.250000001Z", 2, 2),
+            ("1970-01-01T00:00:00Z", 2, 2),
+            ("1970-01-01T00:00:00.500Z", 2, 2),
+        ],
+        [
+            ("2016-12-31T23:59:59.999999999Z", 3, 3),
+            ("2017-01-01T00:00:00Z", 4, 3),
+            ("2017-01-01T00:00:00.749999999Z", 5, 5),
+            ("2017-01-01T00:00:01.249999999Z", 6, 6),
+        ],
+        [
+            ("2016-12-31T23:59:60.250Z", 4, 5),
+            ("2016-12-31T23:59:60.250000001Z", 4, 5),
+            ("2017-01-01T00:00:00Z", 4, 6),
+            ("2017-01-01T00:00:00.500Z", 5, 6),
+        ],
+        [
+            ("2017-01-01T00:00:00.250Z", 5, 5),
+            ("2017-01-01T00:00:00.250000001Z", 5, 5),
+            ("2017-01-01T00:00:01Z", 6, 6),
+            ("2017-01-01T00:00:01.500Z", 6, 6),
+        ],
+        [
+            ("2017-01-01T00:00:01Z", 6, 6),
+            ("2017-01-01T00:00:01.000000001Z", 6, 6),
+            ("2017-01-01T00:00:01.750Z", 6, 6),
+            ("2017-01-01T00:00:02.250Z", 6, 6),
+        ],
+    ];
+    assert_eq!(cases.len(), observations.len());
+    for (seen_idx, input) in cases.into_iter().enumerate() {
+        let stored = record("synthetic-agent", input.parse().unwrap());
+        for (span_idx, timeout) in timeouts.into_iter().enumerate() {
+            let registry = registry(timeout, timeout);
+            let (expiry, offline, prune) = observations[seen_idx][span_idx];
+            for (now_idx, now_input) in cases.into_iter().enumerate() {
                 let now: UtcTimestamp = now_input.parse().unwrap();
-                let old_now: DateTime<Utc> = now_input.parse().unwrap();
                 let view = registry.view(&stored, now);
-                assert_eq!(
-                    view.expires_at.to_utc_string(),
-                    serde_json::to_value(old_seen + old_span)
-                        .unwrap()
-                        .as_str()
-                        .unwrap()
-                );
-                assert_eq!(
-                    view.state == RunnerAgentState::Offline,
-                    old_now > old_seen + old_span
-                );
+                assert_eq!(view.expires_at.to_utc_string(), expiry);
+                assert_eq!(view.state == RunnerAgentState::Offline, now_idx >= offline);
                 let mut agents = HashMap::from([("synthetic-agent".into(), stored.clone())]);
                 registry.prune(&mut agents, now);
-                assert_eq!(agents.len() == 1, old_now - old_seen <= old_span);
+                assert_eq!(agents.len(), usize::from(now_idx < prune));
             }
         }
     }

@@ -8,6 +8,8 @@ use schema::SchemaPin;
 /// Caller must flush deferred work, verify this object and confirm COMMIT before disclosure.
 pub(crate) struct PendingReviewDelegationMutation {
     schema: SchemaPin,
+    #[cfg(unix)]
+    appended: Option<ReviewDelegationEvent>,
     selected: Selected,
     fingerprint: [u8; 32],
     ledger: Ledger,
@@ -23,6 +25,7 @@ impl PendingReviewDelegationMutation {
     ) -> Result<Self> {
         Ok(Self {
             schema,
+            appended: None,
             fingerprint: selected.fingerprint()?,
             selected,
             ledger,
@@ -146,6 +149,8 @@ impl ReviewDelegationStore {
             .await?;
         Ok(PendingReviewDelegationMutation {
             schema,
+            #[cfg(unix)]
+            appended: self.appended_event(&selected)?,
             selected,
             fingerprint,
             ledger: expected,
@@ -203,6 +208,8 @@ impl ReviewDelegationStore {
             .await?;
         Ok(Some(PendingReviewDelegationMutation {
             schema,
+            #[cfg(unix)]
+            appended: self.appended_event(&selected)?,
             selected,
             fingerprint,
             ledger: expected,
@@ -230,6 +237,14 @@ impl ReviewDelegationStore {
             || self.ledger(tx).await? != pending.ledger
         {
             return Err(ReviewDelegationStoreError::InvalidRecord);
+        }
+        // The same immutable insert feeds the Session outbox. Refuse to commit
+        // if its read-back no longer produces the original transition event.
+        #[cfg(unix)]
+        if let Some(expected) = pending.appended {
+            if self.appended_event(&current)? != Some(expected) {
+                return Err(ReviewDelegationStoreError::InvalidRecord);
+            }
         }
         pending.schema.verify(self, tx, true).await?;
         Ok(())

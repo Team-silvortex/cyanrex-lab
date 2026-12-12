@@ -37,15 +37,7 @@ impl MdnsAnnouncement {
         if !(Duration::from_secs(2)..=Duration::from_secs(5)).contains(&timeout) {
             return Err(MdnsError::InvalidConfig);
         }
-        let unix = initial_wall.as_secs();
-        if unix < self.prepared_at {
-            return Err(MdnsError::ClockInvalid);
-        }
-        let remaining = self
-            .advertisement
-            .lan_announcement_remaining(self.endpoint, unix)?;
-        let expires_wall =
-            Duration::from_secs(unix.checked_add(remaining).ok_or(MdnsError::ClockInvalid)?);
+        let expires_wall = Duration::from_secs(self.checked_expiry(initial_wall.as_secs())?);
         let lease = expires_wall
             .checked_sub(initial_wall)
             .ok_or(MdnsError::ClockInvalid)?;
@@ -65,6 +57,18 @@ impl MdnsAnnouncement {
 }
 
 impl MdnsAnnouncementSchedule<'_> {
+    pub(super) fn has_completion(&self) -> bool {
+        self.completed > 0
+    }
+
+    pub(super) fn is_complete(&self) -> bool {
+        self.completed == 2
+    }
+
+    pub(super) fn timed_out(&self, elapsed: Duration) -> bool {
+        elapsed >= self.timeout
+    }
+
     /// Return one intent at a time. Record its completion before requesting another step.
     /// Wait is bounded by all original deadlines, not a sleep operation or reusable validity.
     pub fn step(
@@ -77,7 +81,7 @@ impl MdnsAnnouncementSchedule<'_> {
         if self.pending {
             return self.fail(MdnsError::Closed);
         }
-        if self.completed == 2 {
+        if self.is_complete() {
             self.close();
             return Ok(AnnouncementStep::Complete);
         }
@@ -137,7 +141,7 @@ impl MdnsAnnouncementSchedule<'_> {
         }
         self.elapsed = elapsed;
         self.wall = wall;
-        if elapsed >= self.timeout {
+        if self.timed_out(elapsed) {
             return self.fail(MdnsError::DeadlineExceeded);
         }
         if elapsed >= self.lease || wall >= self.expires_wall {

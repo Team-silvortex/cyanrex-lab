@@ -10,8 +10,8 @@ use uuid::Uuid;
 async fn postgres_session_http_bad_expiry_remains_private_unavailable_and_same_pool_recovers() {
     let observations = Fixture::checked(|f| {
         Box::pin(async move {
-            let original: chrono::DateTime<chrono::Utc> = within(
-                query("SELECT expires_at FROM sessions WHERE token=$1")
+            let original: String = within(
+                query("SELECT expires_at::text AS expires_at FROM sessions WHERE token=$1")
                     .bind(token_hash(&f.token))
                     .fetch_one(f.pool()),
             )
@@ -38,10 +38,10 @@ async fn postgres_session_http_bad_expiry_remains_private_unavailable_and_same_p
                 let reply = capture(f.app(), request("GET", SESSION, &f.token)).await;
                 let other = capture(f.app(), request("GET", SESSION, &f.other_token)).await;
                 let after = f.snapshot().await;
-                // Repair uses the original independently decoded legacy SQL value, not a new clock.
+                // Restore the original PostgreSQL value independently of the application codec.
                 within(
-                    query("UPDATE sessions SET expires_at=$1 WHERE token=$2")
-                        .bind(original)
+                    query("UPDATE sessions SET expires_at=$1::text::timestamptz WHERE token=$2")
+                        .bind(&original)
                         .bind(token_hash(&f.token))
                         .execute(f.pool()),
                 )

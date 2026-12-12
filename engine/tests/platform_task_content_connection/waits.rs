@@ -1,6 +1,6 @@
 use super::fixture::*;
-use chrono::{DateTime, Utc};
 use cyanrex_engine::models::collaboration::TaskRef;
+use cyanrex_engine::timestamp::UtcTimestamp;
 use sqlx_core::{connection::Connection, query::query, row::Row};
 use sqlx_postgres::PgConnection;
 use std::time::Duration;
@@ -80,7 +80,7 @@ async fn postgres_platform_task_content_observed_task_and_artifact_waits_recheck
             let (fence, pid) = if mode == "task" { holder(f, task.task.reference).await } else {
                 hold(f, &format!("SELECT artifact_id FROM {}.collaboration_artifacts WHERE artifact_id=$1 FOR UPDATE", f.artifacts), artifact.reference.artifact_id.as_uuid()).await
             };
-            let expiry: DateTime<Utc> = within(query(&format!("UPDATE {}.sessions SET expires_at=clock_timestamp()+interval '800 milliseconds' WHERE token=$1 RETURNING expires_at", f.source))
+            let expiry: UtcTimestamp = within(query(&format!("UPDATE {}.sessions SET expires_at=clock_timestamp()+interval '800 milliseconds' WHERE token=$1 RETURNING expires_at", f.source))
                 .bind(token_hash(&p.tokens[0])).fetch_one(f.owner())).await.unwrap().get("expires_at");
             let before = snapshot(f).await;
             let files = p.files();

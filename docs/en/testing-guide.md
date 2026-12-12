@@ -94,12 +94,24 @@ revocation and subsequent denied reads. The fixture supplies synthetic Sessions.
 Verify host login, TLS and deployed LAN behavior separately.
 
 The 0.7.4 [R0 delegation intent](review-delegation-intent.md) adds pure exact-version contracts;
-its tests do not establish current authority, cross-user access or acceptance. Separately,
-`timestampDependencyBoundary.test.mjs` checks normal/dev dependency declarations. Verify the resolved
-normal graph with `cargo tree --manifest-path engine/Cargo.toml --locked --offline --edges normal,build`
-and compile with `cargo check --manifest-path engine/Cargo.toml --locked --offline --lib --bins`.
-Normal builds no longer require Chrono/SQLx Chrono; default test-inclusive Cargo feature graphs still
-enable the independent legacy oracles. The lockfile/audit retains Chrono: this is not complete removal.
+its tests do not establish current authority, cross-user access or acceptance.
+
+### Timestamp compatibility
+
+Version 0.7.8 removes Chrono and the SQLx Chrono feature from tests and the
+lockfile. The earlier migration changed Rust types to `UtcTimestamp` and `TimestampSpan`. This step
+keeps those types, HTTP and SDK strings, schema versions and stored records unchanged.
+References to live Chrono comparisons in earlier checkpoints describe how the fixtures were obtained.
+
+- Check the whole graph with `cargo tree --manifest-path engine/Cargo.toml --locked --offline --edges all`.
+  Run `node --test scripts/tests/timestampDependencyBoundary.test.mjs` and `bash scripts/check-security-audit.sh`.
+- The [frozen inputs and results](../../engine/tests/fixtures/utc/) cover extended years, negative
+  epochs, raw leap seconds, offsets, precision and arithmetic. Keep the original input order and
+  acceptance masks. Regenerating expectations with the implementation under test defeats this check.
+- On a disposable PostgreSQL instance, run `bash scripts/test-utc-timestamp-postgres.sh` and
+  `bash scripts/test-durable-session-boundary.sh`. The latter seeds historical SQL values directly,
+  compares binary writes, and brackets Session issuance with the database clock.
+  Also run the registration audit, OTP, reconciliation, Task storage and browser suites below.
 
 Source 0.7.2 includes the owned-time slices for Classroom invitations, prepared OTP, local Runner
 leases and the Agent registry. Their `Unreleased` labels retain implementation-stage context, not
@@ -126,7 +138,7 @@ floor-second and literal HMAC oracles remain independent; actual verifier gramma
 not inject a production clock. A bounded synthetic loopback heartbeat captures the real request
 without printing its body, headers or credential and recomputes its HMAC; preflight failures assert
 no dispatch. This is not full registration, Clang, SQL, kernel or deployment acceptance. The
-[compatibility tests](runner-agent.md#unreleased-signature-floor-second-clocks) still use Chrono in 0.7.7.
+[compatibility tests](runner-agent.md#unreleased-signature-floor-second-clocks) use frozen reference values in 0.7.8.
 
 Source **0.6.3** includes explicit loopback/TLS hosting, limited Session issuance and private
 Task create/list/reopen/manifest replacement. Browser/SDK saving, LAN access
@@ -1336,7 +1348,7 @@ LAN browser/teacher/student workflow, TLS deployment or VM isolation.
 
 ### Explicit isolated federation discovery
 
-Unreleased [F2a local identity](federation-node-identity.md) adds default `federation_identity_tdd`,
+[F2a local identity](federation-node-identity.md), included in 0.7.0, adds default `federation_identity_tdd`,
 `federation_identity_cli_args_tdd` and `federation_identity_cli_tdd`, plus private format/vector/fault
 units. These exercise disposable local files and real subprocesses, not network/SQL/handshake authority.
 CLI success fixtures require an ordinary non-root process; remapped owners must fail closed.
@@ -1344,8 +1356,8 @@ CLI success fixtures require an ordinary non-root process; remapped owners must 
 F1b first shipped in 0.6.6; F1c–F1i in 0.6.7; F1j–F1o are included in **0.6.8**. Older `Unreleased` labels below
 preserve implementation stages and dated evidence, not pending source inclusion or deployment acceptance.
 
-The Unreleased F1b Linux IPv4 adapter has pure/default `federation_mdns_*_tdd` cases and seven
-opt-in real UDP cases. The latter must run only through the guarded runner:
+The Linux IPv4 adapter has default `federation_mdns_*_tdd` cases. The base isolated suite covers
+seven F1b cases and three F1q cases over real UDP. Run them with the guarded script.
 
 ```bash
 ./scripts/test-federation-mdns-netns.sh
@@ -1355,7 +1367,7 @@ Prerequisites are cached locked Cargo dependencies, Node, Python 3, Linux user/n
 and `unshare`, `nsenter`, `ip` and `setpriv`. The runner creates two anonymous network namespaces
 and two disposable virtual links; neither namespace has a host-network attachment or default route.
 The Python standard-library peer is a test-only fixture, not a new application runtime dependency.
-Six ordinary cases run with zero capabilities; only the address-removal case retains `net_admin`
+Nine ordinary cases run with zero capabilities. Only the address-removal case retains `net_admin`
 inside the disposable namespace. Unsupported namespaces are a failed precondition: no host fallback.
 
 Coverage includes the exact query and complete DNS/TXT → F0 → cache chain, TTL/port/destination/size
@@ -1485,6 +1497,14 @@ sections, all direct/known masks, dependency suppression without revival, canoni
 fresh/odd/capped TTLs and context/error priority. Independent byte fixtures preserve the old
 announcement, probe and goodbye layouts. Source guards keep response preparation out of live
 I/O, CLI and startup; no MTU, network response delivery or complete responder acceptance is claimed.
+
+In 0.7.8, F1p/F1q add lifetime and publication tests to `federation_mdns_query_response_tdd`.
+The library tests under `federation_mdns::runtime::tests::publication` pass the prepared packets
+through the receiver's real parser and candidate cache using synthetic senders and clocks.
+The isolated suite above checks precomputed replies, same-name and other-name withdrawal,
+and a fresh response generated from a captured query. A separate socket consumes the first
+announcement before the browser starts. This keeps that packet from satisfying the query test.
+Only the fixture performs the peer I/O. Physical LAN interoperability remains unverified.
 
 ## Live and release acceptance
 

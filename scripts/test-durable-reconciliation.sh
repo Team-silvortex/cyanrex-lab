@@ -3,6 +3,7 @@ set -euo pipefail
 
 # Read-only corruption/privilege cases require an explicitly disposable PostgreSQL instance.
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
+: "${CYANREX_TEST_DATABASE_PASSWORD?Set the disposable database password for the CLI fixture (explicit empty allowed)}"
 reconcile_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$reconcile_repo_root"
 

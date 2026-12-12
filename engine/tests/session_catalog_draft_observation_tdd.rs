@@ -1,6 +1,5 @@
 #![cfg(unix)]
 //! Body-free observation of a surviving catalogue attempt, never recovery or a receipt.
-use chrono::Utc;
 use cyanrex_engine::{
     models::collaboration::*,
     services::{

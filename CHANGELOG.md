@@ -5,6 +5,12 @@ All notable changes to Cyanrex Lab are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.7.8] - 2026-12-12
+
+- Coordinate [mDNS announcements, replies and withdrawal](docs/en/federation-discovery.md#f1q-announcement-and-withdrawal) under one [response lifetime](docs/en/federation-discovery.md#f1p-response-lifetime). Conflict, cancellation, expiry and clock rollback stop the plan. Only the isolated test peer sends these packets.
+- Remove Chrono and the SQLx Chrono feature from the test graph and lockfile. Keep [timestamp compatibility tests](docs/en/testing-guide.md#timestamp-compatibility) against frozen values and independent PostgreSQL checks.
+- Let owners [pull committed review delegation events](docs/en/review-delegation-store.md#delegation-events) from a schema 3 ledger with a current Session. Consumers track processed IDs. Existing storage and host routes stay unchanged.
+
 ## [0.7.7] - 2026-12-12
 
 - Add [receipts, an inbox and an outbox](docs/en/review-http.md) to the optional review router. Hosts can keep a fixed pair or provision up to eight named reviewers. Owners select one recipient per share, track invitations by recipient and explicitly accept an approved revision. Each reviewer sees their own shares and can submit one opinion per invitation.
@@ -83,17 +89,10 @@ This minor version collects the staged owned UTC timestamp boundary, compatible 
   Keep full revision/event equality, mismatch rejection, 16 KiB bounds, owner/digest and file checks.
   Migrate `ReviewRecord.created_at` and its create/amend clocks separately, retaining TEXT JSON nanoseconds/raw leaps without rewriting old snapshots or applying the TIMESTAMPTZ codec.
   Preserve exact history/supersedes, same-subject checks, full record/event equality, 64 KiB bounds, namespace/reviewer/evidence and current-Session boundaries; a Review is not Task acceptance.
-  Migrate both `TaskSnapshot` times, the six existing Task clocks, content-index values/projection and Task-bound publication's map-only expected snapshot to the same owned type. Schema 2/3
-  snapshots/outboxes remain TEXT JSON with full nanoseconds/raw leaps and no read-time rewriting.
-  Preserve whole expected/head/event equality, UUID paging with checked lookahead, required and
-  duplicate-field rejection, revision/state guards and original current-Session transactions.
-  Neither creation/update chronology nor a new freshness rule is introduced.
-  Migrate prepared `EventEnvelope.occurred_at`/`recorded_at` to owned time values only: omitted/null
-  occurrence stays `None` and serializes as null; recording time remains required, never defaulted
-  to now. Preserve old JSON precision/raw leaps and whole-value equality. No EventBus, resource
-  outbox, database, dispatcher or online-service connection is introduced by this envelope slice.
-  Migrate only `LegacyPolicyAuditEntry.recorded_at` and all six policy-audit range bindings to the
-  checked owned SQL timestamp boundary. Preserve mandatory finite/max projection guards, database
+  Migrate both `TaskSnapshot` times, the six existing Task clocks, content-index values/projection and Task-bound publication's map-only expected snapshot to the same owned type. Schema 2/3 snapshots/outboxes remain TEXT JSON with full nanoseconds/raw leaps and no read-time rewriting.
+  Preserve whole expected/head/event equality, UUID paging with checked lookahead, required and duplicate-field rejection, revision/state guards and original current-Session transactions. Neither creation/update chronology nor a new freshness rule is introduced.
+  Migrate prepared `EventEnvelope.occurred_at`/`recorded_at` to owned time values only: omitted/null occurrence stays `None` and serializes as null; recording time remains required, never defaulted to now. Preserve old JSON precision/raw leaps and whole-value equality. No EventBus, resource outbox, database, dispatcher or online-service connection is introduced by this envelope slice.
+  Migrate only `LegacyPolicyAuditEntry.recorded_at` and all six policy-audit range bindings to the checked owned SQL timestamp boundary. Preserve mandatory finite/max projection guards, database
   `DEFAULT NOW()` and microseconds, sequence/state history, current-manager replay checks and exact
   error classifications. Later value migrations retain their separate storage/authorization boundaries.
   Separately migrate only `LegacyIdentityAuditEntry.recorded_at` and its six audit range bindings;
@@ -1950,7 +1949,8 @@ cross-user collaboration. The frozen public API compatibility baseline remains 0
 The canonical package metadata advanced directly from `0.2.9` to `0.3.1`. Version `0.3.0` identifies
 the frozen API compatibility snapshot only; it was not a package release and must not be tagged.
 
-[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.7...HEAD
+[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.8...HEAD
+[0.7.8]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.7...v0.7.8
 [0.7.7]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.6...v0.7.7
 [0.7.6]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.5...v0.7.6
 [0.7.5]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.4...v0.7.5

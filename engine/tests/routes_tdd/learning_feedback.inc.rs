@@ -131,7 +131,11 @@ async fn learning_teacher_feedback_is_saved_and_visible_to_its_student() {
         "请补充边界检查。\nThen run the lab again."
     );
     assert_eq!(feedback["revision"], 1);
-    assert!(chrono::DateTime::parse_from_rfc3339(feedback["updated_at"].as_str().unwrap()).is_ok());
+    assert!(time::OffsetDateTime::parse(
+        feedback["updated_at"].as_str().unwrap(),
+        &time::format_description::well_known::Rfc3339,
+    )
+    .is_ok());
 
     let own = fixture
         .get("/learning/attempts", &fixture.student_cookie)

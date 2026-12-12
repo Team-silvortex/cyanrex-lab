@@ -2,9 +2,9 @@
 //! The synthetic compiler is a marker fixture, never Clang, BPF loading or a kernel operation.
 use super::*;
 use crate::timestamp::UtcTimestamp;
-use chrono::{DateTime, Utc};
 use serde_json::Value;
 use std::time::SystemTime;
+use time::{format_description::well_known::Rfc3339, OffsetDateTime};
 
 fn claim(deadline: &str) -> RunnerJobClaim {
     RunnerJobClaim {
@@ -28,26 +28,24 @@ fn fixed_remaining_millis(job: &RunnerJobClaim, sample: UtcTimestamp) -> i64 {
 
 #[test]
 fn fixed_claim_budget_keeps_submillisecond_truncation_toward_zero_against_chrono() {
-    let old_sample: DateTime<Utc> = "2000-01-01T00:00:00Z".parse().unwrap();
-    for (nanos, expected_ms) in [
-        (-2_000_001, -2),
-        (-1_999_999, -1),
-        (-1_000_000, -1),
-        (-999_999, 0),
-        (-1, 0),
-        (0, 0),
-        (1, 0),
-        (999_999, 0),
-        (1_000_000, 1),
-        (1_999_999, 1),
-        (2_000_001, 2),
+    // Serialized deadlines and signed milliseconds recorded with Chrono 0.4.45.
+    for (text, nanos, expected_ms) in [
+        ("1999-12-31T23:59:59.997999999Z", -2000001, -2),
+        ("1999-12-31T23:59:59.998000001Z", -1999999, -1),
+        ("1999-12-31T23:59:59.999Z", -1000000, -1),
+        ("1999-12-31T23:59:59.999000001Z", -999999, 0),
+        ("1999-12-31T23:59:59.999999999Z", -1, 0),
+        ("2000-01-01T00:00:00Z", 0, 0),
+        ("2000-01-01T00:00:00.000000001Z", 1, 0),
+        ("2000-01-01T00:00:00.000999999Z", 999999, 0),
+        ("2000-01-01T00:00:00.001Z", 1000000, 1),
+        ("2000-01-01T00:00:00.001999999Z", 1999999, 1),
+        ("2000-01-01T00:00:00.002000001Z", 2000001, 2),
     ] {
-        let old_deadline = old_sample + chrono::Duration::nanoseconds(nanos);
-        let text = serde_json::to_value(old_deadline).unwrap();
-        let current = claim(text.as_str().unwrap());
+        let current = claim(text);
         let sample = "2000-01-01T00:00:00Z".parse().unwrap();
         let actual = fixed_remaining_millis(&current, sample);
-        assert_eq!((old_deadline - old_sample).num_milliseconds(), expected_ms);
+        assert_eq!(nanos / 1_000_000, expected_ms);
         assert_eq!(actual, expected_ms);
         // A positive remaining fraction below one millisecond is still rejected by the old gate.
         assert_eq!(actual > 0, expected_ms > 0);
@@ -75,16 +73,158 @@ fn fixed_claim_budget_keeps_raw_leap_operand_policy_negative_dates_and_large_mil
         "+262142-12-31T23:59:59.999999999Z",
         "+262142-12-31T23:59:60.999999999Z",
     ];
-    for deadline in cases {
+    // Chrono 0.4.45 (deadline - sample).num_milliseconds() for every ordered pair.
+    let expected: [[i64; 11]; 11] = [
+        [
+            0,
+            -8272402473600000,
+            -8334601228799999,
+            -8334601228800250,
+            -8334601228800250,
+            -8336084457599999,
+            -8336084457600250,
+            -8336084457600250,
+            -8588003529600000,
+            -16544868105599999,
+            -16544868105600999,
+        ],
+        [
+            8272402473600000,
+            0,
+            -62198755199999,
+            -62198755200250,
+            -62198755200250,
+            -63681983999999,
+            -63681984000250,
+            -63681984000250,
+            -315601056000000,
+            -8272465631999999,
+            -8272465632000999,
+        ],
+        [
+            8334601228799999,
+            62198755199999,
+            0,
+            -250,
+            -250,
+            -1483228800000,
+            -1483228800250,
+            -1483228800250,
+            -253402300800000,
+            -8210266876800000,
+            -8210266876801000,
+        ],
+        [
+            8334601228800250,
+            62198755200250,
+            250,
+            0,
+            0,
+            -1483228799749,
+            -1483228800000,
+            -1483228800000,
+            -253402300799750,
+            -8210266876799749,
+            -8210266876800749,
+        ],
+        [
+            8334601228800250,
+            62198755200250,
+            250,
+            0,
+            0,
+            -1483228799749,
+            -1483228800000,
+            -1483228800000,
+            -253402300799750,
+            -8210266876799749,
+            -8210266876800749,
+        ],
+        [
+            8336084457599999,
+            63681983999999,
+            1483228800000,
+            1483228799749,
+            1483228799749,
+            0,
+            -250,
+            -250,
+            -251919072000000,
+            -8208783648000000,
+            -8208783648001000,
+        ],
+        [
+            8336084457600250,
+            63681984000250,
+            1483228800250,
+            1483228800000,
+            1483228800000,
+            250,
+            0,
+            0,
+            -251919071999750,
+            -8208783647999749,
+            -8208783648000749,
+        ],
+        [
+            8336084457600250,
+            63681984000250,
+            1483228800250,
+            1483228800000,
+            1483228800000,
+            250,
+            0,
+            0,
+            -251919071999750,
+            -8208783647999749,
+            -8208783648000749,
+        ],
+        [
+            8588003529600000,
+            315601056000000,
+            253402300800000,
+            253402300799750,
+            253402300799750,
+            251919072000000,
+            251919071999750,
+            251919071999750,
+            0,
+            -7956864575999999,
+            -7956864576000999,
+        ],
+        [
+            16544868105599999,
+            8272465631999999,
+            8210266876800000,
+            8210266876799749,
+            8210266876799749,
+            8208783648000000,
+            8208783647999749,
+            8208783647999749,
+            7956864575999999,
+            0,
+            -1000,
+        ],
+        [
+            16544868105600999,
+            8272465632000999,
+            8210266876801000,
+            8210266876800749,
+            8210266876800749,
+            8208783648001000,
+            8208783648000749,
+            8208783648000749,
+            7956864576000999,
+            1000,
+            0,
+        ],
+    ];
+    assert_eq!(cases.len(), expected.len());
+    for (i, deadline) in cases.into_iter().enumerate() {
         let current = claim(deadline);
-        let old_deadline: DateTime<Utc> = deadline.parse().unwrap();
-        for input in cases {
+        for (j, input) in cases.into_iter().enumerate() {
             let sample = input.parse().unwrap();
-            let old_sample: DateTime<Utc> = input.parse().unwrap();
-            assert_eq!(
-                fixed_remaining_millis(&current, sample),
-                (old_deadline - old_sample).num_milliseconds()
-            );
+            assert_eq!(fixed_remaining_millis(&current, sample), expected[i][j]);
         }
     }
     // These are the old operand-local leap assumptions, not flattened POSIX subtraction.
@@ -101,9 +241,9 @@ async fn actual_control_probe_keeps_native_observed_at_json_without_compile_conf
     let mut job = claim("2000-01-01T00:00:00Z");
     job.kind = "control_probe".into();
     job.source = Some("#include \"synthetic-blocked-header\"\n".into());
-    let before: DateTime<Utc> = SystemTime::now().into();
+    let before: OffsetDateTime = SystemTime::now().into();
     let result = execute_runner_job("synthetic-agent", &job, None).await;
-    let after: DateTime<Utc> = SystemTime::now().into();
+    let after: OffsetDateTime = SystemTime::now().into();
     assert_eq!(result.state, RunnerJobResultState::Succeeded);
     assert_eq!(result.message, "control probe completed");
     let output: Value = serde_json::from_str(result.output.as_deref().unwrap()).unwrap();
@@ -117,11 +257,12 @@ async fn actual_control_probe_keeps_native_observed_at_json_without_compile_conf
                 .as_str()
                 .is_some_and(|value| !value.is_empty() && value.chars().count() <= 128)
     );
-    let observed: DateTime<Utc> = serde_json::from_value(output["observed_at"].clone()).unwrap();
+    let observed =
+        OffsetDateTime::parse(output["observed_at"].as_str().unwrap(), &Rfc3339).unwrap();
     assert!(before <= observed && observed <= after);
     assert_eq!(
         output["observed_at"],
-        serde_json::to_value(observed).unwrap()
+        crate::timestamp_fixtures::native_json(observed)
     );
     assert!(output.get("source").is_none());
     assert!(output.get("lease_token").is_none());

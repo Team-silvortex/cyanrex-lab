@@ -1,6 +1,5 @@
 #![cfg(unix)]
 //! Current Session-authorized journal metadata, never restored publication or resource evidence.
-use chrono::Utc;
 use cyanrex_engine::{
     models::collaboration::*,
     services::{

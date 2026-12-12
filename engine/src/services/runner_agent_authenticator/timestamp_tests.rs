@@ -1,8 +1,7 @@
 //! Synthetic signature/second-count compatibility, frozen before the native clock cutover.
-//! Independent Chrono and fixed HMAC vectors are not credentials or deployment evidence.
+//! Frozen UTC parts and fixed HMAC vectors are not credentials or deployment evidence.
 use super::*;
 use crate::timestamp::UtcTimestamp;
-use chrono::{DateTime, Utc};
 
 const AGENT: &str = "synthetic-agent-a";
 const OTHER_AGENT: &str = "synthetic-agent-b";
@@ -119,30 +118,22 @@ fn owned_floor_seconds_and_decimal_spelling_match_independent_chrono_parts() {
         (8_210_266_876_799, 999_999_999),
         (8_210_266_876_799, 1_999_999_999),
     ] {
-        let old = DateTime::<Utc>::from_timestamp(seconds, nanos).unwrap();
         let owned = UtcTimestamp::from_unix_parts(seconds, nanos).unwrap();
-        assert_eq!(old.timestamp(), seconds);
-        assert_eq!(owned.unix_seconds(), old.timestamp());
-        assert_eq!(
-            owned.unix_seconds().to_string(),
-            old.timestamp().to_string()
-        );
-        assert_eq!(owned.subsec_nanoseconds(), old.timestamp_subsec_nanos());
+        assert_eq!(owned.unix_seconds(), seconds);
+        assert_eq!(owned.unix_seconds().to_string(), seconds.to_string());
+        assert_eq!(owned.subsec_nanoseconds(), nanos);
     }
-    for literal in [
-        "-0001-01-01T00:00:00Z",
-        "0000-01-01T00:00:00Z",
-        "+10000-01-01T00:00:00Z",
-        "-262143-01-01T00:00:00Z",
-        "+262142-12-31T23:59:59.999999999Z",
+    // Floor seconds recorded from Chrono 0.4.45, including signed extended years.
+    for (literal, seconds) in [
+        ("-0001-01-01T00:00:00Z", -62_198_755_200),
+        ("0000-01-01T00:00:00Z", -62_167_219_200),
+        ("+10000-01-01T00:00:00Z", 253_402_300_800),
+        ("-262143-01-01T00:00:00Z", -8_334_601_228_800),
+        ("+262142-12-31T23:59:59.999999999Z", 8_210_266_876_799),
     ] {
-        let old: DateTime<Utc> = literal.parse().unwrap();
         let owned: UtcTimestamp = literal.parse().unwrap();
-        assert_eq!(owned.unix_seconds(), old.timestamp());
-        assert_eq!(
-            owned.unix_seconds().to_string(),
-            old.timestamp().to_string()
-        );
+        assert_eq!(owned.unix_seconds(), seconds);
+        assert_eq!(owned.unix_seconds().to_string(), seconds.to_string());
     }
 }
 
@@ -217,7 +208,7 @@ fn fixed_independent_canonical_hmac_vectors_keep_raw_timestamp_spelling() {
 #[test]
 fn actual_verifier_keeps_i64_grammar_without_reformatting_signed_input() {
     let auth = fixture();
-    let now = Utc::now().timestamp();
+    let now = time::OffsetDateTime::now_utc().unix_timestamp();
     for (index, timestamp) in [
         now.to_string(),
         format!("+{now}"),
@@ -273,7 +264,7 @@ fn actual_verifier_keeps_i64_grammar_without_reformatting_signed_input() {
 #[test]
 fn validation_freshness_unknown_agent_hmac_and_replay_error_precedence_stays_fixed() {
     let auth = fixture();
-    let fresh = Utc::now().timestamp().to_string();
+    let fresh = time::OffsetDateTime::now_utc().unix_timestamp().to_string();
     let invalid_signature = "z".repeat(64);
     assert_eq!(
         verify(
@@ -341,7 +332,7 @@ fn validation_freshness_unknown_agent_hmac_and_replay_error_precedence_stays_fix
 #[test]
 fn failed_hmac_does_not_prune_or_insert_and_success_records_observation_not_request_time() {
     let auth = fixture();
-    let now = Utc::now().timestamp();
+    let now = time::OffsetDateTime::now_utc().unix_timestamp();
     auth.credentials()
         .get_mut(AGENT)
         .unwrap()
@@ -373,7 +364,7 @@ fn failed_hmac_does_not_prune_or_insert_and_success_records_observation_not_requ
 #[test]
 fn signed_fields_body_and_hex_mutations_cannot_change_nonce_state() {
     let auth = fixture();
-    let fresh = Utc::now().timestamp().to_string();
+    let fresh = time::OffsetDateTime::now_utc().unix_timestamp().to_string();
     let signature = independent_signature(KEY, AGENT, "POST", PATH, &fresh, NONCE, BODY);
     for (method, path, body) in [
         ("GET", PATH, BODY),
@@ -421,7 +412,7 @@ fn signed_fields_body_and_hex_mutations_cannot_change_nonce_state() {
 #[test]
 fn nonce_cap_replay_agent_isolation_and_rotation_keep_their_original_boundaries() {
     let auth = fixture();
-    let now = Utc::now().timestamp();
+    let now = time::OffsetDateTime::now_utc().unix_timestamp();
     let fresh = now.to_string();
     {
         let mut credentials = auth.credentials();

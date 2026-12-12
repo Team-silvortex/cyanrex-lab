@@ -16,7 +16,11 @@ pub use conflict::ResponseConflictObservation;
 mod query;
 mod records;
 pub use query::{MdnsQueryContext, MdnsQueryPlan, MdnsQueryRecordSet};
+mod lifetime;
+mod publication;
 mod response;
+pub use lifetime::MdnsResponseLifetime;
+pub use publication::{MdnsPublicationPlan, PublicationStep};
 use records::RecordKind;
 pub use response::MdnsQueryResponse;
 
@@ -79,25 +83,28 @@ impl MdnsAnnouncement {
     }
 
     fn ttl_at(&self, now: u64) -> Result<u32> {
-        if now < self.prepared_at {
-            return Err(MdnsError::ClockInvalid);
-        }
-        let remaining = self
-            .advertisement
-            .lan_announcement_remaining(self.endpoint, now)?;
-        Ok(u64::from(self.ttl).min(remaining) as u32)
+        Ok(u64::from(self.ttl).min(self.remaining_at(now)?) as u32)
     }
 
-    pub(super) fn probe_remaining(&self, local: Ipv4Addr, now: u64) -> Result<u64> {
-        if !self.matches_probe_source(local) {
-            return Err(MdnsError::InvalidConfig);
-        }
+    fn remaining_at(&self, now: u64) -> Result<u64> {
         if now < self.prepared_at {
             return Err(MdnsError::ClockInvalid);
         }
         Ok(self
             .advertisement
             .lan_announcement_remaining(self.endpoint, now)?)
+    }
+
+    fn checked_expiry(&self, now: u64) -> Result<u64> {
+        now.checked_add(self.remaining_at(now)?)
+            .ok_or(MdnsError::ClockInvalid)
+    }
+
+    pub(super) fn probe_remaining(&self, local: Ipv4Addr, now: u64) -> Result<u64> {
+        if !self.matches_probe_source(local) {
+            return Err(MdnsError::InvalidConfig);
+        }
+        self.remaining_at(now)
     }
 
     pub(super) fn matches_probe_source(&self, local: Ipv4Addr) -> bool {

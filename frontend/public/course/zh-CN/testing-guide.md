@@ -79,11 +79,21 @@ R4b6（0.7.7）为组合路由增加三项名单测试，覆盖 1 至 8 名审�
 宿主登录、TLS 和实际局域网部署仍需单独验收。
 
 0.7.4 的 [R0 授权意向](review-delegation-intent.md)新增纯精确版本契约；其测试不证明当前权限、
-跨用户读取或验收。独立的 `timestampDependencyBoundary.test.mjs` 检查正常／开发依赖声明。
-解析后的正常依赖图用 `cargo tree --manifest-path engine/Cargo.toml --locked --offline --edges normal,build`
-核对，正常编译用 `cargo check --manifest-path engine/Cargo.toml --locked --offline --lib --bins`。
-正常构建不再需要 Chrono／SQLx Chrono；默认含测试的 Cargo 特性图仍启用独立旧行为对照。
-lockfile／审计仍包含 Chrono，不代表完整移除。
+跨用户读取或验收。
+
+### 时间兼容性
+
+0.7.8 从测试和锁文件中移除 Chrono 及 SQLx 对应特性。之前的迁移已将 Rust 类型
+改为 `UtcTimestamp` 和 `TimestampSpan`。本次保留这些类型、HTTP 和 SDK 时间字符串、存储格式及既有记录。
+下文早期检查点中的 Chrono 对照说明记录了当时的取样方式。
+
+- 用 `cargo tree --manifest-path engine/Cargo.toml --locked --offline --edges all` 检查完整依赖图，
+  运行 `node --test scripts/tests/timestampDependencyBoundary.test.mjs` 和 `bash scripts/check-security-audit.sh`。
+- [固定样本](../../engine/tests/fixtures/utc/)覆盖扩展年份、负纪元、原始闰秒、偏移、精度和算术。
+  保留输入顺序和各解析模式的接受结果，不能用被测实现重新生成期望值。
+- 在独占临时 PostgreSQL 中运行 `bash scripts/test-utc-timestamp-postgres.sh` 和
+  `bash scripts/test-durable-session-boundary.sh`。后者用数据库直接写入历史值，核对二进制写入，
+  并以数据库时钟验证会话签发。另运行下文的注册表审计、OTP、对账、任务存储及浏览器测试。
 
 0.7.2 源码已收录 Classroom 邀请、准备层 OTP、本地 Runner 租约和 Agent 注册表四个自有时间
 切片；其 `Unreleased` 标签保留实施阶段上下文，不表示仍待源码收录。在该发布检查点，远程作业、
@@ -105,7 +115,7 @@ lockfile／审计仍包含 Chrono，不代表完整移除。
 文本、freshness／nonce 边界及凭据／序列化／签名／HTTP 顺序。固定 floor 秒和字面 HMAC 对照
 保留独立实现，真实验证器语法／账本测试不注入生产时钟。有界合成回环 heartbeat 捕获实际请求
 并重算 HMAC，不打印正文、header 或凭据；前置失败确认不派发。这不代表完整注册、Clang、SQL、
-内核或部署验收。0.7.7 的[兼容性测试](runner-agent.md#未发布的签名-floor-秒时钟)仍使用 Chrono。
+内核或部署验收。0.7.8 的[兼容性测试](runner-agent.md#未发布的签名-floor-秒时钟)使用固定的旧版结果。
 
 源码 **0.6.3** 已收录显式回环／TLS 宿主、受限 Session 签发及私人 Task 创建／列举／重开／清单换版。
 不接通浏览器／SDK 保存、局域网或存储迁移；早期实施阶段标签保留原范围与证据。
@@ -1135,7 +1145,7 @@ Monaco 实例，阻止外网请求，不求值模板表达式，也不验证 Nex
 
 ### 显式隔离联合节点发现
 
-未发布 [F2a 本机身份](federation-node-identity.md)新增默认 `federation_identity_tdd`、
+0.7.0 收录的 [F2a 本机身份](federation-node-identity.md)新增默认 `federation_identity_tdd`、
 `federation_identity_cli_args_tdd`、`federation_identity_cli_tdd` 及私有格式／向量／故障单测。
 只使用临时本机文件和真实子进程，不验证网络／SQL／握手权限；CLI 成功用例要求正常非 root
 进程环境，所有者重映射必须拒绝，不能放宽安全检查。
@@ -1143,8 +1153,8 @@ Monaco 实例，阻止外网请求，不求值模板表达式，也不验证 Nex
 F1b 首次收录于 0.6.6，F1c–F1i 收录于 0.6.7，F1j–F1o 收录于 **0.6.8**；下文旧标签保留
 实施阶段和分日期证据，不表示仍待源码收录或已经部署验收。
 
-未发布 F1b Linux IPv4 适配器包含纯计算／默认 `federation_mdns_*_tdd` 用例，以及七条显式真实
-UDP 用例。后者只能通过带隔离守卫的 runner 运行：
+Linux IPv4 适配器包含默认运行的 `federation_mdns_*_tdd` 用例。基础隔离套件通过真实 UDP
+验证七项 F1b 和三项 F1q 行为。请使用下方带隔离检查的脚本运行。
 
 ```bash
 ./scripts/test-federation-mdns-netns.sh
@@ -1153,7 +1163,7 @@ UDP 用例。后者只能通过带隔离守卫的 runner 运行：
 需要已缓存的锁定 Cargo 依赖、Node、Python 3、Linux user／network namespace，以及
 `unshare`、`nsenter`、`ip` 和 `setpriv`。runner 创建两个匿名网络命名空间和两条一次性虚拟链路，
 均无宿主网络连接或默认路由。Python 标准库对端仅是测试夹具，不新增应用运行时依赖。
-六条普通用例在零 capability 下运行；仅地址移除用例在临时命名空间内保留 `net_admin`。
+九条普通用例在零 capability 下运行。仅地址移除用例在临时命名空间内保留 `net_admin`。
 不支持 namespace 属于前置失败，不能回退宿主网络。
 
 覆盖准确查询与完整 DNS／TXT → F0 → 缓存链路、TTL／端口／目的地／尺寸拒绝、另一接口流量、
@@ -1256,6 +1266,12 @@ tuple、各 RR 区段、重复／相同／不同记录、TXT 原字节差异、S
 直接／已知集合组合、无复活的依赖抑制、规范冻结数据、新鲜／奇数／裁剪 TTL 及上下文／错误
 优先级。独立字节夹具锁定旧公告、probe 与 goodbye 布局。源码守卫阻止响应准备接入真实
 I/O、CLI 或启动；不证明 MTU、网络响应送达或完整 responder 验收。
+
+0.7.8 的 F1p／F1q 在 `federation_mdns_query_response_tdd` 中覆盖有效期和公告计划。
+库测试 `federation_mdns::runtime::tests::publication` 使用模拟来源和时钟，将准备好的报文交给
+实际接收解析器与候选缓存。上述隔离套件验证预生成回复、同名和异名撤回，以及根据收到的查询
+现场生成回复。独立接收器先收完初始公告，再启动浏览端，避免用初始公告误判查询成功。
+对端网络操作仅由测试夹具执行，物理局域网互通仍待验证。
 
 ## 真实与发布验收
 

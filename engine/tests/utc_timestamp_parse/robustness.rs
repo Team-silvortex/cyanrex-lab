@@ -1,6 +1,5 @@
-//! Deterministic differential perturbations, supplementing—not replacing—the literal T1b corpus.
-use super::{check, Mode, ARCHIVE, RELEASE, RFC3339, WIRE};
-use chrono::SecondsFormat;
+//! Deterministic perturbations against the pre-migration compatibility corpus.
+use super::{check, frozen, Mode, ARCHIVE, RELEASE, RFC3339, WIRE};
 use std::{collections::BTreeSet, panic::catch_unwind};
 
 const SEEDS: &[&str] = &[
@@ -91,11 +90,10 @@ fn perturb(seed: &str, seed_index: usize, corpus: &mut BTreeSet<String>) {
     }
 }
 
-fn compare_all_modes(input: &str) -> [bool; 4] {
+fn compare_all_modes(input: &str, expected: Option<frozen::Expected>) -> [bool; 4] {
     let mut accepted = [false; 4];
     for (index, mode) in Mode::ALL.into_iter().enumerate() {
-        let oracle = catch_unwind(|| mode.oracle(input))
-            .unwrap_or_else(|_| panic!("oracle panic in {mode:?}: {input:?}"));
+        let oracle = expected.filter(|v| v.modes & mode.bit() != 0);
         let candidate = catch_unwind(|| mode.parse(input))
             .unwrap_or_else(|_| panic!("candidate panic in {mode:?}: {input:?}"));
         assert_eq!(
@@ -108,17 +106,17 @@ fn compare_all_modes(input: &str) -> [bool; 4] {
             let candidate = candidate.unwrap();
             assert_eq!(
                 candidate.unix_seconds(),
-                oracle.timestamp(),
+                oracle.seconds,
                 "{mode:?}: {input:?}"
             );
             assert_eq!(
                 candidate.subsec_nanoseconds(),
-                oracle.timestamp_subsec_nanos(),
+                oracle.nanos,
                 "{mode:?}: {input:?}"
             );
             assert_eq!(
                 candidate.to_utc_string(),
-                oracle.to_rfc3339_opts(SecondsFormat::AutoSi, true),
+                oracle.wire,
                 "{mode:?}: {input:?}"
             );
         }
@@ -140,10 +138,15 @@ fn deterministic_character_mutations_match_acceptance_and_values_in_every_mode()
         "bounded synthetic corpus: {}",
         corpus.len()
     );
+    let reference = frozen::cases(
+        &corpus,
+        include_str!("../fixtures/utc/wire.txt"),
+        WIRE | RFC3339 | ARCHIVE | RELEASE,
+    );
     let mut accepted = [0; 4];
     let mut rejected = [0; 4];
-    for input in &corpus {
-        for (index, success) in compare_all_modes(input).into_iter().enumerate() {
+    for (input, expected) in corpus.iter().zip(reference) {
+        for (index, success) in compare_all_modes(input, expected).into_iter().enumerate() {
             if success {
                 accepted[index] += 1;
             } else {

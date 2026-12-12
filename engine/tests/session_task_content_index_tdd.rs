@@ -1,6 +1,5 @@
 #![cfg(unix)]
 //! Owner-private metadata index, not public HTTP or evidence that content can be reopened.
-use chrono::Utc;
 use cyanrex_engine::{
     models::collaboration::*,
     services::{

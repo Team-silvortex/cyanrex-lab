@@ -94,7 +94,58 @@ async fn postgres_issue_manual_task_without_artifacts() {
     let issued = f.issue(key, f.intent(&empty)).await.unwrap();
     assert_eq!(f.get(key).await, Some(issued));
     assert_eq!(f.counts().await, (1, 1));
+    check_event_batches(&f, &empty).await;
     f.cleanup().await;
+}
+
+async fn check_event_batches(f: &Fixture, task: &TaskSnapshot) {
+    let source = &f.auth.source;
+    let token = &f.auth.learner_token;
+    let workspace = f.issue_workspace.metadata();
+    let mut keys: [ReviewDelegationId; 5] = std::array::from_fn(|_| id());
+    keys.sort();
+    for &key in &keys[1..] {
+        let issued = f.issue(key, f.intent(task)).await.unwrap();
+        source
+            .revoke_session_review_delegation_metadata(token, workspace, key, issued.revision())
+            .await
+            .unwrap()
+            .unwrap();
+    }
+    let first = source
+        .read_session_review_delegation_outbox(token, workspace, &[])
+        .await
+        .unwrap();
+    assert!(first.has_more());
+    assert_eq!(first.events().len(), 8);
+    assert!(first.events().windows(2).all(|pair| {
+        let key =
+            |event: &ReviewDelegationEvent| (event.delegation_id(), u64::from(event.revision()));
+        key(&pair[0]) < key(&pair[1])
+    }));
+    let mut done: Vec<_> = first
+        .events()
+        .iter()
+        .map(ReviewDelegationEvent::id)
+        .collect();
+    let tail = source
+        .read_session_review_delegation_outbox(token, workspace, &done)
+        .await
+        .unwrap();
+    assert_eq!(tail.events().len(), 1);
+    assert!(!tail.has_more());
+    done.push(tail.events()[0].id());
+    // A newly committed UUID sorts before keys already seen. A high-water UUID cursor
+    // would have skipped it, while acknowledging exact IDs must still find it.
+    f.issue(keys[0], f.intent(task)).await.unwrap();
+    let late = source
+        .read_session_review_delegation_outbox(token, workspace, &done)
+        .await
+        .unwrap();
+    assert_eq!(late.events().len(), 1);
+    assert_eq!(late.events()[0].delegation_id(), keys[0]);
+    assert!(!late.has_more());
+    assert_eq!(f.counts().await, (6, 10));
 }
 
 #[tokio::test]
@@ -268,10 +319,29 @@ async fn postgres_issue_revoke_after_reviewer_and_resource_loss() {
     };
     let token = &f.auth.learner_token;
     let workspace = metadata(binding);
+    let event = {
+        let batch = f
+            .auth
+            .source
+            .read_session_review_delegation_outbox(token, f.issue_workspace.metadata(), &[])
+            .await
+            .unwrap();
+        assert_eq!(batch.events().len(), 1);
+        let event = batch.events()[0];
+        assert_eq!(event.delegation_id(), key);
+        assert_eq!(event.revision(), origins::rev(1));
+        assert_eq!(event.state(), ReviewDelegationState::Issued);
+        assert_eq!(event.recorded_at(), issued.issued_at());
+        event
+    };
     for index in [0, 32] {
         let mut wrong = binding;
         wrong[index] ^= 1;
         let invalid = metadata(wrong);
+        assert!(source
+            .read_session_review_delegation_outbox(token, &invalid, &[])
+            .await
+            .is_err());
         assert!(source
             .get_session_review_delegation_metadata(token, &invalid, key)
             .await
@@ -297,6 +367,43 @@ async fn postgres_issue_revoke_after_reviewer_and_resource_loss() {
     assert_eq!(revoked.state(), ReviewDelegationState::Revoked);
     assert_eq!(revoked.revision(), origins::rev(2));
     assert_eq!(revoked.intent(), issued.intent());
+    let replay = source
+        .read_session_review_delegation_outbox(token, &workspace, &[])
+        .await
+        .unwrap();
+    assert_eq!(replay.events().len(), 2);
+    assert!(replay.events()[0] == event);
+    let second = replay.events()[1];
+    assert!(second.id() != event.id());
+    assert_eq!(second.delegation_id(), key);
+    assert_eq!(second.state(), ReviewDelegationState::Revoked);
+    assert_eq!(second.revision(), origins::rev(2));
+    assert_eq!(Some(second.recorded_at()), revoked.revoked_at());
+    let pending = source
+        .read_session_review_delegation_outbox(token, &workspace, &[event.id()])
+        .await
+        .unwrap();
+    assert!(pending.events() == [second]);
+    let acked = source
+        .read_session_review_delegation_outbox(token, &workspace, &[second.id(), event.id()])
+        .await
+        .unwrap();
+    assert!(acked.events().is_empty() && !acked.has_more());
+    for invalid in [
+        vec![event.id(); 2],
+        vec![second.id()],
+        vec![[0; 32]],
+        vec![[0; 32]; 17],
+    ] {
+        assert!(matches!(
+            source
+                .read_session_review_delegation_outbox(token, &workspace, &invalid)
+                .await,
+            Err(MetadataError::Store(
+                ReviewDelegationStoreError::InvalidInput
+            ))
+        ));
+    }
     assert_eq!(f.get(key).await, Some(revoked));
     assert_eq!(f.counts().await, (1, 2));
     f.cleanup().await;
@@ -323,6 +430,41 @@ async fn postgres_issue_concurrent_same_id() {
     ));
     assert_eq!(f.get(key).await, Some(winner));
     assert_eq!(f.counts().await, (1, 1));
+    let source = &f.auth.source;
+    let owner = &f.auth.learner_token;
+    let workspace = f.issue_workspace.metadata();
+    let events = source
+        .read_session_review_delegation_outbox(owner, workspace, &[])
+        .await
+        .unwrap();
+    assert_eq!(events.events().len(), 1);
+    let first = events.events()[0];
+    assert_eq!(first.delegation_id(), key);
+    let foreign = source
+        .read_session_review_delegation_outbox(&f.auth.target_token, workspace, &[])
+        .await
+        .unwrap();
+    assert!(foreign.events().is_empty() && !foreign.has_more());
+    let (a, b) = tokio::join!(
+        source.revoke_session_review_delegation_metadata(owner, workspace, key, origins::rev(1)),
+        source.revoke_session_review_delegation_metadata(owner, workspace, key, origins::rev(1))
+    );
+    match (a, b) {
+        (Ok(Some(_)), Err(MetadataError::Store(ReviewDelegationStoreError::Conflict)))
+        | (Err(MetadataError::Store(ReviewDelegationStoreError::Conflict)), Ok(Some(_))) => (),
+        _ => panic!("one revocation must commit"),
+    }
+    let events = source
+        .read_session_review_delegation_outbox(owner, workspace, &[first.id()])
+        .await
+        .unwrap();
+    assert_eq!(events.events().len(), 1);
+    assert_eq!(events.events()[0].state(), ReviewDelegationState::Revoked);
+    source.logout(owner).await.unwrap();
+    assert!(source
+        .read_session_review_delegation_outbox(owner, workspace, &[])
+        .await
+        .is_err());
     f.assert_pool_restored().await;
     f.cleanup().await;
 }

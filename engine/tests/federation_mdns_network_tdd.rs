@@ -20,6 +20,9 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+#[path = "federation_mdns_network/publication.rs"]
+mod publication;
+
 fn isolated(mutation: bool) {
     let parent =
         std::env::var("CYANREX_MDNS_TEST_PARENT_NETNS").expect("use the explicit netns runner");

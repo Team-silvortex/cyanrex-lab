@@ -1,4 +1,5 @@
 use super::fixture::*;
+use cyanrex_engine::timestamp::UtcTimestamp;
 use sqlx_core::{connection::Connection, query::query, row::Row};
 use sqlx_postgres::PgConnection;
 use std::time::Duration;
@@ -52,7 +53,7 @@ async fn postgres_platform_task_create_observed_event_wait_expiry_and_cancellati
             let connector=p.connector().await;
             let (fence,pid)=holder(f).await;
             let expiry=within(query(&format!("UPDATE {}.sessions SET expires_at=clock_timestamp()+interval '800 milliseconds' WHERE token=$1 RETURNING expires_at",f.source))
-                .bind(token_hash(&p.tokens[0])).fetch_one(f.owner())).await.unwrap().get::<chrono::DateTime<chrono::Utc>,_>("expires_at");
+                .bind(token_hash(&p.tokens[0])).fetch_one(f.owner())).await.unwrap().get::<UtcTimestamp,_>("expires_at");
             let before=snapshot(f).await;
             let token=p.tokens[0].clone();
             let pending=tokio::spawn(async move {connector.create_session_empty_content_task(&token,task_id(10),"Must retain final authority").await});

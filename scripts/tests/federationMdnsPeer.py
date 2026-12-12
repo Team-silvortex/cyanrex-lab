@@ -115,6 +115,7 @@ class QueryWorker:
             with self.receiver:
                 data, source = self.receiver.recvfrom(MAX_DATAGRAM_BYTES + 1)
                 require(len(data) <= MAX_DATAGRAM_BYTES)
+                require(source[1] == 5353)
             query = {"source": source[0], "data": list(data)}
             for index, reply in enumerate(replies):
                 if index:

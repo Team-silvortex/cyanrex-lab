@@ -1,6 +1,6 @@
 # Project status
 
-Reviewed **2026-12-12**. Source version is **0.7.7**. The API compatibility baseline remains **0.3.0**. Fixed-slot Session-page saving requires both default-off publication/UI flags.
+Reviewed **2026-12-12**. Source version is **0.7.8**. The API compatibility baseline remains **0.3.0**. Fixed-slot Session-page saving requires both default-off publication/UI flags.
 Scoped plain/prefix/isolated-TLS results and the [previous 0.6.9 report](../../reports/releases/0.6.9/README.md) are not late-ACK/BFCache or deployed acceptance; earlier artifacts and dated evidence retain their scope.
 0.7.7 adds review receipts, an inbox, an outbox and an optional host roster of up to eight reviewers. Version 0.7.6 added an optional owner page for confirming shares, inviting a reviewer and revoking access. Version 0.7.5 added [two-person review](review-http.md) for one configured pair and a separate sharing preflight on retained host storage. The default hosts remain unchanged. Version 0.7.4 added [owner preflight for exact-version review](review-delegation-intent.md) and moved Chrono and its SQLx codec to test dependencies. The Runner clocks and [schema 2 capability network](current-capability-network.md) shipped in 0.7.3 retain their original behavior and 0.7.2 review context respectively.
 Version inclusion does not reclassify historical runs or source-only network scores as new CI, published-artifact or deployed acceptance evidence.
@@ -15,7 +15,7 @@ Cyanrex is a self-hosted **collaboration and teaching platform**. A Task describ
 editor without requiring execution, automatic assessment or a Run. eBPF teaching remains the first supported domain and its existing workflow stays compatible.
 
 The mainline has an explicit low-privilege private Task host; the normal browser still edits local drafts.
-The [federated direction](federation-discovery.md) in 0.6.8 includes F0/F1a–F1o: original-bound review, explicit diagnostics, pure announcement/query analysis and response bytes, not publication, ownership permission or pairing.
+The [federated direction](federation-discovery.md) includes F0/F1a–F1o in 0.6.8. In 0.7.8, F1p/F1q coordinate announcements, replies, conflict checks and withdrawal. The isolated UDP tests use a test peer. Both applications still start without an announcer.
 Source 0.7.0 includes [F2a](federation-node-identity.md) local key create/read only; pairing, shared collaboration, traversal/relay transport, generic execution and deployed-LAN acceptance remain later work.
 
 ## Current operating boundaries
@@ -239,7 +239,7 @@ without one whole-project completion percentage.
 
 ## Next Decision Points
 
-The immediate mainline is a **private, payload-neutral Task workflow**. The 0.7.4 [R1a/R1b/R1c ledger](review-delegation-store.md) stores exact-version claims with optional SQL origins and Session owner metadata read/revoke. [R1d preflight](review-delegation-intent.md) checks an R0 intent against the participants, current Task, configured root and pinned bytes. The 0.7.5 R1e engine command lets owners issue a delegation in a separate ledger. The [R2a reviewer read](review-delegation-store.md) checks a separate Session before sharing the exact Task and pinned contents. With an explicit invitation, [R2b](review-delegation-store.md) records one independent human opinion for the owner to inspect. [R3](review-delegation-store.md) lets the original owner explicitly accept the exact revision on the basis of a current human approval. Chrono/SQLx Chrono are dev-only compatibility oracles and remain in the lockfile and audit. Next decisions are:
+The immediate mainline is a **private, payload-neutral Task workflow**. The 0.7.4 [R1a/R1b/R1c ledger](review-delegation-store.md) stores exact-version claims with optional SQL origins and Session owner metadata read/revoke. [R1d preflight](review-delegation-intent.md) checks an R0 intent against the participants, current Task, configured root and pinned bytes. The 0.7.5 R1e engine command lets owners issue a delegation in a separate ledger. The [R2a reviewer read](review-delegation-store.md) checks a separate Session before sharing the exact Task and pinned contents. With an explicit invitation, [R2b](review-delegation-store.md) records one independent human opinion for the owner to inspect. [R3](review-delegation-store.md) lets the original owner explicitly accept the exact revision on the basis of a current human approval. In 0.7.8, [fixed compatibility cases](testing-guide.md#timestamp-compatibility) replace the remaining Chrono test dependencies. The [delegation event outbox](review-delegation-store.md#delegation-events) adds explicit owner reads of committed issue and revoke events.
 
 1. Extend verified plain/prefix/isolated-TLS chains to late-confirmation/uncertain delivery and
    Cookie-safe TLS/Origin/client trust. Keep Artifact/Task outcomes and local Next drafts separate; local IDs grant no permission.

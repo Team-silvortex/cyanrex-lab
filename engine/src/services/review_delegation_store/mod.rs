@@ -23,6 +23,8 @@ mod namespace;
 #[cfg(unix)]
 mod opinion;
 #[cfg(unix)]
+mod outbox;
+#[cfg(unix)]
 mod pages;
 #[cfg(unix)]
 mod participants;
@@ -33,6 +35,8 @@ mod schema;
 mod shape;
 mod sql_origin;
 
+#[cfg(unix)]
+pub use outbox::{ReviewDelegationEvent, ReviewDelegationOutbox};
 pub use sql_origin::{
     ReviewArtifactSqlOrigin, ReviewDelegationSqlOrigins, ReviewSqlDatabaseOrigin,
     ReviewTaskSqlOrigin,

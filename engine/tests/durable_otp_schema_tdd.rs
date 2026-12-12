@@ -1,5 +1,4 @@
 //! Explicit schema-2 initialization and rejection tests; never migrations of a prepared source.
-use chrono::Utc;
 use cyanrex_engine::{
     models::collaboration::{AuthorityId, LegacyUsername, WorkspaceRef},
     services::auth_service::durable_source::{BootstrapError, DurableAuthError, DurableAuthSource},

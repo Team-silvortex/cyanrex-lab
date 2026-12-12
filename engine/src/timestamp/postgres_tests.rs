@@ -1,6 +1,7 @@
 //! Synthetic raw protocol vectors, never application records or a database migration.
 use super::*;
-use chrono::{DateTime, FixedOffset, Utc};
+#[path = "../../tests/fixtures/utc/frozen.rs"]
+mod frozen;
 
 #[test]
 fn binary_epoch_and_negative_microseconds_decode_without_rounding_or_leap_claims() {
@@ -49,41 +50,142 @@ fn binary_decoder_checks_exact_width_infinity_and_complete_legacy_bounds() {
     }
 }
 
-fn legacy_text(text: &str) -> Result<DateTime<Utc>, chrono::ParseError> {
-    DateTime::<FixedOffset>::parse_from_str(text, "%Y-%m-%d %H:%M:%S%.f%#z")
-        .map(|value| value.with_timezone(&Utc))
-}
-
 #[test]
 fn text_decoder_retains_sql_whitespace_zone_and_numeric_grammar_not_wire_grammar() {
-    for text in [
-        "2026-12-03 01:02:03+00",
-        "2026-12-03 01:02:03.123456+00",
-        "2026-12-03 01:02:03+05:30",
-        "2026-12-03 01:02:03-05:30",
-        "2026-12-03 01:02:03+05",
-        "2026-12-03 01:02:03+05:",
-        "2026-12-03 01:02:03+05::   ",
-        "2026-12-03 01:02:03+05 30",
-        "2026-12-03 01:02:03−0530",
-        "2026-12-03 01:02:03Z",
-        "2026-12-03 01:02:03 z",
-        "2026-12-03\t01:02:03+00",
-        "2026-12-0301:02:03+00",
-        "2026- 1- 2 1: 2: 3+00",
-        "\u{2003}2026-12-03\u{2003}01:02:03+05:\u{2003}30",
-        "2026-12-03 01:02:03.1234567890123+00",
-        "2016-12-31 23:59:60.500+00",
-        "0000-01-01 00:00:00+00",
-        "-4712-01-01 00:00:00+00",
-        "+10000-01-01 00:00:00+00",
-        "+262142-12-31 23:59:59.999999+00",
+    // Chrono 0.4.45 parsed these with the SQLx "%Y-%m-%d %H:%M:%S%.f%#z" profile.
+    for (text, seconds, nanos, wire) in [
+        (
+            "2026-12-03 01:02:03+00",
+            1_796_259_723,
+            0,
+            "2026-12-03T01:02:03Z",
+        ),
+        (
+            "2026-12-03 01:02:03.123456+00",
+            1_796_259_723,
+            123_456_000,
+            "2026-12-03T01:02:03.123456Z",
+        ),
+        (
+            "2026-12-03 01:02:03+05:30",
+            1_796_239_923,
+            0,
+            "2026-12-02T19:32:03Z",
+        ),
+        (
+            "2026-12-03 01:02:03-05:30",
+            1_796_279_523,
+            0,
+            "2026-12-03T06:32:03Z",
+        ),
+        (
+            "2026-12-03 01:02:03+05",
+            1_796_241_723,
+            0,
+            "2026-12-02T20:02:03Z",
+        ),
+        (
+            "2026-12-03 01:02:03+05:",
+            1_796_241_723,
+            0,
+            "2026-12-02T20:02:03Z",
+        ),
+        (
+            "2026-12-03 01:02:03+05::   ",
+            1_796_241_723,
+            0,
+            "2026-12-02T20:02:03Z",
+        ),
+        (
+            "2026-12-03 01:02:03+05 30",
+            1_796_239_923,
+            0,
+            "2026-12-02T19:32:03Z",
+        ),
+        (
+            "2026-12-03 01:02:03−0530",
+            1_796_279_523,
+            0,
+            "2026-12-03T06:32:03Z",
+        ),
+        (
+            "2026-12-03 01:02:03Z",
+            1_796_259_723,
+            0,
+            "2026-12-03T01:02:03Z",
+        ),
+        (
+            "2026-12-03 01:02:03 z",
+            1_796_259_723,
+            0,
+            "2026-12-03T01:02:03Z",
+        ),
+        (
+            "2026-12-03\t01:02:03+00",
+            1_796_259_723,
+            0,
+            "2026-12-03T01:02:03Z",
+        ),
+        (
+            "2026-12-0301:02:03+00",
+            1_796_259_723,
+            0,
+            "2026-12-03T01:02:03Z",
+        ),
+        (
+            "2026- 1- 2 1: 2: 3+00",
+            1_767_315_723,
+            0,
+            "2026-01-02T01:02:03Z",
+        ),
+        (
+            "\u{2003}2026-12-03\u{2003}01:02:03+05:\u{2003}30",
+            1_796_239_923,
+            0,
+            "2026-12-02T19:32:03Z",
+        ),
+        (
+            "2026-12-03 01:02:03.1234567890123+00",
+            1_796_259_723,
+            123_456_789,
+            "2026-12-03T01:02:03.123456789Z",
+        ),
+        (
+            "2016-12-31 23:59:60.500+00",
+            1_483_228_799,
+            1_500_000_000,
+            "2016-12-31T23:59:60.500Z",
+        ),
+        (
+            "0000-01-01 00:00:00+00",
+            -62_167_219_200,
+            0,
+            "0000-01-01T00:00:00Z",
+        ),
+        (
+            "-4712-01-01 00:00:00+00",
+            -210_863_520_000,
+            0,
+            "-4712-01-01T00:00:00Z",
+        ),
+        (
+            "+10000-01-01 00:00:00+00",
+            253_402_300_800,
+            0,
+            "+10000-01-01T00:00:00Z",
+        ),
+        (
+            "+262142-12-31 23:59:59.999999+00",
+            8_210_266_876_799,
+            999_999_000,
+            "+262142-12-31T23:59:59.999999Z",
+        ),
     ] {
-        let old = legacy_text(text).unwrap();
         let value = decode_text(text).unwrap();
+        assert_eq!(value.to_string(), wire);
         assert_eq!(
             (value.unix_seconds(), value.subsec_nanoseconds()),
-            (old.timestamp(), old.timestamp_subsec_nanos()),
+            (seconds, nanos),
             "{text:?}"
         );
     }
@@ -118,10 +220,6 @@ fn text_decoder_keeps_old_rejections_including_bc_and_unsigned_extended_output()
         "2026-12-03 01:02:03,123+00",
         "2026-12-03 01:02:03+0",
     ] {
-        assert!(
-            legacy_text(text).is_err(),
-            "old grammar must reject {text:?}"
-        );
         let result = std::panic::catch_unwind(|| decode_text(text));
         let error = result.unwrap().unwrap_err();
         assert_eq!(error.to_string(), "invalid PostgreSQL UTC timestamp");
@@ -191,21 +289,22 @@ fn sql_text_character_boundary_mutations_match_the_old_parser_without_panics() {
     assert!(inputs.len() > 1500);
     let mut accepted = 0;
     let mut rejected = 0;
-    for input in inputs {
-        let old = legacy_text(&input);
-        let value = std::panic::catch_unwind(|| decode_text(&input)).unwrap();
-        match (old, value) {
-            (Ok(old), Ok(value)) => {
+    let reference = frozen::cases(&inputs, include_str!("../../tests/fixtures/utc/sql.txt"), 1);
+    for (input, expected) in inputs.iter().zip(reference) {
+        let value = std::panic::catch_unwind(|| decode_text(input)).unwrap();
+        match (expected, value) {
+            (Some(expected), Ok(value)) => {
                 accepted += 1;
+                assert_eq!(value.to_string(), expected.wire, "{input:?}");
                 assert_eq!(
                     (value.unix_seconds(), value.subsec_nanoseconds()),
-                    (old.timestamp(), old.timestamp_subsec_nanos()),
+                    (expected.seconds, expected.nanos),
                     "{input:?}"
                 );
             }
-            (Err(_), Err(_)) => rejected += 1,
-            (old, value) => {
-                panic!("SQL text grammar diverged for {input:?}: old={old:?} new={value:?}")
+            (None, Err(_)) => rejected += 1,
+            (expected, value) => {
+                panic!("SQL text grammar diverged for {input:?}: old={expected:?} new={value:?}")
             }
         }
     }

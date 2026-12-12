@@ -1,67 +1,21 @@
 //! Actual Classroom invitation Serialize output, frozen before the owned-time cutover.
 //! Synthetic supplied DTO values only: no discovery, clock, redemption, SQL or authority claim.
-use chrono::{DateTime, Utc};
+#[path = "runner_time/wire.rs"]
+mod wire;
 use cyanrex_engine::{
     models::classroom::{ClassroomInvitation, ClassroomInvitationView, ClassroomInvitations},
     timestamp::UtcTimestamp,
 };
 use serde::Serialize;
 use serde_json::{json, Value};
+use wire::{FrozenTime, TIMES};
 
-const TIMES: &[(&str, &str)] = &[
-    ("1970-01-01T00:00:01.000000000Z", "1970-01-01T00:00:01Z"),
-    ("1970-01-01T00:00:01.001000000Z", "1970-01-01T00:00:01.001Z"),
-    (
-        "1970-01-01T00:00:01.123400000Z",
-        "1970-01-01T00:00:01.123400Z",
-    ),
-    (
-        "1970-01-01T00:00:01.000000001Z",
-        "1970-01-01T00:00:01.000000001Z",
-    ),
-    ("1970-01-01T01:00:01+01:00", "1970-01-01T00:00:01Z"),
-    (
-        "1970-01-01T08:00:00.123400+08:00",
-        "1970-01-01T00:00:00.123400Z",
-    ),
-    (
-        "1970-01-01T00:59:59.999999999+01:00",
-        "1969-12-31T23:59:59.999999999Z",
-    ),
-    ("2026-1-2T1:2:3Z", "2026-01-02T01:02:03Z"),
-    ("2026-12-07t01:02:03z", "2026-12-07T01:02:03Z"),
-    (
-        "\u{2003}2026-12-07T01:02:03 uTc\u{a0}",
-        "2026-12-07T01:02:03Z",
-    ),
-    ("-0001-01-01T00:00:00Z", "-0001-01-01T00:00:00Z"),
-    ("-4712-01-01T00:00:00Z", "-4712-01-01T00:00:00Z"),
-    ("0000-01-01T00:00:00Z", "0000-01-01T00:00:00Z"),
-    ("+10000-01-01T00:00:00Z", "+10000-01-01T00:00:00Z"),
-    ("-262143-01-01T00:00:00Z", "-262143-01-01T00:00:00Z"),
-    (
-        "+262142-12-31T23:59:59.999999999Z",
-        "+262142-12-31T23:59:59.999999999Z",
-    ),
-    ("1969-12-31T23:59:60.250Z", "1969-12-31T23:59:60.250Z"),
-    ("2016-12-31T23:59:60.250Z", "2016-12-31T23:59:60.250Z"),
-    ("2017-01-01T00:59:60.250+01:00", "2016-12-31T23:59:60.250Z"),
-    (
-        "+262142-12-31T23:59:60.999999999Z",
-        "+262142-12-31T23:59:60.999999999Z",
-    ),
-    (
-        "2016-12-31T23:59:60.123456789999Z",
-        "2016-12-31T23:59:60.123456789Z",
-    ),
-];
-
-// Frozen independent oracle: keep the old Chrono carrier after the actual DTO migrates.
+// Freeze the old field order and timestamp representation independently of the live DTO.
 #[derive(Serialize)]
 struct LegacyInvitationView {
     invite_id: String,
     username: String,
-    expires_at: DateTime<Utc>,
+    expires_at: FrozenTime,
 }
 
 #[derive(Serialize)]
@@ -83,7 +37,7 @@ fn legacy(timestamp: &str, id: &str, username: &str) -> LegacyInvitationView {
     LegacyInvitationView {
         invite_id: id.into(),
         username: username.into(),
-        expires_at: timestamp.parse::<DateTime<Utc>>().unwrap(),
+        expires_at: timestamp.parse::<FrozenTime>().unwrap(),
     }
 }
 
@@ -213,9 +167,8 @@ fn classroom_expiry_output_keeps_raw_leap_identity_distinct_from_the_next_second
         serde_json::to_value(&leap).unwrap(),
         serde_json::to_value(next).unwrap()
     );
-    let oracle = legacy("2016-12-31T23:59:60.250Z", "synthetic", "student");
-    assert_eq!(oracle.expires_at.timestamp(), 1_483_228_799);
-    assert_eq!(oracle.expires_at.timestamp_subsec_nanos(), 1_250_000_000);
+    assert_eq!(leap.expires_at.unix_seconds(), 1_483_228_799);
+    assert_eq!(leap.expires_at.subsec_nanoseconds(), 1_250_000_000);
     assert_eq!(
         serde_json::to_value(leap).unwrap(),
         expected("2016-12-31T23:59:60.250Z", "synthetic", "student")

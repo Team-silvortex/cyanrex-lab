@@ -2,7 +2,6 @@
 //! Public algorithm fixtures only; no database, public clock seam or authentication claim.
 use super::super::otp_consumption::{self, ConsumptionError, Watermark};
 use super::*;
-use chrono::{DateTime, Utc};
 use hmac::{Hmac, Mac};
 use sha1::Sha1;
 use sha2::{Digest, Sha256};
@@ -52,10 +51,6 @@ fn subject(seconds: i64, nanos: u32) -> crate::timestamp::UtcTimestamp {
     crate::timestamp::UtcTimestamp::from_unix_parts(seconds, nanos).unwrap()
 }
 
-fn legacy(seconds: i64, nanos: u32) -> DateTime<Utc> {
-    DateTime::from_timestamp(seconds, nanos).unwrap()
-}
-
 fn independent_code(key: &[u8], counter: u64) -> String {
     let mut mac = Hmac::<Sha1>::new_from_slice(key).unwrap();
     mac.update(&counter.to_be_bytes());
@@ -68,9 +63,9 @@ fn independent_code(key: &[u8], counter: u64) -> String {
 fn independent_candidates(
     secret: &str,
     otp: &str,
-    at: DateTime<Utc>,
+    seconds: i64,
 ) -> Option<(Vec<u8>, String, Vec<i64>)> {
-    if at.timestamp() < 0 {
+    if seconds < 0 {
         return None;
     }
     let normalized = otp.trim();
@@ -87,7 +82,7 @@ fn independent_candidates(
     if decoded.is_empty() {
         return None;
     }
-    let current = at.timestamp().div_euclid(30);
+    let current = seconds.div_euclid(30);
     let matched = [current - 1, current, current + 1]
         .into_iter()
         .filter(|counter| {
@@ -106,13 +101,13 @@ struct LegacyProposal {
 fn independent_proposal(
     secret: &str,
     otp: &str,
-    at: DateTime<Utc>,
+    seconds: i64,
     previous: i64,
 ) -> Option<LegacyProposal> {
     if secret.len() > 128 || otp.len() > 64 {
         return None;
     }
-    let (decoded, normalized, matched) = independent_candidates(secret, otp, at)?;
+    let (decoded, normalized, matched) = independent_candidates(secret, otp, seconds)?;
     if matched.iter().any(|counter| *counter <= previous) {
         return None;
     }
@@ -130,11 +125,15 @@ fn independent_proposal(
 
 fn check(secret: &str, otp: &str, seconds: i64, nanos: u32, previous: i64) {
     let at = subject(seconds, nanos);
-    let old = legacy(seconds, nanos);
-    let expected_valid = independent_candidates(secret, otp, old)
+    // OTP counts floor seconds, even for raw leap fractions. Use the supplied pair independently.
+    assert_eq!(
+        (at.unix_seconds(), at.subsec_nanoseconds()),
+        (seconds, nanos)
+    );
+    let expected_valid = independent_candidates(secret, otp, seconds)
         .is_some_and(|(_, _, candidates)| !candidates.is_empty());
     assert_eq!(verify_at(secret, otp, at), expected_valid);
-    let expected = independent_proposal(secret, otp, old, previous);
+    let expected = independent_proposal(secret, otp, seconds, previous);
     let actual =
         otp_consumption::prepare(secret, otp, at, Watermark::from_stored(previous).unwrap());
     match (actual, expected) {
@@ -199,9 +198,7 @@ fn collision_rechecks_keep_original_watermark_and_cannot_retarget_a_later_step()
     let times = [(LOW - 1) * 30, LOW * 30, (HIGH + 1) * 30];
     for initial in times {
         for previous in [-1, LOW - 1, LOW, HIGH, i64::MAX] {
-            let Some(expected) =
-                independent_proposal(SECRET, COLLISION, legacy(initial, 0), previous)
-            else {
+            let Some(expected) = independent_proposal(SECRET, COLLISION, initial, previous) else {
                 check(SECRET, COLLISION, initial, 0, previous);
                 continue;
             };
@@ -213,7 +210,7 @@ fn collision_rechecks_keep_original_watermark_and_cannot_retarget_a_later_step()
             )
             .unwrap();
             for later in times {
-                let proposed = independent_proposal(SECRET, COLLISION, legacy(later, 0), previous);
+                let proposed = independent_proposal(SECRET, COLLISION, later, previous);
                 let valid = proposed.as_ref() == Some(&expected);
                 assert_eq!(
                     pending
@@ -241,7 +238,7 @@ fn final_binding_preserves_normalization_and_rejects_a_same_code_different_key()
         Watermark::from_stored(-1).unwrap(),
     )
     .unwrap();
-    let initial = independent_proposal(&spaced, padded, legacy(300, 0), -1).unwrap();
+    let initial = independent_proposal(&spaced, padded, 300, -1).unwrap();
     for (key, code) in [
         (SECRET, "403154"),
         (&lower, padded),
@@ -249,7 +246,7 @@ fn final_binding_preserves_normalization_and_rejects_a_same_code_different_key()
         (SECRET, "000000"),
         ("", "403154"),
     ] {
-        let proposal = independent_proposal(key, code, legacy(300, 0), -1);
+        let proposal = independent_proposal(key, code, 300, -1);
         assert_eq!(
             pending.recheck(key, code, subject(300, 0)).is_ok(),
             proposal.as_ref() == Some(&initial)

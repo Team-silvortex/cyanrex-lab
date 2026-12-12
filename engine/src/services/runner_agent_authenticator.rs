@@ -207,7 +207,6 @@ fn env_u64(name: &str, fallback: u64) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Utc;
 
     fn signed<'a>(
         secret: &str,
@@ -236,7 +235,7 @@ mod tests {
     fn valid_signature_is_accepted_once() {
         let auth = RunnerAgentAuthenticator::new(Duration::from_secs(60));
         let secret = auth.issue("lab-vm-01", &["lab-vm-01".to_string()]).unwrap();
-        let timestamp = Utc::now().timestamp().to_string();
+        let timestamp = time::OffsetDateTime::now_utc().unix_timestamp().to_string();
         let (signature, mut request) =
             signed(&secret, &timestamp, "nonce-1234567890", br#"{"ok":true}"#);
         request.signature = &signature;
@@ -252,7 +251,7 @@ mod tests {
         let auth = RunnerAgentAuthenticator::new(Duration::from_secs(15));
         let ids = ["lab-vm-01".to_string()];
         let secret = auth.issue("lab-vm-01", &ids).unwrap();
-        let timestamp = Utc::now().timestamp().to_string();
+        let timestamp = time::OffsetDateTime::now_utc().unix_timestamp().to_string();
         let (signature, mut tampered) =
             signed(&secret, &timestamp, "nonce-1234567891", br#"{"ok":false}"#);
         tampered.signature = &signature;
@@ -272,7 +271,7 @@ mod tests {
             auth.verify(rotated),
             Err(RunnerAgentSignatureError::Invalid)
         );
-        let stale_timestamp = (Utc::now().timestamp() - 16).to_string();
+        let stale_timestamp = (time::OffsetDateTime::now_utc().unix_timestamp() - 16).to_string();
         let (stale_signature, mut stale) =
             signed(&new_secret, &stale_timestamp, "nonce-1234567892", br#"{}"#);
         stale.signature = &stale_signature;
