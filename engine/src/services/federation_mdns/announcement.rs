@@ -3,7 +3,7 @@
 use super::{MdnsError, MAX_MDNS_PACKET_BYTES};
 use crate::services::federation_discovery::{
     lan::{encode_txt, LanSource, MAX_LAN_TTL_SECONDS},
-    PeerAdvertisement,
+    DiscoveryPolicy, PeerAdvertisement,
 };
 use std::net::{Ipv4Addr, SocketAddrV4};
 
@@ -20,6 +20,7 @@ mod lifetime;
 mod publication;
 mod response;
 pub use lifetime::MdnsResponseLifetime;
+pub(super) use lifetime::Sample;
 pub use publication::{MdnsPublicationPlan, PublicationStep};
 use records::RecordKind;
 pub use response::MdnsQueryResponse;
@@ -40,6 +41,10 @@ pub struct MdnsAnnouncement {
 }
 
 impl MdnsAnnouncement {
+    pub(super) fn discovery_policy(&self) -> Result<DiscoveryPolicy> {
+        Ok(self.advertisement.lan_discovery_policy()?)
+    }
+
     /// Require one exact private IPv4 hint and independently canonical single-label names.
     /// Time is caller supplied; this neither reads a clock nor issues/renews an F0 declaration.
     pub fn new(
@@ -82,7 +87,7 @@ impl MdnsAnnouncement {
         self.packet(self.ttl_at(now)?)
     }
 
-    fn ttl_at(&self, now: u64) -> Result<u32> {
+    pub(super) fn ttl_at(&self, now: u64) -> Result<u32> {
         Ok(u64::from(self.ttl).min(self.remaining_at(now)?) as u32)
     }
 
@@ -95,7 +100,7 @@ impl MdnsAnnouncement {
             .lan_announcement_remaining(self.endpoint, now)?)
     }
 
-    fn checked_expiry(&self, now: u64) -> Result<u64> {
+    pub(super) fn checked_expiry(&self, now: u64) -> Result<u64> {
         now.checked_add(self.remaining_at(now)?)
             .ok_or(MdnsError::ClockInvalid)
     }

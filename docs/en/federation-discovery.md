@@ -25,7 +25,8 @@ Included in source 0.6.8, F1l adds a pure two-announcement timing plan, without 
 Included in source 0.6.8, F1m adds pure response-conflict comparison against three frozen records, without a listener or sender.
 Included in source 0.6.8, F1n adds pure direct-query selection and single-packet known-answer suppression, without a responder.
 Included in source 0.6.8, F1o prepares bounded multicast response bytes from fresh private query analysis, without sending them.
-**Version 0.7.8** includes F1p and [F1q announcement and withdrawal](#f1q-announcement-and-withdrawal). The isolated tests exercise a UDP round trip. The product starts no announcer.
+**Version 0.7.8** includes F1p and [F1q announcement and withdrawal](#f1q-announcement-and-withdrawal). The isolated tests exercise a UDP round trip.
+**Version 0.7.9** adds [short announcements](#f1r-short-lan-announcement), [combined presence and discovery](#f1s-combined-presence-and-discovery), a [live candidate list](#f1t-live-candidate-list) and a [Linux desktop panel](#f1u-linux-desktop-panel). Neither application starts them automatically.
 Older `Unreleased` labels below preserve implementation stages and dated evidence, not pending source inclusion.
 
 ## Trust and responsibility
@@ -486,8 +487,8 @@ or Workspace grant. Independent controllers still do not share a process-wide ra
 
 `cyanrex-discovery probe-lan` makes the existing `probe_once` adapter explicitly callable from the
 low-privilege command. It does not call the retry controller or retain a quiet handle. Old
-`browse-lan` arguments and snapshot schema remain unchanged; global `--help` describes both modes
-within 512 bytes. Neither mode is installed or started automatically.
+`browse-lan` arguments and snapshot schema remain unchanged. Global `--help` now covers all five
+modes within 512 bytes. Each requires an explicit invocation.
 
 The new mode requires exactly **23 arguments**, in this fixed order. This is a template, not a
 ready-to-run command: review your exact non-root identity/groups and interface, and supply a fresh
@@ -777,12 +778,101 @@ Both announcements must complete within the two-to-five-second startup budget. A
 
 The plan reads no clock, opens no port and accepts no probe result as permission to publish. Completion records local progress without proving ownership or delivery. An isolated test peer relays real questions and responses. The receiver still checks source and compatibility and produces only an unverified candidate. See the [testing guide](testing-guide.md).
 
+## F1r short LAN announcement
+
+Use `cyanrex-discovery announce-lan` to make one node visible for a short interval on a selected private IPv4 link. Another device can run `browse-lan` during that interval. The command advertises an existing endpoint. It neither starts the service at that endpoint nor checks its reachability. The browser can remove the candidate when it receives the withdrawal.
+
+This Linux template requires all 25 arguments in order. Use your actual non-root identity, groups and interface. Supply a fresh, **nonsecret** F0 declaration with exactly one matching direct address. Both the process arguments and the link can expose the declaration. Keep credentials, invitation secrets and Task data out of it.
+
+```bash
+engine/target/debug/cyanrex-discovery announce-lan \
+  --uid 1000 --gid 1000 --groups 27,1000 \
+  --interface enp3s0 --address 192.168.1.10 --timeout-ms 2000 \
+  --instance node-one --host host-one --port 4433 --ttl 30 \
+  --advertisement "$REVIEWED_F0_JSON" --duration-seconds 10
+```
+
+The probe timeout is 1,000–2,000 ms. The announcement lasts 3–30 whole seconds from the first completed announcement. Set TTL to at least that duration and at most 120 seconds. At entry the declaration must have at least the duration plus three seconds left. Allow extra time for command startup.
+
+1. The process checks precede declaration preparation and networking. `announce_once` runs a fresh three-probe attempt and reviews both original sockets. A previous quiet result cannot skip this step. A conflict can terminate the attempt early.
+2. The same pinned sockets and receive budgets continue through publication. The five-second startup budget includes probing and both announcements. The second follows the first completion by at least one second. All sends recheck the interface, MTU and time.
+3. One matching multicast question can wait for a randomized 20–120 ms delay. The driver rechecks known answers before sending. It leaves at least one second between positive sends and reserves the final second for withdrawal. A three-second run therefore offers only the initial pair. Allow at least four seconds to test query replies. QU, direct unicast and truncated questions receive no answer. A conflicting record or competing proposal stops the run.
+4. Normal completion sends one matching zero-TTL goodbye. Cancellation, expiry, clock rollback, interface changes, rejected packets or exhausted budgets stop the run without a recovery send. There is no retry, rename, lease renewal or permanent listener.
+
+Read `outcome` in the single JSON line (at most 512 bytes). Exit 0 can mean `existing_response` or `competing_probe` before publication, `conflict` during publication, or `withdrawn` after local withdrawal. Only the last reports `withdrawal_sent: true` and a reply count. These observations prove neither delivery nor ownership. Pairing and access decisions remain separate.
+
+The [testing guide](testing-guide.md) describes `--with-publication`. The timing rules draw on [RFC 6762 §6](https://www.rfc-editor.org/rfc/rfc6762.html#section-6) and [§8.3](https://www.rfc-editor.org/rfc/rfc6762.html#section-8.3). This restricted profile still needs physical LAN interoperability testing.
+
+## F1s combined presence and discovery
+
+Run `presence-lan` when a node should both announce itself and look for compatible peers on one link. Use `browse-lan` for discovery alone and `announce-lan` for a short announcement alone. Use `probe-lan` for the name check alone or `watch-lan` for live updates. All five commands require explicit invocation.
+
+Use the [F1r template](#f1r-short-lan-announcement) with the same non-root identity checks and public F0 data. Change the command name and choose a duration of **4–120 seconds**. For example, a 60-second run needs a TTL of at least 60 and at least 63 seconds of actual declaration lifetime remaining at entry. Do not put secrets in the command line.
+
+```bash
+engine/target/debug/cyanrex-discovery presence-lan \
+  --uid 1000 --gid 1000 --groups 27,1000 \
+  --interface enp3s0 --address 192.168.1.10 --timeout-ms 2000 \
+  --instance node-one --host host-one --port 4433 --ttl 60 \
+  --advertisement "$REVIEWED_F0_JSON" --duration-seconds 60
+```
+
+The Rust entry point `presence_once` keeps the original probe sockets, receive quotas and declaration deadline. It answers questions throughout the eligible window after the initial pair. It never renews the declaration. Discovery begins at the first announcement and uses the local declaration's own fingerprint, protocol range and capabilities. The same filters as `browse-lan` bind private IPv4 hints to the packet source and service port. Unicast defenses still count for conflicts but cannot add or remove candidates.
+
+While the cache has live entries the node listens for announcements and withdrawals without polling for more. A silent device may therefore be absent from the result. If the cache is empty, a fixed Cyanrex PTR question becomes eligible 1,020–1,120 ms after the second announcement. The next query waits at least one second, then each interval doubles from the previous actual spacing. The run sends at most seven questions and reserves its last second for withdrawal. This limited strategy follows the spacing guidance in [RFC 6762 §5.2](https://www.rfc-editor.org/rfc/rfc6762.html#section-5.2).
+
+Read the single `unverified_lan_presence` JSON line (up to 256 KiB) after the command exits. Only `outcome: "withdrawn"` includes numeric `queries` and `replies` and a `candidates` array in the `browse-lan` format. It contains up to 64 observations still live at local withdrawal. Repeats never extend the original deadlines. A matching sender can withdraw its own entry. An empty array means the snapshot contains no eligible peers. A conflict returns `null` for all three fields, and cancellation or failure emits no snapshot. No result initiates a connection, proves identity or grants access.
+
+The [isolated tests](testing-guide.md) include the combined mode under `--with-publication`.
+
+## F1t live candidate list
+
+To see peers during a run, replace `presence-lan` in the [F1s example](#f1s-combined-presence-and-discovery) with `watch-lan`. Keep the same arguments and order. The same 4–120 second limit, TTL, declaration lifetime, interface and packet limits apply. This mode also announces the local node. Use `browse-lan` for discovery alone.
+
+Read one JSON object per line (NDJSON, at most 256 KiB per line including the newline). Each `unverified_lan_watch` row has `schema_version: 1`, `snapshot_only: true`, `verified: false` and `name_ownership_verified: false`. Use the latest `revision` within this run only. Revisions start at one, and slow readers may miss intermediate states. A blocked output pipe can delay CLI exit while the network worker still finishes on schedule.
+
+| Phase | How to update the view |
+|---|---|
+| `probing` | Clear the list. Startup can still fail. |
+| `active` | Replace the whole list with `candidates` (up to 64 entries). An empty array clears it. A matching withdrawal or expiry removes a candidate even if no new peers arrive. |
+| `stopping` | Clear the list immediately. Withdrawal is still pending. |
+| `withdrawn` | Clear the list. Only this state has `withdrawal_sent: true`, which confirms a local send. |
+| `conflict` | Clear the list. Check `outcome` for `existing_response`, `competing_probe` or `conflict`. |
+
+Outside `active`, `candidates` is null. Only a completed worker can produce a final row. On a broken stream, a missing final row or a nonzero exit, discard any earlier list. No row authorizes connection or registration.
+
+For Rust callers, `PresenceWatch::start` owns one worker. The CLI uses `start_checked` to verify the worker before network access. Read `snapshot()` or call `wait_for_change(revision, timeout)` for up to one second per call. An unchanged revision means no update. Terminal states return immediately.
+
+- `request_stop()` before publication cancels the run. After publication it stops new announcements, queries and replies. The worker keeps checking for conflicts and waits at least one second after the last positive send before attempting a single withdrawal. Repeated calls never extend the deadline.
+- `cancel()` cancels without scheduling a withdrawal. Dropping the handle cancels and joins. Neither can recall an in-flight packet. A conflict or failure suppresses a pending withdrawal.
+- `join()` waits for the result. Only `PresenceOutcome::Withdrawn` includes the historical final list. The live list is empty after stopping or termination. No command renews the declaration, restarts the worker or installs a service.
+
+## F1u Linux desktop panel
+
+The standalone panel can stay open between runs. Opening it leaves LAN discovery off. Each confirmed run **announces this node** and lists compatible peers. For discovery alone, use [`browse-lan`](#f1c-explicit-discovery-command).
+
+Use a Linux desktop with GTK 4 and GJS. From the repository root, build the worker and open the panel. Replace the example IDs with your exact non-root UID, GID and supplementary groups, sorted numerically without duplicates. Use `none` only for an empty group list.
+
+```bash
+cargo build --manifest-path engine/Cargo.toml --locked --bin cyanrex-lan-worker
+gjs -m desktop/lan/main.mjs --uid 1000 --gid 1000 --groups 27,1000
+```
+
+The panel expects `engine/target/debug/cyanrex-lan-worker` in this checkout. It follows the system language for Chinese, Korean and English.
+
+1. Enter the intended interface, instance, host label and duration (4–120 seconds). Paste a fresh, reviewed [F0 declaration](#f0-contract) as JSON containing only public information. The panel and worker arguments can expose the declaration to local observers.
+2. Select **Review announcement** and check the endpoint. The panel takes the address and port from the declaration's sole private IPv4 `direct` hint. It sets TTL to the selected duration and the probe timeout to two seconds. Allow at least the duration plus three seconds of remaining declaration lifetime when starting.
+3. Check **Allow this announcement**, then select **Start discovery** to launch one worker. This approval applies to one run. It checks the process identity and original declaration before network access. The [live list](#f1t-live-candidate-list) contains unverified claims. No entry initiates pairing, registration or a connection.
+4. Select **Stop discovery** to clear the list and request withdrawal. The panel closes the worker's stdin pipe. Only EOF requests a stop, and any data is an error. Wait for the child to exit before starting another run.
+
+The panel confirms a local withdrawal only after a matching final row, complete output and a successful process exit. A conflict, failure or missing confirmation leaves withdrawal unconfirmed. Nothing retries, renews the declaration, installs a daemon or exposes a control API. Every new run needs a fresh review and confirmation.
+
 ## Delivery stages
 
 | Stage | Scope | State |
 |---|---|---|
 | F0 | Bounded announcements, compatibility and policy-filtered unverified hints | Pure preparation module; not mounted |
-| F1 | Opt-in LAN mDNS/DNS-SD adapter, bounded candidate cache, expiry and interface controls | Source 0.6.8 includes F1a–F1o. In 0.7.8, F1p/F1q coordinate the lifetime of announcements, replies and withdrawal. A production sender, physical LAN interoperability and UI remain open |
+| F1 | Opt-in LAN mDNS/DNS-SD adapter, bounded candidate cache, expiry and interface controls | F1a–F1o shipped in 0.6.8 and F1p/F1q in 0.7.8. Version 0.7.9 includes F1r–F1u with timed announcements, discovery, live updates and a Linux desktop panel. Physical LAN interoperability and persistent background service management remain open |
 | F2 | Persistent node key, challenge proof, explicit invitation/approval, revocation and replay defense | F2a in 0.7.0 adds explicit local key create/read and `cyanrex-node`; mutual proof, pairing registry, rotation/revocation and replay defense remain absent |
 | F3 | Native direct connection and traversal, explicitly configured self-hosted encrypted relay fallback | Planned; no transport dependency selected |
 | F4 | Narrow cross-authority workspace grants and separately verified resource commands | Planned; current same-authority rejection remains |

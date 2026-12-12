@@ -52,6 +52,17 @@ impl DiscoveryPolicy {
 }
 
 impl PeerAdvertisement {
+    /// Mirror this node's reviewed F0 profile when listening on the same private link.
+    #[cfg(target_os = "linux")]
+    pub(crate) fn lan_discovery_policy(&self) -> Result<DiscoveryPolicy> {
+        DiscoveryPolicy::new(
+            self.node.clone(),
+            self.protocol,
+            self.offered.clone(),
+            self.required.clone(),
+        )
+    }
+
     /// Local wire preparation only: exact one private IPv4 claim and a supplied current sample.
     /// Unlike reception, a publisher must not announce before its own declared issue time.
     /// This proves neither address ownership nor the right to announce a DNS name.

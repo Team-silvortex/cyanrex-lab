@@ -1,9 +1,13 @@
 # Changelog
 
-All notable changes to Cyanrex Lab are recorded here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and releases use semantic versioning.
+All notable changes to Cyanrex Lab are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and releases use semantic versioning.
 
 ## [Unreleased]
+
+## [0.7.9] - 2026-12-13
+
+- Add three opt-in Linux commands for LAN discovery. [`announce-lan`](docs/en/federation-discovery.md#f1r-short-lan-announcement) publishes a short announcement, [`presence-lan`](docs/en/federation-discovery.md#f1s-combined-presence-and-discovery) returns a final peer list and [`watch-lan`](docs/en/federation-discovery.md#f1t-live-candidate-list) streams changes. Candidates remain unverified.
+- Add a [Linux desktop panel](docs/en/federation-discovery.md#f1u-linux-desktop-panel) in English, Simplified Chinese and Korean. Review the local node and confirm each timed announcement. The panel clears the list on stop and waits for the worker to exit before accepting another run.
 
 ## [0.7.8] - 2026-12-12
 
@@ -60,8 +64,7 @@ Continue the owned UTC migration across Learning, live events/authentication and
 ### Added
 
 - Migrate prepared Session/issuance/cleanup time to `UtcTimestamp`, retaining fresh database clocks, finite/MAX guards, 12-hour issuance and full-batch cleanup. Bad time remains `InvalidRecord`/private status-GET 503 without writes or Cookie clearing; native OTP/Instant policy remains separate, with no source activation, schema conversion or new wire fields.
-- Migrate live AuthService login/session expiry, lockout and its seven native samples to `UtcTimestamp`, keeping JSON/nulls, twelve-hour issuance, OTP windows and SQL microseconds.
-  Invalid stored expiry denies that token and evicts its cache entry without panic, repair or a new fallback policy; prepared authentication retains its independent boundary.
+- Migrate live AuthService login/session expiry, lockout and its seven native samples to `UtcTimestamp`, keeping JSON/nulls, twelve-hour issuance, OTP windows and SQL microseconds. Invalid stored expiry denies that token and evicts its cache entry without panic, repair or a new fallback policy; prepared authentication retains its independent boundary.
 - Migrate live telemetry Event timestamps, query bounds and original publication clocks to `UtcTimestamp`, preserving raw JSON/WS, strict HTTP input, CSV `+00:00`, FIFO/SQL ordering and microsecond persistence. Checked SQL decoding reports invalid stored time as unavailable rather than panicking; no schema, replay, authorization or prepared EventEnvelope wiring is added.
 - Migrate `LabAttempt.created_at`, derived progress/completion/activity times, overview `generated_at` and feedback `updated_at` to `UtcTimestamp` in separate slices. Preserve JSON grammar/nanoseconds/ raw leaps, SQL microsecond quantization/leap folding, finite/MAX guards, original ranking and owner/limit selection. Keep the original single run sample, post-aggregation/post-sort overview sample and validated feedback save sample. The four-field Serialize-only report, load failures, student-role filtering, CAS parameter four, selected-row errors, revision-zero absence and write policy remain unchanged; no new SQL path, storage-error API or authorization cutover is added.
 
@@ -77,10 +80,7 @@ This minor version collects the staged owned UTC timestamp boundary, compatible 
 
 ### Added
 
-- Prepare a UTC value boundary backed by `time 0.3.55` (`large-dates`, Rust 1.88+), with checked calendar/epoch constructors, legacy leap representation/order and AutoSi JSON output.
-  Extend it with four distinct parsing grammars, serde and bounded `SignedDuration`-backed arithmetic, retaining raw leap behavior and fixed string errors. Migrate release archive/metadata parsing and
-  evidence validation with original lexical gates/error labels. Add a checked SQLx TIMESTAMPTZ codec with pinned built-in OIDs/strict type checks, exact-width binary decoding, finite/range checks,
-  old signed epoch-relative microsecond truncation and a separate SQL text grammar. Real disposable PostgreSQL checks have an exact CI selector. Add checked SystemTime conversion and a separate native clock preserving pre-epoch rejection, plus fixed-three-digit millis output without rounding.
+- Prepare a UTC value boundary backed by `time 0.3.55` (`large-dates`, Rust 1.88+), with checked calendar/epoch constructors, legacy leap representation/order and AutoSi JSON output. Extend it with four distinct parsing grammars, serde and bounded `SignedDuration`-backed arithmetic, retaining raw leap behavior and fixed string errors. Migrate release archive/metadata parsing and evidence validation with original lexical gates/error labels. Add a checked SQLx TIMESTAMPTZ codec with pinned built-in OIDs/strict type checks, exact-width binary decoding, finite/range checks, old signed epoch-relative microsecond truncation and a separate SQL text grammar. Real disposable PostgreSQL checks have an exact CI selector. Add checked SystemTime conversion and a separate native clock preserving pre-epoch rejection, plus fixed-three-digit millis output without rounding.
   Release evidence generation now uses them; release sources no longer call Chrono. Migrate `UserScript.created_at`/`updated_at` and its save clock to `UtcTimestamp`, a Rust source-type change
   preserving successful HTTP JSON and SDK timestamp strings. Cold legacy JSON reads do not rewrite snapshots. Script SQL preserves BC/offset values, signed epoch-relative microsecond truncation and
   leap folding; save returns sampled nanoseconds while a cold SQL reload reflects stored microseconds.

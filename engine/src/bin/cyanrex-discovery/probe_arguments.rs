@@ -1,4 +1,4 @@
-//! Pure fixed-order probe arguments; raw declarations are validated after the process gate.
+//! Fixed-order declaration arguments. Raw declarations are validated after the process gate.
 use cyanrex_engine::{
     platform_host::PlatformProcessIdentity,
     services::{
@@ -20,7 +20,7 @@ pub struct Options {
     instance: String,
     host: String,
     port: u16,
-    ttl: u32,
+    pub(super) ttl: u32,
     advertisement: String,
 }
 
@@ -42,7 +42,7 @@ impl Options {
     }
 }
 
-fn positive(value: &str) -> Result<u32, ()> {
+pub(super) fn positive(value: &str) -> Result<u32, ()> {
     if value.is_empty()
         || value.len() > 10
         || value.starts_with('0')
@@ -56,7 +56,16 @@ fn positive(value: &str) -> Result<u32, ()> {
 /// No defaults, aliases, inferred identity, input files or declaration normalization are supplied.
 pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Options, ()> {
     let args = args.into_iter().take(24).collect::<Vec<_>>();
-    if args.len() != 23 {
+    parse_declaration(&args, "probe-lan", &[])
+}
+
+/// Validate the whole command against the same byte limits, including any required suffix.
+pub(super) fn parse_declaration(
+    args: &[OsString],
+    command: &str,
+    suffix: &[&str],
+) -> Result<Options, ()> {
+    if args.len() != 23 + 2 * suffix.len() {
         return Err(());
     }
     let mut total = 0_usize;
@@ -90,9 +99,10 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Options, ()> {
         "--ttl",
         "--advertisement",
     ];
-    if text[0] != "probe-lan"
+    if text[0] != command
         || flags
             .iter()
+            .chain(suffix)
             .enumerate()
             .any(|(index, flag)| text[index * 2 + 1] != *flag)
     {

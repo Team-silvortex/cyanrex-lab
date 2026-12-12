@@ -23,8 +23,11 @@ pub use interface::VerifiedInterface;
 pub use packet::{
     browse_query, parse_response, MdnsEvent, MAX_MDNS_PACKET_BYTES, MAX_MDNS_RECORDS,
 };
+pub use probing::{announce_once, AnnouncementOutcome};
+pub use probing::{presence_once, PresenceOutcome};
 pub use probing::{probe_once, ProbeRunObservation};
 pub use probing::{probe_retained_once, MdnsRetainedProbe, RetainedProbeOutcome};
+pub use probing::{PresencePhase, PresenceSnapshot, PresenceWatch};
 pub use runtime::discover_once;
 pub use socket::{MdnsSocket, MdnsUnicastReceiver, ReceivedMdns};
 
@@ -53,6 +56,10 @@ pub enum MdnsError {
     RejectedAdvertisement(#[from] DiscoveryError),
     #[error("mDNS cancelled")]
     Cancelled,
+    #[error("mDNS worker startup rejected")]
+    WorkerRejected,
+    #[error("mDNS worker unavailable")]
+    WorkerUnavailable,
     #[error("mDNS is closed")]
     Closed,
     #[error("mDNS receive budget exhausted")]

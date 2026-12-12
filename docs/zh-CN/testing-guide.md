@@ -1271,7 +1271,34 @@ I/O、CLI 或启动；不证明 MTU、网络响应送达或完整 responder 验�
 库测试 `federation_mdns::runtime::tests::publication` 使用模拟来源和时钟，将准备好的报文交给
 实际接收解析器与候选缓存。上述隔离套件验证预生成回复、同名和异名撤回，以及根据收到的查询
 现场生成回复。独立接收器先收完初始公告，再启动浏览端，避免用初始公告误判查询成功。
-对端网络操作仅由测试夹具执行，物理局域网互通仍待验证。
+上述 F1q 测试的对端网络操作仅由测试夹具执行。
+
+在 Linux 上运行 `bash scripts/test-federation-mdns-netns.sh --with-publication` 可显式追加
+22 项隔离验收，包括 [F1r](federation-discovery.md#f1r-局域网限时公告) 的八项、[F1s](federation-discovery.md#f1s-同时公告与发现) 的五项和 [F1t](federation-discovery.md#f1t-实时候选列表) 的九项。Rust 发送端和独立测试对端
+通过原有两条通道核对三次探测、两次间隔公告、延迟 PTR 应答与单次撤回，并检查取消、冲突、
+同值响应、QU 查询、限频、端口占用和 MTU 边界。组合模式还核对准确查询次数、被动发现、
+候选过期与移除，以及已有候选时发生的取消和冲突。实时模式还覆盖探测中停止、应答后的撤回间隔、
+等待撤回时的冲突与取消、列表更新与过期、慢读者和释放句柄时的通道关闭。脚本不会回退到宿主局域网。
+默认门禁覆盖命令行解析、进程拒绝、输出格式、时序和本地前置条件。映射身份下的真实命令行收发
+和物理局域网互通仍待验证。
+
+### F1u 桌面面板检查
+
+在仓库根目录运行 `bash scripts/test-lan-panel.sh` 检查 [Linux 局域网面板](federation-discovery.md#f1u-linux-局域网面板)。
+脚本依次执行以下检查，再通过模拟工作进程在隔离的 Xvfb 显示器上检验真实的 GTK 4 界面。
+排查单项失败时可单独运行相应命令。
+
+```bash
+node scripts/tests/lanPanel.test.mjs
+node scripts/tests/lanPanelModel.test.mjs
+gjs -m desktop/lan/tests/transport.mjs
+```
+
+构建面板工作进程后，还可单独运行 `gjs -m desktop/lan/tests/worker.mjs`。它通过实际面板管道
+启动 Rust 子进程，故意传入不匹配的 UID 和无效声明，检查联网前是否以退出码 77 拒绝。
+Node 测试覆盖复核、确认、迟到事件、截止时间、候选校验及终态判断。GJS 传输测试使用模拟
+子进程核对管道关闭、截断或超长的输出行以及进程退出。这些离线检查不涵盖物理局域网互通、
+映射身份下的真实收发或桌面安装验收。
 
 ## 真实与发布验收
 

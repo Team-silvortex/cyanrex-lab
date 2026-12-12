@@ -8,9 +8,30 @@ Source **0.7.2** also includes the Classroom invitation, prepared OTP, local Run
 Included in 0.6.6, [federation F0/F1a](federation-discovery.md) parses bounded claims/TXT and caches only
 inert source-bound hints. Claimed fingerprints and foreign Authority IDs do not prove identity or grant access.
 Private addresses do not prove same-LAN trust; explicit public/relay opt-ins are not egress authority.
-Only explicit Linux F1b (or Unreleased F1c CLI) can open a selected-interface multicast socket; no startup listener,
+Linux discovery requires an explicit operation on a selected interface. It adds no startup listener,
 pairing, traversal, gateway mapping or cross-authority exception is added. Its private-address/TTL
 checks are provenance filters, not authentication; see the limited profile and isolated fixture scope.
+The new [F1r announcement command](federation-discovery.md#f1r-short-lan-announcement) can disclose a
+node's public declaration, labels and endpoint to other devices on that link and to local process observers.
+Run it only on an intended link. The selected endpoint must match the advertised private address.
+Normal withdrawal is best effort. An interrupted sender can leave unverified hints until expiry.
+Neither receiving a response nor seeing a quiet link authorizes access to the node.
+The [F1s combined mode](federation-discovery.md#f1s-combined-presence-and-discovery) uses this same
+declaration for local compatibility filtering. Only multicast announcements and responses can
+populate its candidate list. Unicast defenses can stop publication but cannot change that list.
+Treat the final JSON as unverified peer metadata. A conflict returns no candidate list.
+The [F1t live list](federation-discovery.md#f1t-live-candidate-list) also exposes peer metadata to stdout.
+The CLI checks the worker identity before network access. Prior rows may outlive a peer or arrive
+late. Replace the entire list on each active row and clear it on all other phases or stream loss.
+Never use a row as authorization to pair, register or connect.
+
+The [F1u Linux desktop panel](federation-discovery.md#f1u-linux-desktop-panel) starts with discovery off.
+Run it from a trusted checkout as the specified non-root user. Confirm only a reviewed private
+interface and a public declaration. The screen and worker arguments can expose the declaration,
+so keep credentials, invitations and private content out of it. Each confirmation starts one local
+worker with dedicated pipes. Stopping clears the display immediately. A missing final row or a
+failed process exit leaves withdrawal unconfirmed. The panel provides no external control API.
+
 F1c requires the existing non-root process gate and reports only unverified, non-reusable snapshots.
 It does not read private configuration, modify accounts, advertise services or open business connections.
 Unreleased F1d only prepares bounded announcement/goodbye bytes; cache-flush is not verified name

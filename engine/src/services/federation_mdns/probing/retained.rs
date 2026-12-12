@@ -10,6 +10,11 @@ mod window;
 use window::ReviewWindow;
 mod bounds;
 use bounds::ReviewBounds;
+mod announcer;
+pub(in crate::services::federation_mdns) use announcer::PreparedPublication;
+pub use announcer::{announce_once, AnnouncementOutcome};
+pub use announcer::{presence_once, PresenceOutcome};
+pub use announcer::{PresencePhase, PresenceSnapshot, PresenceWatch};
 
 /// Only a quiet live attempt can supply a context. Conflicts never contain a sender or descriptor.
 pub enum RetainedProbeOutcome<'a> {

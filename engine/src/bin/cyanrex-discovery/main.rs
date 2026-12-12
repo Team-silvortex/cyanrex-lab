@@ -1,14 +1,33 @@
-//! Explicit LAN diagnostics; never an Engine, service advertisement or pairing authority.
+//! Explicit LAN discovery, probing and bounded announcements. No pairing authority.
+#[cfg(target_os = "linux")]
+mod announce;
+#[cfg(target_os = "linux")]
+mod announce_output;
 #[cfg(target_os = "linux")]
 mod arguments;
 #[cfg(target_os = "linux")]
 mod output;
+#[cfg(target_os = "linux")]
+mod presence_output;
 #[cfg(target_os = "linux")]
 mod probe;
 #[cfg(target_os = "linux")]
 mod probe_arguments;
 #[cfg(target_os = "linux")]
 mod probe_output;
+#[cfg(target_os = "linux")]
+mod watch;
+#[cfg(target_os = "linux")]
+mod watch_output;
+
+#[cfg(target_os = "linux")]
+const HELP: &str = concat!(
+    "usage: cyanrex-discovery MODE --uid N --gid N --groups CSV|none --interface IFACE --address RFC1918 ARGS\n",
+    "browse-lan: --local-node SHA64 --protocol MIN:MAX --timeout-ms 1..5000 --capabilities CSV|none --require CSV|none\n",
+    "probe-lan: --timeout-ms 1000..2000 --instance LABEL --host LABEL --port N --ttl 1..120 --advertisement F0_JSON\n",
+    "announce-lan: <probe-lan args> --duration-seconds 3..30 (TTL>=duration)\n",
+    "presence-lan | watch-lan: <probe-lan args> --duration-seconds 4..120 (TTL>=duration)"
+);
 
 fn fail(code: i32, message: &str) -> ! {
     use std::io::Write;
@@ -54,14 +73,7 @@ fn main() {
         let first = args.next();
         if first.as_deref() == Some(std::ffi::OsStr::new("--help")) {
             if args.next().is_none() {
-                if writeln!(
-                    std::io::stdout().lock(),
-                    "{}\n{}",
-                    arguments::USAGE,
-                    probe_arguments::USAGE
-                )
-                .is_err()
-                {
+                if writeln!(std::io::stdout().lock(), "{HELP}").is_err() {
                     fail(74, "discovery output failed; snapshot not confirmed");
                 }
                 return;
@@ -77,6 +89,25 @@ fn main() {
             (
                 probe::run(options),
                 "probe output failed; observation not confirmed",
+            )
+        } else if first.as_deref() == Some(std::ffi::OsStr::new("watch-lan")) {
+            let (options, duration) = match announce::parse_watch(first.into_iter().chain(args)) {
+                Ok(parsed) => parsed,
+                Err(()) => fail(64, HELP),
+            };
+            // Let run drop its managed worker before fail exits the process.
+            if let Err((code, message)) = watch::run(options, duration) {
+                fail(code, message);
+            }
+            return;
+        } else if let Some(mode) = first.as_deref().and_then(announce::Mode::from_arg) {
+            let (options, duration) = match announce::parse(mode, first.into_iter().chain(args)) {
+                Ok(parsed) => parsed,
+                Err(()) => fail(64, HELP),
+            };
+            (
+                announce::run(mode, options, duration),
+                "announcement output failed; result not confirmed",
             )
         } else {
             let options = match arguments::parse(first.into_iter().chain(args)) {

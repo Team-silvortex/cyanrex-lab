@@ -126,22 +126,28 @@ class QueryWorker:
             self.result = None
 
 
+def capture_receiver():
+    ready_network()
+    receiver = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        receiver.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        receiver.setsockopt(socket.IPPROTO_IP, getattr(socket, "IP_MULTICAST_ALL", 49), 0)
+        receiver.setsockopt(socket.IPPROTO_IP, getattr(socket, "IP_RECVTTL", 12), 1)
+        membership = multicast_interface(receiver, "10.23.0.2")
+        receiver.bind((GROUP, 5353))
+        receiver.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, membership)
+        return receiver
+    except Exception:
+        receiver.close()
+        raise
+
+
 class ProbeWorker:
     """Bounded observation of one round, with at most one fixed-target defense."""
     def __init__(self, reply_after, destination, reply):
-        ready_network()
         self.result = None
-        self.receiver = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.receiver = capture_receiver()
         try:
-            self.receiver.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-            self.receiver.setsockopt(socket.IPPROTO_IP,
-                                     getattr(socket, "IP_MULTICAST_ALL", 49), 0)
-            self.receiver.setsockopt(socket.IPPROTO_IP,
-                                     getattr(socket, "IP_RECVTTL", 12), 1)
-            membership = multicast_interface(self.receiver, "10.23.0.2")
-            self.receiver.bind((GROUP, 5353))
-            self.receiver.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP,
-                                     membership)
             self.thread = threading.Thread(target=self.capture,
                                            args=(reply_after, destination, reply))
             self.thread.start()
@@ -182,14 +188,64 @@ class ProbeWorker:
             self.result = None
 
 
+class PublicationCapture:
+    """Observe exactly one short publication, returning at most one datagram per RPC."""
+    # Linux SCM_TIMESTAMPNS reports arrival time, independent of the polling client's
+    # scheduling delay. Python versions without the constant use SO_TIMESTAMPNS_OLD.
+    TIMESTAMP = getattr(socket, "SO_TIMESTAMPNS", 35)
+    TIMESPEC = struct.Struct("=qq" if TIMESTAMP == 64 else "@ll")
+
+    def __init__(self, *, presence=False):
+        require(os.environ.get("CYANREX_MDNS_TEST_PEER_PUBLICATION") == "1")
+        self.receiver = capture_receiver()
+        try:
+            self.receiver.setsockopt(socket.SOL_SOCKET, self.TIMESTAMP, 1)
+            self.deadline = time.monotonic() + 8
+            # Only a presence run with two active queries needs an eighth frame.
+            self.remaining = 8 if presence else 7
+        except Exception:
+            self.receiver.close()
+            raise
+
+    def next_packet(self):
+        remaining = self.deadline - time.monotonic()
+        require(remaining > 0 and self.remaining > 0)
+        self.remaining -= 1
+        self.receiver.settimeout(min(2.2, remaining))
+        data, controls, flags, source = self.receiver.recvmsg(
+            MAX_DATAGRAM_BYTES + 1, socket.CMSG_SPACE(4) + socket.CMSG_SPACE(self.TIMESPEC.size))
+        require(not flags and 0 < len(data) <= MAX_DATAGRAM_BYTES)
+        require(source == ("10.23.0.1", 5353) and len(controls) == 2)
+        fields = {(level, kind): value for level, kind, value in controls}
+        ttl = struct.unpack("=i", fields[(socket.IPPROTO_IP, socket.IP_TTL)])[0]
+        seconds, nanos = self.TIMESPEC.unpack(fields[(socket.SOL_SOCKET, self.TIMESTAMP)])
+        require(ttl == 255 and 0 <= nanos < 1_000_000_000)
+        return {"ok": True, "source": source[0], "port": source[1], "ttl": ttl,
+                "ns": seconds * 1_000_000_000 + nanos, "data": list(data)}
+
+
 class PeerServer:
     def __init__(self):
         self.workers = []
         self.probe_worker = None
+        self.publication = None
 
     def dispatch(self, request):
         require(type(request) is dict and type(request.get("op")) is str)
         operation = request["op"]
+        if operation in ("arm-publication", "arm-presence"):
+            require(set(request) == {"op"} and self.publication is None)
+            require(self.probe_worker is None and not self.workers)
+            self.publication = PublicationCapture(presence=(operation == "arm-presence"))
+            return {"ok": True}
+        if self.publication is not None and operation != "send":
+            require(set(request) == {"op"})
+            if operation == "next-publication":
+                return self.publication.next_packet()
+            require(operation == "close-publication")
+            self.publication.receiver.close()
+            self.publication = None
+            return {"ok": True}
         if operation == "send":
             require(set(request) == {"op", "ip", "port", "ttl", "destination", "data"})
             require(type(request["ip"]) is str and request["ip"] in PEER_ADDRESSES)

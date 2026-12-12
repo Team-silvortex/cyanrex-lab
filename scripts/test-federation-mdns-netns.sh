@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [[ ${1:-} == --help && $# == 1 ]]; then
-  printf '%s\n' 'Usage: scripts/test-federation-mdns-netns.sh [--with-cli] [--with-unicast] [--with-probe] [--with-controller] [--with-retained] [--with-controller-retained] [--with-probe-cli]' 'Build locked/offline; test only inside a fresh anonymous user/network namespace. No host LAN fallback.' '--with-cli requires existing subordinate ID delegation and mapping helpers; never edits it.' '--with-unicast explicitly adds receive-only exact-local socket acceptance.' '--with-probe explicitly adds bounded, one-shot probing; no announcement or ownership permit.' '--with-controller explicitly adds finite opt-in retries with conflict cooldown; no publication authority.' '--with-retained explicitly adds short-lived receive-only review of one quiet round; no announcement or ownership permit.' '--with-controller-retained explicitly adds controller-to-retained quiet handoff; no announcement or ownership permit.' '--with-probe-cli explicitly adds the non-root single-round probe CLI and requires existing CLI mapping prerequisites; no publication authority.'
+  printf '%s\n' 'Usage: scripts/test-federation-mdns-netns.sh [--with-cli] [--with-unicast] [--with-probe] [--with-controller] [--with-retained] [--with-controller-retained] [--with-probe-cli] [--with-publication]' 'Build locked/offline; test only inside a fresh anonymous user/network namespace. No host LAN fallback.' '--with-cli requires existing subordinate ID delegation and mapping helpers; never edits it.' '--with-unicast explicitly adds receive-only exact-local socket acceptance.' '--with-probe explicitly adds bounded, one-shot probing; no announcement or ownership permit.' '--with-controller explicitly adds finite opt-in retries with conflict cooldown; no publication authority.' '--with-retained explicitly adds short-lived receive-only review of one quiet round; no announcement or ownership permit.' '--with-controller-retained explicitly adds controller-to-retained quiet handoff; no announcement or ownership permit.' '--with-probe-cli explicitly adds the non-root single-round probe CLI and requires existing CLI mapping prerequisites; no publication authority.' '--with-publication explicitly adds one-shot announcement, query, conflict and withdrawal tests in the disconnected namespaces.'
   exit 0
 fi
 task_mdns_with_cli=0
@@ -12,6 +12,7 @@ task_mdns_with_controller=0
 task_mdns_with_retained=0
 task_mdns_with_controller_retained=0
 task_mdns_with_probe_cli=0
+task_mdns_with_publication=0
 for task_mdns_argument in "$@"; do
   case "$task_mdns_argument" in
     --with-cli) [[ "$task_mdns_with_cli" == 0 ]] || { printf '%s\n' 'Duplicate arguments.' >&2; exit 2; }; task_mdns_with_cli=1 ;;
@@ -21,6 +22,7 @@ for task_mdns_argument in "$@"; do
     --with-retained) [[ "$task_mdns_with_retained" == 0 ]] || { printf '%s\n' 'Duplicate arguments.' >&2; exit 2; }; task_mdns_with_retained=1 ;;
     --with-controller-retained) [[ "$task_mdns_with_controller_retained" == 0 ]] || { printf '%s\n' 'Duplicate arguments.' >&2; exit 2; }; task_mdns_with_controller_retained=1 ;;
     --with-probe-cli) [[ "$task_mdns_with_probe_cli" == 0 ]] || { printf '%s\n' 'Duplicate arguments.' >&2; exit 2; }; task_mdns_with_probe_cli=1 ;;
+    --with-publication) [[ "$task_mdns_with_publication" == 0 ]] || { printf '%s\n' 'Duplicate arguments.' >&2; exit 2; }; task_mdns_with_publication=1 ;;
     *) printf '%s\n' 'Unexpected arguments.' >&2; exit 2 ;;
   esac
 done
@@ -55,6 +57,9 @@ if [[ "$task_mdns_with_cli" == 1 ]]; then
 fi
 if [[ "$task_mdns_with_probe_cli" == 1 ]]; then
   task_mdns_targets+=(--test federation_probe_cli_network_tdd)
+fi
+if [[ "$task_mdns_with_publication" == 1 ]]; then
+  task_mdns_targets+=(--test federation_mdns_publication_network_tdd)
 fi
 if [[ "$task_mdns_mapped_cli" == 1 ]]; then
   for task_mdns_tool in getsubids newuidmap newgidmap; do
@@ -153,6 +158,13 @@ if [[ "$task_mdns_with_probe_cli" == 1 ]]; then
     && "$(basename "$task_mdns_probe_cli_binary")" =~ ^federation_probe_cli_network_tdd-[a-f0-9]+$ \
     && -x "$task_mdns_probe_cli_binary" ]] || exit 1
 fi
+task_mdns_publication_binary=
+if [[ "$task_mdns_with_publication" == 1 ]]; then
+  task_mdns_publication_binary=$(task_mdns_exact_binary federation_mdns_publication_network_tdd)
+  [[ "$(dirname "$task_mdns_publication_binary")" == "$task_mdns_root/engine/target/debug/deps" \
+    && "$(basename "$task_mdns_publication_binary")" =~ ^federation_mdns_publication_network_tdd-[a-f0-9]+$ \
+    && -x "$task_mdns_publication_binary" ]] || exit 1
+fi
 
 unshare "${task_mdns_namespace[@]}" "${task_mdns_preexec[@]}" bash -euo pipefail -c '
   task_mdns_binary=$1
@@ -174,11 +186,14 @@ unshare "${task_mdns_namespace[@]}" "${task_mdns_preexec[@]}" bash -euo pipefail
   task_mdns_mapped_cli=${17}
   task_mdns_with_probe_cli=${18}
   task_mdns_probe_cli_binary=${19}
+  task_mdns_with_publication=${20}
+  task_mdns_publication_binary=${21}
   task_mdns_current=$(readlink /proc/self/ns/net)
   [[ "$task_mdns_current" != "$task_mdns_parent" ]] || exit 1
   export CYANREX_MDNS_TEST_PARENT_NETNS="$task_mdns_parent"
   export CYANREX_MDNS_TEST_PEER_PARENT_NETNS="$task_mdns_current"
   export CYANREX_MDNS_TEST_PEER_SOCKET="$task_mdns_socket"
+  export CYANREX_MDNS_TEST_PEER_PUBLICATION="$task_mdns_with_publication"
   task_mdns_peer_pid=
   task_mdns_cleanup() {
     if [[ -n "$task_mdns_peer_pid" ]]; then
@@ -259,6 +274,11 @@ unshare "${task_mdns_namespace[@]}" "${task_mdns_preexec[@]}" bash -euo pipefail
       "$task_mdns_controller_retained_binary" --ignored --test-threads=1 \
       --skip a_renamed_controller_retained_interface_closes_and_releases_original_channels
   fi
+  if [[ "$task_mdns_with_publication" == 1 ]]; then
+    CYANREX_MDNS_TEST_WITH_PUBLICATION=1 CYANREX_MDNS_TEST_WITH_PROBE=1 \
+      setpriv --bounding-set=-all --inh-caps=-all --ambient-caps=-all --no-new-privs \
+      "$task_mdns_publication_binary" --ignored --test-threads=1
+  fi
   task_mdns_mutation_caps=(--inh-caps=-all --ambient-caps=-all)
   if [[ "$task_mdns_mapped_cli" == 1 ]]; then
     task_mdns_mutation_caps=(--inh-caps=-all,+net_admin --ambient-caps=-all,+net_admin)
@@ -306,5 +326,6 @@ unshare "${task_mdns_namespace[@]}" "${task_mdns_preexec[@]}" bash -euo pipefail
   "$task_mdns_with_probe" "$task_mdns_probe_binary" "$task_mdns_with_controller" "$task_mdns_controller_binary" \
   "$task_mdns_with_retained" "$task_mdns_retained_binary" \
   "$task_mdns_with_controller_retained" "$task_mdns_controller_retained_binary" \
-  "$task_mdns_mapped_cli" "$task_mdns_with_probe_cli" "$task_mdns_probe_cli_binary"
+  "$task_mdns_mapped_cli" "$task_mdns_with_probe_cli" "$task_mdns_probe_cli_binary" \
+  "$task_mdns_with_publication" "$task_mdns_publication_binary"
 printf 'Isolated mDNS acceptance passed; build evidence: %s\n' "$task_mdns_logs"

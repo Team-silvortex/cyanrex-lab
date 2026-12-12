@@ -1504,7 +1504,41 @@ through the receiver's real parser and candidate cache using synthetic senders a
 The isolated suite above checks precomputed replies, same-name and other-name withdrawal,
 and a fresh response generated from a captured query. A separate socket consumes the first
 announcement before the browser starts. This keeps that packet from satisfying the query test.
-Only the fixture performs the peer I/O. Physical LAN interoperability remains unverified.
+Only the fixture performs the peer I/O in those F1q tests.
+
+For [F1r](federation-discovery.md#f1r-short-lan-announcement), [F1s](federation-discovery.md#f1s-combined-presence-and-discovery) and [F1t](federation-discovery.md#f1t-live-candidate-list), run
+`bash scripts/test-federation-mdns-netns.sh --with-publication` on Linux. This explicitly adds
+22 cases in the disconnected network namespaces. The Rust sender and independent peer check the
+three probes, two spaced announcements, delayed PTR reply and one withdrawal over the original
+socket pair. They also check cancellation, conflicts, identical responses, QU questions,
+cooldowns, port occupancy and MTU limits. Five cases exercise combined discovery, including exact
+query counts, passive listening, expiry, removal, cancellation and conflicts after admission.
+Nine watch cases cover stopping during probing, withdrawal after a positive reply, conflict and
+cancellation during cooldown, list updates and expiry, a slow reader and socket release on drop.
+The runner never falls back to the host LAN.
+The default gate checks CLI parsing, process rejection, report shape, timing and local preconditions.
+Live CLI execution under a mapped identity and physical LAN interoperability remain unverified.
+
+### F1u desktop panel checks
+
+From the repository root, run `bash scripts/test-lan-panel.sh` for the [Linux desktop panel](federation-discovery.md#f1u-linux-desktop-panel).
+It runs the following checks, then exercises the real GTK 4 interface with a simulated worker on an
+isolated Xvfb display. To isolate a failure, run just the relevant command.
+
+```bash
+node scripts/tests/lanPanel.test.mjs
+node scripts/tests/lanPanelModel.test.mjs
+gjs -m desktop/lan/tests/transport.mjs
+```
+
+After building the worker, run `gjs -m desktop/lan/tests/worker.mjs` separately. This starts the
+actual Rust child over the panel's pipes with a mismatched UID and an invalid declaration, and
+checks for rejection with exit code 77 before network access.
+The Node tests cover review, confirmation, stale events, deadlines, candidate validation and final
+status. The GJS transport tests use a synthetic child to check pipe closure, truncated or oversized
+rows and process exit.
+These offline checks do not establish physical LAN interoperability, execution under a mapped
+identity or installation on a desktop.
 
 ## Live and release acceptance
 

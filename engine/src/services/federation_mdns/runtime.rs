@@ -24,7 +24,7 @@ fn sample(started: Instant) -> Result<(CacheTime, u64)> {
     Ok((time, wall.as_secs()))
 }
 
-struct Intake {
+pub(super) struct Intake {
     cache: LanCandidateCache,
     origins: HashMap<String, std::net::Ipv4Addr>,
     policy: DiscoveryPolicy,
@@ -32,6 +32,15 @@ struct Intake {
 }
 
 impl Intake {
+    pub(super) fn fresh(policy: DiscoveryPolicy) -> Result<Self> {
+        let epoch = NEXT_EPOCH
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
+                value.checked_add(1)
+            })
+            .map_err(|_| MdnsError::Closed)?;
+        Self::new(policy, epoch)
+    }
+
     fn new(policy: DiscoveryPolicy, epoch: u64) -> Result<Self> {
         Ok(Self {
             cache: LanCandidateCache::new(policy.clone(), vec![epoch], 64)?,
@@ -40,7 +49,15 @@ impl Intake {
             epoch,
         })
     }
-    fn apply(
+    pub(super) fn is_empty_at(&mut self, time: CacheTime) -> Result<bool> {
+        Ok(self.cache.is_empty_at(time)?)
+    }
+
+    pub(super) fn snapshot(&mut self, time: CacheTime) -> Result<Vec<LanDiscoveredCandidate>> {
+        Ok(self.cache.snapshot(time)?)
+    }
+
+    pub(super) fn apply(
         &mut self,
         event: MdnsEvent,
         sender: std::net::Ipv4Addr,
@@ -103,6 +120,17 @@ impl Intake {
     }
 }
 
+// Only multicast responses may enter this path. Unsupported or incomplete records
+// are not evidence of a candidate. The publisher checks conflicts independently.
+pub(super) fn candidate_events(bytes: &[u8]) -> Result<Vec<MdnsEvent>> {
+    match parse_response(bytes) {
+        Err(MdnsError::InvalidPacket | MdnsError::TooLarge | MdnsError::RejectedTxt(_)) => {
+            Ok(Vec::new())
+        }
+        other => other,
+    }
+}
+
 /// Send exactly one fixed multicast PTR query, collect bounded replies and close before returning.
 /// The returned values are expired-at-some-future-time metadata, never connected or verified peers.
 pub fn discover_once(
@@ -116,12 +144,7 @@ pub fn discover_once(
     let started = Instant::now();
     let (initial_time, _) = sample(started)?;
     let interface = VerifiedInterface::inspect(config)?;
-    let epoch = NEXT_EPOCH
-        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
-            value.checked_add(1)
-        })
-        .map_err(|_| MdnsError::Closed)?;
-    let mut intake = Intake::new(policy, epoch)?;
+    let mut intake = Intake::fresh(policy)?;
     intake.cache.snapshot(initial_time)?;
     if cancelled.load(Ordering::Acquire) {
         intake.cache.stop();
@@ -164,14 +187,7 @@ pub fn discover_once(
                 Err(error) => return Err(error),
                 Ok(None) => unreachable!(),
             };
-            let events = match parse_response(&received.bytes) {
-                Ok(events) => events,
-                Err(MdnsError::InvalidPacket | MdnsError::TooLarge | MdnsError::RejectedTxt(_)) => {
-                    continue
-                }
-                Err(error) => return Err(error),
-            };
-            for event in events {
+            for event in candidate_events(&received.bytes)? {
                 if cancelled.load(Ordering::Acquire) {
                     return Err(MdnsError::Cancelled);
                 }
@@ -183,10 +199,7 @@ pub fn discover_once(
             return Err(MdnsError::Cancelled);
         }
         interface.verify_unchanged()?;
-        intake
-            .cache
-            .snapshot(sample(started)?.0)
-            .map_err(Into::into)
+        intake.snapshot(sample(started)?.0)
     })();
     intake.cache.stop();
     drop(socket);

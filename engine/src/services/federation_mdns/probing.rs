@@ -14,7 +14,11 @@ mod schedule;
 #[cfg(test)]
 mod tests;
 use limits::{jitter_value, Limits};
+pub(super) use retained::PreparedPublication;
+pub use retained::{announce_once, AnnouncementOutcome};
+pub use retained::{presence_once, PresenceOutcome};
 pub use retained::{MdnsRetainedProbe, RetainedProbeOutcome};
+pub use retained::{PresencePhase, PresenceSnapshot, PresenceWatch};
 use schedule::{ProbeSchedule, Step};
 
 /// Completed observations of one restricted attempt; no reusable sending authority is retained.
@@ -40,6 +44,10 @@ fn wall_time() -> Result<Duration> {
 }
 
 fn jitter() -> Result<u16> {
+    random_delay(jitter_value)
+}
+
+fn random_delay(bucket: fn(u16) -> Option<u16>) -> Result<u16> {
     for _ in 0..8 {
         let mut sample = 0_u16;
         // SAFETY: exactly two writable bytes, nonblocking kernel entropy, no file or weak fallback.
@@ -48,7 +56,7 @@ fn jitter() -> Result<u16> {
         if length != 2 {
             return Err(MdnsError::EntropyUnavailable);
         }
-        if let Some(value) = jitter_value(sample) {
+        if let Some(value) = bucket(sample) {
             return Ok(value);
         }
     }
@@ -315,7 +323,7 @@ fn run_probe<'a>(
                         sample.elapsed,
                     )?));
                 }
-                io.send_probe(announcement, sample.wall)?;
+                io.send_probe(announcement, sample.wall, || run.check().map(|_| ()))?;
                 let completed = run.check()?.elapsed;
                 last_sent = Some(completed);
                 let after = completed.checked_sub(base).ok_or(MdnsError::ClockInvalid)?;

@@ -22,7 +22,7 @@ struct Snapshot<'a> {
 }
 
 #[derive(Serialize)]
-struct Candidate<'a> {
+pub(super) struct Candidate<'a> {
     verified: bool,
     instance: &'a str,
     claimed_node_fingerprint: &'a str,
@@ -34,9 +34,10 @@ struct Candidate<'a> {
     advertisement_expires_at: u64,
 }
 
-/// Complete JSON plus one newline, or a fixed failure with no partial output returned.
 /// Input order and separate source observations are retained even when their claims match.
-pub fn encode(candidates: &[LanDiscoveredCandidate]) -> Result<Vec<u8>, ()> {
+pub(super) fn display_candidates(
+    candidates: &[LanDiscoveredCandidate],
+) -> Result<Vec<Candidate<'_>>, ()> {
     if candidates.len() > MAX_LAN_CANDIDATES {
         return Err(());
     }
@@ -73,15 +74,23 @@ pub fn encode(candidates: &[LanDiscoveredCandidate]) -> Result<Vec<u8>, ()> {
             advertisement_expires_at: candidate.expires_at(),
         });
     }
-    let snapshot = Snapshot {
+    Ok(peers)
+}
+
+pub fn encode(candidates: &[LanDiscoveredCandidate]) -> Result<Vec<u8>, ()> {
+    line(&Snapshot {
         schema_version: 1,
         kind: "unverified_lan_snapshot",
         snapshot_only: true,
         verified: false,
-        candidates: peers,
-    };
+        candidates: display_candidates(candidates)?,
+    })
+}
+
+/// Complete JSON plus one newline, or a fixed failure with no partial output returned.
+pub(super) fn line(snapshot: &impl Serialize) -> Result<Vec<u8>, ()> {
     let mut output = BoundedOutput(Vec::new());
-    serde_json::to_writer(&mut output, &snapshot).map_err(|_| ())?;
+    serde_json::to_writer(&mut output, snapshot).map_err(|_| ())?;
     output.write_all(b"\n").map_err(|_| ())?;
     Ok(output.0)
 }

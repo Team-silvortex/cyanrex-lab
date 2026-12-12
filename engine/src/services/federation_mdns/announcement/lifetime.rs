@@ -2,10 +2,37 @@
 use super::{MdnsAnnouncement, MdnsError, MdnsQueryResponse, Result};
 use std::time::Duration;
 
-struct Sample {
-    elapsed: Duration,
-    wall: Duration,
-    effective: Duration,
+pub(in crate::services::federation_mdns) struct Sample {
+    pub(in crate::services::federation_mdns) elapsed: Duration,
+    pub(in crate::services::federation_mdns) wall: Duration,
+    pub(in crate::services::federation_mdns) effective: Duration,
+}
+
+impl Sample {
+    // The live driver also uses this rule for the final two checks around withdrawal.
+    pub(in crate::services::federation_mdns) fn next(
+        &self,
+        elapsed: Duration,
+        wall: Duration,
+    ) -> Result<Self> {
+        if wall < self.wall {
+            return Err(MdnsError::ClockInvalid);
+        }
+        let delta = elapsed
+            .checked_sub(self.elapsed)
+            .ok_or(MdnsError::ClockInvalid)?;
+        // A forward jump spends the lease immediately, even if the wall then stalls.
+        let effective = self
+            .effective
+            .checked_add(delta)
+            .ok_or(MdnsError::ClockInvalid)?
+            .max(wall);
+        Ok(Self {
+            elapsed,
+            wall,
+            effective,
+        })
+    }
 }
 
 /// One local preparation interval. It owns no I/O and cannot renew the declaration.
@@ -63,27 +90,12 @@ impl MdnsResponseLifetime<'_> {
         if cancelled {
             return Err(MdnsError::Cancelled);
         }
-        if wall < previous.wall {
-            return Err(MdnsError::ClockInvalid);
-        }
-        let delta = elapsed
-            .checked_sub(previous.elapsed)
-            .ok_or(MdnsError::ClockInvalid)?;
-        // A forward wall jump spends the lease immediately. If the wall then
-        // stalls, elapsed time continues from the advanced sample.
-        let effective = previous
-            .effective
-            .checked_add(delta)
-            .ok_or(MdnsError::ClockInvalid)?
-            .max(wall);
+        let next = previous.next(elapsed, wall)?;
+        let effective = next.effective;
         if effective >= self.expires {
             return Err(MdnsError::ClockInvalid);
         }
-        self.last = Some(Sample {
-            elapsed,
-            wall,
-            effective,
-        });
+        self.last = Some(next);
         Ok(effective)
     }
 

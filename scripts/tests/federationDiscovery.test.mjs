@@ -223,7 +223,7 @@ test("F1g explicit probing has bounded typed private I/O and no publication or o
   assert.match(runtime, /remaining_wait/);
   assert.match(runtime, /limits\.admit/);
   assert.match(io, /let multicast = MdnsSocket::open\(interface\)\?;\s*let unicast = MdnsUnicastReceiver::open\(interface\)\?;/);
-  assert.match(io, /fn send_probe\(\s*&self,\s*announcement: &MdnsAnnouncement,\s*now: u64,?\s*\)/);
+  assert.match(io, /fn send_probe\(\s*&self,\s*announcement: &MdnsAnnouncement,\s*now: u64,\s*before_send: impl FnOnce\(\) -> Result<\(\)>,?\s*\)/);
   assert.ok(io.indexOf("encode_probe_at(now)") < io.indexOf("libc::sendmsg("));
   assert.ok(io.indexOf("check_mtu(bytes.len()") < io.indexOf("libc::sendmsg("));
   for (const name of ["IP_PMTUDISC_DO", "SIOCGIFMTU", "MSG_DONTWAIT", "libc::poll", "unicast_first"])

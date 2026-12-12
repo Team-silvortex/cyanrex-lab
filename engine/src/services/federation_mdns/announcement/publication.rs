@@ -144,7 +144,12 @@ impl MdnsPublicationPlan<'_> {
         self.startup.close();
     }
 
-    fn advance(&mut self, elapsed: Duration, wall: Duration, cancelled: bool) -> Result<Duration> {
+    pub(in crate::services::federation_mdns) fn advance(
+        &mut self,
+        elapsed: Duration,
+        wall: Duration,
+        cancelled: bool,
+    ) -> Result<Duration> {
         let effective = self.lifetime.advance(elapsed, wall, cancelled)?;
         if !self.startup.is_complete() && self.startup.timed_out(elapsed) {
             return self.stop(MdnsError::DeadlineExceeded);

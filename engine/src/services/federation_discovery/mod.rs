@@ -128,7 +128,7 @@ pub struct PeerAdvertisement {
 }
 
 /// Compatibility and local hint-policy result only; never authenticated or authorized authority.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UnverifiedPeerCandidate {
     node: NodeFingerprint,
     authority: AuthorityId,

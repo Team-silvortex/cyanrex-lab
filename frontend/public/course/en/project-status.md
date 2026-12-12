@@ -1,6 +1,6 @@
 # Project status
 
-Reviewed **2026-12-12**. Source version is **0.7.8**. The API compatibility baseline remains **0.3.0**. Fixed-slot Session-page saving requires both default-off publication/UI flags.
+Reviewed **2026-12-13**. Source version is **0.7.9**. The API compatibility baseline remains **0.3.0**. Fixed-slot Session-page saving requires both default-off publication/UI flags.
 Scoped plain/prefix/isolated-TLS results and the [previous 0.6.9 report](../../reports/releases/0.6.9/README.md) are not late-ACK/BFCache or deployed acceptance; earlier artifacts and dated evidence retain their scope.
 0.7.7 adds review receipts, an inbox, an outbox and an optional host roster of up to eight reviewers. Version 0.7.6 added an optional owner page for confirming shares, inviting a reviewer and revoking access. Version 0.7.5 added [two-person review](review-http.md) for one configured pair and a separate sharing preflight on retained host storage. The default hosts remain unchanged. Version 0.7.4 added [owner preflight for exact-version review](review-delegation-intent.md) and moved Chrono and its SQLx codec to test dependencies. The Runner clocks and [schema 2 capability network](current-capability-network.md) shipped in 0.7.3 retain their original behavior and 0.7.2 review context respectively.
 Version inclusion does not reclassify historical runs or source-only network scores as new CI, published-artifact or deployed acceptance evidence.
@@ -15,7 +15,7 @@ Cyanrex is a self-hosted **collaboration and teaching platform**. A Task describ
 editor without requiring execution, automatic assessment or a Run. eBPF teaching remains the first supported domain and its existing workflow stays compatible.
 
 The mainline has an explicit low-privilege private Task host; the normal browser still edits local drafts.
-The [federated direction](federation-discovery.md) includes F0/F1a–F1o in 0.6.8. In 0.7.8, F1p/F1q coordinate announcements, replies, conflict checks and withdrawal. The isolated UDP tests use a test peer. Both applications still start without an announcer.
+The [federated direction](federation-discovery.md) includes F0/F1a–F1o in 0.6.8 and F1p/F1q in 0.7.8. Version 0.7.9 adds three opt-in Linux commands. Use `announce-lan` to announce, `presence-lan` for a final list of peers or `watch-lan` for live updates. The [F1u Linux desktop panel](federation-discovery.md#f1u-linux-desktop-panel) stays open between timed runs. Each run requires confirmation. Candidates remain unverified.
 Source 0.7.0 includes [F2a](federation-node-identity.md) local key create/read only; pairing, shared collaboration, traversal/relay transport, generic execution and deployed-LAN acceptance remain later work.
 
 ## Current operating boundaries

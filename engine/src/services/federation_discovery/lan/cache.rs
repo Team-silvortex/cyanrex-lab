@@ -7,7 +7,7 @@ pub enum LanObservation {
 }
 
 /// A read-time snapshot, not live registration, peer authentication or a later-use permission.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LanDiscoveredCandidate {
     source: LanSource,
     candidate: UnverifiedPeerCandidate,
@@ -116,6 +116,13 @@ impl LanCandidateCache {
             deadline_monotonic,
         });
         Ok(LanObservation::Added)
+    }
+
+    /// Expire stale entries without rebuilding every candidate on each timer tick.
+    #[cfg(target_os = "linux")]
+    pub(crate) fn is_empty_at(&mut self, time: CacheTime) -> Result<bool> {
+        self.advance(time)?;
+        Ok(self.entries.is_empty())
     }
 
     pub fn snapshot(&mut self, time: CacheTime) -> Result<Vec<LanDiscoveredCandidate>> {

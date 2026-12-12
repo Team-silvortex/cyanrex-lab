@@ -1,8 +1,10 @@
-//! Private typed probe I/O; it neither widens send_query nor permits announcement packets.
+//! Private typed I/O on one pair of pinned sockets. The public browser remains query-only.
 use super::{
     destination, in_addr, option, MdnsError, MdnsSocket, MdnsUnicastReceiver, Result, GROUP,
 };
-use crate::services::federation_mdns::{MdnsAnnouncement, ReceivedMdns, VerifiedInterface};
+use crate::services::federation_mdns::{
+    probing::PreparedPublication, MdnsAnnouncement, ReceivedMdns, VerifiedInterface,
+};
 use std::{
     mem::{size_of, size_of_val, zeroed},
     os::fd::{AsRawFd, OwnedFd},
@@ -32,7 +34,7 @@ impl ProbeIo {
     ) -> Result<Self> {
         let multicast = MdnsSocket::open(interface)?;
         let unicast = MdnsUnicastReceiver::open(interface)?;
-        // Prevent fragmentation of this three-record proposal even if MTU changes at send time.
+        // Prevent fragmentation even if the MTU changes at send time.
         option(
             &multicast.fd,
             libc::IPPROTO_IP,
@@ -102,11 +104,47 @@ impl ProbeIo {
         &self,
         announcement: &MdnsAnnouncement,
         now: u64,
+        before_send: impl FnOnce() -> Result<()>,
     ) -> Result<()> {
         let interface = &self.multicast.interface;
         interface.verify_unchanged()?;
         announcement.probe_remaining(interface.local_address(), now)?;
         let bytes = announcement.encode_probe_at(now)?;
+        self.send_packet(&bytes, || before_send().map(|()| true))
+            .map(|_| ())
+    }
+
+    pub(in crate::services::federation_mdns) fn send_publication(
+        &self,
+        packet: PreparedPublication,
+        before_send: impl FnOnce() -> Result<()>,
+    ) -> Result<()> {
+        self.send_packet(packet.bytes(), || before_send().map(|()| true))
+            .map(|_| ())
+    }
+
+    // A scheduled positive send may be superseded by a stop during interface checks.
+    pub(in crate::services::federation_mdns) fn send_positive_if(
+        &self,
+        packet: PreparedPublication,
+        still_due: impl FnOnce() -> Result<bool>,
+    ) -> Result<bool> {
+        self.send_packet(packet.bytes(), still_due)
+    }
+
+    pub(in crate::services::federation_mdns) fn send_browse_if(
+        &self,
+        still_due: impl FnOnce() -> Result<bool>,
+    ) -> Result<bool> {
+        self.send_packet(&super::super::browse_query(), still_due)
+    }
+
+    fn send_packet(
+        &self,
+        bytes: &[u8],
+        before_send: impl FnOnce() -> Result<bool>,
+    ) -> Result<bool> {
+        let interface = &self.multicast.interface;
         check_mtu(bytes.len(), interface_mtu(&self.multicast.fd, interface)?)?;
         interface.verify_unchanged()?;
         let address = destination();
@@ -138,14 +176,17 @@ impl ProbeIo {
                 },
             );
         }
-        // SAFETY: the bounded complete proposal and all message buffers remain live for this send.
+        if !before_send()? {
+            return Ok(false);
+        }
+        // SAFETY: the bounded complete packet and all message buffers remain live for this send.
         let length =
             unsafe { libc::sendmsg(self.multicast.fd.as_raw_fd(), &message, libc::MSG_DONTWAIT) };
         interface.verify_unchanged()?;
         if length < 0 || length as usize != bytes.len() {
             return Err(MdnsError::SocketUnavailable);
         }
-        Ok(())
+        Ok(true)
     }
 }
 
