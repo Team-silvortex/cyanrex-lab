@@ -73,7 +73,12 @@ test("scheduled performance uses paired release measurements and read-only pinne
   const workflow = await readFile(new URL("../../.github/workflows/performance-regression.yml", import.meta.url), "utf8");
   assert.match(workflow, /contents: read/);
   assert.match(workflow, /runs-on: ubuntu-24\.04/);
-  assert.match(workflow, /dtolnay\/rust-toolchain@1\.100\.1/);
+  // Patch releases are rustup toolchains, not guaranteed GitHub Action refs.
+  assert.doesNotMatch(workflow, /uses:\s*dtolnay\/rust-toolchain@/);
+  assert.match(workflow, /^    env:\n      RUSTUP_TOOLCHAIN: "1\.100\.1"\n    steps:/m);
+  const install = workflow.indexOf('rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal');
+  const verify = workflow.indexOf('test "$(rustc --version | cut -d\' \' -f2)" = "$RUSTUP_TOOLCHAIN"');
+  assert.ok(install >= 0 && install < verify && verify < workflow.indexOf("node scripts/check-event-bus-performance.mjs"));
   assert.match(workflow, /fetch-depth: 0/);
   assert.match(workflow, /node scripts\/check-event-bus-performance\.mjs/);
   assert.doesNotMatch(workflow, /run:.*perf-regression-check\.sh/);

@@ -48,12 +48,13 @@ test("child environment removes database settings and fixes the optimization and
     CYANREX_BENCH_DATABASE_URL: "private", PGHOST: "private", PGPASSWORD: "private",
     POSTGRES_PASSWORD: "private", TOKIO_WORKER_THREADS: "1000", RUSTFLAGS: "-C opt-level=0",
     CARGO_ENCODED_RUSTFLAGS: "-C\x1fopt-level=0", CARGO_PROFILE_RELEASE_OPT_LEVEL: "0",
-    CARGO_BUILD_BUILD_DIR: "/shared-build-cache",
+    CARGO_BUILD_BUILD_DIR: "/shared-build-cache", RUSTUP_TOOLCHAIN: "1.100.1",
     RUSTC_WRAPPER: "unknown-wrapper", PATH: process.env.PATH }, loadConfig(profile, {}), "/tmp/target");
   for (const name of ["DATABASE_URL", "CYANREX_TEST_DATABASE_URL", "CYANREX_BENCH_DATABASE_URL",
     "PGHOST", "PGPASSWORD", "POSTGRES_PASSWORD", "RUSTC_WRAPPER"])
     assert.equal(env[name], undefined, name);
   assert.equal(env.TOKIO_WORKER_THREADS, "4");
+  assert.equal(env.RUSTUP_TOOLCHAIN, "1.100.1");
   assert.equal(env.CARGO_PROFILE_RELEASE_OPT_LEVEL, "3");
   assert.equal(env.CARGO_PROFILE_RELEASE_DEBUG, "0");
   assert.equal(env.CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS, "false");

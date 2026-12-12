@@ -847,8 +847,8 @@ isolation or listener exposure, or removes the need for trusted ingress and per-
 The separate Unreleased signature clock replacement keeps the two original native floor-second
 samples, raw timestamp HMAC text, strict symmetric freshness and inclusive observed-nonce retention.
 HMAC still precedes nonce mutation, replay precedes capacity, and client preflight/body/header ordering
-is unchanged. No new time input, recovery, authority or transport relaxation is introduced. Normal
-Chrono/SQLx features and test oracles remain; this is not completed dependency removal or a clean audit.
+is unchanged. No new time input, recovery, authority or transport relaxation is introduced.
+Since 0.7.4, only compatibility tests require Chrono and its SQLx codec.
 
 Unreleased job DTO/queue/executor owned time retains the eight queue and two executor clock sites,
 inclusive owned-queue age, strict lease deadline, signed completion retention and truncated signed
@@ -1044,6 +1044,12 @@ After class:
   do not enable HTTP/3. No audit exception, feature expansion, version or tag change is introduced.
   Rebuild and redeploy affected binaries/images; lockfile changes do not patch existing artifacts or
   running deployments. This description does not claim that a fresh audit or quality gate has passed.
+- The post-0.7.4 CI fix raises the `serde_json` minimum to 1.0.157 to cover
+  [RUSTSEC-2026-0649](https://rustsec.org/advisories/RUSTSEC-2026-0649.html),
+  [RUSTSEC-2026-0650](https://rustsec.org/advisories/RUSTSEC-2026-0650.html) and
+  [RUSTSEC-2026-0659](https://rustsec.org/advisories/RUSTSEC-2026-0659.html).
+  The lockfile also replaces withdrawn `serde`, `serde_core` and `serde_derive` 1.0.229 with
+  1.0.230. Existing 0.7.4 artifacts retain their original dependencies. Use a new build for these fixes.
 - The [Chrono unmaintained notice](https://rustsec.org/advisories/RUSTSEC-2026-0543.html) remains
   unresolved: all versions are affected and no patched release exists. The compatible updates above
   neither migrate its stored/wire/SQL timestamp contracts nor suppress this notice. A separately

@@ -19,6 +19,10 @@ const floors = [
   { name: "rustls-webpki", floor: [0, 103, 16], advisories: ["RUSTSEC-2026-0382"] },
   { name: "webpki-roots", floor: [1, 0, 10], advisories: ["RUSTSEC-2026-0381"] },
   { name: "url", floor: [2, 5, 9], advisories: ["RUSTSEC-2026-0592"] },
+  // 1.0.156 fixes 0659 only. Both remaining advisories require 1.0.157.
+  { name: "serde_json", floor: [1, 0, 157], advisories: [
+    "RUSTSEC-2026-0649", "RUSTSEC-2026-0650", "RUSTSEC-2026-0659",
+  ] },
   { name: "tokio", patchedRanges: [
     [[0, 0, 0], [0, 3, 2]], [[1, 51, 6], [1, 52, 0]], [[1, 53, 3]],
   ], advisories: ["RUSTSEC-2026-0386"] },
@@ -27,6 +31,9 @@ const floors = [
   // xattr 1.7.0 uses the size-query API required by rustix 1.1.6's safety fix.
   { name: "xattr", floor: [1, 7, 0], reason: "rustix xattr size-query compatibility" },
   // Withdrawn releases are registry state, not new/assumed RustSec advisories.
+  ...["serde", "serde_core", "serde_derive"].map(name => ({
+    name, floor: [1, 0, 230], reason: "replace withdrawn 1.0.229",
+  })),
   { name: "chacha20", floor: [0, 10, 2], reason: "replace withdrawn 0.10.0 and 0.10.1" },
   { name: "pin-project-lite", floor: [0, 2, 19], reason: "replace withdrawn 0.2.17 and 0.2.18" },
 ];
@@ -73,6 +80,9 @@ test("rustix security ranges preserve the unaffected API branch and reject unsou
 
 test("paired compatibility and withdrawal floors reject the known incompatible releases", () => {
   for (const [name, versions] of [
+    ["serde_json", [["1.0.151", false], ["1.0.156", false], ["1.0.157", true]]],
+    ...["serde", "serde_core", "serde_derive"].map(name =>
+      [name, [["1.0.229", false], ["1.0.230", true]]]),
     ["xattr", [["1.6.1", false], ["1.7.0", true], ["1.7.1", true]]],
     ["chacha20", [["0.10.0", false], ["0.10.1", false], ["0.10.2", true], ["0.10.3", true]]],
     ["pin-project-lite", [["0.2.17", false], ["0.2.18", false], ["0.2.19", true], ["0.2.20", true]]],

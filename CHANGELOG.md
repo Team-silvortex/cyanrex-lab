@@ -5,6 +5,9 @@ All notable changes to Cyanrex Lab are recorded here. The format follows
 
 ## [Unreleased]
 
+- Update `serde_json` to 1.0.157 and the three Serde crates to 1.0.230. Add offline regression checks for the security fixes and withdrawn versions without changing audit exceptions.
+- Install and verify Rust 1.100.1 through rustup in the scheduled performance workflow. Keep the same benchmark, baseline and thresholds.
+
 ## [0.7.4] - 2026-12-12
 
 - Add exact-version review intents, a delegation ledger with optional SQL origin checks, and owner inspection and revocation of records under [proposal #6](https://github.com/Team-silvortex/cyanrex-lab/issues/6). Owners can check both participants, the current Task revision, ordered attachments and their stored bytes before sharing. This preflight grants no access. Authenticated issuance, shared reads, independent review and acceptance remain pending.
@@ -209,10 +212,7 @@ See [local release validation](reports/releases/0.6.9/README.md).
 
 ## [0.6.8] - 2026-11-13
 
-This patch source release includes F1j–F1o: original-bound controller quiet handoff, explicit probe
-diagnostics, pure initial-announcement timing, response comparison, direct-query planning and frozen
-response-byte preparation. It also consolidates private DNS decoding and clarifies scoped disk cleanup.
-These are not a live announcement/query responder, verified pairing, traversal or workspace grants.
+This patch source release includes F1j–F1o: original-bound controller quiet handoff, explicit probe diagnostics, pure initial-announcement timing, response comparison, direct-query planning and frozen response-byte preparation. It also consolidates private DNS decoding and clarifies scoped disk cleanup. These are not a live announcement/query responder, verified pairing, traversal or workspace grants.
 See [local release validation](reports/releases/0.6.8/README.md); remote and deployed acceptance remain separate.
 
 ### Changed

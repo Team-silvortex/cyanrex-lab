@@ -62,13 +62,17 @@ jobs:
     name: Event bus performance regression
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      RUSTUP_TOOLCHAIN: "1.100.1"
     steps:
       - name: Checkout current and retained baseline source
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
       - name: Install reviewed Rust toolchain
-        uses: dtolnay/rust-toolchain@1.100.1
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
+          test "$(rustc --version | cut -d' ' -f2)" = "$RUSTUP_TOOLCHAIN"
       - name: Install Node
         uses: actions/setup-node@v6
         with:
