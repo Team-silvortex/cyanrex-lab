@@ -1,5 +1,38 @@
 # 当前项目测试指南
 
+0.7.4 的 [R1a 审阅账本](review-delegation-store.md)新增显式可信元数据存储，不接当前 Session
+签发或共享使用。`review_delegation_store_tdd` 包含默认无 IO 检查及 opt-in 真实 SQL 故障／并发
+用例；`bash scripts/test-review-delegation-store.sh` 强制显式可丢弃的 `CYANREX_TEST_DATABASE_URL`
+并精确选择每项，独立 CI 步骤不安装现用服务。选中 head／history、canonical 字节、原存储
+pins 和整本账本增量都不是认证、Task／Artifact 来源证明或事件投递。脚本库存及默认 ignore
+标记不代表真实 SQL 用例已经运行。
+
+可选 R1b `review_delegation_sql_origin_tdd` 增加两项无 IO 默认测试及 17 项准确 SQL 用例，
+由 `scripts/test-review-delegation-sql-origin.sh` 按相同的显式可丢弃数据库规则执行。
+覆盖 schema 2 不可变声明、格式隔离、物理来源／marker 漂移、回滚、仅元数据权限及资源丢失后
+撤销；另有五项默认私有来源构造单测。这里只核验 SQL 元数据来源，不验收业务表结构健康、
+Session／根目录／字节授权、共享读取或远端运行。
+
+R1c `session_review_delegation_metadata_tdd` 增加当前 Session 本人元数据读取／撤销，包含
+三项无 IO 默认测试及 16 项显式 SQL 用例；`scripts/test-session-review-delegation-metadata.sh`
+还精确选择三项私有借用读取 SQL 测试。覆盖精确 principal／账号隐私、格式隔离、资源丢失／
+reviewer 退役、CAS、只读策略、deferred Source／Registry／账本回滚，以及真实锁等待跨越
+Session 到期。这里只认证元数据管理，不认证历史签发、内容可用性或共享访问，不挂载现用路由。
+
+[R1d 所有者预检](review-delegation-intent.md)包含 `session_review_delegation_preflight_tdd`
+的两项默认测试。用 `CYANREX_TEST_DATABASE_URL` 显式指定可丢弃的独占数据库后，运行
+`bash scripts/test-session-review-delegation-preflight.sh` 执行 13 项 PostgreSQL 测试。
+覆盖双方身份、策略与定义目录、两种任务格式、输入顺序、历史版本字节、SQL 来源及根目录
+替换。两项真实锁等待分别验证等待任务时委托到期、等待附件时所有者会话到期。测试不签发
+授权，也不向审阅者开放内容。
+
+0.7.4 的 [R0 授权意向](review-delegation-intent.md)新增纯精确版本契约；其测试不证明当前权限、
+跨用户读取或验收。独立的 `timestampDependencyBoundary.test.mjs` 检查正常／开发依赖声明。
+解析后的正常依赖图用 `cargo tree --manifest-path engine/Cargo.toml --locked --offline --edges normal,build`
+核对，正常编译用 `cargo check --manifest-path engine/Cargo.toml --locked --offline --lib --bins`。
+正常构建不再需要 Chrono／SQLx Chrono；默认含测试的 Cargo 特性图仍启用独立旧行为对照。
+lockfile／审计仍包含 Chrono，不代表完整移除。
+
 0.7.2 源码已收录 Classroom 邀请、准备层 OTP、本地 Runner 租约和 Agent 注册表四个自有时间
 切片；其 `Unreleased` 标签保留实施阶段上下文，不表示仍待源码收录。在该发布检查点，远程作业、
 执行器、签名时钟及完整移除 Chrono 仍为后续工作。此前 SQL／HTTP／门禁库存和分日期结果保留原范围，
@@ -20,7 +53,7 @@
 文本、freshness／nonce 边界及凭据／序列化／签名／HTTP 顺序。固定 floor 秒和字面 HMAC 对照
 保留独立实现，真实验证器语法／账本测试不注入生产时钟。有界合成回环 heartbeat 捕获实际请求
 并重算 HMAC，不打印正文、header 或凭据；前置失败确认不派发。这不代表完整注册、Clang、SQL、
-内核或部署验收。正常 Chrono／SQLx 特性及原测试对照仍保留，[范围](runner-agent.md#未发布的签名-floor-秒时钟)另列。
+内核或部署验收。0.7.4 的[兼容性测试](runner-agent.md#未发布的签名-floor-秒时钟)仍使用 Chrono。
 
 源码 **0.6.3** 已收录显式回环／TLS 宿主、受限 Session 签发及私人 Task 创建／列举／重开／清单换版。
 不接通浏览器／SDK 保存、局域网或存储迁移；早期实施阶段标签保留原范围与证据。

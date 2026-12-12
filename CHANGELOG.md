@@ -5,6 +5,11 @@ All notable changes to Cyanrex Lab are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.7.4] - 2026-12-12
+
+- Add exact-version review intents, a delegation ledger with optional SQL origin checks, and owner inspection and revocation of records under [proposal #6](https://github.com/Team-silvortex/cyanrex-lab/issues/6). Owners can check both participants, the current Task revision, ordered attachments and their stored bytes before sharing. This preflight grants no access. Authenticated issuance, shared reads, independent review and acceptance remain pending.
+- Move Chrono and SQLx's Chrono codec to development dependencies for compatibility tests. Production builds retain UUID support and existing time formats. Chrono remains in the lockfile and dependency audits.
+
 ## [0.7.3] - 2026-12-07
 
 Continue the owned UTC migration through remote Runner jobs and signing clocks, and collect the project-local capability-network recalibration. Successful wire formats and authorization policies stay unchanged. Normal Chrono/SQLx dependency cleanup remains pending; source inclusion is not new deployment acceptance.
@@ -158,11 +163,8 @@ This minor version collects the staged owned UTC timestamp boundary, compatible 
 
 ## [0.6.9] - 2026-12-02
 
-This patch connects explicit empty Task creation, first-text publication and one-item text append in
-the default-off private Session UI, retaining old content and independently confirmed Artifact/Task
-outcomes. It also improves unrelated-owner EventBus contention and release-profile performance
-measurement, and includes the earlier Quinn/Next dependency security fixes. Code and Run stay optional;
-normal-app/SDK saving, sharing, recovery and live federation/deployment remain separate.
+This patch connects explicit empty Task creation, first-text publication and one-item text append in the default-off private Session UI, retaining old content and independently confirmed Artifact/Task outcomes.
+It also improves unrelated-owner EventBus contention and release-profile performance measurement, and includes the earlier Quinn/Next dependency security fixes. Code and Run stay optional; normal-app/SDK saving, sharing, recovery and live federation/deployment remain separate.
 See [local release validation](reports/releases/0.6.9/README.md).
 
 ### Added
@@ -1950,7 +1952,8 @@ cross-user collaboration. The frozen public API compatibility baseline remains 0
 The canonical package metadata advanced directly from `0.2.9` to `0.3.1`. Version `0.3.0` identifies
 the frozen API compatibility snapshot only; it was not a package release and must not be tagged.
 
-[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.3...HEAD
+[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.4...HEAD
+[0.7.4]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.3...v0.7.4
 [0.7.3]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.2...v0.7.3
 [0.7.2]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/Team-silvortex/cyanrex-lab/compare/ae50141a4c16464b78a810c82d5fa100294f3c20...v0.7.1

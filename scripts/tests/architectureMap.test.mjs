@@ -11,7 +11,7 @@ const groups = {
   "Event telemetry": ["event_bus", "event_bus_codec", "event_bus_db", "event_bus_db_config", "event_bus_db_parser", "event_bus_filter", "event_bus_policy"],
   "Prepared identity and SQL support": ["collaboration_identity_store", "legacy_workspace", "prepared_resource_sql"],
   "Prepared federation": ["federation_discovery", "federation_identity", "federation_mdns"],
-  "Prepared Task and content": ["artifact_store", "draft_intent_journal", "review_store", "task_catalog", "task_content", "task_draft_import", "task_store"],
+  "Prepared Task and content": ["artifact_store", "draft_intent_journal", "review_delegation_store", "review_store", "task_catalog", "task_content", "task_draft_import", "task_store"],
   "Prepared file distribution": ["file_chunk_client", "file_chunk_receiver", "file_publisher_grant_store", "file_recipient_grant_store", "file_transfer", "file_upload_chunk_journal", "file_upload_publication", "file_upload_staging", "file_upload_store"],
 };
 const unix = new Set(["artifact_store", "draft_intent_journal", "file_chunk_client", "file_chunk_receiver", "file_upload_chunk_journal", "file_upload_publication", "file_upload_staging"]);
@@ -24,7 +24,7 @@ test("service ownership groups retain original visibility and Unix gates plus pu
   const source = await read("engine/src/services/mod.rs");
   const expected = Object.values(groups).flat();
   const actual = modules(source);
-  assert.equal(new Set(expected).size, 47);
+  assert.equal(new Set(expected).size, 48);
   assert.deepEqual(names(actual), [...expected].sort());
   for (const module of actual) {
     const attributes = ["federation_mdns", "federation_identity"].includes(module.name) ? '#[cfg(target_os = "linux")]' : unix.has(module.name) ? "#[cfg(unix)]" : "";

@@ -64,7 +64,7 @@ Cyanrex 有教学应用、本地 payload 编辑器及显式组合的后端，源
 | 定义与纯内容规划 | `engine/src/services/task_catalog/definitions.rs`、`engine/src/services/task_content.rs`、`engine/src/services/task_draft_import/` | TaskDefinitionCatalog是冻结元数据，不要求评估器、数据库、发现或执行 |
 | 强类型领域评估 | `engine/src/services/task_catalog.rs`、`engine/src/domain_packs/ebpf_teaching/` | TaskCatalog<P>持有提供器证据及评估，内置教学包不进入中立契约 |
 | 当前会话命令 | `engine/src/services/auth_service/durable_source/`、`engine/src/services/collaboration_identity_store/` | 派生准确当前执行者、审计成员及原始pin；资源检查和最终权限留在Source事务 |
-| 资源持久化 | `engine/src/services/task_store/`、`engine/src/services/artifact_store/`、`engine/src/services/review_store/` | 可信直接存储不认证给定所有者，Session适配借用其事务机制 |
+| 资源持久化 | `engine/src/services/task_store/`、`engine/src/services/artifact_store/`、`engine/src/services/review_store/`、`engine/src/services/review_delegation_store/` | 直接存储信任给定所有者。Session 适配器借用事务，分别支持[本人委托元数据管理](review-delegation-store.md)和[任务与内容预检](review-delegation-intent.md)。签发与共享尚未接通。 |
 | HTTP投影 | `engine/src/platform_http/` | 核请求并投影显式命令，仅独立登录适配器交付确认后的 Session Cookie；不重复权限、不安装 Schema 或监听 |
 | 本地宿主交互 | `frontend/src/features/tasks/useTaskDraftController.ts`、`frontend/src/features/editor/`、`sdk-js/src/agents/` | 任务本地控制器拥有payload／生命周期，视图渲染／选文件，编辑器拥有显示／工具；SDK仍受原Engine权限与宿主批准约束 |
 
@@ -119,7 +119,7 @@ F0／F1a 保持纯计算；Linux 浏览／单播／probe／重试／保留复核
 | 事件遥测 | 在线EventBus及私人持久化／过滤／策略辅助 |
 | 准备层身份与SQL支持 | 显式身份注册、离线legacy预览及私人存储机制 |
 | 准备层联合 | 纯编解码／缓存／线格式及显式 Linux 浏览／单播／probe／有限重试／保留复核，不配对或连接业务 |
-| 准备层Task与内容 | 纯目录／内容计划，以及显式Task／Artifact／Review／journal存储 |
+| 准备层Task与内容 | 纯目录／内容计划，显式Task／Artifact／Review／journal存储及独立审阅委托元数据账本 |
 | 准备层文件分发 | 流／描述符核验、上传／发布／grant账本、receiver与client |
 
 前端 `frontend/src/transport/privateRequest.ts`拥有浏览器携带凭据的等待与取消，功能模块保留

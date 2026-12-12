@@ -101,6 +101,8 @@
 - [Draft 输入换版](session-task-revisions.md)
 - [目录任务准入](session-catalog-tasks.md)
 - [私人人工审阅命令](session-review-commands.md)
+- [精确版本审阅委托意向与所有者预检](review-delegation-intent.md)
+- [审阅委托账本及 Session 本人元数据管理，不是共享授权](review-delegation-store.md)
 
 ### 内容与本地创作
 

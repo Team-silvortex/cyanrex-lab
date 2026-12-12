@@ -76,6 +76,7 @@ stable_ids!(
     TaskId,
     RunId,
     ReviewId,
+    ReviewDelegationId,
     EventId,
     CorrelationId,
     LegacyAccountId,

@@ -54,7 +54,7 @@ paths, not two interchangeable login implementations.
 | Definitions and pure content planning | `engine/src/services/task_catalog/definitions.rs`, `engine/src/services/task_content.rs`, `engine/src/services/task_draft_import/` | TaskDefinitionCatalog is frozen metadata; no evaluator, database, discovery or execution is required |
 | Typed domain evaluation | `engine/src/services/task_catalog.rs`, `engine/src/domain_packs/ebpf_teaching/` | TaskCatalog<P> owns provider-bound evidence and assessment; the teaching pack stays outside neutral contracts |
 | Current-Session commands | `engine/src/services/auth_service/durable_source/`, `engine/src/services/collaboration_identity_store/` | Derive exact current actor, audited membership and original pins; resource checks and final authority stay in the source-owned transaction |
-| Resource persistence | `engine/src/services/task_store/`, `engine/src/services/artifact_store/`, `engine/src/services/review_store/` | Trusted direct stores do not authenticate supplied owners; Session adapters borrow their transaction mechanics |
+| Resource persistence | `engine/src/services/task_store/`, `engine/src/services/artifact_store/`, `engine/src/services/review_store/`, `engine/src/services/review_delegation_store/` | Direct stores trust supplied owners. Session adapters borrow transactions for [owner metadata management](review-delegation-store.md) and separate [Task and content preflight](review-delegation-intent.md). Issuance and sharing remain open. |
 | HTTP projection | `engine/src/platform_http/` | Validate and project explicit commands; only the separate login adapter delivers confirmed Session Cookies; no duplicate permissions, schema installation or listener |
 | Local host interaction | `frontend/src/features/tasks/useTaskDraftController.ts`, `frontend/src/features/editor/`, `sdk-js/src/agents/` | Task-local controller owns payload/lifecycle; view renders/picks files; editor owns display/tools; SDK retains current Engine authority and host approval |
 
@@ -113,7 +113,7 @@ boundaries; no global HTTP budget, public configuration API or runtime mounting 
 | Event telemetry | Live EventBus and its private persistence/filter/policy helpers |
 | Prepared identity and SQL support | Explicit registry, offline legacy preview and private storage mechanics |
 | Prepared federation | Pure codec/cache/wire plus explicit Linux browse/unicast/probe/bounded retries/retained review and [local identity](federation-node-identity.md); no pairing/business connection |
-| Prepared Task and content | Pure catalogue/content planning plus explicit Task/Artifact/Review/journal stores |
+| Prepared Task and content | Pure catalogue/content planning plus explicit Task/Artifact/Review/journal stores and standalone reviewer-delegation metadata ledger |
 | Prepared file distribution | Stream/descriptor verification, upload/publication/grant ledgers, receiver and client |
 
 `frontend/src/transport/privateRequest.ts` owns browser credentialed waiting and cancellation.

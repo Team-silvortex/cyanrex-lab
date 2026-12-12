@@ -238,6 +238,21 @@ fixtures or build-cache cleanup targets. The script catalogue below retains indi
   history, human/rule separation, rollback/corruption and a non-teaching Artifact/Task/Review fixture.
   Requires an explicit disposable `CYANREX_TEST_DATABASE_URL`; CI verifies and executes each exact case.
   Reviewer attribution in these fixtures is trusted input, not a Session authorization test.
+- `test-review-delegation-store.sh` / `test-review-delegation-sql-origin.sh`: exact disposable PostgreSQL
+  reviewer-ledger and frozen physical SQL-origin cases: immutable history, owner-account filters,
+  drift, quota/concurrency and rollback. No ambient database, Session issuance, shared bytes or acceptance.
+- `test-session-review-delegation-metadata.sh`: exact disposable PostgreSQL current-Session
+  owner-only reviewer-ledger metadata reads and revocation, using one original Source transaction.
+  Covers exact owner/account privacy, current authority, retained SQL pins, deferred faults and fencing;
+  resource or reviewer loss does not prevent revocation. Requires explicit `CYANREX_TEST_DATABASE_URL`.
+  Trusted schema-2 records are not authenticated issuance or shared-read authority; no bytes, route,
+  installer, migration, public mount, delivery or Task acceptance is enabled by this internal adapter.
+- `test-session-review-delegation-preflight.sh` requires a disposable `CYANREX_TEST_DATABASE_URL`
+  and uses private temporary Artifact files. The cases check both participants, the policy and time
+  window, the exact Task revision and the ordered Artifact references and bytes. They cover manual
+  and catalogue Tasks on storage schemas 2 and 3, including an expired review window after a Task
+  lock wait and an expired owner Session after an Artifact lock wait. A successful check grants
+  no access and writes no delegation.
 - `test-session-task-storage.sh`: runs all seventeen Session-authorized private manual Task cases,
   including ownership, retirement/recreation, logout/expiry ordering, transaction faults and namespace
   restoration. Requires an explicit disposable `CYANREX_TEST_DATABASE_URL`; CI verifies and executes

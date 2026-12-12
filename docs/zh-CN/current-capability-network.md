@@ -178,13 +178,19 @@ Outbox、发布 intent、journal 和只读观察是各自独立的已实现辅�
 
 ## 当前覆盖层与证据纪律
 
-尚未提交的[作业模型](../../engine/src/models/runner_job.rs)、
-[队列](../../engine/src/services/runner_job_queue.rs) 和执行器切片使用自有 UTC 值，
+**0.7.4** 增加 [R0 精确版本审阅委托意向](review-delegation-intent.md)。
+[R1a／R1b／R1c 账本](review-delegation-store.md)保存意向和历史，可固定 SQL 来源。
+所有者可查看和撤销本人的记录。[R1d 预检](review-delegation-intent.md)核对双方身份、
+当前任务、已配置的根目录和指定版本的实际字节。认证签发与共享链路尚未接通。
+Chrono 和对应的 SQLx 编解码器已移至测试依赖。快照评分保持不变。
+
+快照评审时，[作业模型](../../engine/src/models/runner_job.rs)、
+[队列](../../engine/src/services/runner_job_queue.rs) 和执行器的改动尚未提交。它们使用自有 UTC 值，
 不新增调度，也不改变原有到期、保留和进程预算。
 独立的[签名验证器](../../engine/src/services/runner_agent_authenticator.rs) 与
 [客户端](../../engine/src/services/runner_agent_client.rs) 替换原生 floor 秒采样，
 保留原始时间戳／HMAC 文本和 nonce 策略；这不是新协议或公共时钟输入。
-正常 Chrono／SQLx 特性清理仍独立，不宣称完整依赖审计已清零。
+兼容性测试仍使用 Chrono，锁文件和审计范围仍包含它。
 
 证据归属于特定坐标、命令和源码范围。
 源码入口不证明生产挂载；测试定义只证明预期覆盖，不证明运行通过。

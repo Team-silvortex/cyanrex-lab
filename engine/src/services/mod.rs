@@ -58,6 +58,7 @@ pub mod federation_mdns;
 pub mod artifact_store;
 #[cfg(unix)]
 pub mod draft_intent_journal;
+pub mod review_delegation_store;
 pub mod review_store;
 pub mod task_catalog;
 pub mod task_content;

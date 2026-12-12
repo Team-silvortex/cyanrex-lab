@@ -1,5 +1,42 @@
 # Current project testing guide
 
+The 0.7.4 [R1a reviewer ledger](review-delegation-store.md) adds explicit trusted-metadata storage,
+not current-Session issue or shared use. `review_delegation_store_tdd` has inert default checks and
+opt-in real SQL fault/concurrency cases. `bash scripts/test-review-delegation-store.sh` requires an
+explicit disposable `CYANREX_TEST_DATABASE_URL` and selects every case exactly; the dedicated CI step
+does not install a live service. Selected head/history, canonical bytes, original storage pins and
+whole-ledger deltas remain distinct from authentication, Task/Artifact origin proof or event delivery.
+The script inventory/default ignore marks are not evidence that those SQL cases have executed.
+
+Opt-in R1b `review_delegation_sql_origin_tdd` adds two inert defaults and 17 exact SQL cases, selected
+by `scripts/test-review-delegation-sql-origin.sh` with the same explicit disposable database rule.
+They cover immutable schema-2 declarations, format isolation, physical origin/marker drift, rollback,
+metadata-only privileges and resource-independent revocation. Five private origin-constructor units
+are default tests. This is SQL metadata provenance, not business-schema health, Session/root/byte
+authorization, shared reads or a remotely verified run.
+
+R1c `session_review_delegation_metadata_tdd` adds current-Session owner metadata read/revoke,
+with three inert defaults and 16 explicit SQL cases. `scripts/test-session-review-delegation-metadata.sh`
+also selects three private borrowed-read SQL tests. Coverage includes exact principal/account privacy,
+schema isolation, missing resources/retired reviewer, CAS, read-only policy, deferred Source/Registry/
+ledger rollback and actual lock waits crossing Session expiry. This authenticates metadata management
+only, not earlier issuance, content availability or shared access; it adds no live route.
+
+The [R1d owner preflight](review-delegation-intent.md) has two default tests in
+`session_review_delegation_preflight_tdd`. With an explicit disposable `CYANREX_TEST_DATABASE_URL`,
+run `bash scripts/test-session-review-delegation-preflight.sh` for 13 PostgreSQL cases.
+They cover exact participants, policy and catalogue matching, both Task formats, ordered inputs,
+historical bytes, SQL origin and root replacement. Separate lock waits cross intent expiry on
+the Task and owner Session expiry on the Artifact. No case issues a grant or gives a reviewer access.
+
+The 0.7.4 [R0 delegation intent](review-delegation-intent.md) adds pure exact-version contracts;
+its tests do not establish current authority, cross-user access or acceptance. Separately,
+`timestampDependencyBoundary.test.mjs` checks normal/dev dependency declarations. Verify the resolved
+normal graph with `cargo tree --manifest-path engine/Cargo.toml --locked --offline --edges normal,build`
+and compile with `cargo check --manifest-path engine/Cargo.toml --locked --offline --lib --bins`.
+Normal builds no longer require Chrono/SQLx Chrono; default test-inclusive Cargo feature graphs still
+enable the independent legacy oracles. The lockfile/audit retains Chrono: this is not complete removal.
+
 Source 0.7.2 includes the owned-time slices for Classroom invitations, prepared OTP, local Runner
 leases and the Agent registry. Their `Unreleased` labels retain implementation-stage context, not
 pending source inclusion. At that released checkpoint, job/executor/signature clocks and Chrono removal
@@ -24,8 +61,8 @@ HMAC text, freshness/nonce boundaries and credential/serialization/signing/HTTP 
 floor-second and literal HMAC oracles remain independent; actual verifier grammar/ledger tests do
 not inject a production clock. A bounded synthetic loopback heartbeat captures the real request
 without printing its body, headers or credential and recomputes its HMAC; preflight failures assert
-no dispatch. This is not full registration, Clang, SQL, kernel or deployment acceptance. Normal
-Chrono/SQLx features and existing test oracles remain; see [scope](runner-agent.md#unreleased-signature-floor-second-clocks).
+no dispatch. This is not full registration, Clang, SQL, kernel or deployment acceptance. The
+[compatibility tests](runner-agent.md#unreleased-signature-floor-second-clocks) still use Chrono in 0.7.4.
 
 Source **0.6.3** includes explicit loopback/TLS hosting, limited Session issuance and private
 Task create/list/reopen/manifest replacement. Browser/SDK saving, LAN access

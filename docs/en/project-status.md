@@ -1,8 +1,8 @@
 # Project status
 
-Reviewed **2026-12-07**. Source version is **0.7.3**; the API compatibility baseline remains **0.3.0**. Fixed-slot Session-page saving requires both default-off publication/UI flags.
+Reviewed **2026-12-12**. Source version is **0.7.4**. The API compatibility baseline remains **0.3.0**. Fixed-slot Session-page saving requires both default-off publication/UI flags.
 Scoped plain/prefix/isolated-TLS results and the [previous 0.6.9 report](../../reports/releases/0.6.9/README.md) are not late-ACK/BFCache or deployed acceptance; earlier artifacts and dated evidence retain their scope.
-0.7.3 includes the separate Runner job DTO/queue/executor and signature-clock slices, retaining original serde, expiry/retention, process budgets and HMAC/replay rules, plus the [schema 2 capability network](current-capability-network.md) with its original 0.7.2 working-tree review context. Normal Chrono/SQLx feature cleanup and test oracles remain separate; this adds no SQL, scheduler, public clock input or deployment acceptance.
+0.7.4 adds [owner preflight for exact-version review](review-delegation-intent.md) and moves Chrono and its SQLx codec to test dependencies. The Runner clocks and [schema 2 capability network](current-capability-network.md) shipped in 0.7.3 retain their original behavior and 0.7.2 review context respectively.
 Version inclusion does not reclassify historical runs or source-only network scores as new CI, published-artifact or deployed acceptance evidence.
 
 **0.7.1 source inclusion (historical checkpoint):** learning feedback/attempt/progress/activity, live EventBus values and query bounds, and the live teaching AuthService expiry/lockout/OTP clocks now use the owned-time boundary.
@@ -239,7 +239,7 @@ without one whole-project completion percentage.
 
 ## Next Decision Points
 
-The immediate mainline is a **private, payload-neutral Task workflow**. Next decisions are:
+The immediate mainline is a **private, payload-neutral Task workflow**. The 0.7.4 [R1a/R1b/R1c ledger](review-delegation-store.md) stores exact-version claims with optional SQL origins and Session owner metadata read/revoke. [R1d preflight](review-delegation-intent.md) checks an R0 intent against the participants, current Task, configured root and pinned bytes. Authenticated issuance, shared reads, independent Review and acceptance remain open. Chrono/SQLx Chrono are dev-only compatibility oracles and remain in the lockfile and audit. Next decisions are:
 
 1. Extend verified plain/prefix/isolated-TLS chains to late-confirmation/uncertain delivery and
    Cookie-safe TLS/Origin/client trust. Keep Artifact/Task outcomes and local Next drafts separate; local IDs grant no permission.

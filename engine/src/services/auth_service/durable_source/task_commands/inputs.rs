@@ -29,10 +29,12 @@ impl SessionTaskInputsWorkspace {
         }
         Ok(Self { tasks, artifacts })
     }
+}
 
+impl SessionArtifactWorkspace {
     /// Stable lock order, but retain original input order. Mutations discard one verified blob
     /// at a time; only a read accumulates the bounded (32 * 1 MiB) result until final commit.
-    async fn verify_inputs(
+    pub(in super::super) async fn verify_inputs(
         &self,
         tx: &mut Transaction<'_, Postgres>,
         owner: PrincipalRef,
@@ -40,10 +42,7 @@ impl SessionTaskInputsWorkspace {
         retain: bool,
     ) -> TaskResult<Vec<ArtifactContent>> {
         // Empty catalog inputs still require the configured Artifact namespace and metadata.
-        self.artifacts
-            .store
-            .validate_namespace_in_transaction(tx)
-            .await?;
+        self.store.validate_namespace_in_transaction(tx).await?;
         let mut ordered: Vec<_> = references.iter().enumerate().collect();
         ordered.sort_by_key(|(_, reference)| {
             (
@@ -54,7 +53,6 @@ impl SessionTaskInputsWorkspace {
         let mut contents = Vec::new();
         for (index, reference) in ordered {
             let content = self
-                .artifacts
                 .store
                 .read_in_transaction(tx, reference, owner)
                 .await?
@@ -253,6 +251,7 @@ impl DurableAuthSource {
                 .await?;
             let read = matches!(&operation, InputOperation::Read);
             let inputs = workspace
+                .artifacts
                 .verify_inputs(&mut tx, owner, &references, read)
                 .await?;
             context
@@ -284,6 +283,7 @@ impl DurableAuthSource {
                     .select_target(&mut tx, &workspace.artifacts.namespace)
                     .await?;
                 workspace
+                    .artifacts
                     .verify_inputs(&mut tx, owner, &references, false)
                     .await?;
                 context

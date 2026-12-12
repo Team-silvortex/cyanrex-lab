@@ -1,0 +1,204 @@
+//! Current-Session owner metadata inspection/revocation, never authenticated issuance or sharing.
+use super::{
+    private_work::{valid_namespace, PrivateWorkContext, PrivateWorkError},
+    *,
+};
+use crate::{
+    models::collaboration::{
+        ReviewDelegationId, ReviewParticipantRef, RevisionNumber, WorkspaceRef,
+    },
+    services::review_delegation_store::{
+        ReviewDelegationSqlOrigins, ReviewDelegationStore, ReviewDelegationStoreError,
+        StoredReviewDelegation,
+    },
+};
+
+/// Frozen host configuration for a fresh-format ledger. It cannot upgrade old claims to grants.
+/// Surviving clones are not invalidated by replacing a host configuration.
+#[derive(Clone)]
+pub struct SessionReviewDelegationMetadataWorkspace {
+    store: ReviewDelegationStore,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum SessionReviewDelegationMetadataError {
+    #[error(transparent)]
+    Session(#[from] SessionCommandError),
+    #[error(transparent)]
+    Store(#[from] ReviewDelegationStoreError),
+    #[error("review delegation metadata requires separate pinned non-system namespaces")]
+    InvalidNamespace,
+}
+
+type MetadataResult<T> = std::result::Result<T, SessionReviewDelegationMetadataError>;
+
+impl From<PrivateWorkError> for SessionReviewDelegationMetadataError {
+    fn from(error: PrivateWorkError) -> Self {
+        match error {
+            PrivateWorkError::Session(error) => Self::Session(error),
+            PrivateWorkError::InvalidNamespace => Self::InvalidNamespace,
+        }
+    }
+}
+
+impl From<DurableAuthError> for SessionReviewDelegationMetadataError {
+    fn from(error: DurableAuthError) -> Self {
+        Self::Session(error.into())
+    }
+}
+
+impl From<sqlx::Error> for SessionReviewDelegationMetadataError {
+    fn from(_: sqlx::Error) -> Self {
+        DurableAuthError::StorageUnavailable.into()
+    }
+}
+
+impl DurableAuthSource {
+    /// Inert configuration only; all operations later borrow this Source's original transaction.
+    pub fn review_delegation_metadata_workspace(
+        &self,
+        scope: WorkspaceRef,
+        installation_id: Uuid,
+        namespace: &str,
+        max_delegations: u32,
+        origins: ReviewDelegationSqlOrigins,
+    ) -> MetadataResult<SessionReviewDelegationMetadataWorkspace> {
+        if scope.authority_id != self.authority_id {
+            return Err(ReviewDelegationStoreError::ScopeMismatch.into());
+        }
+        if !valid_namespace(namespace) {
+            return Err(SessionReviewDelegationMetadataError::InvalidNamespace);
+        }
+        Ok(SessionReviewDelegationMetadataWorkspace {
+            store: ReviewDelegationStore::new_with_sql_origins(
+                self.pool.clone(),
+                scope,
+                installation_id,
+                namespace,
+                max_delegations,
+                origins,
+            )?,
+        })
+    }
+
+    /// Selected own metadata, including expired/revoked intents, not a reusable read capability.
+    pub async fn get_session_review_delegation_metadata(
+        &self,
+        token: &str,
+        workspace: &SessionReviewDelegationMetadataWorkspace,
+        id: ReviewDelegationId,
+    ) -> MetadataResult<Option<StoredReviewDelegation>> {
+        self.check_review_metadata_request(token, workspace)?;
+        tokio::time::timeout(Duration::from_secs(10), async {
+            let mut tx = self.review_metadata_transaction().await?;
+            let store = &workspace.store;
+            let context = PrivateWorkContext::begin_index_for(
+                self.authority_id,
+                &mut tx,
+                token,
+                store.namespace(),
+                store.scope(),
+            )
+            .await?;
+            let owner = ReviewParticipantRef::new(context.owner, context.account_id());
+            let pending = store.read_owned_in_transaction(&mut tx, id, owner).await?;
+            sqlx::query("SET CONSTRAINTS ALL IMMEDIATE")
+                .execute(&mut *tx)
+                .await?;
+            store.verify_read_in_transaction(&mut tx, &pending).await?;
+            // Original read fence survives final authority and confirmed COMMIT, including None.
+            context.finish(self, &mut tx).await?;
+            tx.commit().await?;
+            Ok(pending.into_record())
+        })
+        .await
+        .map_err(|_| {
+            SessionReviewDelegationMetadataError::from(DurableAuthError::StorageUnavailable)
+        })?
+    }
+
+    /// Exact owner 1/Issued -> 2/Revoked. Reviewer/content loss must not obstruct revocation.
+    pub async fn revoke_session_review_delegation_metadata(
+        &self,
+        token: &str,
+        workspace: &SessionReviewDelegationMetadataWorkspace,
+        id: ReviewDelegationId,
+        expected_revision: RevisionNumber,
+    ) -> MetadataResult<Option<StoredReviewDelegation>> {
+        self.check_review_metadata_request(token, workspace)?;
+        tokio::time::timeout(Duration::from_secs(10), async {
+            let mut tx = self.review_metadata_transaction().await?;
+            sqlx::query("SET LOCAL synchronous_commit = on")
+                .execute(&mut *tx)
+                .await?;
+            let store = &workspace.store;
+            let context = PrivateWorkContext::begin_index_for(
+                self.authority_id,
+                &mut tx,
+                token,
+                store.namespace(),
+                store.scope(),
+            )
+            .await?;
+            let owner = ReviewParticipantRef::new(context.owner, context.account_id());
+            // Direct writer fence; never first acquire a read fence and then upgrade it.
+            let pending = store
+                .revoke_owned_in_transaction(&mut tx, id, owner, expected_revision)
+                .await?;
+            // A missing/foreign selection still needs an original absence/schema observation.
+            // The writer fence is already held; this is not a SHARE-to-writer upgrade.
+            let absent = if pending.is_none() {
+                Some(store.read_owned_in_transaction(&mut tx, id, owner).await?)
+            } else {
+                None
+            };
+            sqlx::query("SET LOCAL synchronous_commit = on")
+                .execute(&mut *tx)
+                .await?;
+            sqlx::query("SET CONSTRAINTS ALL IMMEDIATE")
+                .execute(&mut *tx)
+                .await?;
+            if let Some(pending) = &pending {
+                store
+                    .verify_mutation_in_transaction(&mut tx, pending)
+                    .await?;
+            }
+            if let Some(absent) = &absent {
+                store.verify_read_in_transaction(&mut tx, absent).await?;
+            }
+            sqlx::query("SET LOCAL synchronous_commit = on")
+                .execute(&mut *tx)
+                .await?;
+            context.finish(self, &mut tx).await?;
+            tx.commit().await?;
+            Ok(pending.map(|pending| pending.into_record()))
+        })
+        .await
+        .map_err(|_| {
+            SessionReviewDelegationMetadataError::from(DurableAuthError::StorageUnavailable)
+        })?
+    }
+
+    fn check_review_metadata_request(
+        &self,
+        token: &str,
+        workspace: &SessionReviewDelegationMetadataWorkspace,
+    ) -> MetadataResult<()> {
+        if !valid_token(token) {
+            return Err(SessionCommandError::InvalidSession.into());
+        }
+        if workspace.store.scope().authority_id != self.authority_id {
+            return Err(ReviewDelegationStoreError::ScopeMismatch.into());
+        }
+        Ok(())
+    }
+
+    async fn review_metadata_transaction(&self) -> MetadataResult<Transaction<'_, Postgres>> {
+        let mut tx = self.transaction().await?;
+        // Fresh reads after waits without overriding a host's configured READ ONLY policy.
+        sqlx::query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
+            .execute(&mut *tx)
+            .await?;
+        Ok(tx)
+    }
+}

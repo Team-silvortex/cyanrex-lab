@@ -179,13 +179,19 @@ metadata does not recreate an earlier commit receipt. Recovery needs an explicit
 
 ## Current overlay and evidence discipline
 
-The uncommitted [job model](../../engine/src/models/runner_job.rs),
-[queue](../../engine/src/services/runner_job_queue.rs) and executor follow-up use owned UTC values
+**Version 0.7.4** adds [R0 exact-version review intents](review-delegation-intent.md).
+The [R1a/R1b/R1c ledger](review-delegation-store.md) records intent history with optional SQL origin checks.
+Owners can inspect and revoke their own records. [R1d preflight](review-delegation-intent.md) checks
+participants, the current Task, the configured root and pinned bytes. Authenticated issuance and sharing
+remain open. Chrono and its SQLx codec are now test dependencies. The snapshot scores stay unchanged.
+
+At the time of the snapshot, the [job model](../../engine/src/models/runner_job.rs),
+[queue](../../engine/src/services/runner_job_queue.rs) and executor changes were uncommitted. They use owned UTC values
 without adding scheduling or changing existing expiry, retention and process budgets.
 The separate [signature verifier](../../engine/src/services/runner_agent_authenticator.rs) and
 [client](../../engine/src/services/runner_agent_client.rs) preserve raw timestamp/HMAC text and nonce
 policy while replacing native floor-second samples. This is not a new protocol or public clock input.
-Normal Chrono/SQLx feature cleanup remains separate; no complete dependency-audit clearance is claimed.
+Chrono remains in the lockfile and audit scope through the compatibility tests.
 
 Evidence belongs to one coordinate, command and source scope. A source path demonstrates an entry,
 not production mounting; a test definition demonstrates intended coverage, not a passing run.

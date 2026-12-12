@@ -103,6 +103,8 @@ Code and execution are optional. Resource publication, input replacement, a Run 
 - [Draft input replacement](session-task-revisions.md)
 - [Catalogue Task admission](session-catalog-tasks.md)
 - [Private human Review commands](session-review-commands.md)
+- [Exact-version reviewer delegation intent and owner preflight](review-delegation-intent.md)
+- [Reviewer delegation ledger and Session owner metadata management, not sharing grants](review-delegation-store.md)
 
 ### Content and local authoring
 

@@ -204,6 +204,18 @@ Cyanrex 的开发、验证、运维和分发工具，覆盖现有教学运行时
   human/rule 分离、rollback/corruption 及非教学 Artifact/Task/Review 夹具。要求显式可丢弃
   `CYANREX_TEST_DATABASE_URL`；CI 验证并执行每条精确用例。夹具中的审阅者归属是可信输入，
   不是 Session 授权测试。
+- `test-review-delegation-store.sh`／`test-review-delegation-sql-origin.sh`：精确选择可丢弃 PostgreSQL
+  审阅账本与冻结物理 SQL 来源用例，覆盖不可变历史、精确 owner／账号元数据过滤、漂移、
+  配额／并发与回滚。不使用默认数据库，不接当前 Session 授权签发、共享字节或验收。
+- `test-session-review-delegation-metadata.sh`：精确选择可丢弃 PostgreSQL 当前 Session
+  自有审阅账本元数据读取与撤销用例，全部复用一个原始 Source 事务。覆盖精确 owner／账号隐私、
+  当前授权、保留的 SQL pin、延迟故障及写入栅栏；资源或审阅者丢失不阻止撤销。
+  要求显式 `CYANREX_TEST_DATABASE_URL`。可信 schema-2 记录不等于认证签发或共享读取权；
+  该内部适配器不启用字节访问、路由、安装、迁移、公共挂载、投递或 Task 接受。
+- `test-session-review-delegation-preflight.sh` 要求显式指定可丢弃的 `CYANREX_TEST_DATABASE_URL`，
+  并使用私有临时 Artifact 文件。预检用例核验双方身份、策略、有效期、精确 Task 版本及有序的
+  Artifact 引用和实际字节，覆盖存储格式 2 和 3 的手工任务与目录任务。另验证等待 Task 锁时
+  审阅窗口到期、等待 Artifact 锁时所有者会话到期后的拒绝行为。预检通过不授予访问权，也不写入委托记录。
 - `test-session-task-storage.sh`：运行全部十七条 Session-authorized private manual Task 用例，
   包括所有权、退役／重建、logout/expiry 顺序、事务故障及 namespace 恢复。要求显式可丢弃
   `CYANREX_TEST_DATABASE_URL`；CI 验证并执行每条精确用例。它们是合成内部授权夹具，

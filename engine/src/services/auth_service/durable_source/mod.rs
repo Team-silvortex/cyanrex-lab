@@ -64,6 +64,9 @@ mod private_work;
 pub(crate) mod reconciliation;
 #[cfg(unix)]
 mod review_commands;
+mod review_delegation_metadata;
+#[cfg(unix)]
+mod review_delegation_preflight;
 mod schema;
 mod session_cleanup;
 mod session_commands;
@@ -134,6 +137,13 @@ pub(crate) use namespace::valid_name as valid_platform_namespace;
 pub use reconciliation::{AuthorityReconciliation, ReconciliationError};
 #[cfg(unix)]
 pub use review_commands::{SessionReviewError, SessionReviewWorkspace};
+pub use review_delegation_metadata::{
+    SessionReviewDelegationMetadataError, SessionReviewDelegationMetadataWorkspace,
+};
+#[cfg(unix)]
+pub use review_delegation_preflight::{
+    SessionReviewDelegationPreflightError, SessionReviewDelegationPreflightWorkspace,
+};
 pub use session_commands::{SessionBindCommand, SessionCommandError, SessionPolicyCommand};
 pub use session_stock::SessionStockLimits;
 #[cfg(unix)]
