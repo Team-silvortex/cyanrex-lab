@@ -31,6 +31,19 @@ impl SessionReviewDelegationIssueWorkspace {
     }
 
     /// Narrow the same retained ledger for every action, including metadata-only revocation.
+    pub(crate) fn for_reviewers(
+        mut self,
+        source: &DurableAuthSource,
+        owner: ReviewParticipantRef,
+        reviewers: &[ReviewParticipantRef],
+    ) -> Option<Self> {
+        if source.authority_id != self.scope().authority_id {
+            return None;
+        }
+        self.metadata = self.metadata.for_reviewers(owner, reviewers)?;
+        Some(self)
+    }
+
     pub(crate) fn for_participants(
         mut self,
         source: &DurableAuthSource,

@@ -34,6 +34,15 @@ type MetadataResult<T> = std::result::Result<T, SessionReviewDelegationMetadataE
 
 impl SessionReviewDelegationMetadataWorkspace {
     #[cfg(unix)]
+    pub(super) fn for_reviewers(
+        mut self,
+        owner: ReviewParticipantRef,
+        reviewers: &[ReviewParticipantRef],
+    ) -> Option<Self> {
+        self.store = self.store.for_reviewers(owner, reviewers)?;
+        Some(self)
+    }
+
     pub(super) fn for_participants(
         mut self,
         owner: ReviewParticipantRef,

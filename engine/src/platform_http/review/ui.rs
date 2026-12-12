@@ -1,4 +1,4 @@
-//! Compile-time owner page. GET serves no account details, receipts or request-derived data.
+//! Compile-time review pages. GET serves no account details, receipts or request-derived data.
 //! Session checks and all authorization stay on the POST endpoints.
 use super::{security, HttpError};
 use axum::{
@@ -11,18 +11,82 @@ use axum::{
 };
 use std::sync::Arc;
 
-const PAGE: &str = "/platform/reviews";
-const SCRIPT: &str = "/platform/reviews/review.js";
-const STYLE: &str = "/platform/reviews/review.css";
 const POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; worker-src 'none'";
 
-pub(super) fn routes(origin: &str) -> Router {
-    Router::new()
-        .route(PAGE, any(serve))
-        .route(SCRIPT, any(serve))
-        .route(STYLE, any(serve))
+const HTML: &str = "text/html; charset=utf-8";
+const JS: &str = "text/javascript; charset=utf-8";
+const CSS: &str = "text/css; charset=utf-8";
+
+// One explicit inventory for routing and serving. No path-dependent filesystem access.
+const ASSETS: &[(&str, &str, &str, &str)] = &[
+    (
+        "/platform/reviews/reviewers.js",
+        JS,
+        "script",
+        include_str!("ui/reviewers.js"),
+    ),
+    (
+        "/platform/reviews",
+        HTML,
+        "document",
+        include_str!("ui/index.html"),
+    ),
+    (
+        "/platform/reviews/review.css",
+        CSS,
+        "style",
+        include_str!("ui/review.css"),
+    ),
+    (
+        "/platform/reviews/review.js",
+        JS,
+        "script",
+        include_str!("ui/review.js"),
+    ),
+    (
+        "/platform/reviews/receipt",
+        HTML,
+        "document",
+        include_str!("ui/receipt.html"),
+    ),
+    (
+        "/platform/reviews/receipt.css",
+        CSS,
+        "style",
+        include_str!("ui/receipt.css"),
+    ),
+    (
+        "/platform/reviews/receipt.js",
+        JS,
+        "script",
+        include_str!("ui/receipt.js"),
+    ),
+    (
+        "/platform/reviews/receipt-api.js",
+        JS,
+        "script",
+        include_str!("ui/receipt-api.js"),
+    ),
+    (
+        "/platform/reviews/receipt-flow.js",
+        JS,
+        "script",
+        include_str!("ui/receipt-flow.js"),
+    ),
+    (
+        "/platform/reviews/receipt-labels.js",
+        JS,
+        "script",
+        include_str!("ui/receipt-labels.js"),
+    ),
+];
+
+pub(super) fn routes(origin: &str, listed: bool) -> Router {
+    ASSETS
+        .iter()
+        .fold(Router::new(), |app, (path, ..)| app.route(path, any(serve)))
         .route_layer(middleware::map_response(page_headers))
-        .with_state(Arc::<str>::from(origin))
+        .with_state((Arc::<str>::from(origin), listed))
 }
 
 async fn page_headers(mut response: Response) -> Response {
@@ -55,25 +119,14 @@ fn optional(headers: &HeaderMap, name: &str, allowed: &[&str]) -> bool {
     }
 }
 
-async fn serve(State(origin): State<Arc<str>>, request: Request) -> Result<Response, HttpError> {
-    let (mime, body, dest) = match request.uri().path() {
-        PAGE => (
-            "text/html; charset=utf-8",
-            include_str!("ui/index.html"),
-            "document",
-        ),
-        SCRIPT => (
-            "text/javascript; charset=utf-8",
-            include_str!("ui/review.js"),
-            "script",
-        ),
-        STYLE => (
-            "text/css; charset=utf-8",
-            include_str!("ui/review.css"),
-            "style",
-        ),
-        _ => return Err(HttpError::new(StatusCode::NOT_FOUND, "not_found")),
-    };
+async fn serve(
+    State((origin, listed)): State<(Arc<str>, bool)>,
+    request: Request,
+) -> Result<Response, HttpError> {
+    let &(_, mime, dest, body) = ASSETS
+        .iter()
+        .find(|(path, ..)| *path == request.uri().path())
+        .ok_or_else(|| HttpError::new(StatusCode::NOT_FOUND, "not_found"))?;
     if request.method() != Method::GET {
         return Err(HttpError::method_not_allowed("GET"));
     }
@@ -95,5 +148,15 @@ async fn serve(State(origin): State<Arc<str>>, request: Request) -> Result<Respo
         return Err(HttpError::new(StatusCode::FORBIDDEN, "request_forbidden"));
     }
     security::request_bytes(request, true).await?;
+    // Publish the contract flag only. No participant data enters a static response.
+    let body = if listed && dest == "document" {
+        std::borrow::Cow::Owned(body.replacen(
+            r#"<html lang="en">"#,
+            r#"<html lang="en" data-reviewers>"#,
+            1,
+        ))
+    } else {
+        std::borrow::Cow::Borrowed(body)
+    };
     Ok(([(header::CONTENT_TYPE, mime)], body).into_response())
 }

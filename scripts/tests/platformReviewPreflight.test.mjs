@@ -10,7 +10,10 @@ const target = "platform_review_preflight_tdd";
 const cases = ["empty_and_text", "selectors", "participants", "ledger", "original_storage", "wire"]
   .map(name => "flow::postgres_platform_review_preflight_" + name)
   .concat("waits::postgres_platform_review_preflight_recheck")
-  .concat(["approval", "read_only", "binding", "capacity"].map(name => "workflow::postgres_platform_review_workflow_" + name));
+  .concat(["approval", "read_only", "binding", "capacity"].map(name => "workflow::postgres_platform_review_workflow_" + name))
+  .concat(["pages", "visibility", "wire", "recheck"].map(name => "inbox::postgres_platform_review_inbox_" + name))
+  .concat(["decisions", "wire"].map(name => "outbox::postgres_platform_review_outbox_" + name))
+  .concat(["decisions", "visibility", "wire"].map(name => "roster::postgres_platform_review_roster_" + name));
 
 test("retained review preflight stays opt-in and runs once in the disposable SQL chain", async () => {
   for (const file of ["engine/src/main.rs", "engine/src/state.rs", "engine/src/application.rs",
@@ -23,10 +26,10 @@ test("review preflight requires an explicit test database and rejects arguments"
   assertReviewSqlGuards(runner, "Set an explicit disposable PostgreSQL URL with role and database creation privileges");
 });
 
-test("seven preflight and four combined review cases require explicit SQL selection", async () => {
+test("all twenty preflight, paired and roster review cases require explicit SQL selection", async () => {
   const registration = await read("engine/tests/" + target + ".rs");
   const registered = [];
-  for (const module of ["flow", "waits", "workflow"]) {
+  for (const module of ["flow", "waits", "workflow", "inbox", "outbox", "roster"]) {
     const file = "platform_review_preflight/" + module + ".rs";
     assert.ok(registration.includes(`#[path = "${file}"]\nmod ${module};`));
     const rust = await read("engine/tests/" + file);

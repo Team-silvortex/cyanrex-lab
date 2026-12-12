@@ -86,7 +86,7 @@ impl ReviewDelegationStore {
         pending.schema.verify(self, tx, false).await
     }
 
-    async fn fence_metadata_read(&self, tx: &mut Tx<'_>) -> Result<()> {
+    pub(super) async fn fence_metadata_read(&self, tx: &mut Tx<'_>) -> Result<()> {
         self.require_sql_origins()?;
         self.require_read_committed(tx).await?;
         let namespace = NamespacePin::capture(self, tx).await?;

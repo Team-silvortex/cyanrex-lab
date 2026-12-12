@@ -1,5 +1,10 @@
 use super::wire::{self, Mode};
 use crate::models::collaboration::*;
+use crate::platform_host::PlatformReviewRoster;
+use crate::services::auth_service::durable_source::{
+    SessionReviewAccess as Access, SessionReviewPage, SessionReviewPageItem,
+    SessionReviewProgress as Progress, SessionReviewSide as Side, SessionReviewSummary as Summary,
+};
 use serde_json::{json, Value};
 
 fn id(n: usize) -> String {
@@ -33,14 +38,133 @@ fn share() -> Value {
 }
 
 fn issue(bytes: &[u8]) -> Option<TaskReviewDelegationIntent> {
-    wire::issue(bytes, scope(), participant(5), participant(6))
+    wire::issue(
+        bytes,
+        scope(),
+        &PlatformReviewRoster::pair(participant(5), participant(6)).unwrap(),
+    )
+    .ok()
+    .and_then(|(_, intent)| intent)
+}
+
+#[test]
+fn roster_rejects_ambiguous_pins_and_labels() {
+    let make = |members| PlatformReviewRoster::new(participant(5), members);
+    let first = (participant(6), "A".to_string());
+    assert!(make(vec![first.clone()]).is_ok());
+    assert!(make(vec![]).is_err());
+    for label in [
+        "",
+        " ",
+        " Bob",
+        "Bob ",
+        "B\nob",
+        "B\u{202e}ob",
+        "B\u{feff}ob",
+        &"甲".repeat(22),
+    ] {
+        assert!(make(vec![(participant(6), label.into())]).is_err());
+    }
+    let mut other = participant(7).principal();
+    other.authority_id = id(87).parse().unwrap();
+    for second in [
+        (participant(5), "B"),
+        (participant(6), "B"),
+        (participant(7), "A"),
+        (
+            ReviewParticipantRef::new(participant(6).principal(), participant(7).account_id()),
+            "B",
+        ),
+        (
+            ReviewParticipantRef::new(participant(7).principal(), participant(6).account_id()),
+            "B",
+        ),
+        (
+            ReviewParticipantRef::new(other, participant(7).account_id()),
+            "B",
+        ),
+    ] {
+        assert!(make(vec![first.clone(), (second.0, second.1.into())]).is_err());
+    }
+    let many = |n: usize| {
+        (10..10 + n)
+            .map(|i| (participant(i), i.to_string()))
+            .collect()
+    };
+    assert!(make(many(8)).is_ok());
+    assert!(make(many(9)).is_err());
+}
+
+#[test]
+fn roster_resolves_exactly_one_configured_reviewer_and_scopes_outbox() {
+    let roster = PlatformReviewRoster::new(
+        participant(5),
+        vec![(participant(6), "甲".into()), (participant(7), "乙".into())],
+    )
+    .unwrap();
+    let mut body = share();
+    body["reviewer_id"] = json!(id(7));
+    let (_, grant) = wire::issue(body.to_string().as_bytes(), scope(), &roster)
         .ok()
-        .map(|(_, intent)| intent)
+        .unwrap();
+    let grant = grant.unwrap();
+    assert_eq!(grant.reviewer(), participant(7));
+    body.as_object_mut().unwrap().remove("delegation_id");
+    assert_eq!(
+        wire::preflight(body.to_string().as_bytes(), scope(), &roster)
+            .ok()
+            .flatten(),
+        Some(grant)
+    );
+    body["reviewer_id"] = json!(id(8));
+    assert!(matches!(
+        wire::preflight(body.to_string().as_bytes(), scope(), &roster),
+        Ok(None)
+    ));
+    let duplicate = body["targets"][0].clone();
+    body["targets"].as_array_mut().unwrap().push(duplicate);
+    for recipient in [7, 8] {
+        body["reviewer_id"] = json!(id(recipient));
+        assert!(wire::preflight(body.to_string().as_bytes(), scope(), &roster).is_err());
+    }
+    let page = json!({"schema_version":1,"offset":4,"reviewer_id":id(7)}).to_string();
+    assert_eq!(
+        wire::reviewer_page(page.as_bytes()).ok(),
+        Some((4, participant(7).principal().principal_id))
+    );
+    assert!(wire::page_offset(page.as_bytes()).is_err());
+    assert!(wire::reviewers(br#"{"schema_version":1}"#).is_ok());
+    for bad in [
+        r#"{"schema_version":1,"offset":0}"#,
+        r#"{"schema_version":1,"schema_version":1}"#,
+        "[1]",
+        "{}",
+        r#"{"schema_version":2}"#,
+    ] {
+        assert!(wire::reviewers(bad.as_bytes()).is_err());
+        assert!(wire::reviewer_page(bad.as_bytes()).is_err());
+    }
+    for bad in [
+        page.replace(":4", ":1"),
+        page.replace(":4", ":256"),
+        page.replace("\"offset\"", "\"account_id\":2,\"offset\""),
+        page.replace("\"offset\"", "\"offset\":4,\"offset\""),
+    ] {
+        assert!(wire::reviewer_page(bad.as_bytes()).is_err());
+    }
 }
 
 #[test]
 fn preflight_forbids_any_delegation_id_while_issuance_requires_one() {
-    let check = |bytes: &[u8]| wire::preflight(bytes, scope(), participant(5), participant(6)).ok();
+    let check = |bytes: &[u8]| {
+        wire::preflight(
+            bytes,
+            scope(),
+            &PlatformReviewRoster::pair(participant(5), participant(6)).unwrap(),
+        )
+        .ok()
+        .flatten()
+    };
     let mut body = share();
     let original = body.to_string();
     let expected = issue(original.as_bytes()).unwrap();
@@ -130,6 +254,146 @@ fn invitation_rejects_duplicates_at_every_depth_and_overbroad_lists() {
 fn selector() -> Value {
     json!({"schema_version":1,"delegation_id":id(3),"delegation_revision":1})
 }
+
+#[test]
+fn review_pages_require_an_explicit_bounded_offset_and_no_participant_selectors() {
+    for offset in 0..=256 {
+        let page = json!({"schema_version":1, "offset":offset}).to_string();
+        let parsed = wire::page_offset(page.as_bytes()).ok();
+        assert_eq!(parsed, (offset < 256 && offset % 4 == 0).then_some(offset));
+    }
+    for invalid in [
+        r#"[1,0]"#,
+        r#"{"offset":0}"#,
+        r#"{"schema_version":1}"#,
+        r#"{"schema_version":2,"offset":0}"#,
+        r#"{"schema_version":1,"offset":0,"offset":4}"#,
+        r#"{"schema_version":1,"schema_version":1,"offset":0}"#,
+        r#"{"schema_version":1,"offset":0,"reviewer_id":null}"#,
+        r#"{"schema_version":1,"offset":0,"owner_id":null}"#,
+        r#"{"schema_version":1,"offset":0,"side":"outbox"}"#,
+        r#"{"schema_version":1,"offset":0,"confirm":true}"#,
+        r#"{"schema_version":1,"offset":0,"limit":4}"#,
+        r#"{"schema_version":1,"offset":"0"}"#,
+        r#"{"schema_version":1,"offset":null}"#,
+        r#"{"schema_version":1,"offset":-4}"#,
+        r#"{"schema_version":1,"offset":4.0}"#,
+        r#"{"schema_version":1,"offset":4294967296}"#,
+    ] {
+        assert!(wire::page_offset(invalid.as_bytes()).is_err());
+    }
+}
+
+fn page_item(index: usize, summary: Summary) -> SessionReviewPageItem {
+    SessionReviewPageItem {
+        delegation_id: id(10 + index).parse().unwrap(),
+        delegation_revision: 1.try_into().unwrap(),
+        task_id: id(4).parse().unwrap(),
+        task_revision: 7.try_into().unwrap(),
+        title: "Notes".to_owned(),
+        summary,
+    }
+}
+
+async fn check_page(
+    side: Side,
+    offset: u32,
+    next_offset: Option<u32>,
+    rows: impl IntoIterator<Item = (Summary, &'static str)>,
+) {
+    use axum::{body::to_bytes, http::StatusCode};
+
+    let mut items = Vec::new();
+    let mut expected = Vec::new();
+    for (index, (summary, label)) in rows.into_iter().enumerate() {
+        items.push(page_item(index, summary));
+        let mut row = json!({
+            "schema_version":1,"delegation_id":id(10 + index),"delegation_revision":1,
+            "task_id":id(4),"task_revision":7,"title":"Notes",
+            "review_state":label
+        });
+        match side {
+            Side::Inbox => row["owner_id"] = json!(id(5)),
+            Side::Outbox => row["reviewer_id"] = json!(id(6)),
+        }
+        expected.push(row);
+    }
+    let page = SessionReviewPage { items, next_offset };
+    let response = super::response::page(side, offset, page).ok().unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()["content-type"], "application/json");
+    let body = to_bytes(response.into_body(), 4096).await.unwrap();
+    assert!(
+        serde_json::from_slice::<Value>(&body).unwrap()
+            == json!({
+                "schema_version":1, "offset":offset, "next_offset":next_offset, "items":expected
+            })
+    );
+}
+
+fn received(review_state: Access) -> Summary {
+    Summary::Received {
+        owner_id: id(5).parse().unwrap(),
+        review_state,
+    }
+}
+
+fn sent(progress: Progress) -> Summary {
+    Summary::Sent {
+        reviewer_id: id(6).parse().unwrap(),
+        progress,
+    }
+}
+
+#[tokio::test]
+async fn inbox_returns_only_the_summary_and_explicit_pagination() {
+    let policy = VersionedName {
+        name: "private.policy".parse().unwrap(),
+        version: 2.try_into().unwrap(),
+    };
+    let rows = [
+        (received(Access::ReadOnly), "read_only"),
+        (received(Access::Invited(policy.clone())), "invited"),
+        (received(Access::Submitted(policy)), "submitted"),
+    ];
+    check_page(Side::Inbox, 4, Some(8), rows).await;
+    check_page(Side::Inbox, 8, Some(12), []).await;
+    check_page(Side::Inbox, 12, None, []).await;
+}
+
+#[tokio::test]
+async fn outbox_shows_progress_without_opinion_details_or_owner_fields() {
+    let first = [
+        (sent(Progress::ReadOnly), "read_only"),
+        (sent(Progress::Invited), "invited"),
+        (sent(Progress::Commented), "commented"),
+        (sent(Progress::ChangesRequested), "changes_requested"),
+    ];
+    let last = [
+        (sent(Progress::Approved), "approved"),
+        (sent(Progress::Accepted), "accepted"),
+    ];
+    check_page(Side::Outbox, 0, Some(4), first).await;
+    check_page(Side::Outbox, 4, Some(8), []).await;
+    check_page(Side::Outbox, 8, None, last).await;
+}
+
+#[test]
+fn mixed_summary_types_fail_the_whole_page_for_either_side() {
+    use axum::{http::StatusCode, response::IntoResponse};
+    for side in [Side::Inbox, Side::Outbox] {
+        let page = SessionReviewPage {
+            items: vec![
+                page_item(0, received(Access::ReadOnly)),
+                page_item(1, sent(Progress::Approved)),
+            ],
+            next_offset: None,
+        };
+        let response = super::response::page(side, 0, page).into_response();
+        assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    }
+}
+
 fn decision() -> Value {
     json!({
         "schema_version":1,"delegation_id":id(3),"delegation_revision":1,

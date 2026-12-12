@@ -54,8 +54,29 @@ Session 到期。这里只认证元数据管理，不认证历史签发、内容
 `bash scripts/test-platform-review-preflight.sh`。七项 R4b1 宿主预检测试覆盖无教学角色的双方、
 账本权限、存储绑定和等待任务锁期间过期。0.7.6 的 R4b2 增加四项组合路由测试，覆盖双人审阅、
 接纳和撤销，以及只读分享、预检后的拒绝、配置不符和并发名额共享。
-运行 `node --test scripts/tests/reviewConfirmationPage.test.mjs` 检查所有者确认流程。
-浏览器全流程和真实局域网部署仍需单独验收。
+
+0.7.7（2026-12-12）的 R4b4、R4b5 共增加六项收发件箱测试，覆盖分页顺序、旧版本过滤、账号隔离、严格请求格式、
+等待同页后续任务时授权过期，以及同一版本多条通过意见中只有一条被用于接纳。
+
+R4b6（0.7.7）为组合路由增加三项名单测试，覆盖 1 至 8 名审阅者的配置范围与配置一致性、
+仅所有者可见的名单、失效的账户实例、暂停或移除审阅者，以及两人分别审阅通过同一版本。
+只有选定的那条意见可以作为唯一一次接纳的依据。
+该脚本共选取 **20 项 SQL 测试**（7 + 4 + 6 + 3），另有上述 **8 项独立 HTTP 测试**。
+
+运行 `node --test scripts/tests/reviewConfirmationPage.test.mjs scripts/tests/reviewReceipt*.test.mjs`
+检查所有者确认、0.7.7 新增的 R4b3 回执页、选择审阅者和收发件箱操作。配置 `CYANREX_PLAYWRIGHT_MODULE` 和
+`CYANREX_CHROMIUM_PATH` 后，运行
+`node --test scripts/tests/reviewConfirmation.browser.mjs scripts/tests/reviewReceipt.browser.mjs`
+检查模拟响应下的 Chrome 页面行为。重点核对改选或重新加载名单使原确认失效，
+以及返回发件箱时仍限定原先选中的审阅者。
+
+保留浏览器配置，将 `CYANREX_TEST_DATABASE_URL` 指向上述独占测试库，再运行
+`bash scripts/test-platform-review-browser.sh`。同一项 Rust 测试驱动两个独立的真实 Chrome 场景，
+各自创建 PostgreSQL 夹具。固定双人场景预期 22 次 POST。名单场景选择两名候选人中的第二位，
+预期 26 次 POST，其中 4 次由所有者读取名单。每个场景分别隔离所有者和审阅者的浏览器会话，
+私有管道最多交互 64 次，包含 GET、POST 和结束消息。测试适配器将请求交给组合 Axum 路由，
+核对从邀请到撤销、再到重新读取被拒绝的完整请求顺序。会话由夹具提供。
+宿主登录、TLS 和实际局域网部署仍需单独验收。
 
 0.7.4 的 [R0 授权意向](review-delegation-intent.md)新增纯精确版本契约；其测试不证明当前权限、
 跨用户读取或验收。独立的 `timestampDependencyBoundary.test.mjs` 检查正常／开发依赖声明。
@@ -84,7 +105,7 @@ lockfile／审计仍包含 Chrono，不代表完整移除。
 文本、freshness／nonce 边界及凭据／序列化／签名／HTTP 顺序。固定 floor 秒和字面 HMAC 对照
 保留独立实现，真实验证器语法／账本测试不注入生产时钟。有界合成回环 heartbeat 捕获实际请求
 并重算 HMAC，不打印正文、header 或凭据；前置失败确认不派发。这不代表完整注册、Clang、SQL、
-内核或部署验收。0.7.6 的[兼容性测试](runner-agent.md#未发布的签名-floor-秒时钟)仍使用 Chrono。
+内核或部署验收。0.7.7 的[兼容性测试](runner-agent.md#未发布的签名-floor-秒时钟)仍使用 Chrono。
 
 源码 **0.6.3** 已收录显式回环／TLS 宿主、受限 Session 签发及私人 Task 创建／列举／重开／清单换版。
 不接通浏览器／SDK 保存、局域网或存储迁移；早期实施阶段标签保留原范围与证据。

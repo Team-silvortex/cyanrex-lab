@@ -156,7 +156,8 @@ Private [human Review commands](../../engine/src/services/auth_service/durable_s
 apply only to the owner's content. Cross-user review requires its own explicit grant.
 In 0.7.5 the standalone router connects **Task → explicit sharing/reviewer grant → revision Review → acceptance**
 for two configured participants, including work without a Run or teaching roles.
-The retained host supports a separate eligibility check. Its sharing commands and browser UI are still pending.
+The host can check eligibility separately or opt into the [combined router](review-http.md)
+for sharing and review in the browser. The default host leaves these routes disabled.
 
 ## File delivery, federation and recovery stay separate
 
@@ -184,7 +185,11 @@ Owners can inspect and revoke their own records. [R1d preflight](review-delegati
 participants, the current Task, the configured root and pinned bytes. The 0.7.5 R1e command adds owner issuance to an isolated ledger.
 The [R2a reviewer read](review-delegation-store.md) opens only the delegated version in the engine. With an explicit [R2b invitation](review-delegation-store.md), the reviewer can submit one opinion for the owner to inspect. [R3](review-delegation-store.md) records the owner's explicit decision against the exact revision and current approval. [R4a](review-http.md) connects the commands to a standalone HTTP router for one configured pair. R4b1 adds an optional owner preflight on retained storage.
 The 0.7.6 R4b2 router connects the two and adds an owner page for sharing, invitations and revocation.
-Reviewer and acceptance pages and default host integration remain open.
+
+In **0.7.7 (2026-12-12)**, R4b3 adds a [receipt page](review-http.md) where reviewers can submit an opinion and owners can accept an approved revision.
+R4b4 and R4b5 let the reviewer find current shares in the inbox and the owner track each invitation through acceptance in the outbox. Opening a row checks the caller's Session and exact revision again.
+R4b6 retains the fixed pair and lets hosts opt into a roster of up to eight reviewers. Only the owner can load available choices, share and track by recipient. Reviewers see their own inbox. Push notifications and default host integration remain open.
+
 Chrono and its SQLx codec are now test dependencies. The snapshot scores stay unchanged.
 
 At the time of the snapshot, the [job model](../../engine/src/models/runner_job.rs),

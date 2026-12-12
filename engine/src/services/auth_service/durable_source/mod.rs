@@ -74,6 +74,8 @@ mod review_delegation_preflight;
 #[cfg(unix)]
 mod review_delegation_read;
 #[cfg(unix)]
+mod review_pages;
+#[cfg(unix)]
 pub(crate) mod review_preflight_transaction;
 mod schema;
 mod session_cleanup;
@@ -165,6 +167,11 @@ pub use review_delegation_preflight::{
 pub(crate) use review_delegation_read::SessionReviewAccess;
 #[cfg(unix)]
 pub use review_delegation_read::{SessionReviewReadError, SessionReviewWork};
+#[cfg(unix)]
+pub(crate) use review_pages::{
+    SessionReviewPage, SessionReviewPageItem, SessionReviewProgress, SessionReviewSide,
+    SessionReviewSummary, REVIEW_PAGE_SIZE,
+};
 pub use session_commands::{SessionBindCommand, SessionCommandError, SessionPolicyCommand};
 pub use session_stock::SessionStockLimits;
 #[cfg(unix)]

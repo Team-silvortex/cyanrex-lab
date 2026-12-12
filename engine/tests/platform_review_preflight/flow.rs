@@ -110,65 +110,6 @@ async fn postgres_platform_review_preflight_participants() {
     .await;
 }
 
-// Use the manager only for fixture setup. The owner and reviewer below have neither
-// teaching roles nor deployment rights. Only the new owner may make this observation.
-pub(super) async fn ordinary_members(h: &Harness<'_>) -> [ReviewParticipantRef; 2] {
-    use cyanrex_engine::services::{
-        auth_service::durable_source::{
-            DurableAccountRef, DurableAuthSource, SessionBindCommand, SessionPolicyCommand,
-        },
-        collaboration_identity_store::{CollaborationIdentityStore, LegacyAccessPolicy},
-    };
-    let scope = h.f.config().scope();
-    let source = DurableAuthSource::new(h.f.owner().clone(), scope.authority_id);
-    let registry = CollaborationIdentityStore::new(h.f.owner().clone());
-    let target = source
-        .bind_session_account(
-            &h.tokens[0],
-            &SessionBindCommand {
-                command_id: Uuid::new_v4().try_into().unwrap(),
-                workspace: scope,
-                target: DurableAccountRef {
-                    authority_id: scope.authority_id,
-                    username: "index-owner-2".parse().unwrap(),
-                    account_id: Uuid::from_u128(8302).try_into().unwrap(),
-                },
-            },
-        )
-        .await
-        .unwrap()
-        .entry
-        .after;
-    let pair = [
-        h.participants()[1],
-        ReviewParticipantRef::new(target.principal.reference, target.account_id),
-    ];
-    for member in pair {
-        let principal_id = member.principal().principal_id;
-        let current = registry.legacy_access(scope, principal_id).await.unwrap();
-        source
-            .apply_session_policy_command(
-                &h.tokens[0],
-                &SessionPolicyCommand {
-                    command_id: Uuid::new_v4().try_into().unwrap(),
-                    expected_revision: current.map(|p| p.revision),
-                    desired: LegacyAccessPolicy {
-                        membership: Membership {
-                            workspace: scope,
-                            principal_id,
-                            role_refs: vec![],
-                            status: MembershipStatus::Active,
-                        },
-                        deployment_granted: false,
-                    },
-                },
-            )
-            .await
-            .unwrap();
-    }
-    pair
-}
-
 async fn check_ordinary_members(h: &Harness<'_>) {
     let pair = ordinary_members(h).await;
     let task = h.task(3, 1, "Minutes").await;

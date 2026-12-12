@@ -1,5 +1,7 @@
 // Review requests are same-origin observations or one explicitly confirmed write.
 // The server resolves account incarnations and checks the selected version again on each action.
+import { reviewerPicker } from "./reviewers.js";
+
 const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 function valid(condition, field) {
   if (!condition) throw new Error(field);
@@ -167,6 +169,7 @@ export function createWorkflow({
 }
 
 export const labels = {
+  openReceipt: ["Inbox, outbox & receipts ↗", "收件箱、发件箱与回执 ↗", "받은편지함, 보낸편지함 및 확인서 ↗"],
   title: ["Share a task revision · Cyanrex", "分享任务版本 · Cyanrex", "작업 버전 공유 · Cyanrex"],
   language: ["Language", "语言", "언어"],
   owner: ["TASK OWNER", "任务所有者", "작업 소유자"],
@@ -210,7 +213,7 @@ export const labels = {
   invited: ["The recipient may now read and submit one review.", "已允许收件人读取并提交一次审阅。", "받는 사람이 읽고 검토 의견을 한 번 제출할 수 있습니다."],
   delegation: ["Delegation ID", "委托 ID", "위임 ID"],
   selector: ["Receipt", "回执", "처리 내역"],
-  delivery: ["Send these three fields privately to the named recipient. They will need their own session.", "请通过私密渠道将这三个字段交给指定收件人。对方仍需使用自己的会话。", "지정한 상대에게 이 세 항목을 비공개로 전달하세요. 상대의 자체 세션이 필요합니다."],
+  delivery: ["The recipient can open My inbox or use this receipt privately. Track this share in My outbox.", "对方登录后可以在「我的收件箱」查看。你也可以私下把回执发给对方，并在「我的发件箱」跟进进度。", "받는 사람은 로그인 후 내 받은편지함에서 확인할 수 있습니다. 확인서를 비공개로 전달해도 됩니다. 진행 상황은 내 보낸편지함에서 확인하세요."],
   revoke: ["Revoke access", "撤销访问权", "접근 권한 취소"],
   question: ["Stop access to this revision now? Copies already delivered cannot be recalled.", "现在撤销此版本的访问权吗？已经交付的内容无法收回。", "이 버전에 대한 접근을 지금 차단할까요? 이미 전달한 사본은 회수할 수 없습니다."],
   keep: ["Keep access", "保留权限", "권한 유지"],
@@ -239,12 +242,21 @@ function mount() {
   });
   const status = el("status");
   const flow = createWorkflow({ update: render });
+  const listed = document.documentElement.hasAttribute("data-reviewers");
+  const picker = listed && reviewerPicker(() => ["draft", "error", "ready"].includes(flow.state.phase), () => {
+    flow.cancel();
+    render(flow.state, false);
+  });
+  el("reviewer-id").disabled = listed;
+  el("reviewer-id").closest("label").hidden = listed;
+  el("reviewers").hidden = !listed;
   let timer;
 
   function draft() {
     return {
       task_id: el("task-id").value, task_revision: el("task-revision").value,
-      reviewer_id: el("reviewer-id").value, mode: el("mode").value, duration: el("duration").value,
+      reviewer_id: picker ? picker.selected()?.reviewer_id : el("reviewer-id").value,
+      mode: el("mode").value, duration: el("duration").value,
       policy_name: el("policy-name").value, policy_version: el("policy-version").value,
       targets: Array.from(targets.children, row => ({
         artifact_id: row.querySelector(".artifact-id").value,
@@ -257,7 +269,8 @@ function mount() {
     const summary = el("summary");
     const time = seconds => new Date(seconds * 1000).toISOString().replace("T", " ").slice(0, 19);
     for (const [key, value] of [
-      ["access", translate(mode)], ["reviewer", intent.reviewer_id], ["task", intent.task_id],
+      ["access", translate(mode)], ["reviewer", picker ? picker.selected().label + " · " + intent.reviewer_id : intent.reviewer_id],
+      ["task", intent.task_id],
       ["revision", intent.task_revision], ["policy", intent.policy.name], ["version", intent.policy.version],
       ["validity", time(intent.validity.not_before)], ["expiry", time(intent.validity.expires_at)],
       ["attachments", intent.targets.length],
@@ -285,7 +298,7 @@ function mount() {
     const { phase, notice, receipt, id, asking } = state;
     clearTimeout(timer);
     fields.disabled = !["draft", "ready", "error"].includes(phase);
-    el("preflight").disabled = phase === "ready";
+    el("preflight").disabled = phase === "ready" || (picker && !picker.selected());
     status.dataset.state = phase;
     status.textContent = translate(notice || phase);
     el("confirmation").hidden = phase !== "ready";
@@ -319,6 +332,7 @@ function mount() {
   }
 
   function reset() {
+    if (picker) picker.clear();
     targets.replaceChildren();
     renumber();
     fields.querySelectorAll("input").forEach(field => { field.value = ""; });
@@ -330,6 +344,7 @@ function mount() {
   function language() {
     document.documentElement.lang = locale.value;
     translateAll(document);
+    if (picker) picker.language();
     render(flow.state, false);
   }
 

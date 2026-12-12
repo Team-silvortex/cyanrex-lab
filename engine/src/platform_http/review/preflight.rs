@@ -31,6 +31,9 @@ pub fn build_platform_review_preflight_router(
     binding: PlatformReviewBinding,
 ) -> Result<Router, PlatformStorageConnectionError> {
     let connector = PlatformReviewPreflightConnector::new(storage, binding)?;
+    if connector.roster().is_listed() {
+        return Err(PlatformStorageConnectionError::InvalidConfig);
+    }
     Ok(routes(connector, Arc::new(Semaphore::new(4)))
         .fallback(|| async { HttpError::new(StatusCode::NOT_FOUND, "not_found") })
         .layer(middleware::from_fn(security::response_headers)))
@@ -61,17 +64,12 @@ async fn check(
         connector.origin(),
         &state.admission,
         |token, bytes| async move {
-            let intent = wire::preflight(
-                &bytes,
-                connector.scope(),
-                connector.owner(),
-                connector.reviewer(),
-            )?;
+            let intent = wire::preflight(&bytes, connector.scope(), connector.roster())?;
             connector
-                .preflight(&token, &intent)
+                .preflight(&token, intent.as_ref())
                 .await
                 .map_err(SessionReviewDelegationIssueError::Check)?;
-            response::eligible(&intent)
+            response::eligible(intent.as_ref().ok_or_else(super::errors::absent)?)
         },
     )
     .await

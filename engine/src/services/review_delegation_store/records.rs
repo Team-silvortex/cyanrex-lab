@@ -162,7 +162,19 @@ impl ReviewDelegationStore {
         };
         // Restrict actor selections (including revoke) before decoding any payload or history.
         // Internal full-ledger verification and quota checks must still see every pair.
-        let pair = selector.and(self.participants);
+        let people = selector.and(self.participants.as_ref());
+        // Zip the two columns in SQL. Independent membership tests would accept one
+        // reviewer's principal together with a different reviewer's account.
+        let (reviewer_ids, reviewer_accounts): (Vec<Uuid>, Vec<Uuid>) = people
+            .into_iter()
+            .flat_map(|bound| bound.reviewers.iter())
+            .map(|reviewer| {
+                (
+                    reviewer.principal().principal_id.as_uuid(),
+                    reviewer.account_id().as_uuid(),
+                )
+            })
+            .unzip();
         let row = sqlx::query("SELECT delegation_id,owner_id,owner_account_id,reviewer_id,
             reviewer_account_id,task_id,task_revision,revision,not_before,expires_at,issued_at,revoked_at,
             CASE WHEN octet_length(intent_payload)<=$4 THEN intent_payload ELSE NULL END AS intent_payload
@@ -171,14 +183,17 @@ impl ReviewDelegationStore {
                 AND revision=1 AND revoked_at IS NULL
             ELSE ($2::uuid IS NULL OR owner_id=$2) AND ($3::uuid IS NULL OR owner_account_id=$3) END
             AND ($6::uuid IS NULL OR (owner_id=$6 AND owner_account_id=$7
-                AND reviewer_id=$8 AND reviewer_account_id=$9))")
+                AND EXISTS (SELECT 1 FROM ROWS FROM (
+                    pg_catalog.unnest($8::uuid[]), pg_catalog.unnest($9::uuid[])
+                ) AS allowed(principal, account)
+                WHERE reviewer_id=allowed.principal AND reviewer_account_id=allowed.account)))")
             .bind(id.as_uuid()).bind(actor.map(|actor| actor.principal().principal_id.as_uuid()))
             .bind(actor.map(|actor| actor.account_id().as_uuid()))
             .bind(self.payload_limit()).bind(reviewer_only)
-            .bind(pair.map(|(owner, _)| owner.principal().principal_id.as_uuid()))
-            .bind(pair.map(|(owner, _)| owner.account_id().as_uuid()))
-            .bind(pair.map(|(_, reviewer)| reviewer.principal().principal_id.as_uuid()))
-            .bind(pair.map(|(_, reviewer)| reviewer.account_id().as_uuid()))
+            .bind(people.map(|bound| bound.owner.principal().principal_id.as_uuid()))
+            .bind(people.map(|bound| bound.owner.account_id().as_uuid()))
+            .bind(reviewer_ids)
+            .bind(reviewer_accounts)
             .fetch_optional(&mut **tx).await?;
         let Some(row) = row else {
             return Ok(None);
@@ -204,7 +219,7 @@ impl ReviewDelegationStore {
             || selected_intent.task().workspace != self.scope
             || selected_intent.owner() != selected_owner
             || selected_intent.reviewer() != reviewer
-            || pair.is_some_and(|expected| expected != (selected_owner, reviewer))
+            || people.is_some_and(|bound| !bound.includes(selected_owner, reviewer))
             || selected_intent.task().task_id.as_uuid() != row.try_get::<Uuid, _>("task_id")?
             || u64::from(selected_intent.task_revision()) != task_revision
             || selected_intent.validity().not_before() as i64

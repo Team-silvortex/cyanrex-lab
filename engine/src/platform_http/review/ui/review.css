@@ -18,6 +18,11 @@ header { padding-bottom: 22px; border-bottom: 1px solid var(--line); }
 .brand, .kicker { font-size: .78rem; font-weight: 800; letter-spacing: .16em; }
 .brand span { font-size: 1.8rem; line-height: 1; }
 .brand span, .kicker, .step, .link { color: var(--teal); }
+.nav { color: var(--teal); font-weight: 650; text-underline-offset: .24em; padding: 10px 0; font-size: .93rem; }
+.nav:not(:hover) { text-decoration: none; }
+@media (max-width: 540px) {
+  .nav { order: 1; width: 100%; padding-bottom: 4px; }
+}
 .kicker { margin: 32px 0 8px; }
 h1, h2, h3, p, dl { margin: 0; }
 h1 { font-size: clamp(1.8rem, 4.3vw, 2.65rem); letter-spacing: -.04em; line-height: 1.15; }
@@ -50,6 +55,14 @@ label input, label select { display: block; margin-top: 6px; font-weight: 400; }
 .options { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 #fields > label, #fields > .split, #targets label { margin-bottom: 14px; }
+#reviewers {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px;
+  min-width: 0; margin-bottom: 14px;
+}
+#reviewer-choice, #reviewer-selected { grid-column: 1 / -1; min-width: 0; overflow-wrap: anywhere; }
+#reviewer-selected:empty { display: none; }
+#load-reviewers { color: var(--teal); font-size: .9rem; }
+#open-outbox { width: 100%; }
 .line { padding-top: 12px; border-top: 1px solid var(--line); }
 #targets fieldset { margin-top: 16px; background: #f6f9f7; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
 legend { color: var(--teal); font-size: .86rem; font-weight: 700; }

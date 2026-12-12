@@ -108,6 +108,56 @@ async fn participant_binding_only_narrows_a_session_ledger_and_preserves_the_ori
 }
 
 #[tokio::test]
+async fn inbox_needs_the_retained_pair_and_the_exact_reviewer_account() {
+    check_page_actor(ReviewPageSide::Inbox);
+}
+
+#[tokio::test]
+async fn outbox_needs_the_retained_pair_and_the_exact_owner_account() {
+    check_page_actor(ReviewPageSide::Outbox);
+}
+
+fn check_page_actor(side: ReviewPageSide) {
+    let store = trusted().for_session([1; 64]).unwrap();
+    let intent = make_intent(store.scope);
+    let (owner, reviewer) = (intent.owner(), intent.reviewer());
+    let (actor, peer) = match side {
+        ReviewPageSide::Inbox => (reviewer, owner),
+        ReviewPageSide::Outbox => (owner, reviewer),
+    };
+    assert!(store.page_peer(side, actor, None).is_none());
+    let mut pair = store.for_participants(owner, reviewer).unwrap();
+    assert!(pair.page_peer(side, actor, None).is_none());
+    pin(&mut pair);
+    assert_eq!(pair.page_peer(side, actor, None), Some(peer));
+    assert!(pair.page_peer(side, peer, None).is_none());
+    assert!(pair
+        .page_peer(side, actor, Some(reviewer.principal().principal_id))
+        .is_none());
+    assert!(pair.reviewers_for(owner).is_none());
+    let other = make_intent(pair.scope).reviewer();
+    for unmatched in [
+        other,
+        ReviewParticipantRef::new(actor.principal(), other.account_id()),
+        ReviewParticipantRef::new(other.principal(), actor.account_id()),
+    ] {
+        assert!(pair.page_peer(side, unmatched, None).is_none());
+    }
+}
+
+fn pin(store: &mut ReviewDelegationStore) {
+    let pins = ReviewLedgerPins {
+        namespace_oid: 1,
+        namespace_owner: 2,
+        relation_oids: [10, 11, 12, 13, 14],
+        relation_owners: [2; 5],
+    };
+    store
+        .retain_ledger("review_ledger", store.installation_id, 8, pins)
+        .unwrap();
+}
+
+#[tokio::test]
 async fn reviewer_selector_requires_session_installation_and_exact_local_authority() {
     use records::ReadSelector;
     let v2 = trusted();
@@ -385,3 +435,4 @@ async fn invitations_and_opinions_are_bound_to_one_original_session_grant() {
 }
 
 mod acceptance;
+mod roster;

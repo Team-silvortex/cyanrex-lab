@@ -5,7 +5,7 @@ import test from "node:test";
 const root = new URL("../../engine/src/platform_http/review/ui/", import.meta.url);
 const read = name => readFile(new URL(name, root), "utf8");
 const js = await read("review.js");
-const { buildIntent, createWorkflow, request, labels } = await import("data:text/javascript;base64," + Buffer.from(js).toString("base64"));
+const { buildIntent, createWorkflow, request, labels } = await import(new URL("review.js", root));
 const id = n => "00000000-0000-0000-0000-" + String(n).padStart(12, "0");
 const pin = n => ({ artifact_id: id(n), revision_id: id(n + 1), sha256: "a".repeat(64) });
 const draft = {
@@ -29,6 +29,46 @@ function fixture(send = async () => {}) {
   });
   return { flow, calls, count: () => ids, expire() { now = 1900; } };
 }
+
+test("explicit reviewer lists are owner-only bounded requests with strict, unique public rows", async t => {
+  const { loadReviewers } = await import(new URL("reviewers.js", root));
+  const item = { reviewer_id: id(2), label: "강사 李" };
+  const list = { schema_version: 1, reviewers: [item] };
+  let next = list, status = 200;
+  const fetch = t.mock.method(globalThis, "fetch", async () => new Response(
+    typeof next === "string" ? next : JSON.stringify(next), { status, headers: { "content-type": "application/json" } }));
+  const { signal } = new AbortController();
+  assert.deepEqual(await loadReviewers(signal), [item]);
+  const [url, options] = fetch.mock.calls[0].arguments;
+  assert.equal(url, "/platform/v1/reviews/reviewers");
+  assert.deepEqual(JSON.parse(options.body), { schema_version: 1 });
+  assert.equal(options.signal, signal);
+  for (const [k, value] of Object.entries({ method: "POST", credentials: "same-origin", mode: "same-origin",
+    redirect: "error", cache: "no-store", referrerPolicy: "same-origin" })) assert.equal(options[k], value);
+  assert.equal(new Headers(options.headers).get("X-Cyanrex-Platform-Request"), "1");
+  assert.equal(new Headers(options.headers).get("Content-Type"), "application/json");
+  const eight = Array.from({ length: 8 }, (_, n) => ({ reviewer_id: id(n + 1), label: "名".repeat(21) + n }));
+  for (const reviewers of [[], eight]) {
+    next = { ...list, reviewers };
+    assert.deepEqual(await loadReviewers(signal), reviewers);
+  }
+  for (next of [
+    null, { ...list, schema_version: 2 }, { ...list, total: 1 }, { ...list, reviewers: null },
+    JSON.stringify(list).replace("{", '{"schema_version":1,'), " ".repeat(4096) + JSON.stringify(list),
+    ...[[...eight, { reviewer_id: id(9), label: "extra" }], [item, { ...item, label: "x" }],
+      [item, { ...item, reviewer_id: id(8) }], [{ ...item, reviewer_id: id(0) }], [{ ...item, instance: "private" }],
+      ...["", " x", "x　", "a\nb", "名".repeat(22), "\ud800", 1,
+        ...Array.from("\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\ufeff",
+          char => "a" + char + "b")].map(label => [{ ...item, label }])]
+      .map(reviewers => ({ ...list, reviewers })),
+  ]) await assert.rejects(loadReviewers(signal), /Reviewer list unavailable/);
+  next = list;
+  status = 404;
+  await assert.rejects(loadReviewers(signal), /Reviewer list unavailable/);
+  const count = fetch.mock.callCount();
+  await assert.rejects(loadReviewers(AbortSignal.abort()));
+  assert.equal(fetch.mock.callCount(), count);
+});
 
 test("sharing is explicit, versioned, time-bounded and preserves input order", () => {
   assert.deepEqual(buildIntent(draft, 1000), preflight);
@@ -69,7 +109,7 @@ test("one confirmation writes exactly the inspected intent, revocation needs a s
 });
 
 test("changing the mode, attachments, validity or the time window loses confirmation", async () => {
-  for (const change of [{ mode: "share" }, { targets: [...draft.targets].reverse() }, { duration: "3600" }, {}]) {
+  for (const change of [{ reviewer_id: id(8) }, { mode: "share" }, { targets: [...draft.targets].reverse() }, { duration: "3600" }, {}]) {
     const f = fixture();
     await f.flow.check(draft);
     if (!Object.keys(change).length) f.expire();

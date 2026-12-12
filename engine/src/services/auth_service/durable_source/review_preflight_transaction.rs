@@ -54,7 +54,7 @@ impl PreparedReviewPreflight {
         token: &str,
         work: &Work,
         ledger: PreflightLedger<'_>,
-        intent: &TaskReviewDelegationIntent,
+        intent: Check<&TaskReviewDelegationIntent>,
     ) -> Check<Self> {
         let authority = work.scope.authority_id;
         let mut source = [0u8; 32];
@@ -68,6 +68,7 @@ impl PreparedReviewPreflight {
             source,
         )
         .await?;
+        let intent = intent?;
         ledger.verify(tx, work).await?;
         context
             .select_target(tx, work.origins.task_route().0)

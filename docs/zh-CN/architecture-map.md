@@ -64,8 +64,8 @@ Cyanrex 有教学应用、本地 payload 编辑器及显式组合的后端，源
 | 定义与纯内容规划 | `engine/src/services/task_catalog/definitions.rs`、`engine/src/services/task_content.rs`、`engine/src/services/task_draft_import/` | TaskDefinitionCatalog是冻结元数据，不要求评估器、数据库、发现或执行 |
 | 强类型领域评估 | `engine/src/services/task_catalog.rs`、`engine/src/domain_packs/ebpf_teaching/` | TaskCatalog<P>持有提供器证据及评估，内置教学包不进入中立契约 |
 | 当前会话命令 | `engine/src/services/auth_service/durable_source/`、`engine/src/services/collaboration_identity_store/` | 派生准确当前执行者、审计成员及原始pin；资源检查和最终权限留在Source事务 |
-| 资源持久化 | `engine/src/services/task_store/`、`engine/src/services/artifact_store/`、`engine/src/services/review_store/`、`engine/src/services/review_delegation_store/` | 直接存储信任给定所有者。Session 适配器借用事务，分别支持[本人委托元数据管理](review-delegation-store.md)和[任务与内容预检](review-delegation-intent.md)。[独立审阅路由](review-http.md)为指定的两名参与人接通签发、共享读取、审阅和接纳。仅可选的分享前检查使用 `platform_host/review_connection.rs`。 |
-| HTTP投影 | `engine/src/platform_http/` | 核请求并投影显式命令，仅独立登录适配器交付确认后的 Session Cookie；不重复权限、不安装 Schema 或监听 |
+| 资源持久化 | `engine/src/services/task_store/`、`engine/src/services/artifact_store/`、`engine/src/services/review_store/`、`engine/src/services/review_delegation_store/` | 直接存储信任给定所有者。Session 适配器借用事务，分别支持[本人委托元数据管理](review-delegation-store.md)和[任务与内容预检](review-delegation-intent.md)。[独立审阅路由](review-http.md)为指定的两名参与人接通签发、共享读取、审阅和接纳。`platform_host/review_connection.rs` 将参与人配置与分享前检查绑定到同一份安装。 |
+| HTTP 投影 | `engine/src/platform_http/`、`engine/src/platform_http/review/ui/` | 适配器核对请求并投影显式命令，不安装数据库结构或开启监听。仅独立登录适配器交付确认后的 Session Cookie。可选的审阅组合路由提供分享、回执、审阅者收件箱和所有者发件箱。宿主可沿用原双人配置，或预设最多 8 名审阅者。仅所有者可按需读取当前可选名单。每次分享只选一人，收发件箱按双方的账户实例筛选，打开时复核会话与精确版本。 |
 | 本地宿主交互 | `frontend/src/features/tasks/useTaskDraftController.ts`、`frontend/src/features/editor/`、`sdk-js/src/agents/` | 任务本地控制器拥有payload／生命周期，视图渲染／选文件，编辑器拥有显示／工具；SDK仍受原Engine权限与宿主批准约束 |
 
 中立契约与冻结定义不依赖教学提供器。领域证据和普通Task payload不能互换：代码、笔记和配置

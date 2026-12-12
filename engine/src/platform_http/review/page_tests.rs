@@ -7,17 +7,41 @@ use tower::ServiceExt;
 
 const ORIGIN: &str = "https://review.example";
 const PAGE: &str = "/platform/reviews";
+const RECEIPT: &str = "/platform/reviews/receipt";
 
 fn page() -> Router {
-    ui::routes(ORIGIN).layer(middleware::from_fn(security::response_headers))
+    ui::routes(ORIGIN, false).layer(middleware::from_fn(security::response_headers))
 }
 
 #[tokio::test]
 async fn review_page_is_fixed_same_origin_and_contains_no_session_or_runtime_configuration() {
     for (path, mime, destination) in [
         (PAGE, "text/html", "document"),
+        (
+            "/platform/reviews/reviewers.js",
+            "text/javascript",
+            "script",
+        ),
         ("/platform/reviews/review.js", "text/javascript", "script"),
         ("/platform/reviews/review.css", "text/css", "style"),
+        (RECEIPT, "text/html", "document"),
+        ("/platform/reviews/receipt.css", "text/css", "style"),
+        ("/platform/reviews/receipt.js", "text/javascript", "script"),
+        (
+            "/platform/reviews/receipt-api.js",
+            "text/javascript",
+            "script",
+        ),
+        (
+            "/platform/reviews/receipt-flow.js",
+            "text/javascript",
+            "script",
+        ),
+        (
+            "/platform/reviews/receipt-labels.js",
+            "text/javascript",
+            "script",
+        ),
     ] {
         let req = Request::get(path)
             .header("cookie", "cyanrex_platform_session=private-fixture")
@@ -49,8 +73,17 @@ async fn review_page_is_fixed_same_origin_and_contains_no_session_or_runtime_con
         let bytes = to_bytes(res.into_body(), 128 * 1024).await.unwrap();
         let body = std::str::from_utf8(&bytes).unwrap();
         assert!(!body.is_empty() && !body.contains("private-fixture") && !body.contains(ORIGIN));
+        if destination == "document" {
+            assert!(!body.contains("data-reviewers"));
+        }
         if path == PAGE {
+            assert!(body.contains(RECEIPT));
             for asset in ["review.js", "review.css"] {
+                assert!(body.contains(&format!("{PAGE}/{asset}")));
+            }
+        }
+        if path == RECEIPT {
+            for asset in ["receipt.js", "review.css", "receipt.css"] {
                 assert!(body.contains(&format!("{PAGE}/{asset}")));
             }
         }
@@ -60,6 +93,27 @@ async fn review_page_is_fixed_same_origin_and_contains_no_session_or_runtime_con
 #[tokio::test]
 async fn review_page_rejects_queries_wrong_method_embedding_and_unexpected_body() {
     for (builder, data, expected) in [
+        (
+            Request::get("/platform/reviews/receipt?x=1"),
+            "",
+            S::BAD_REQUEST,
+        ),
+        (Request::post(RECEIPT), "", S::METHOD_NOT_ALLOWED),
+        (
+            Request::get(RECEIPT).header("sec-fetch-site", "cross-site"),
+            "",
+            S::FORBIDDEN,
+        ),
+        (
+            Request::get("/platform/reviews/receipt-api.js").header("sec-fetch-dest", "document"),
+            "",
+            S::FORBIDDEN,
+        ),
+        (
+            Request::get("/platform/reviews/receipt.html"),
+            "",
+            S::NOT_FOUND,
+        ),
         (
             Request::get("/platform/reviews?task=bad"),
             "",

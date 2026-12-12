@@ -40,7 +40,9 @@ pub use process_startup::{
     PlatformProcessStartupError,
 };
 pub(crate) use review_connection::PlatformReviewPreflightConnector;
-pub use review_connection::{PlatformReviewBinding, PlatformReviewLedgerExpectation};
+pub use review_connection::{
+    PlatformReviewBinding, PlatformReviewLedgerExpectation, PlatformReviewRoster,
+};
 pub use session_connection::PlatformSessionConnector;
 pub(crate) use session_pair::{
     split_platform_session_connectors, split_platform_task_replace_connectors,

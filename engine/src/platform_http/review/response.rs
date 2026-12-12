@@ -4,13 +4,17 @@ use super::errors::unavailable;
 use crate::{
     models::collaboration::{
         ArtifactId, ArtifactRevisionId, HumanReviewVerdict, PrincipalId, ReviewDelegationId,
-        ReviewId, ReviewJudgment, RevisionNumber, Sha256Digest, TaskContentManifest,
-        TaskDefinition, TaskId, TaskReviewDelegationIntent, TaskStatus, VersionedName,
+        ReviewId, ReviewJudgment, ReviewParticipantRef, RevisionNumber, Sha256Digest,
+        TaskContentManifest, TaskDefinition, TaskId, TaskReviewDelegationIntent, TaskStatus,
+        VersionedName,
     },
+    platform_host::PlatformReviewRoster,
     platform_http::errors::HttpError,
     services::{
         auth_service::durable_source::{
-            SessionDelegatedReview, SessionReviewAccess, SessionReviewWork, SessionTaskAcceptance,
+            SessionDelegatedReview, SessionReviewAccess, SessionReviewPage, SessionReviewPageItem,
+            SessionReviewProgress as Progress, SessionReviewSide as Side, SessionReviewSummary,
+            SessionReviewWork, SessionTaskAcceptance,
         },
         review_delegation_store::StoredReviewDelegation,
     },
@@ -27,6 +31,33 @@ type Reply = Result<Response, HttpError>;
 fn json(status: StatusCode, body: impl Serialize) -> Reply {
     let bytes = serde_json::to_vec(&body).map_err(|_| unavailable())?;
     Ok((status, [(header::CONTENT_TYPE, "application/json")], bytes).into_response())
+}
+
+pub(super) fn reviewers(roster: &PlatformReviewRoster, active: &[ReviewParticipantRef]) -> Reply {
+    #[derive(Serialize)]
+    struct Reviewer<'a> {
+        reviewer_id: PrincipalId,
+        label: &'a str,
+    }
+    #[derive(Serialize)]
+    struct List<'a> {
+        schema_version: u8,
+        reviewers: Vec<Reviewer<'a>>,
+    }
+    let mut reviewers = Vec::with_capacity(active.len());
+    for &member in active {
+        reviewers.push(Reviewer {
+            reviewer_id: member.principal().principal_id,
+            label: roster.label(member).ok_or_else(unavailable)?,
+        });
+    }
+    json(
+        StatusCode::OK,
+        List {
+            schema_version: 1,
+            reviewers,
+        },
+    )
 }
 
 #[derive(Serialize)]
@@ -73,6 +104,105 @@ pub(super) fn grant(status: StatusCode, record: StoredReviewDelegation) -> Reply
     json(status, Selector::new(record.id(), record.revision()))
 }
 
+fn access_fields(access: SessionReviewAccess) -> (&'static str, Option<VersionedName>) {
+    match access {
+        SessionReviewAccess::ReadOnly => ("read_only", None),
+        SessionReviewAccess::Invited(policy) => ("invited", Some(policy)),
+        SessionReviewAccess::Submitted(policy) => ("submitted", Some(policy)),
+    }
+}
+
+#[derive(Serialize)]
+#[serde(untagged)]
+enum Summary {
+    Received {
+        owner_id: PrincipalId,
+        review_state: &'static str,
+    },
+    Sent {
+        reviewer_id: PrincipalId,
+        review_state: &'static str,
+    },
+}
+
+#[derive(Serialize)]
+struct PageItem {
+    #[serde(flatten)]
+    selector: Selector,
+    task_id: TaskId,
+    task_revision: RevisionNumber,
+    title: String,
+    #[serde(flatten)]
+    summary: Summary,
+}
+
+impl PageItem {
+    fn new(side: Side, item: SessionReviewPageItem) -> Result<Self, HttpError> {
+        // Reject a mismatched row before serializing any part of the page.
+        let summary = match (side, item.summary) {
+            (
+                Side::Inbox,
+                SessionReviewSummary::Received {
+                    owner_id,
+                    review_state,
+                },
+            ) => Summary::Received {
+                owner_id,
+                review_state: access_fields(review_state).0,
+            },
+            (
+                Side::Outbox,
+                SessionReviewSummary::Sent {
+                    reviewer_id,
+                    progress,
+                },
+            ) => Summary::Sent {
+                reviewer_id,
+                review_state: match progress {
+                    Progress::ReadOnly => "read_only",
+                    Progress::Invited => "invited",
+                    Progress::Commented => "commented",
+                    Progress::ChangesRequested => "changes_requested",
+                    Progress::Approved => "approved",
+                    Progress::Accepted => "accepted",
+                },
+            },
+            _ => return Err(unavailable()),
+        };
+        Ok(Self {
+            selector: Selector::new(item.delegation_id, item.delegation_revision),
+            task_id: item.task_id,
+            task_revision: item.task_revision,
+            title: item.title,
+            summary,
+        })
+    }
+}
+
+#[derive(Serialize)]
+struct Page {
+    schema_version: u8,
+    offset: u32,
+    next_offset: Option<u32>,
+    items: Vec<PageItem>,
+}
+
+pub(super) fn page(side: Side, offset: u32, page: SessionReviewPage) -> Reply {
+    json(
+        StatusCode::OK,
+        Page {
+            schema_version: 1,
+            offset,
+            next_offset: page.next_offset,
+            items: page
+                .items
+                .into_iter()
+                .map(|item| PageItem::new(side, item))
+                .collect::<Result<_, _>>()?,
+        },
+    )
+}
+
 #[derive(Serialize)]
 struct Input<'a> {
     artifact_id: ArtifactId,
@@ -110,11 +240,7 @@ pub(super) fn open(
     access: SessionReviewAccess,
 ) -> Reply {
     let task = work.task();
-    let (review_state, policy) = match access {
-        SessionReviewAccess::ReadOnly => ("read_only", None),
-        SessionReviewAccess::Invited(policy) => ("invited", Some(policy)),
-        SessionReviewAccess::Submitted(policy) => ("submitted", Some(policy)),
-    };
+    let (review_state, policy) = access_fields(access);
     if task.input_refs.len() != work.inputs().len() {
         return Err(unavailable());
     }

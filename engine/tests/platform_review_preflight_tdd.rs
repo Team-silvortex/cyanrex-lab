@@ -40,6 +40,14 @@ mod storage_helpers;
 
 #[path = "platform_review_preflight/flow.rs"]
 mod flow;
+#[path = "platform_review_preflight/inbox.rs"]
+mod inbox;
+#[path = "platform_review_preflight/mailbox.rs"]
+mod mailbox;
+#[path = "platform_review_preflight/outbox.rs"]
+mod outbox;
+#[path = "platform_review_preflight/roster.rs"]
+mod roster;
 #[path = "platform_review_preflight/support.rs"]
 mod support;
 #[path = "platform_review_preflight/waits.rs"]

@@ -59,6 +59,20 @@ impl PrivateWorkContext {
         Self::sample_window(tx, self.session.expires_at, not_before, expires_at).await
     }
 
+    /// All rows on a page share one final clock sample, after the last work/ledger wait.
+    pub(in super::super) async fn finish_review_page(
+        self,
+        source: &DurableAuthSource,
+        tx: &mut Transaction<'_, Postgres>,
+    ) -> WorkResult<u64> {
+        self.finish_retained(source, tx).await?;
+        let now = DurableAuthSource::now(tx).await?;
+        if now >= self.session.expires_at {
+            return Err(SessionCommandError::InvalidSession.into());
+        }
+        Ok(u64::try_from(now.unix_seconds()).map_err(|_| DurableAuthError::InvalidInput)?)
+    }
+
     /// The host has completed its closing storage checks in the original Source.
     pub(in super::super) async fn finish_from_source_in_window(
         self,

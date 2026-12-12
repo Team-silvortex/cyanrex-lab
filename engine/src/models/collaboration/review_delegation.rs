@@ -225,6 +225,22 @@ impl TryFrom<MapOnly<RawIntent>> for TaskReviewDelegationIntent {
 }
 
 impl TaskReviewDelegationIntent {
+    pub(crate) fn validate_targets(
+        workspace: WorkspaceRef,
+        targets: &[ArtifactRef],
+    ) -> Result<(), ContractError> {
+        if targets.len() > MAX_REVIEW_DELEGATION_TARGETS {
+            return Err(INVALID);
+        }
+        let mut identities = HashSet::new();
+        for target in targets {
+            if target.workspace != workspace || !identities.insert(target.artifact_id) {
+                return Err(INVALID);
+            }
+        }
+        Ok(())
+    }
+
     pub fn new(
         task: TaskRef,
         task_revision: RevisionNumber,
@@ -238,16 +254,10 @@ impl TaskReviewDelegationIntent {
             || reviewer.principal.authority_id != task.workspace.authority_id
             || owner.principal == reviewer.principal
             || owner.account_id == reviewer.account_id
-            || targets.len() > MAX_REVIEW_DELEGATION_TARGETS
         {
             return Err(INVALID);
         }
-        let mut identities = HashSet::new();
-        for target in &targets {
-            if target.workspace != task.workspace || !identities.insert(target.artifact_id) {
-                return Err(INVALID);
-            }
-        }
+        Self::validate_targets(task.workspace, &targets)?;
         Ok(Self {
             schema_version: CoreSchemaVersion,
             task,

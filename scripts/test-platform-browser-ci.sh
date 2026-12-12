@@ -38,6 +38,8 @@ sudo apt-get install -y libnss3-tools
 node --test scripts/tests/platformMetadataCdp.browser.mjs
 node --test scripts/tests/platformRequestCdp.browser.mjs
 node --test scripts/tests/reviewConfirmation.browser.mjs
+node --test scripts/tests/reviewReceipt.browser.mjs
+bash scripts/test-platform-review-browser.sh
 bash scripts/test-platform-session-ui-browser.sh
 bash scripts/test-platform-task-reader-browser.sh
 bash scripts/test-platform-task-metadata-browser.sh

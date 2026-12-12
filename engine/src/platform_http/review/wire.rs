@@ -3,19 +3,66 @@
 use crate::{
     models::collaboration::{
         ArtifactId, ArtifactRef, ArtifactRevisionId, CoreSchemaVersion, HumanReviewVerdict,
-        PrincipalId, ReviewDelegationId, ReviewDelegationValidity, ReviewId, ReviewParticipantRef,
-        ReviewRef, RevisionNumber, Sha256Digest, TaskId, TaskRef, TaskReviewDelegationIntent,
-        VersionedName, WorkspaceRef,
+        PrincipalId, ReviewDelegationId, ReviewDelegationValidity, ReviewId, ReviewRef,
+        RevisionNumber, Sha256Digest, TaskId, TaskRef, TaskReviewDelegationIntent, VersionedName,
+        WorkspaceRef,
     },
+    platform_host::PlatformReviewRoster,
     platform_http::{
         contract::{parse, MapOnly},
         errors::HttpError,
     },
     services::{
-        auth_service::durable_source::SessionTaskAcceptanceRequest, review_store::HumanReviewEdit,
+        auth_service::durable_source::{SessionTaskAcceptanceRequest, REVIEW_PAGE_SIZE},
+        review_delegation_store::MAX_REVIEW_DELEGATIONS,
+        review_store::HumanReviewEdit,
     },
 };
 use serde::{Deserialize, Deserializer};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PageRequest {
+    schema_version: CoreSchemaVersion,
+    offset: u32,
+}
+
+pub(super) fn page_offset(bytes: &[u8]) -> Result<u32, HttpError> {
+    let request: PageRequest = parse(bytes)?;
+    let _ = request.schema_version;
+    checked_offset(request.offset)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReviewerPageRequest {
+    schema_version: CoreSchemaVersion,
+    offset: u32,
+    reviewer_id: PrincipalId,
+}
+
+pub(super) fn reviewer_page(bytes: &[u8]) -> Result<(u32, PrincipalId), HttpError> {
+    let request: ReviewerPageRequest = parse(bytes)?;
+    let _ = request.schema_version;
+    Ok((checked_offset(request.offset)?, request.reviewer_id))
+}
+
+fn checked_offset(offset: u32) -> Result<u32, HttpError> {
+    if offset >= MAX_REVIEW_DELEGATIONS || !offset.is_multiple_of(REVIEW_PAGE_SIZE) {
+        return Err(HttpError::invalid_request());
+    }
+    Ok(offset)
+}
+
+pub(super) fn reviewers(bytes: &[u8]) -> Result<(), HttpError> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct List {
+        schema_version: CoreSchemaVersion,
+    }
+    let _ = parse::<List>(bytes)?.schema_version;
+    Ok(())
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -49,42 +96,37 @@ fn present_id<'de, D: Deserializer<'de>>(
 pub(super) fn preflight(
     bytes: &[u8],
     workspace: WorkspaceRef,
-    owner: ReviewParticipantRef,
-    reviewer: ReviewParticipantRef,
-) -> Result<TaskReviewDelegationIntent, HttpError> {
+    roster: &PlatformReviewRoster,
+) -> Result<Option<TaskReviewDelegationIntent>, HttpError> {
     let request: Intent = parse(bytes)?;
     if request.delegation_id.is_some() {
         return Err(HttpError::invalid_request());
     }
-    intent(request, workspace, owner, reviewer)
+    intent(request, workspace, roster)
 }
 
 pub(super) fn issue(
     bytes: &[u8],
     workspace: WorkspaceRef,
-    owner: ReviewParticipantRef,
-    reviewer: ReviewParticipantRef,
-) -> Result<(ReviewDelegationId, TaskReviewDelegationIntent), HttpError> {
+    roster: &PlatformReviewRoster,
+) -> Result<(ReviewDelegationId, Option<TaskReviewDelegationIntent>), HttpError> {
     let request: Intent = parse(bytes)?;
     let id = request
         .delegation_id
         .ok_or_else(HttpError::invalid_request)?;
-    Ok((id, intent(request, workspace, owner, reviewer)?))
+    Ok((id, intent(request, workspace, roster)?))
 }
 
 fn intent(
     request: Intent,
     workspace: WorkspaceRef,
-    owner: ReviewParticipantRef,
-    reviewer: ReviewParticipantRef,
-) -> Result<TaskReviewDelegationIntent, HttpError> {
+    roster: &PlatformReviewRoster,
+) -> Result<Option<TaskReviewDelegationIntent>, HttpError> {
     // The transport already bounds the entire request. The intent enforces <=32 distinct
     // ordered Artifact identities, independently of whether a payload is present.
     let _ = request.schema_version;
-    if request.reviewer_id != reviewer.principal().principal_id {
-        return Err(HttpError::invalid_request());
-    }
-    let targets = request
+    let owner = roster.owner();
+    let targets: Vec<_> = request
         .targets
         .into_iter()
         .map(|MapOnly(pin)| ArtifactRef {
@@ -94,6 +136,16 @@ fn intent(
             sha256: pin.sha256,
         })
         .collect();
+    let Some(reviewer) = roster.lookup(request.reviewer_id) else {
+        if !roster.is_listed() {
+            return Err(HttpError::invalid_request());
+        }
+        // Validate the same payload shape for every selector. Only the authenticated
+        // transaction may report a missing recipient. Never substitute another account.
+        TaskReviewDelegationIntent::validate_targets(workspace, &targets)
+            .map_err(|_| HttpError::invalid_request())?;
+        return Ok(None);
+    };
     TaskReviewDelegationIntent::new(
         TaskRef {
             workspace,
@@ -106,6 +158,7 @@ fn intent(
         request.policy.0,
         request.validity,
     )
+    .map(Some)
     .map_err(|_| HttpError::invalid_request())
 }
 

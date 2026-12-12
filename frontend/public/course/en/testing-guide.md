@@ -62,8 +62,36 @@ preflight, including role-free members, ledger permissions, pinned storage and e
 a Task lock wait. In 0.7.6, R4b2 adds four cases for the combined router. They cover
 two-person review through acceptance and revocation, read-only sharing, rejection after
 preflight, configuration mismatches and shared capacity.
-Run `node --test scripts/tests/reviewConfirmationPage.test.mjs` for the owner confirmation
-flow. Full browser and deployed LAN acceptance remain separate.
+
+In 0.7.7 (2026-12-12), R4b4 and R4b5 add six mailbox cases. They check page order, stale
+revisions, account isolation, strict requests, expiry during a Task lock wait and
+acceptance based on only one of multiple opinions on the same revision.
+
+R4b6 (0.7.7) adds three roster cases for the combined router. They cover
+the 1–8 reviewer limit and matching configurations, owner-only list visibility,
+stale account instances, suspended or removed reviewers, and two independent
+approvals of the same revision. Only the selected opinion may back the single
+acceptance. The runner selects **20 SQL cases** (7 + 4 + 6 + 3) in addition to
+the **8 standalone HTTP cases** above.
+
+Run `node --test scripts/tests/reviewConfirmationPage.test.mjs scripts/tests/reviewReceipt*.test.mjs`
+for owner confirmation, the R4b3 receipt page added in 0.7.7, reviewer selection and both mailboxes.
+With `CYANREX_PLAYWRIGHT_MODULE` and `CYANREX_CHROMIUM_PATH` configured, run
+`node --test scripts/tests/reviewConfirmation.browser.mjs scripts/tests/reviewReceipt.browser.mjs`
+for Chrome checks with simulated responses. Check that changing the selection or
+reloading the roster cancels an earlier confirmation and that returning to the
+outbox preserves the selected reviewer.
+
+With the same browser settings and the isolated `CYANREX_TEST_DATABASE_URL`
+above, run `bash scripts/test-platform-review-browser.sh`. One Rust test runs
+two independent real Chrome scenarios with fresh PostgreSQL fixtures. The fixed
+pair scenario expects 22 POSTs. The roster scenario selects the second of two
+reviewers and expects 26 POSTs, including four owner-only list requests.
+Each scenario uses isolated owner and reviewer contexts. Its private pipe permits
+up to 64 exchanges, including GETs, POSTs and the completion message. The adapter
+passes requests to the combined Axum router and checks the exact sequence through
+revocation and subsequent denied reads. The fixture supplies synthetic Sessions.
+Verify host login, TLS and deployed LAN behavior separately.
 
 The 0.7.4 [R0 delegation intent](review-delegation-intent.md) adds pure exact-version contracts;
 its tests do not establish current authority, cross-user access or acceptance. Separately,
@@ -98,7 +126,7 @@ floor-second and literal HMAC oracles remain independent; actual verifier gramma
 not inject a production clock. A bounded synthetic loopback heartbeat captures the real request
 without printing its body, headers or credential and recomputes its HMAC; preflight failures assert
 no dispatch. This is not full registration, Clang, SQL, kernel or deployment acceptance. The
-[compatibility tests](runner-agent.md#unreleased-signature-floor-second-clocks) still use Chrono in 0.7.6.
+[compatibility tests](runner-agent.md#unreleased-signature-floor-second-clocks) still use Chrono in 0.7.7.
 
 Source **0.6.3** includes explicit loopback/TLS hosting, limited Session issuance and private
 Task create/list/reopen/manifest replacement. Browser/SDK saving, LAN access

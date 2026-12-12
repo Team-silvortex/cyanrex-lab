@@ -232,7 +232,7 @@ test("twelve mocked Chrome cases and one distinct original-storage selector are 
   const bootstrap = await read("scripts/test-platform-browser-ci.sh");
   assert.ok(bootstrap.includes("Platform browser runtime: Node %s; %s"));
   assert.ok(bootstrap.includes("node --test scripts/tests/platformMetadataCdp.browser.mjs"));
-  const runners = ["session-ui-browser", "task-reader-browser", "task-metadata-browser",
+  const runners = ["review-browser", "session-ui-browser", "task-reader-browser", "task-metadata-browser",
     "task-create-browser", "task-body-browser", "task-first-body-browser", "task-append-body-browser", "task-reference-removal-browser", "browser-session", "browser-tasks", "browser-task-metadata",
     "browser-task-create", "browser-task-body", "browser-task-first-body", "browser-task-append-body", "browser-task-reference-removal"].map(name => `test-platform-${name}.sh`);
   assert.deepEqual([...bootstrap.matchAll(/^bash scripts\/(test-platform-[\w-]+\.sh)$/gm)].map(match => match[1]).sort(), runners.sort());

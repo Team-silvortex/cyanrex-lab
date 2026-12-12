@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title data-t="title">Review a task · Cyanrex</title>
+  <link rel="stylesheet" href="/platform/reviews/review.css">
+  <link rel="stylesheet" href="/platform/reviews/receipt.css">
+  <script type="module" src="/platform/reviews/receipt.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><span aria-hidden="true">C</span> CYANREX</div>
+    <a class="nav" href="/platform/reviews" data-t="share">Share a revision</a>
+    <label class="locale"><span data-t="language">Language</span>
+      <select id="locale"><option value="en">English</option><option value="zh-CN">简体中文</option><option value="ko">한국어</option></select>
+    </label>
+  </header>
+  <main>
+    <p class="kicker" data-t="kicker">COLLABORATION</p>
+    <div class="heading">
+      <h1 data-t="heading">Review a task</h1>
+      <div class="mail-actions" id="mail-actions" hidden>
+        <button type="button" class="primary" id="inbox" data-t="myInbox">My inbox</button>
+        <button type="button" id="outbox" data-t="myOutbox">My outbox</button>
+      </div>
+      <button type="button" class="link" id="clear" hidden data-t="clear">Clear and start over</button>
+    </div>
+    <noscript>Enable JavaScript to open a receipt.</noscript>
+    <p id="status" tabindex="-1" role="status" data-state="draft" data-t="draft">Sign in to review a revision, check progress on your shares or paste a private receipt.</p>
+    <section id="outbox-picker" class="card" aria-labelledby="picker-heading" hidden>
+      <h2 id="picker-heading" data-t="myOutbox">My outbox</h2>
+      <div id="reviewers"></div>
+      <button id="open-outbox" class="primary" type="button" data-t="openOutbox" disabled>Show shares</button>
+    </section>
+    <section id="inbox-panel" class="card mailbox" aria-labelledby="inbox-heading" hidden>
+      <div class="heading">
+        <h2 id="inbox-heading" data-t="myInbox">My inbox</h2>
+        <button type="button" id="inbox-refresh" class="link" data-t="inboxRefresh">Refresh</button>
+      </div>
+      <p id="inbox-owner" class="hint" hidden></p>
+      <p id="inbox-empty" class="hint" data-t="inboxEmpty" hidden>No shared revisions on this page.</p>
+      <ul id="inbox-items"></ul>
+      <div class="line">
+        <button type="button" id="inbox-prev" data-t="inboxPrev">Previous</button>
+        <span id="inbox-page" class="hint"></span>
+        <button type="button" id="inbox-next" data-t="inboxNext">Next</button>
+      </div>
+    </section>
+    <section id="outbox-panel" class="card mailbox" aria-labelledby="outbox-heading" hidden>
+      <div class="heading">
+        <h2 id="outbox-heading" data-t="myOutbox">My outbox</h2>
+        <button type="button" id="outbox-refresh" class="link" data-t="inboxRefresh">Refresh</button>
+      </div>
+      <p id="outbox-filter" class="hint" hidden></p>
+      <p id="outbox-reviewer" class="hint" hidden></p>
+      <p id="outbox-empty" class="hint" data-t="outboxEmpty" hidden>No active shares on this page.</p>
+      <ul id="outbox-items"></ul>
+      <div class="line">
+        <button type="button" id="outbox-prev" data-t="inboxPrev">Previous</button>
+        <span id="outbox-page" class="hint"></span>
+        <button type="button" id="outbox-next" data-t="inboxNext">Next</button>
+      </div>
+    </section>
+    <fieldset id="start" class="workspace" disabled>
+      <section class="card">
+        <h2><span class="step">1</span><label for="receipt" data-t="receipt">Paste the receipt</label></h2>
+        <textarea rows="6" id="receipt" spellcheck="false" autocomplete="off" autocapitalize="none" aria-describedby="help" required></textarea>
+        <p class="hint" id="help" data-t="help">Copy the complete JSON from the owner. Keep this receipt private.</p>
+      </section>
+      <section class="card">
+        <h2><span class="step">2</span><span data-t="role">Choose how to open it</span></h2>
+        <button id="open" class="action" type="button">
+          <span data-t="open">Open as reviewer</span>
+          <span class="hint" data-t="openHelp">Read the task and respond if invited.</span>
+        </button>
+        <button id="opinion" class="action" type="button">
+          <span data-t="opinionAction">Check opinion as owner</span>
+          <span class="hint" data-t="opinionHelp">Inspect the signed review before accepting.</span>
+        </button>
+      </section>
+    </fieldset>
+
+    <div class="workspace" id="details" hidden>
+      <section class="card" aria-labelledby="subject">
+        <h2 id="subject"></h2>
+        <div id="work" hidden>
+          <h3 id="task-title" dir="auto"></h3>
+          <dl id="task-meta"></dl>
+          <div id="definition"></div>
+          <h3 class="subheading" data-t="attachments">Attachments</h3>
+          <div id="inputs"></div>
+        </div>
+        <div id="opinion-details" hidden></div>
+        <dl id="identity"></dl>
+        <details id="identifiers">
+          <summary data-t="identifiers">Receipt details</summary>
+          <dl id="pins"></dl>
+        </details>
+      </section>
+
+      <section class="card decision" aria-labelledby="decision">
+        <h2 id="decision"></h2>
+        <fieldset id="editor" hidden>
+          <label><span data-t="verdict">Verdict</span>
+            <select id="verdict" autocomplete="off">
+              <option value="" data-t="select">Choose a verdict</option>
+              <option value="commented" data-t="commented">Comment only</option>
+              <option value="changes_requested" data-t="changes_requested">Request changes</option>
+              <option value="approved" data-t="approved">Approve</option>
+            </select>
+          </label>
+          <label for="comment" data-t="comment">Comment</label>
+          <textarea id="comment" dir="auto" autocomplete="off" spellcheck="false" rows="6" aria-describedby="comment-help count"></textarea>
+          <p id="count" class="hint"></p>
+          <p id="comment-help" class="hint" data-t="commentHelp">A comment is required unless you approve.</p>
+          <button id="preview" type="button" class="primary full" data-t="previewAction">Preview opinion</button>
+        </fieldset>
+        <div id="preview-details" hidden></div>
+        <div id="result"></div>
+        <div class="buttons">
+          <button type="button" id="return-list" hidden></button>
+          <button type="button" id="check-acceptance" hidden data-t="checkAcceptance">Check acceptance</button>
+          <button type="button" id="check-submit" hidden data-t="checkSubmit">Check submission</button>
+          <button type="button" id="prepare-accept" hidden data-t="prepare">Review acceptance</button>
+          <button type="button" id="back" hidden data-t="back">Go back</button>
+          <button type="button" id="confirm-submit" class="primary" hidden data-t="send">Submit once</button>
+          <button type="button" id="confirm-accept" class="primary" hidden data-t="accept">Confirm acceptance</button>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

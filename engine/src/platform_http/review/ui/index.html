@@ -11,6 +11,7 @@
 <body>
   <header>
     <div class="brand"><span aria-hidden="true">C</span> CYANREX</div>
+    <a class="nav" href="/platform/reviews/receipt" target="_blank" rel="noopener noreferrer" data-t="openReceipt">Inbox, outbox &amp; receipts ↗</a>
     <label class="locale"><span data-t="language">Language</span>
       <select id="locale"><option value="en">English</option><option value="zh-CN">简体中文</option><option value="ko">한국어</option></select>
     </label>
@@ -30,6 +31,7 @@
             <label><span data-t="revision">Revision</span><input id="task-revision" inputmode="numeric" autocomplete="off" required></label>
           </div>
           <label><span data-t="reviewer">Recipient’s public ID</span><input id="reviewer-id" placeholder="UUID" autocomplete="off" spellcheck="false" autocapitalize="none" required></label>
+          <div id="reviewers" hidden></div>
           <div class="split">
             <label><span data-t="policy">Policy name</span><input id="policy-name" placeholder="sample.review" autocomplete="off" spellcheck="false" autocapitalize="none" required></label>
             <label><span data-t="version">Version</span><input id="policy-version" inputmode="numeric" autocomplete="off" required></label>
@@ -76,7 +78,7 @@
           <div id="receipt" hidden>
             <p class="label" data-t="selector">Receipt</p>
             <pre tabindex="0" id="selector"></pre>
-            <p class="hint" id="delivery" data-t="delivery">Send these three fields privately to the named recipient. They will need their own session.</p>
+            <p class="hint" id="delivery" data-t="delivery">The recipient can open My inbox or use this receipt privately. Track this share in My outbox.</p>
           </div>
           <button id="revoke" class="danger" type="button" data-t="revoke" hidden>Revoke access</button>
           <div id="revoke-question" hidden>

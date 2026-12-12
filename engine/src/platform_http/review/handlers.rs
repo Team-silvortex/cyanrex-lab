@@ -7,6 +7,7 @@ use super::{
 use crate::{
     models::collaboration::MAX_REVIEW_DELEGATION_JSON_BYTES,
     platform_http::{admission, errors::HttpError, security},
+    services::auth_service::durable_source::SessionReviewSide,
 };
 use axum::{
     body::Bytes,
@@ -63,6 +64,76 @@ pub(super) async fn dispatch(
     .await
 }
 
+pub(super) async fn reviewers(
+    State(state): State<Arc<ReviewHttpState>>,
+    request: Request,
+) -> Result<Response, HttpError> {
+    if request.uri().query().is_some() {
+        return Err(HttpError::invalid_request());
+    }
+    let state = state.as_ref();
+    admitted(
+        request,
+        &state.origin,
+        &state.admission,
+        |token, bytes| async move {
+            wire::reviewers(&bytes)?;
+            let active = state
+                .source
+                .session_reviewers(&token, &state.workspace)
+                .await?
+                .ok_or_else(absent)?;
+            response::reviewers(&state.roster, &active)
+        },
+    )
+    .await
+}
+
+pub(super) async fn inbox(
+    State(state): State<Arc<ReviewHttpState>>,
+    request: Request,
+) -> Result<Response, HttpError> {
+    page(&state, request, SessionReviewSide::Inbox).await
+}
+
+pub(super) async fn outbox(
+    State(state): State<Arc<ReviewHttpState>>,
+    request: Request,
+) -> Result<Response, HttpError> {
+    page(&state, request, SessionReviewSide::Outbox).await
+}
+
+async fn page(
+    state: &ReviewHttpState,
+    request: Request,
+    side: SessionReviewSide,
+) -> Result<Response, HttpError> {
+    if request.uri().query().is_some() {
+        return Err(HttpError::invalid_request());
+    }
+    admitted(
+        request,
+        &state.origin,
+        &state.admission,
+        |token, bytes| async move {
+            let (offset, reviewer_id) =
+                if matches!(side, SessionReviewSide::Outbox) && state.roster.is_listed() {
+                    let (offset, id) = wire::reviewer_page(&bytes)?;
+                    (offset, Some(id))
+                } else {
+                    (wire::page_offset(&bytes)?, None)
+                };
+            let page = state
+                .source
+                .session_review_page(&token, &state.workspace, offset, side, reviewer_id)
+                .await?
+                .ok_or_else(absent)?;
+            response::page(side, offset, page)
+        },
+    )
+    .await
+}
+
 // Keep the same request budget and hold a slot through the last response frame on both routers.
 pub(super) async fn admitted<F>(
     request: Request,
@@ -99,7 +170,13 @@ async fn handle(
     let workspace = &state.workspace;
     match action {
         Action::Share | Action::Invite => {
-            let (id, intent) = wire::issue(bytes, workspace.scope(), state.owner, state.reviewer)?;
+            let (id, intent) = wire::issue(bytes, workspace.scope(), &state.roster)?;
+            let Some(intent) = intent else {
+                source
+                    .check_missing_review_session(token, workspace)
+                    .await?;
+                return Err(absent());
+            };
             let grant = if matches!(action, Action::Invite) {
                 source
                     .issue_session_review_invitation(token, workspace, id, intent)

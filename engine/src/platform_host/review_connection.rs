@@ -1,6 +1,7 @@
 //! Optional owner preflight using the retained low-privilege connection. Never construct a
 //! second pool, acquire a new root baseline, install a ledger or execute a sharing command.
 mod ledger;
+mod roster;
 use super::{PlatformStorageConnectionError as ConfigError, PlatformStorageConnector};
 use crate::{
     models::collaboration::{
@@ -17,18 +18,18 @@ use crate::{
     },
 };
 pub use ledger::PlatformReviewLedgerExpectation;
+pub use roster::PlatformReviewRoster;
 use sqlx_core::connection::Connection;
 use std::{sync::Arc, time::Duration};
 use tokio::sync::Semaphore;
 
-/// Fixed pair of distinct account incarnations and a manual content Task installation.
+/// Fixed participant incarnations and a manual content Task installation.
 /// These settings must come from trusted provisioning, never the request or first connection.
 pub struct PlatformReviewBinding {
     ledger: PlatformReviewLedgerExpectation,
     origins: ReviewDelegationSqlOrigins,
     policy: VersionedName,
-    owner: ReviewParticipantRef,
-    reviewer: ReviewParticipantRef,
+    roster: PlatformReviewRoster,
 }
 
 impl PlatformReviewBinding {
@@ -39,25 +40,32 @@ impl PlatformReviewBinding {
         owner: ReviewParticipantRef,
         reviewer: ReviewParticipantRef,
     ) -> Result<Self, ConfigError> {
+        Self::with_reviewers(
+            ledger,
+            origins,
+            policy,
+            PlatformReviewRoster::pair(owner, reviewer)?,
+        )
+    }
+
+    pub fn with_reviewers(
+        ledger: PlatformReviewLedgerExpectation,
+        origins: ReviewDelegationSqlOrigins,
+        policy: VersionedName,
+        roster: PlatformReviewRoster,
+    ) -> Result<Self, ConfigError> {
         let (task, version) = origins.task_route();
         let artifacts = origins
             .artifact_namespace()
             .ok_or(ConfigError::InvalidConfig)?;
-        if version != 3
-            || task == ledger.namespace
-            || artifacts == ledger.namespace
-            || owner.principal().authority_id != reviewer.principal().authority_id
-            || owner.principal() == reviewer.principal()
-            || owner.account_id() == reviewer.account_id()
-        {
+        if version != 3 || task == ledger.namespace || artifacts == ledger.namespace {
             return Err(ConfigError::InvalidConfig);
         }
         Ok(Self {
             ledger,
             origins,
             policy,
-            owner,
-            reviewer,
+            roster,
         })
     }
 }
@@ -75,7 +83,7 @@ impl PlatformReviewPreflightConnector {
     ) -> Result<Self, ConfigError> {
         let config = storage.config();
         let names = config.namespaces();
-        if config.scope().authority_id != binding.owner.principal().authority_id
+        if config.scope().authority_id != binding.roster.owner().principal().authority_id
             || binding.ledger.namespace == names.source()
             || binding.origins.task_route().0 != names.task()
             || binding.origins.artifact_namespace() != Some(names.artifacts())
@@ -122,22 +130,20 @@ impl PlatformReviewPreflightConnector {
     pub(crate) fn scope(&self) -> WorkspaceRef {
         self.storage.config().scope()
     }
-    pub(crate) fn owner(&self) -> ReviewParticipantRef {
-        self.binding.owner
-    }
-    pub(crate) fn reviewer(&self) -> ReviewParticipantRef {
-        self.binding.reviewer
+    pub(crate) fn roster(&self) -> &PlatformReviewRoster {
+        &self.binding.roster
     }
 
-    pub(crate) async fn preflight(
+    fn check_intent<'a>(
         &self,
-        token: &str,
-        intent: &TaskReviewDelegationIntent,
-    ) -> Result<(), Error> {
-        if !valid_token(token) {
-            return Err(SessionCommandError::InvalidSession.into());
-        }
-        if intent.owner() != self.owner() || intent.reviewer() != self.reviewer() {
+        intent: &'a TaskReviewDelegationIntent,
+    ) -> Result<&'a TaskReviewDelegationIntent, Error> {
+        if intent.owner() != self.roster().owner()
+            || self
+                .roster()
+                .lookup(intent.reviewer().principal().principal_id)
+                != Some(intent.reviewer())
+        {
             return Err(Error::OwnerMismatch);
         }
         if intent.task().workspace != self.scope() {
@@ -146,6 +152,22 @@ impl PlatformReviewPreflightConnector {
         if intent.policy() != &self.binding.policy {
             return Err(Error::PolicyMismatch);
         }
+        Ok(intent)
+    }
+
+    pub(crate) async fn preflight(
+        &self,
+        token: &str,
+        intent: Option<&TaskReviewDelegationIntent>,
+    ) -> Result<(), Error> {
+        if !valid_token(token) {
+            return Err(SessionCommandError::InvalidSession.into());
+        }
+        // Defer the result of recipient and policy resolution until the original
+        // retained-connection transaction has authenticated this Session.
+        let intent = intent
+            .ok_or(Error::ReviewerUnavailable)
+            .and_then(|i| self.check_intent(i));
         let mut connection = self.storage.connect().await.map_err(unavailable)?;
         let result = tokio::time::timeout(Duration::from_secs(10), async {
             let reader = self

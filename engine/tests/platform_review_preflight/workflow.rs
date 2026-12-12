@@ -2,7 +2,6 @@
 //! The original readonly platform role never acquires the Session command role's grants.
 use super::{
     fixture::{manifest, snapshot, Fixture},
-    flow::ordinary_members,
     support::*,
     *,
 };
@@ -18,7 +17,7 @@ use cyanrex_engine::{
 use serde_json::{json, Value};
 use tower::ServiceExt;
 
-async fn router(h: &Harness<'_>, pair: [ReviewParticipantRef; 2]) -> Router {
+pub(super) async fn router(h: &Harness<'_>, pair: [ReviewParticipantRef; 2]) -> Router {
     build_platform_review_router(
         h.storage().await,
         h.binding(&h.ledger, pair),
@@ -28,29 +27,29 @@ async fn router(h: &Harness<'_>, pair: [ReviewParticipantRef; 2]) -> Router {
 }
 
 async fn check_page(app: &Router, expected: S) {
-    let request = Request::get("/platform/reviews")
-        .body(Body::empty())
-        .unwrap();
-    let response = app.clone().oneshot(request).await.unwrap();
-    assert_eq!(response.status(), expected);
-    assert_eq!(response.headers()["cache-control"], "no-store");
-    if expected == S::OK {
-        assert_eq!(
-            response.headers()["content-type"],
-            "text/html; charset=utf-8"
-        );
-        assert_eq!(response.headers()["x-frame-options"], "DENY");
+    for path in ["/platform/reviews", "/platform/reviews/receipt"] {
+        let request = Request::get(path).body(Body::empty()).unwrap();
+        let response = app.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), expected);
+        assert_eq!(response.headers()["cache-control"], "no-store");
+        if expected == S::OK {
+            assert_eq!(
+                response.headers()["content-type"],
+                "text/html; charset=utf-8"
+            );
+            assert_eq!(response.headers()["x-frame-options"], "DENY");
+        }
     }
 }
 
-fn command(h: &Harness<'_>, actor: usize, action: &str, body: &Value) -> Request<Body> {
+pub(super) fn command(h: &Harness<'_>, actor: usize, action: &str, body: &Value) -> Request<Body> {
     let mut req = h.request(actor, body);
     *req.uri_mut() = format!("/platform/v1/reviews/{action}").parse().unwrap();
     req
 }
 
 impl Harness<'_> {
-    async fn call(
+    pub(super) async fn call(
         &self,
         app: &Router,
         actor: usize,
@@ -63,7 +62,7 @@ impl Harness<'_> {
     }
 }
 
-fn confirm(mut body: Value) -> Value {
+pub(super) fn confirm(mut body: Value) -> Value {
     body["confirm"] = json!(true);
     body
 }
@@ -73,7 +72,7 @@ fn assert_error(body: Value, code: &str, outcome: &str) {
     assert!(body == expected);
 }
 
-fn selection(opinion: &Value) -> Value {
+pub(super) fn selection(opinion: &Value) -> Value {
     let mut result = json!({});
     for key in [
         "schema_version",
@@ -327,6 +326,15 @@ async fn postgres_platform_review_workflow_capacity() {
                 "capacity_exhausted",
             )
             .await;
+            for (actor, route) in [(1, "inbox"), (0, "outbox")] {
+                h.rejected(
+                    &app,
+                    command(&h, actor, route, &json!({"schema_version":1,"offset":0})),
+                    S::SERVICE_UNAVAILABLE,
+                    "capacity_exhausted",
+                )
+                .await;
+            }
             drop(held.pop().unwrap());
             let grant = app
                 .clone()

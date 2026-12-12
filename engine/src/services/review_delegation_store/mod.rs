@@ -22,6 +22,10 @@ mod mutation;
 mod namespace;
 #[cfg(unix)]
 mod opinion;
+#[cfg(unix)]
+mod pages;
+#[cfg(unix)]
+mod participants;
 mod payload;
 mod read;
 mod records;
@@ -46,9 +50,13 @@ pub(crate) use mutation::PendingReviewDelegationMutation;
 #[cfg(unix)]
 pub(crate) use opinion::ReviewInvitation;
 #[cfg(unix)]
+pub(crate) use pages::{ReviewPageSide, REVIEW_PAGE_SIZE};
+#[cfg(unix)]
 pub(crate) use schema::verify_session_marker;
 
 pub const MAX_REVIEW_DELEGATIONS: u32 = 256;
+#[cfg(unix)]
+pub(crate) const MAX_REVIEWERS: usize = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReviewDelegationState {
@@ -140,6 +148,21 @@ pub(crate) struct ReviewLedgerPins {
     pub(crate) relation_owners: [u32; 5],
 }
 
+#[derive(Clone, PartialEq, Eq)]
+struct Participants {
+    owner: ReviewParticipantRef,
+    reviewers: std::sync::Arc<[ReviewParticipantRef]>,
+    // A one-member roster must not be interchangeable with the original pair.
+    #[cfg(unix)]
+    roster: bool,
+}
+
+impl Participants {
+    fn includes(&self, owner: ReviewParticipantRef, reviewer: ReviewParticipantRef) -> bool {
+        self.owner == owner && self.reviewers.contains(&reviewer)
+    }
+}
+
 #[derive(Clone)]
 pub struct ReviewDelegationStore {
     pool: PgPool,
@@ -149,7 +172,7 @@ pub struct ReviewDelegationStore {
     max_delegations: u32,
     sql_origins: Option<ReviewDelegationSqlOrigins>,
     session_binding: Option<[u8; 64]>,
-    participants: Option<(ReviewParticipantRef, ReviewParticipantRef)>,
+    participants: Option<Participants>,
     pins: Option<ReviewLedgerPins>,
 }
 
@@ -195,30 +218,7 @@ impl ReviewDelegationStore {
         Ok(self)
     }
 
-    /// Narrow this Session handle to one ordered pair. The ledger, quota and installation
-    /// remain shared. This filter cannot replace the current actor's independent Session checks.
-    #[cfg(unix)]
-    pub(crate) fn for_participants(
-        mut self,
-        owner: ReviewParticipantRef,
-        reviewer: ReviewParticipantRef,
-    ) -> Option<Self> {
-        self.session_binding?;
-        self.check_owner(owner).ok()?;
-        self.check_owner(reviewer).ok()?;
-        if owner.principal() == reviewer.principal()
-            || owner.account_id() == reviewer.account_id()
-            || self
-                .participants
-                .is_some_and(|pair| pair != (owner, reviewer))
-        {
-            return None;
-        }
-        self.participants = Some((owner, reviewer));
-        Some(self)
-    }
-
-    /// Narrow an existing two-person command handle without changing its pool or credentials.
+    /// Pin an existing participant filter without changing its pool or credentials.
     #[cfg(unix)]
     pub(crate) fn retain_ledger(
         &mut self,
@@ -227,7 +227,7 @@ impl ReviewDelegationStore {
         limit: u32,
         pins: ReviewLedgerPins,
     ) -> Option<()> {
-        self.participants?;
+        self.participants.as_ref()?;
         if self.namespace != namespace
             || self.installation_id != installation
             || self.max_delegations != limit
@@ -317,7 +317,8 @@ impl ReviewDelegationStore {
         if intent.task().workspace != self.scope
             || self
                 .participants
-                .is_some_and(|pair| pair != (intent.owner(), intent.reviewer()))
+                .as_ref()
+                .is_some_and(|people| !people.includes(intent.owner(), intent.reviewer()))
         {
             return Err(ReviewDelegationStoreError::ScopeMismatch);
         }

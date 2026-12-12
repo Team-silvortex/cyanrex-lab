@@ -8,8 +8,10 @@ use axum::{
     Router,
 };
 use cyanrex_engine::{
-    platform_host::{PlatformReviewBinding, PlatformReviewLedgerExpectation},
-    platform_http::{build_platform_review_preflight_router, ReviewHttpState},
+    platform_host::{PlatformReviewBinding, PlatformReviewLedgerExpectation, PlatformReviewRoster},
+    platform_http::{
+        build_platform_review_preflight_router, build_platform_review_router, ReviewHttpState,
+    },
     services::{
         auth_service::durable_source::{DurableAuthSource, SessionReviewDelegationIssueWorkspace},
         task_store::TaskContentSnapshot,
@@ -173,6 +175,65 @@ impl Ledger {
     }
 }
 
+// Use the manager only for fixture setup. The owner and reviewer below have neither
+// teaching roles nor deployment rights.
+pub(super) async fn ordinary_members(h: &Harness<'_>) -> [ReviewParticipantRef; 2] {
+    use cyanrex_engine::services::{
+        auth_service::durable_source::{
+            DurableAccountRef, DurableAuthSource, SessionBindCommand, SessionPolicyCommand,
+        },
+        collaboration_identity_store::{CollaborationIdentityStore, LegacyAccessPolicy},
+    };
+    let scope = h.f.config().scope();
+    let source = DurableAuthSource::new(h.f.owner().clone(), scope.authority_id);
+    let registry = CollaborationIdentityStore::new(h.f.owner().clone());
+    let target = source
+        .bind_session_account(
+            &h.tokens[0],
+            &SessionBindCommand {
+                command_id: Uuid::new_v4().try_into().unwrap(),
+                workspace: scope,
+                target: DurableAccountRef {
+                    authority_id: scope.authority_id,
+                    username: "index-owner-2".parse().unwrap(),
+                    account_id: Uuid::from_u128(8302).try_into().unwrap(),
+                },
+            },
+        )
+        .await
+        .unwrap()
+        .entry
+        .after;
+    let pair = [
+        h.participants()[1],
+        ReviewParticipantRef::new(target.principal.reference, target.account_id),
+    ];
+    for member in pair {
+        let principal_id = member.principal().principal_id;
+        let current = registry.legacy_access(scope, principal_id).await.unwrap();
+        source
+            .apply_session_policy_command(
+                &h.tokens[0],
+                &SessionPolicyCommand {
+                    command_id: Uuid::new_v4().try_into().unwrap(),
+                    expected_revision: current.map(|p| p.revision),
+                    desired: LegacyAccessPolicy {
+                        membership: Membership {
+                            workspace: scope,
+                            principal_id,
+                            role_refs: vec![],
+                            status: MembershipStatus::Active,
+                        },
+                        deployment_granted: false,
+                    },
+                },
+            )
+            .await
+            .unwrap();
+    }
+    pair
+}
+
 pub(super) struct Harness<'a> {
     p: Prepared<'a>,
     pub(super) origins: origins::OriginData,
@@ -272,6 +333,35 @@ impl<'a> Harness<'a> {
         let source =
             DurableAuthSource::new(self.f.owner().clone(), self.f.config().scope().authority_id);
         ReviewHttpState::new(source, self.workspace.clone(), owner, reviewer, origin).unwrap()
+    }
+    pub(super) fn roster_binding(&self, roster: PlatformReviewRoster) -> PlatformReviewBinding {
+        PlatformReviewBinding::with_reviewers(
+            self.ledger.expectation(),
+            self.origins.mapping(true),
+            policy(),
+            roster,
+        )
+        .unwrap()
+    }
+    pub(super) fn roster_commands(&self, roster: PlatformReviewRoster) -> ReviewHttpState {
+        let source =
+            DurableAuthSource::new(self.f.owner().clone(), self.f.config().scope().authority_id);
+        ReviewHttpState::with_reviewers(
+            source,
+            self.workspace.clone(),
+            roster,
+            self.f.config().origin(),
+            4,
+        )
+        .unwrap()
+    }
+    pub(super) async fn roster_router(&self, roster: PlatformReviewRoster) -> Router {
+        build_platform_review_router(
+            self.storage().await,
+            self.roster_binding(roster.clone()),
+            self.roster_commands(roster),
+        )
+        .unwrap()
     }
     pub(super) async fn bound_router(
         &self,

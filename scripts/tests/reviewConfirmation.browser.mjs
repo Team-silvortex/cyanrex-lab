@@ -12,6 +12,7 @@ const id = n => "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
 const assets = new Map([
   [path, ["index.html", "text/html"]],
   [path + "/review.js", ["review.js", "text/javascript"]],
+  [path + "/reviewers.js", ["reviewers.js", "text/javascript"]],
   [path + "/review.css", ["review.css", "text/css"]],
 ]);
 let browser;
@@ -22,7 +23,7 @@ before(async () => {
 });
 after(async () => browser?.close());
 
-async function setup(t, { width, locale, drop = "" }) {
+async function setup(t, { width, locale, drop = "", reviewers }) {
   const context = await browser.newContext({ viewport: { width, height: 812 }, locale, serviceWorkers: "block" });
   t.after(() => context.close());
   const page = await context.newPage();
@@ -37,20 +38,23 @@ async function setup(t, { width, locale, drop = "" }) {
     if (url.origin !== origin || url.search || url.hash) return invalid();
     if (assets.has(url.pathname) && req.method() === "GET") {
       const [name, type] = assets.get(url.pathname);
+      const body = await readFile(new URL("ui/" + name, root), "utf8");
       return route.fulfill({ contentType: type + "; charset=utf-8",
         headers: { "content-security-policy": csp, "referrer-policy": "no-referrer",
           "x-content-type-options": "nosniff", "cache-control": "no-store" },
-        body: await readFile(new URL("ui/" + name, root)) });
+        body: reviewers && name === "index.html" ? body.replace('<html lang="en">', '<html lang="en" data-reviewers>') : body });
     }
     const headers = await req.allHeaders();
     if (req.method() !== "POST" || !url.pathname.startsWith(api)
       || headers.origin !== origin || headers["x-cyanrex-platform-request"] !== "1"
       || headers["content-type"] !== "application/json") return invalid();
     const action = url.pathname.slice(api.length);
-    if (!["preflight", "share", "invite", "revoke"].includes(action)) return invalid();
+    if (!["preflight", "share", "invite", "revoke"].includes(action) && !(reviewers && action === "reviewers")) return invalid();
     const data = req.postDataJSON();
     calls.push({ action, data });
     if (action === drop) return route.abort("failed");
+    if (action === "reviewers") return route.fulfill({ status: 200, contentType: "application/json",
+      body: JSON.stringify({ schema_version: 1, reviewers: await reviewers() }) });
     const { task_id, task_revision, reviewer_id, policy, delegation_id } = data;
     const payload = action === "preflight"
       ? { schema_version: 1, eligible: true, task_id, task_revision, reviewer_id, policy }
@@ -65,9 +69,51 @@ async function setup(t, { width, locale, drop = "" }) {
   assert.equal(await page.locator("#mode").inputValue(), "share");
   assert.deepEqual(calls, []);
   for (const [name, value] of [["task-id", id(1)], ["task-revision", "3"], ["reviewer-id", id(2)],
-    ["policy-name", "sample.review"], ["policy-version", "1"]]) await page.fill("#" + name, value);
+    ["policy-name", "sample.review"], ["policy-version", "1"]]) {
+    if (!reviewers || name !== "reviewer-id") await page.fill("#" + name, value);
+  }
   return { page, calls, unexpected, state };
 }
+
+test("listed recipients require selection and invalidate preflight on change or reload", async t => {
+  const entries = [{ reviewer_id: id(2), label: "Kim" }, { reviewer_id: id(8), label: "<img> 리" }];
+  const { page, calls, unexpected, state } = await setup(t, { width: 320, locale: "ko", reviewers: () => entries });
+  assert.ok(await page.isDisabled("#reviewer-id") && await page.isHidden("#reviewer-id"));
+  assert.ok(await page.isDisabled("#preflight"));
+  await page.click("#load-reviewers");
+  await page.locator("#reviewer-choice:enabled").waitFor();
+  assert.equal(await page.inputValue("#reviewer-choice"), "");
+  assert.ok(await page.isDisabled("#preflight"));
+  await page.selectOption("#reviewer-choice", id(8));
+  await page.click("#preflight");
+  await state("ready");
+  assert.ok((await page.innerText("#summary")).includes(id(8)));
+  assert.ok((await page.innerText("#summary")).includes("<img> 리"));
+  assert.equal(await page.locator("#summary img").count(), 0);
+  await page.selectOption("#reviewer-choice", id(2));
+  await state("draft");
+  await page.click("#preflight");
+  await state("ready");
+  await page.click("#load-reviewers");
+  await state("draft");
+  assert.ok(await page.isHidden("#confirm"));
+  assert.ok(await page.isDisabled("#preflight"));
+  await page.selectOption("#reviewer-choice", id(2));
+  await page.selectOption("#locale", "zh-CN");
+  await page.click("#preflight");
+  await state("ready");
+  await page.click("#confirm");
+  await state("issued");
+  assert.ok(await page.isDisabled("#load-reviewers"));
+  assert.deepEqual(calls.map(c => c.action), ["reviewers", "preflight", "preflight", "reviewers", "preflight", "share"]);
+  assert.deepEqual(calls[0].data, { schema_version: 1 });
+  assert.equal(calls[1].data.reviewer_id, id(8));
+  assert.equal(calls.at(-1).data.reviewer_id, id(2));
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.click("#reset");
+  assert.equal(await page.locator("#reviewer-choice option").count(), 1);
+  assert.deepEqual(unexpected, []);
+});
 
 test("mobile Chinese invitation previews the exact input, invalidates edits and confirms revocation once", async t => {
   const { page, calls, unexpected, state } = await setup(t, { width: 360, locale: "zh-CN" });

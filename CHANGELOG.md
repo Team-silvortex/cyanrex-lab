@@ -5,6 +5,10 @@ All notable changes to Cyanrex Lab are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.7.7] - 2026-12-12
+
+- Add [receipts, an inbox and an outbox](docs/en/review-http.md) to the optional review router. Hosts can keep a fixed pair or provision up to eight named reviewers. Owners select one recipient per share, track invitations by recipient and explicitly accept an approved revision. Each reviewer sees their own shares and can submit one opinion per invitation.
+
 ## [0.7.6] - 2026-12-12
 
 - Add an opt-in [owner page](docs/en/review-http.md) for checking a Task revision, confirming a share or review invitation and revoking access. Existing Session commands recheck each decision.
@@ -71,20 +75,15 @@ This minor version collects the staged owned UTC timestamp boundary, compatible 
   Extend it with four distinct parsing grammars, serde and bounded `SignedDuration`-backed arithmetic, retaining raw leap behavior and fixed string errors. Migrate release archive/metadata parsing and
   evidence validation with original lexical gates/error labels. Add a checked SQLx TIMESTAMPTZ codec with pinned built-in OIDs/strict type checks, exact-width binary decoding, finite/range checks,
   old signed epoch-relative microsecond truncation and a separate SQL text grammar. Real disposable PostgreSQL checks have an exact CI selector. Add checked SystemTime conversion and a separate native clock preserving pre-epoch rejection, plus fixed-three-digit millis output without rounding.
-  Release evidence generation now uses them; release sources no longer call Chrono. Migrate
-  `UserScript.created_at`/`updated_at` and its save clock to `UtcTimestamp`, a Rust source-type change
+  Release evidence generation now uses them; release sources no longer call Chrono. Migrate `UserScript.created_at`/`updated_at` and its save clock to `UtcTimestamp`, a Rust source-type change
   preserving successful HTTP JSON and SDK timestamp strings. Cold legacy JSON reads do not rewrite snapshots. Script SQL preserves BC/offset values, signed epoch-relative microsecond truncation and
   leap folding; save returns sampled nanoseconds while a cold SQL reload reflects stored microseconds.
-  Migrate `ArtifactRevision.created_at` and native Artifact create/revise clocks to the same owned
-  type. Its revision/outbox snapshots remain TEXT JSON: old lexical forms are read without rewriting,
+  Migrate `ArtifactRevision.created_at` and native Artifact create/revise clocks to the same owned type. Its revision/outbox snapshots remain TEXT JSON: old lexical forms are read without rewriting,
   retaining nanoseconds and independent leap claims rather than script SQL quantization/folding.
   Keep full revision/event equality, mismatch rejection, 16 KiB bounds, owner/digest and file checks.
-  Migrate `ReviewRecord.created_at` and its create/amend clocks separately, retaining TEXT JSON
-  nanoseconds/raw leaps without rewriting old snapshots or applying the TIMESTAMPTZ codec.
-  Preserve exact history/supersedes, same-subject checks, full record/event equality, 64 KiB bounds,
-  namespace/reviewer/evidence and current-Session boundaries; a Review is not Task acceptance.
-  Migrate both `TaskSnapshot` times, the six existing Task clocks, content-index values/projection
-  and Task-bound publication's map-only expected snapshot to the same owned type. Schema 2/3
+  Migrate `ReviewRecord.created_at` and its create/amend clocks separately, retaining TEXT JSON nanoseconds/raw leaps without rewriting old snapshots or applying the TIMESTAMPTZ codec.
+  Preserve exact history/supersedes, same-subject checks, full record/event equality, 64 KiB bounds, namespace/reviewer/evidence and current-Session boundaries; a Review is not Task acceptance.
+  Migrate both `TaskSnapshot` times, the six existing Task clocks, content-index values/projection and Task-bound publication's map-only expected snapshot to the same owned type. Schema 2/3
   snapshots/outboxes remain TEXT JSON with full nanoseconds/raw leaps and no read-time rewriting.
   Preserve whole expected/head/event equality, UUID paging with checked lookahead, required and
   duplicate-field rejection, revision/state guards and original current-Session transactions.
@@ -1951,7 +1950,8 @@ cross-user collaboration. The frozen public API compatibility baseline remains 0
 The canonical package metadata advanced directly from `0.2.9` to `0.3.1`. Version `0.3.0` identifies
 the frozen API compatibility snapshot only; it was not a package release and must not be tagged.
 
-[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.6...HEAD
+[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.7...HEAD
+[0.7.7]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.6...v0.7.7
 [0.7.6]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.5...v0.7.6
 [0.7.5]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.4...v0.7.5
 [0.7.4]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.3...v0.7.4

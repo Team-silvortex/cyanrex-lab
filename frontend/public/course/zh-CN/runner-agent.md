@@ -4,7 +4,7 @@
 payload，也不实现规划中的持久 Run 编排器。现有在线作业与通用平台工作模型仍然分开；扩展协议前
 先看[概念说明](concepts.md)和[当前状态](project-status.md)。
 
-独立的 `cyanrex-runner-agent` 用于把可信 Linux、WSL2 或容器节点接入 Engine 控制面。0.7.6 版本
+独立的 `cyanrex-runner-agent` 用于把可信 Linux、WSL2 或容器节点接入 Engine 控制面。0.7.7 版本
 执行内置 `control_probe`，并可选择开启只编译的 `ebpf_compile_check`。编译检查默认关闭；两种模式
 都不接受 Shell 命令或任意可执行载荷，也不需要 root 和 Linux Capability。编译作业不会加载 eBPF，
 也不会返回目标文件。
@@ -14,7 +14,7 @@ payload，也不实现规划中的持久 Run 编排器。现有在线作业与�
 源码收录不代表 Chrono 已完整移除，也不新增 Schema、传输、隔离或部署验收结果。
 
 0.7.3 已收录下方独立的作业时间与签名时钟切片，保留原执行与认证策略。相应未发布标题只记录
-实施阶段。0.7.6 仅在兼容性测试中使用 Chrono 和对应的 SQLx 编解码器，传输、隔离和
+实施阶段。0.7.7 仅在兼容性测试中使用 Chrono 和对应的 SQLx 编解码器，传输、隔离和
 部署边界保持不变。
 
 ## 准备 Engine
@@ -108,7 +108,7 @@ docker run --rm --name cyanrex-runner-agent \
   --entrypoint cyanrex-runner-agent \
   --env-file ./runner-agent.env \
   --mount type=bind,src="$PWD/agent-token",dst=/run/secrets/cyanrex-agent-token,ro \
-  cyanrex/cyanrex-engine:0.7.6
+  cyanrex/cyanrex-engine:0.7.7
 ```
 
 配置可以从 [`docker/runner-agent.env.example`](../../docker/runner-agent.env.example) 开始。源码更新后
@@ -241,7 +241,7 @@ TLS 放宽、授权或 Schema。
 及 `runnerSignatureTimestampMigration` 守卫，覆盖独立 Chrono floor／十进制对照、固定
 canonical／HMAC 向量、真实验证器状态及有界单请求回环 heartbeat；前置失败另确认不派发。
 夹具只用合成凭据，不记录捕获数据；不是注册、Clang、内核、隔离或部署验收，完整 HTTP／Clang
-选择仍独立保留。0.7.6 的兼容性测试仍依赖 Chrono，因此锁文件和审计范围仍包含它。
+选择仍独立保留。0.7.7 的兼容性测试仍依赖 Chrono，因此锁文件和审计范围仍包含它。
 
 ## 教师部署运维
 

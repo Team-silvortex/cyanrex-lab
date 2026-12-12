@@ -8,7 +8,9 @@ use crate::models::collaboration::{
     ReviewDelegationId, ReviewParticipantRef, RevisionNumber, TaskContentManifest,
     TaskReviewDelegationIntent, TaskSnapshot, VersionedName,
 };
-use crate::services::review_delegation_store::ReviewInvitation;
+use crate::services::review_delegation_store::{
+    ReviewDelegationStore, ReviewInvitation, StoredReviewDelegation,
+};
 use SessionReviewDelegationPreflightError as CheckError;
 use SessionReviewReadError as Error;
 
@@ -18,6 +20,7 @@ type Tx<'a> = Transaction<'a, Postgres>;
 #[derive(Clone, Copy)]
 pub(super) enum ReviewWorkUse {
     ReadInputs,
+    Inbox,
     SubmitOpinion,
     InspectOpinion,
 }
@@ -51,6 +54,41 @@ impl SessionReviewWork {
     /// One verified body per task.input_refs entry, in the same order.
     pub fn inputs(&self) -> &[Vec<u8>] {
         &self.inputs
+    }
+
+    /// Inbox, outbox and opening all inspect the same locked snapshot.
+    pub(super) async fn invitation(
+        &self,
+        tx: &mut Tx<'_>,
+        store: &ReviewDelegationStore,
+        record: &StoredReviewDelegation,
+    ) -> ReadResult<Option<ReviewInvitation>> {
+        let snapshot = store
+            .review_snapshot(self.task(), self.manifest())
+            .map_err(|_| Error::Unavailable)?;
+        store
+            .review_invitation(tx, record, &snapshot)
+            .await
+            .map_err(|_| Error::Unavailable)
+    }
+
+    /// The reviewer sees submission status without an opinion ID or comment.
+    pub(super) async fn access(
+        &self,
+        tx: &mut Tx<'_>,
+        store: &ReviewDelegationStore,
+        record: &StoredReviewDelegation,
+    ) -> ReadResult<SessionReviewAccess> {
+        let invitation = self.invitation(tx, store, record).await?;
+        Ok(match invitation {
+            None => SessionReviewAccess::ReadOnly,
+            Some(ReviewInvitation::Open) => {
+                SessionReviewAccess::Invited(record.intent().policy().clone())
+            }
+            Some(ReviewInvitation::Submitted(_)) => {
+                SessionReviewAccess::Submitted(record.intent().policy().clone())
+            }
+        })
     }
 }
 
@@ -143,23 +181,7 @@ impl DurableAuthSource {
                     .await?;
                 context.select_target(&mut tx, store.namespace()).await?;
                 if let Some(work) = work {
-                    let snapshot = store
-                        .review_snapshot(work.task(), work.manifest())
-                        .map_err(|_| Error::Unavailable)?;
-                    // Keep a submitted opinion private, including its ID and comment.
-                    let invitation = store
-                        .review_invitation(&mut tx, record, &snapshot)
-                        .await
-                        .map_err(|_| Error::Unavailable)?;
-                    let access = match invitation {
-                        None => SessionReviewAccess::ReadOnly,
-                        Some(ReviewInvitation::Open) => {
-                            SessionReviewAccess::Invited(intent.policy().clone())
-                        }
-                        Some(ReviewInvitation::Submitted(_)) => {
-                            SessionReviewAccess::Submitted(intent.policy().clone())
-                        }
-                    };
+                    let access = work.access(&mut tx, store, record).await?;
                     result = Some((work, access));
                 }
             }
@@ -208,7 +230,7 @@ impl DurableAuthSource {
     ) -> ReadResult<Option<SessionReviewWork>> {
         let actor = ReviewParticipantRef::new(context.owner, context.account_id());
         let other = match usage {
-            ReviewWorkUse::ReadInputs | ReviewWorkUse::SubmitOpinion
+            ReviewWorkUse::ReadInputs | ReviewWorkUse::Inbox | ReviewWorkUse::SubmitOpinion
                 if actor == intent.reviewer() =>
             {
                 intent.owner()

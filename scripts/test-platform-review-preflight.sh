@@ -21,5 +21,14 @@ review_preflight_tests=(
   workflow::postgres_platform_review_workflow_read_only
   workflow::postgres_platform_review_workflow_binding
   workflow::postgres_platform_review_workflow_capacity
+  inbox::postgres_platform_review_inbox_pages
+  inbox::postgres_platform_review_inbox_visibility
+  inbox::postgres_platform_review_inbox_wire
+  inbox::postgres_platform_review_inbox_recheck
+  outbox::postgres_platform_review_outbox_decisions
+  outbox::postgres_platform_review_outbox_wire
+  roster::postgres_platform_review_roster_decisions
+  roster::postgres_platform_review_roster_visibility
+  roster::postgres_platform_review_roster_wire
 )
 run_review_sql_tests platform_review_preflight_tdd "${review_preflight_tests[@]}"

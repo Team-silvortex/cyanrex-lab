@@ -264,9 +264,55 @@ the original delegation hides the decision from the current lookup and preserves
 row. It does not reopen that same version for another decision. Never automatically retry an
 unknown commit outcome.
 
-[R4a](review-http.md) exposes these commands through a standalone Unix HTTP router for one configured pair. R4b1 adds a separate owner check on retained host storage.
-The 0.7.6 R4b2 router combines both with an owner confirmation page. A check grants no access.
-The Session commands still use their own transactions. Default hosts and the SDK remain unchanged.
+## R4 HTTP, reviewer inbox and owner outbox
+
+[R4a](review-http.md) exposes the commands to one configured pair. R4b1 checks eligibility
+before sharing. R4b2 (0.7.6) combines both with the owner page. In 0.7.7 (2026-12-12),
+R4b3 lets reviewers submit an opinion and owners accept an approved revision using the same receipt.
+
+**R4b4 and R4b5, 0.7.7.** Only the explicitly combined router offers
+`POST /platform/v1/reviews/inbox` for reviewers and `POST /platform/v1/reviews/outbox`
+for owners. Each route fixes the caller's role. Both read the same ledger without
+storing a second copy. Before paging, SQL filters by both participants' principal and account
+IDs and keeps only unrevoked revision 1 grants within their validity windows. It orders
+candidates by `issued_at DESC, delegation_id ASC`. Each request checks up to four
+candidates and reads only the next ID to determine whether another page exists.
+
+The Session command verifies the pinned work and rechecks the ledger. A final database
+clock sample covers the Session and all validity windows. Stale Tasks are omitted without
+pulling in later candidates, so even an empty page can have a `next_offset`. An integrity
+error fails the whole request. A summary or manually supplied receipt grants no continuing
+access. Opening a Task or reading an opinion checks authorization again.
+
+Reviewers see whether an opinion was submitted. Owners see the verdict. For an approval,
+the outbox uses the same acceptance check as the decision lookup, including the
+delegation, exact opinion and verified Task snapshot. An acceptance based on a different
+opinion never marks this entry as accepted. Default hosts and the SDK are unchanged.
+
+### R4b6 reviewer roster (0.7.7)
+
+The [combined HTTP router](review-http.md#choosing-a-reviewer-from-a-roster) can bind
+one owner to 1–8 named reviewers. The host supplies each public principal and exact
+account instance. Display labels stay in the host configuration. The ledger keeps the
+same schema and quota across all pairs. Each preflight, share or invitation selects
+one reviewer. Reading the roster grants no access and reserves no ledger capacity.
+
+For `POST /platform/v1/reviews/reviewers`, one transaction authenticates the owner,
+verifies the ledger binding and checks each configured account against the current
+Workspace. It verifies the binding again and finishes the Session checks before commit.
+The owner receives only available reviewers' public IDs and labels, in configuration
+order. Reviewers cannot see the roster, another person's inbox or another person's opinion.
+
+Each owner outbox page selects one reviewer before SQL paging. The inbox derives
+the pair from the reviewer's Session. Removing someone from the configuration
+blocks access through that router, including owner operations on their old receipts.
+This does not revoke or delete a grant. To close future access, revoke the grant
+while the pair is still configured. Reusing a principal with a new account instance
+does not transfer the old grant.
+
+If two reviewers approve the same revision, the owner chooses one specific approval.
+Only that invitation appears as `accepted`. The other remains `approved` and cannot
+supply a second decision. Revoking one invitation leaves the other grant independent.
 
 ## Focused verification
 
@@ -298,3 +344,8 @@ denial case; it never revokes PUBLIC permissions in the supplied base database.
 Default Cargo tests compile but ignore real SQL cases; inventory/CI wiring is not a passing
 remote run. These checks cover engine storage and commands. Browser, artifact publication
 and LAN deployment require separate verification.
+
+For HTTP, `bash scripts/test-platform-review-preflight.sh` selects 20 SQL cases
+including three roster cases. `bash scripts/test-session-review-http.sh` selects
+eight standalone cases. See the [testing guide](testing-guide.md) for prerequisites
+and the separate Chrome fixtures.
