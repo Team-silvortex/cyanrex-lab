@@ -328,10 +328,10 @@ test("pagehide seals a pending publication and a controlled late success cannot 
   assert.equal(await f.page.evaluate(() => window.__bodyHeldCount), 1); assert.equal(f.writes().length, 0);
 }));
 
-test("five locales retain body edits and Cancel-focused confirmations at 360px", { timeout: 25_000 }, () => run({ api: standard,
+test("six locales retain body edits and Cancel-focused confirmations at 360px", { timeout: 25_000 }, () => run({ api: standard,
   viewport: { width: 360, height: 940 }, touch: true }, async f => {
   await open(f); await edit(f);
-  for (const language of ["en", "zh-CN", "es", "ja", "ko"]) {
+  for (const language of ["en", "zh-CN", "es", "ja", "ko", "zh-Hant"]) {
     const requests = f.api().length; await f.page.locator("#locale").selectOption(language);
     const observed = await f.page.evaluate(async expected => {
       const { labels } = await import("/platform/ui/labels.js");

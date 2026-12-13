@@ -1,0 +1,328 @@
+{
+  "date": "2026-12-13",
+  "scope": "Two local production builds on 28a2c51 with the same installed dependencies, six UI languages, preload hints, cache headers and reuse of validated draft items. Baseline is the working tree build with the previous round of uncommitted edits. Current adds frame scheduling, a private parser token, scoped providers, toolbar reuse and incremental body validation.",
+  "environment": {
+    "browser": "159.0.8154.58",
+    "node": "24.21.0",
+    "next": "15.5.29",
+    "playwright": "1.58.2",
+    "monaco": "0.55.1",
+    "cores": {
+      "baseline": {
+        "name": "editor.api-cyanrex-0135612490be7aba.js",
+        "sha256": "dfa58307ea5f74958bef300b69568150be83aef74d298b3fbf8a81917cf8975b"
+      },
+      "current": {
+        "name": "editor.api-cyanrex-225712ef607deb8f.js",
+        "sha256": "588fa5e2219ee7be2e00dc15e077d5f5a0a69caa83b4500a10617dd034234a0e"
+      }
+    }
+  },
+  "method": [
+    "Headless Google Chrome on loopback, zh-CN, mocked identity and unread count, no running Engine. Each build runs an unmeasured warm-up per scenario group. Paired rounds alternate build order. No measured samples removed. Durations are in milliseconds.",
+    "Standalone page control uses a separate Chrome process without DevTools, a new temporary profile and a 1440x900 window. Serve the two production tasks/new HTML pages, .next/static and public/monaco from memory using gzip and no-store. Use only local fetch fixtures. Reload the page between runs, wait two animation frames after load and check that no Monaco resources were fetched before a DOM click.",
+    "Standalone ready measures from Add text until .monaco-editor and an enabled editor-filename field coexist. frames includes two more animation frames. block is the longest observed longtask in this window, zero when no such entry was recorded. n counts Monaco requests. This checkpoint measures frame callbacks. Actual paint timing may differ.",
+    "Separate standalone factory control loads only each generated core into a fresh page with a minimal AMD define callback and no DevTools. Measure factory(exports) with performance.now and verify exports.monaco.editor. This excludes editor creation, network and layout.",
+    "frontend/scripts/bench-monaco.mjs against two local Next servers with CYANREX_UI_BASE_URL and CYANREX_UI_BASELINE_URL. Fresh routed contexts disable HTTP cache. 1440x900 viewport. Cold uses an immediate DOM click. Hover starts timing on click after 600 ms over Add text. Negative resource timings are relative to click. startupScriptMs uses CDP ScriptDuration through two animation frames. longestTaskMs is zero if no longtask was observed. encodedBytes counts Monaco response bodies.",
+    "Two nine-pair batches recorded on the same final application build, before and after extracting the shared typing helpers. Keep both sets, including the noisy first batch. Cold samples include title and body typing after imports. Do not extrapolate the CDP result to an unattached browser. CPU and scheduling load varied between and within samples.",
+    "frontend/scripts/bench-monaco.mjs --typing uses two warm pages and one unmeasured burst per build per document. Alternate adjacent bursts for 19 pairs per document. Reset text, position at the midpoint, focus and allow two frames before measurement. Type abcdefghijklmnopqrstuvwx. WallMs includes keyboard automation. ScriptMs measures Chrome ScriptDuration through two additional animation frames. Verify text after each burst and exported payload after each series.",
+    "body uses an empty first text item with 31 other items of 256 KiB each. The three long active documents each stand alone. ascii is 3280 lines of 75 a plus LF (249280 bytes), chinese is 2430 lines of 33 文 plus LF (243000 bytes), mixed appends 测 to the ASCII file (249283 bytes). These timings cover ASCII keystrokes in each type of text. Chinese input method composition was outside the measurement.",
+    "Summary fields show per-build medians and the number of pairs where current was lower. The standalone factory control uses nine pairs. The two startup batches are pooled into 18 pairs per scenario. Standalone and typing each use 19 pairs. Batch-specific runs follow."
+  ],
+  "summary": {
+    "standalone": {
+      "ready": {"baseline":197.6,"current":192.4,"lowerInPairs":12},
+      "frames": {"baseline":264.8,"current":263,"lowerInPairs":10},
+      "block": {"baseline":50,"current":0,"lowerInPairs":10},
+      "n": {"baseline":11,"current":11,"lowerInPairs":0}
+    },
+    "standaloneWithLongTask": {"current":0,"baseline":10},
+    "warmTyping": {
+      "bodyWallMs": {"baseline":24.09,"current":24.9,"lowerInPairs":10},
+      "bodyScriptMs": {"baseline":13,"current":13.49,"lowerInPairs":11},
+      "asciiWallMs": {"baseline":34.78,"current":23.16,"lowerInPairs":19},
+      "asciiScriptMs": {"baseline":21,"current":12.8,"lowerInPairs":19},
+      "chineseWallMs": {"baseline":42.72,"current":21.62,"lowerInPairs":19},
+      "chineseScriptMs": {"baseline":29.37,"current":11.25,"lowerInPairs":19},
+      "mixedWallMs": {"baseline":102.45,"current":43.67,"lowerInPairs":19},
+      "mixedScriptMs": {"baseline":70.69,"current":25.57,"lowerInPairs":19}
+    },
+    "cdpCold": {
+      "readyMs": {"baseline":367.7,"current":226.7,"lowerInPairs":18},
+      "framesMs": {"baseline":386.4,"current":246.85,"lowerInPairs":18},
+      "longestTaskMs": {"baseline":219,"current":25.5,"lowerInPairs":18},
+      "coreStartMs": {"baseline":4.35,"current":4.6,"lowerInPairs":7},
+      "cssEndMs": {"baseline":19.15,"current":17.65,"lowerInPairs":10},
+      "requests": {"baseline":11,"current":11,"lowerInPairs":0},
+      "encodedBytes": {"baseline":1103054,"current":1103055,"lowerInPairs":0},
+      "startupScriptMs": {"baseline":203.835,"current":73.145,"lowerInPairs":18},
+      "titleWallMs": {"baseline":37.515,"current":41.28,"lowerInPairs":10},
+      "titleScriptMs": {"baseline":10.6,"current":11.215,"lowerInPairs":10},
+      "bodyWallMs": {"baseline":67.54,"current":76.84,"lowerInPairs":11},
+      "bodyScriptMs": {"baseline":48.61,"current":53.035,"lowerInPairs":11},
+      "asciiWallMs": {"baseline":79.095,"current":85.845,"lowerInPairs":12},
+      "asciiScriptMs": {"baseline":55.315,"current":54.915,"lowerInPairs":14},
+      "chineseWallMs": {"baseline":80.17,"current":70.475,"lowerInPairs":14},
+      "chineseScriptMs": {"baseline":54.735,"current":41.345,"lowerInPairs":15},
+      "mixedWallMs": {"baseline":113.485,"current":76.82,"lowerInPairs":16},
+      "mixedScriptMs": {"baseline":82.81,"current":47.71,"lowerInPairs":17}
+    },
+    "cdpHover": {
+      "readyMs": {"baseline":261.55,"current":121.95,"lowerInPairs":17},
+      "framesMs": {"baseline":275.35,"current":142,"lowerInPairs":17},
+      "longestTaskMs": {"baseline":174,"current":54,"lowerInPairs":18},
+      "coreStartMs": {"baseline":-426.95,"current":-427.85,"lowerInPairs":10},
+      "cssEndMs": {"baseline":-416.15,"current":-417.1,"lowerInPairs":11},
+      "requests": {"baseline":11,"current":11,"lowerInPairs":0},
+      "encodedBytes": {"baseline":1103054,"current":1103055,"lowerInPairs":0},
+      "startupScriptMs": {"baseline":210.875,"current":76.17,"lowerInPairs":18}
+    }
+  },
+  "standalone": {
+    "current": [
+      {"ready":170.8,"frames":771,"block":0,"n":11},
+      {"ready":186.1,"frames":245.7,"block":0,"n":11},
+      {"ready":165.5,"frames":212.5,"block":0,"n":11},
+      {"ready":170.2,"frames":224.1,"block":0,"n":11},
+      {"ready":173.3,"frames":225.5,"block":0,"n":11},
+      {"ready":178.9,"frames":228.2,"block":0,"n":11},
+      {"ready":191,"frames":249.5,"block":0,"n":11},
+      {"ready":244.6,"frames":309.7,"block":0,"n":11},
+      {"ready":235,"frames":301.9,"block":0,"n":11},
+      {"ready":204,"frames":269.4,"block":0,"n":11},
+      {"ready":192.4,"frames":248.1,"block":0,"n":11},
+      {"ready":207.1,"frames":273.5,"block":0,"n":11},
+      {"ready":207.9,"frames":264.9,"block":0,"n":11},
+      {"ready":244.9,"frames":320.6,"block":0,"n":11},
+      {"ready":191.9,"frames":240.6,"block":0,"n":11},
+      {"ready":191.5,"frames":251.8,"block":0,"n":11},
+      {"ready":208.4,"frames":269.1,"block":0,"n":11},
+      {"ready":202.2,"frames":263,"block":0,"n":11},
+      {"ready":225,"frames":281.4,"block":0,"n":11}
+    ],
+    "baseline": [
+      {"ready":176.7,"frames":225.6,"block":0,"n":11},
+      {"ready":180,"frames":235.8,"block":51,"n":11},
+      {"ready":172.3,"frames":221.6,"block":0,"n":11},
+      {"ready":178.5,"frames":225.6,"block":0,"n":11},
+      {"ready":186.2,"frames":243.3,"block":0,"n":11},
+      {"ready":174.7,"frames":227.8,"block":0,"n":11},
+      {"ready":213,"frames":267.2,"block":64,"n":11},
+      {"ready":193.6,"frames":270.6,"block":50,"n":11},
+      {"ready":216,"frames":282.2,"block":50,"n":11},
+      {"ready":206.1,"frames":264.8,"block":0,"n":11},
+      {"ready":226.4,"frames":289.1,"block":0,"n":11},
+      {"ready":240,"frames":301.1,"block":60,"n":11},
+      {"ready":243.2,"frames":311.5,"block":67,"n":11},
+      {"ready":221,"frames":279.8,"block":63,"n":11},
+      {"ready":204.7,"frames":266.1,"block":54,"n":11},
+      {"ready":197.6,"frames":252.2,"block":56,"n":11},
+      {"ready":218.8,"frames":275.1,"block":55,"n":11},
+      {"ready":187.2,"frames":258.1,"block":0,"n":11},
+      {"ready":195.5,"frames":256.1,"block":0,"n":11}
+    ]
+  },
+  "standaloneFactory": {
+    "factoryMs": {
+      "current": [
+        35.8,
+        31.1,
+        33.2,
+        40.7,
+        31.3,
+        31.1,
+        31.8,
+        36.1,
+        37.8
+      ],
+      "baseline": [
+        39.2,
+        35.6,
+        36.7,
+        35.9,
+        32.4,
+        31.7,
+        35.5,
+        33.7,
+        31.7
+      ]
+    },
+    "medianMs": {"current":33.2,"baseline":35.5}
+  },
+  "warmTyping": {
+    "current": {
+      "median": {"bodyWallMs":24.9,"bodyScriptMs":13.49,"asciiWallMs":23.16,"asciiScriptMs":12.8,"chineseWallMs":21.62,"chineseScriptMs":11.25,"mixedWallMs":43.67,"mixedScriptMs":25.57},
+      "runs": [
+        {"bodyWallMs":29.72,"bodyScriptMs":17.98,"asciiWallMs":38.54,"asciiScriptMs":24.76,"chineseWallMs":21.56,"chineseScriptMs":11.3,"mixedWallMs":46.04,"mixedScriptMs":25.57},
+        {"bodyWallMs":25.27,"bodyScriptMs":14.46,"asciiWallMs":30.38,"asciiScriptMs":17.92,"chineseWallMs":21.81,"chineseScriptMs":11.45,"mixedWallMs":40.95,"mixedScriptMs":24.95},
+        {"bodyWallMs":24.79,"bodyScriptMs":14.62,"asciiWallMs":28.19,"asciiScriptMs":15.68,"chineseWallMs":21.6,"chineseScriptMs":11.25,"mixedWallMs":48.46,"mixedScriptMs":28.08},
+        {"bodyWallMs":24.79,"bodyScriptMs":14.04,"asciiWallMs":24.99,"asciiScriptMs":14.64,"chineseWallMs":21.91,"chineseScriptMs":11.45,"mixedWallMs":48.3,"mixedScriptMs":28.89},
+        {"bodyWallMs":23.03,"bodyScriptMs":12.58,"asciiWallMs":22.19,"asciiScriptMs":13.72,"chineseWallMs":23.77,"chineseScriptMs":12.15,"mixedWallMs":47.23,"mixedScriptMs":27.32},
+        {"bodyWallMs":25.52,"bodyScriptMs":14.54,"asciiWallMs":30.94,"asciiScriptMs":17.33,"chineseWallMs":22.2,"chineseScriptMs":11.39,"mixedWallMs":43.9,"mixedScriptMs":24.79},
+        {"bodyWallMs":24.9,"bodyScriptMs":13.51,"asciiWallMs":22.5,"asciiScriptMs":11.85,"chineseWallMs":21.47,"chineseScriptMs":11.6,"mixedWallMs":56.23,"mixedScriptMs":31.6},
+        {"bodyWallMs":25.45,"bodyScriptMs":13.01,"asciiWallMs":22.99,"asciiScriptMs":11.82,"chineseWallMs":22.73,"chineseScriptMs":10.94,"mixedWallMs":58.61,"mixedScriptMs":34.37},
+        {"bodyWallMs":24.37,"bodyScriptMs":13.49,"asciiWallMs":24.79,"asciiScriptMs":13.07,"chineseWallMs":21.62,"chineseScriptMs":10.52,"mixedWallMs":42.84,"mixedScriptMs":22.65},
+        {"bodyWallMs":25.15,"bodyScriptMs":13.43,"asciiWallMs":20,"asciiScriptMs":10.43,"chineseWallMs":19.41,"chineseScriptMs":9.36,"mixedWallMs":39.38,"mixedScriptMs":22.97},
+        {"bodyWallMs":22.37,"bodyScriptMs":11.65,"asciiWallMs":29.06,"asciiScriptMs":14.15,"chineseWallMs":18.59,"chineseScriptMs":8.7,"mixedWallMs":52.02,"mixedScriptMs":28.32},
+        {"bodyWallMs":22.25,"bodyScriptMs":11.5,"asciiWallMs":23.16,"asciiScriptMs":12.8,"chineseWallMs":19.91,"chineseScriptMs":8.97,"mixedWallMs":38.05,"mixedScriptMs":20.49},
+        {"bodyWallMs":21.57,"bodyScriptMs":11.35,"asciiWallMs":21.72,"asciiScriptMs":11.59,"chineseWallMs":19.82,"chineseScriptMs":9.48,"mixedWallMs":39.31,"mixedScriptMs":23.39},
+        {"bodyWallMs":29.76,"bodyScriptMs":15.53,"asciiWallMs":22.38,"asciiScriptMs":10.73,"chineseWallMs":19.87,"chineseScriptMs":10.47,"mixedWallMs":43.43,"mixedScriptMs":25.7},
+        {"bodyWallMs":24.44,"bodyScriptMs":12.62,"asciiWallMs":24.06,"asciiScriptMs":11.29,"chineseWallMs":19.6,"chineseScriptMs":9.39,"mixedWallMs":42.98,"mixedScriptMs":24.86},
+        {"bodyWallMs":27.2,"bodyScriptMs":14.23,"asciiWallMs":22.88,"asciiScriptMs":11.81,"chineseWallMs":23.07,"chineseScriptMs":11.44,"mixedWallMs":40.38,"mixedScriptMs":24.05},
+        {"bodyWallMs":28.53,"bodyScriptMs":13.69,"asciiWallMs":25.91,"asciiScriptMs":14.8,"chineseWallMs":22.64,"chineseScriptMs":11.12,"mixedWallMs":45.95,"mixedScriptMs":26.47},
+        {"bodyWallMs":25.28,"bodyScriptMs":12.78,"asciiWallMs":21.05,"asciiScriptMs":10.49,"chineseWallMs":46.63,"chineseScriptMs":21.42,"mixedWallMs":26.66,"mixedScriptMs":14.88},
+        {"bodyWallMs":23.86,"bodyScriptMs":12.31,"asciiWallMs":20.38,"asciiScriptMs":10.45,"chineseWallMs":57.22,"chineseScriptMs":26.7,"mixedWallMs":43.67,"mixedScriptMs":26.12}
+      ]
+    },
+    "baseline": {
+      "median": {"bodyWallMs":24.09,"bodyScriptMs":13,"asciiWallMs":34.78,"asciiScriptMs":21,"chineseWallMs":42.72,"chineseScriptMs":29.37,"mixedWallMs":102.45,"mixedScriptMs":70.69},
+      "runs": [
+        {"bodyWallMs":30.31,"bodyScriptMs":18.34,"asciiWallMs":55.41,"asciiScriptMs":37.05,"chineseWallMs":44.65,"chineseScriptMs":29.98,"mixedWallMs":107.51,"mixedScriptMs":76.38},
+        {"bodyWallMs":24.75,"bodyScriptMs":14.45,"asciiWallMs":41.84,"asciiScriptMs":26.79,"chineseWallMs":38.28,"chineseScriptMs":25.74,"mixedWallMs":103,"mixedScriptMs":71.43},
+        {"bodyWallMs":29.86,"bodyScriptMs":15.98,"asciiWallMs":38.82,"asciiScriptMs":24.7,"chineseWallMs":42.36,"chineseScriptMs":28.85,"mixedWallMs":101.79,"mixedScriptMs":70.37},
+        {"bodyWallMs":28.74,"bodyScriptMs":15.98,"asciiWallMs":34.78,"asciiScriptMs":21,"chineseWallMs":40.89,"chineseScriptMs":27.14,"mixedWallMs":106.11,"mixedScriptMs":73.28},
+        {"bodyWallMs":24.12,"bodyScriptMs":13.33,"asciiWallMs":34.24,"asciiScriptMs":20.09,"chineseWallMs":42.26,"chineseScriptMs":27.85,"mixedWallMs":106.11,"mixedScriptMs":73.53},
+        {"bodyWallMs":26.84,"bodyScriptMs":14.91,"asciiWallMs":32.39,"asciiScriptMs":20.43,"chineseWallMs":43.57,"chineseScriptMs":29.29,"mixedWallMs":101.85,"mixedScriptMs":70.36},
+        {"bodyWallMs":26.61,"bodyScriptMs":13.82,"asciiWallMs":40.16,"asciiScriptMs":23.13,"chineseWallMs":42.35,"chineseScriptMs":30.92,"mixedWallMs":92.42,"mixedScriptMs":65.18},
+        {"bodyWallMs":30.93,"bodyScriptMs":17.26,"asciiWallMs":41.21,"asciiScriptMs":26.43,"chineseWallMs":47.63,"chineseScriptMs":33.55,"mixedWallMs":105.85,"mixedScriptMs":72.85},
+        {"bodyWallMs":23.38,"bodyScriptMs":13,"asciiWallMs":37.98,"asciiScriptMs":23.8,"chineseWallMs":57.68,"chineseScriptMs":38.02,"mixedWallMs":91.07,"mixedScriptMs":64.89},
+        {"bodyWallMs":23.89,"bodyScriptMs":12.45,"asciiWallMs":31.72,"asciiScriptMs":19.41,"chineseWallMs":41.71,"chineseScriptMs":27.5,"mixedWallMs":78.71,"mixedScriptMs":57.8},
+        {"bodyWallMs":22.03,"bodyScriptMs":11.48,"asciiWallMs":30.42,"asciiScriptMs":19.1,"chineseWallMs":40.68,"chineseScriptMs":28.12,"mixedWallMs":93.41,"mixedScriptMs":67.75},
+        {"bodyWallMs":20.85,"bodyScriptMs":10.82,"asciiWallMs":34.42,"asciiScriptMs":20.42,"chineseWallMs":42.72,"chineseScriptMs":29.37,"mixedWallMs":92.21,"mixedScriptMs":65.93},
+        {"bodyWallMs":22.49,"bodyScriptMs":11.7,"asciiWallMs":36.87,"asciiScriptMs":23.24,"chineseWallMs":41.55,"chineseScriptMs":28.82,"mixedWallMs":105.34,"mixedScriptMs":73.77},
+        {"bodyWallMs":24.09,"bodyScriptMs":12.26,"asciiWallMs":36.79,"asciiScriptMs":22.6,"chineseWallMs":42.36,"chineseScriptMs":28.44,"mixedWallMs":105.75,"mixedScriptMs":74.57},
+        {"bodyWallMs":23.99,"bodyScriptMs":12.68,"asciiWallMs":34.61,"asciiScriptMs":19.45,"chineseWallMs":46.1,"chineseScriptMs":30.54,"mixedWallMs":107.39,"mixedScriptMs":73.62},
+        {"bodyWallMs":27.53,"bodyScriptMs":14.79,"asciiWallMs":28.53,"asciiScriptMs":17.84,"chineseWallMs":43.82,"chineseScriptMs":29.61,"mixedWallMs":106.32,"mixedScriptMs":75.28},
+        {"bodyWallMs":23.42,"bodyScriptMs":11.97,"asciiWallMs":34.71,"asciiScriptMs":20.41,"chineseWallMs":54.26,"chineseScriptMs":35.27,"mixedWallMs":92.36,"mixedScriptMs":65.16},
+        {"bodyWallMs":22.51,"bodyScriptMs":11.35,"asciiWallMs":39.33,"asciiScriptMs":23.46,"chineseWallMs":75.92,"chineseScriptMs":44.41,"mixedWallMs":95.29,"mixedScriptMs":66.56},
+        {"bodyWallMs":23.95,"bodyScriptMs":12.41,"asciiWallMs":28.27,"asciiScriptMs":17.49,"chineseWallMs":90.81,"chineseScriptMs":56.08,"mixedWallMs":102.45,"mixedScriptMs":70.69}
+      ]
+    }
+  },
+  "startupBatches": [
+    {
+      "current": {
+        "median": {
+          "cold": {"readyMs":240.1,"framesMs":264.3,"longestTaskMs":57,"coreStartMs":5.7,"cssEndMs":22.8,"requests":11,"encodedBytes":1103055,"startupScriptMs":75.38,"titleWallMs":53.37,"titleScriptMs":14.38,"bodyWallMs":108.84,"bodyScriptMs":71.84,"asciiWallMs":121.07,"asciiScriptMs":70.64,"chineseWallMs":90.46,"chineseScriptMs":53.11,"mixedWallMs":93.95,"mixedScriptMs":56.77},
+          "hover": {"readyMs":122.7,"framesMs":142.1,"longestTaskMs":54,"coreStartMs":-428,"cssEndMs":-417.8,"requests":11,"encodedBytes":1103055,"startupScriptMs":76.39}
+        },
+        "runs": {
+          "cold": [
+            {"readyMs":309.4,"framesMs":329.2,"longestTaskMs":71,"coreStartMs":7.4,"cssEndMs":41,"requests":11,"encodedBytes":1103055,"startupScriptMs":97.45,"titleWallMs":61.08,"titleScriptMs":16.94,"bodyWallMs":118.36,"bodyScriptMs":76.24,"asciiWallMs":135.37,"asciiScriptMs":77.8,"chineseWallMs":90.46,"chineseScriptMs":53.11,"mixedWallMs":118.63,"mixedScriptMs":64.15},
+            {"readyMs":309.4,"framesMs":330.4,"longestTaskMs":75,"coreStartMs":6.4,"cssEndMs":26.7,"requests":11,"encodedBytes":1103055,"startupScriptMs":89.21,"titleWallMs":66.02,"titleScriptMs":15.87,"bodyWallMs":123.64,"bodyScriptMs":78.74,"asciiWallMs":138.7,"asciiScriptMs":82.67,"chineseWallMs":102.29,"chineseScriptMs":57.04,"mixedWallMs":171.28,"mixedScriptMs":88.49},
+            {"readyMs":340.6,"framesMs":361.5,"longestTaskMs":75,"coreStartMs":7.4,"cssEndMs":33.3,"requests":11,"encodedBytes":1103055,"startupScriptMs":107.86,"titleWallMs":41.33,"titleScriptMs":11.03,"bodyWallMs":113.83,"bodyScriptMs":76.26,"asciiWallMs":122.94,"asciiScriptMs":74.79,"chineseWallMs":152.23,"chineseScriptMs":75.25,"mixedWallMs":72.8,"mixedScriptMs":42.6},
+            {"readyMs":240.1,"framesMs":264.3,"longestTaskMs":57,"coreStartMs":4.2,"cssEndMs":17,"requests":11,"encodedBytes":1103055,"startupScriptMs":74.12,"titleWallMs":41.23,"titleScriptMs":11.4,"bodyWallMs":84.49,"bodyScriptMs":57.59,"asciiWallMs":90.93,"asciiScriptMs":56.97,"chineseWallMs":60.72,"chineseScriptMs":35.73,"mixedWallMs":60.51,"mixedScriptMs":37.17},
+            {"readyMs":228.8,"framesMs":246.8,"longestTaskMs":53,"coreStartMs":4.2,"cssEndMs":17.4,"requests":11,"encodedBytes":1103055,"startupScriptMs":70.72,"titleWallMs":68.73,"titleScriptMs":14.96,"bodyWallMs":141.17,"bodyScriptMs":89.34,"asciiWallMs":121.07,"asciiScriptMs":70.64,"chineseWallMs":184.02,"chineseScriptMs":89.94,"mixedWallMs":202.26,"mixedScriptMs":99.4},
+            {"readyMs":323.6,"framesMs":341.2,"longestTaskMs":69,"coreStartMs":6.2,"cssEndMs":37.5,"requests":11,"encodedBytes":1103055,"startupScriptMs":102.47,"titleWallMs":53.37,"titleScriptMs":14.38,"bodyWallMs":95.79,"bodyScriptMs":66.12,"asciiWallMs":126.02,"asciiScriptMs":76.89,"chineseWallMs":151.02,"chineseScriptMs":80.45,"mixedWallMs":77.23,"mixedScriptMs":46.95},
+            {"readyMs":222,"framesMs":245.6,"longestTaskMs":0,"coreStartMs":4.2,"cssEndMs":16.1,"requests":11,"encodedBytes":1103055,"startupScriptMs":67.82,"titleWallMs":36.62,"titleScriptMs":10.87,"bodyWallMs":68.04,"bodyScriptMs":47.09,"asciiWallMs":61.07,"asciiScriptMs":41.37,"chineseWallMs":46.22,"chineseScriptMs":28.86,"mixedWallMs":69.12,"mixedScriptMs":42.04},
+            {"readyMs":236.8,"framesMs":254.1,"longestTaskMs":51,"coreStartMs":5.7,"cssEndMs":22.8,"requests":11,"encodedBytes":1103055,"startupScriptMs":75.38,"titleWallMs":26.44,"titleScriptMs":7.85,"bodyWallMs":56.33,"bodyScriptMs":40.66,"asciiWallMs":57.14,"asciiScriptMs":38.46,"chineseWallMs":80.23,"chineseScriptMs":46.58,"mixedWallMs":93.95,"mixedScriptMs":56.77},
+            {"readyMs":218.5,"framesMs":230.5,"longestTaskMs":0,"coreStartMs":4.2,"cssEndMs":15.8,"requests":11,"encodedBytes":1103055,"startupScriptMs":67.33,"titleWallMs":57.15,"titleScriptMs":14.59,"bodyWallMs":108.84,"bodyScriptMs":71.84,"asciiWallMs":102.7,"asciiScriptMs":62.61,"chineseWallMs":81.53,"chineseScriptMs":46.02,"mixedWallMs":102.88,"mixedScriptMs":58.81}
+          ],
+          "hover": [
+            {"readyMs":168.1,"framesMs":186.5,"longestTaskMs":73,"coreStartMs":-434.9,"cssEndMs":-418.2,"requests":11,"encodedBytes":1103055,"startupScriptMs":99.71},
+            {"readyMs":201.3,"framesMs":230.6,"longestTaskMs":77,"coreStartMs":-439.7,"cssEndMs":-425.7,"requests":11,"encodedBytes":1103055,"startupScriptMs":107.2},
+            {"readyMs":111.9,"framesMs":139.4,"longestTaskMs":50,"coreStartMs":-427.1,"cssEndMs":-416.9,"requests":11,"encodedBytes":1103055,"startupScriptMs":76.39},
+            {"readyMs":122.7,"framesMs":140.1,"longestTaskMs":53,"coreStartMs":-427.8,"cssEndMs":-418,"requests":11,"encodedBytes":1103055,"startupScriptMs":70.75},
+            {"readyMs":289.5,"framesMs":327.8,"longestTaskMs":116,"coreStartMs":-448.4,"cssEndMs":-419,"requests":11,"encodedBytes":1103055,"startupScriptMs":170.99},
+            {"readyMs":115.4,"framesMs":140.2,"longestTaskMs":0,"coreStartMs":-428,"cssEndMs":-417.5,"requests":11,"encodedBytes":1103055,"startupScriptMs":68.14},
+            {"readyMs":119,"framesMs":142.1,"longestTaskMs":52,"coreStartMs":-426.1,"cssEndMs":-414.6,"requests":11,"encodedBytes":1103055,"startupScriptMs":68.26},
+            {"readyMs":121.2,"framesMs":141.4,"longestTaskMs":54,"coreStartMs":-426.9,"cssEndMs":-417.3,"requests":11,"encodedBytes":1103055,"startupScriptMs":68.34},
+            {"readyMs":156.6,"framesMs":173,"longestTaskMs":68,"coreStartMs":-429.6,"cssEndMs":-417.8,"requests":11,"encodedBytes":1103055,"startupScriptMs":89.29}
+          ]
+        }
+      },
+      "baseline": {
+        "median": {
+          "cold": {"readyMs":398.5,"framesMs":416.2,"longestTaskMs":231,"coreStartMs":5.3,"cssEndMs":21.1,"requests":11,"encodedBytes":1103054,"startupScriptMs":223.79,"titleWallMs":38.16,"titleScriptMs":10.78,"bodyWallMs":73.91,"bodyScriptMs":51.26,"asciiWallMs":92.19,"asciiScriptMs":61.36,"chineseWallMs":80.87,"chineseScriptMs":56.05,"mixedWallMs":113.07,"mixedScriptMs":82.91},
+          "hover": {"readyMs":274.1,"framesMs":292.4,"longestTaskMs":179,"coreStartMs":-428.9,"cssEndMs":-415.7,"requests":11,"encodedBytes":1103054,"startupScriptMs":219.05}
+        },
+        "runs": {
+          "cold": [
+            {"readyMs":601.1,"framesMs":616.6,"longestTaskMs":352,"coreStartMs":7.4,"cssEndMs":37.2,"requests":11,"encodedBytes":1103054,"startupScriptMs":298.06,"titleWallMs":184.08,"titleScriptMs":34.17,"bodyWallMs":261.13,"bodyScriptMs":141.97,"asciiWallMs":236.13,"asciiScriptMs":138.43,"chineseWallMs":221.4,"chineseScriptMs":123.16,"mixedWallMs":185.22,"mixedScriptMs":128.1},
+            {"readyMs":624.2,"framesMs":651.7,"longestTaskMs":379,"coreStartMs":11.9,"cssEndMs":50.8,"requests":11,"encodedBytes":1103054,"startupScriptMs":361.07,"titleWallMs":107.39,"titleScriptMs":24.15,"bodyWallMs":172.15,"bodyScriptMs":103.44,"asciiWallMs":272.6,"asciiScriptMs":159.02,"chineseWallMs":158.97,"chineseScriptMs":95.97,"mixedWallMs":188.15,"mixedScriptMs":123.71},
+            {"readyMs":355.8,"framesMs":365.3,"longestTaskMs":213,"coreStartMs":4.4,"cssEndMs":21.1,"requests":11,"encodedBytes":1103054,"startupScriptMs":189.65,"titleWallMs":27.57,"titleScriptMs":8.19,"bodyWallMs":63.01,"bodyScriptMs":45,"asciiWallMs":78.9,"asciiScriptMs":54.33,"chineseWallMs":72.91,"chineseScriptMs":49.09,"mixedWallMs":108,"mixedScriptMs":80.33},
+            {"readyMs":361.3,"framesMs":381.4,"longestTaskMs":214,"coreStartMs":3.9,"cssEndMs":17.3,"requests":11,"encodedBytes":1103054,"startupScriptMs":204.61,"titleWallMs":37.39,"titleScriptMs":10.78,"bodyWallMs":62.11,"bodyScriptMs":44.58,"asciiWallMs":79.29,"asciiScriptMs":56.3,"chineseWallMs":74.19,"chineseScriptMs":51.15,"mixedWallMs":107.32,"mixedScriptMs":79.38},
+            {"readyMs":495,"framesMs":504.5,"longestTaskMs":296,"coreStartMs":7.5,"cssEndMs":28.6,"requests":11,"encodedBytes":1103054,"startupScriptMs":264.36,"titleWallMs":38.16,"titleScriptMs":10.5,"bodyWallMs":60.42,"bodyScriptMs":42.83,"asciiWallMs":92.19,"asciiScriptMs":61.36,"chineseWallMs":77.7,"chineseScriptMs":54.82,"mixedWallMs":112.93,"mixedScriptMs":82.71},
+            {"readyMs":398.5,"framesMs":416.2,"longestTaskMs":231,"coreStartMs":7,"cssEndMs":23.4,"requests":11,"encodedBytes":1103054,"startupScriptMs":223.79,"titleWallMs":102.02,"titleScriptMs":23.18,"bodyWallMs":208.94,"bodyScriptMs":120.13,"asciiWallMs":228.78,"asciiScriptMs":126.25,"chineseWallMs":236.71,"chineseScriptMs":138.63,"mixedWallMs":295.25,"mixedScriptMs":183.57},
+            {"readyMs":351.3,"framesMs":367.8,"longestTaskMs":213,"coreStartMs":4.2,"cssEndMs":16.1,"requests":11,"encodedBytes":1103054,"startupScriptMs":203.06,"titleWallMs":26.89,"titleScriptMs":7.74,"bodyWallMs":73.91,"bodyScriptMs":51.26,"asciiWallMs":75.77,"asciiScriptMs":52.41,"chineseWallMs":80.87,"chineseScriptMs":54.65,"mixedWallMs":113.07,"mixedScriptMs":82.91},
+            {"readyMs":347.7,"framesMs":364.6,"longestTaskMs":211,"coreStartMs":4.2,"cssEndMs":16.3,"requests":11,"encodedBytes":1103054,"startupScriptMs":199.61,"titleWallMs":33.47,"titleScriptMs":9.82,"bodyWallMs":65.3,"bodyScriptMs":48.04,"asciiWallMs":76.99,"asciiScriptMs":53.38,"chineseWallMs":79.73,"chineseScriptMs":56.05,"mixedWallMs":112.52,"mixedScriptMs":82.07},
+            {"readyMs":442.7,"framesMs":468.5,"longestTaskMs":273,"coreStartMs":5.3,"cssEndMs":21,"requests":11,"encodedBytes":1103054,"startupScriptMs":264.66,"titleWallMs":62.66,"titleScriptMs":16.13,"bodyWallMs":104.28,"bodyScriptMs":69.87,"asciiWallMs":153.24,"asciiScriptMs":93.63,"chineseWallMs":127.19,"chineseScriptMs":81.98,"mixedWallMs":155.18,"mixedScriptMs":108.08}
+          ],
+          "hover": [
+            {"readyMs":462,"framesMs":472.5,"longestTaskMs":274,"coreStartMs":-455.3,"cssEndMs":-421.5,"requests":11,"encodedBytes":1103054,"startupScriptMs":327.92},
+            {"readyMs":334.7,"framesMs":345,"longestTaskMs":209,"coreStartMs":-429.3,"cssEndMs":-415.7,"requests":11,"encodedBytes":1103054,"startupScriptMs":241.92},
+            {"readyMs":243.1,"framesMs":260.9,"longestTaskMs":160,"coreStartMs":-427.5,"cssEndMs":-417.3,"requests":11,"encodedBytes":1103054,"startupScriptMs":197.47},
+            {"readyMs":263.7,"framesMs":280,"longestTaskMs":179,"coreStartMs":-425.8,"cssEndMs":-415.7,"requests":11,"encodedBytes":1103054,"startupScriptMs":216.31},
+            {"readyMs":274.1,"framesMs":292.4,"longestTaskMs":178,"coreStartMs":-428.9,"cssEndMs":-409.9,"requests":11,"encodedBytes":1103054,"startupScriptMs":219.05},
+            {"readyMs":457.7,"framesMs":491,"longestTaskMs":280,"coreStartMs":-447.1,"cssEndMs":-374.5,"requests":11,"encodedBytes":1103054,"startupScriptMs":352.81},
+            {"readyMs":268,"framesMs":287.5,"longestTaskMs":178,"coreStartMs":-426.2,"cssEndMs":-415.7,"requests":11,"encodedBytes":1103054,"startupScriptMs":216.98},
+            {"readyMs":246.9,"framesMs":267.1,"longestTaskMs":166,"coreStartMs":-426.6,"cssEndMs":-414.9,"requests":11,"encodedBytes":1103054,"startupScriptMs":204.77},
+            {"readyMs":317.7,"framesMs":324.9,"longestTaskMs":209,"coreStartMs":-430.3,"cssEndMs":-415.8,"requests":11,"encodedBytes":1103054,"startupScriptMs":240.81}
+          ]
+        }
+      }
+    },
+    {
+      "current": {
+        "median": {
+          "cold": {"readyMs":223.8,"framesMs":245.2,"longestTaskMs":0,"coreStartMs":4.5,"cssEndMs":17.5,"requests":11,"encodedBytes":1103055,"startupScriptMs":69.73,"titleWallMs":26.9,"titleScriptMs":7.66,"bodyWallMs":61.87,"bodyScriptMs":44.77,"asciiWallMs":73.82,"asciiScriptMs":48.36,"chineseWallMs":54.18,"chineseScriptMs":33.03,"mixedWallMs":60.06,"mixedScriptMs":38.76},
+          "hover": {"readyMs":119.5,"framesMs":141.9,"longestTaskMs":54,"coreStartMs":-427.8,"cssEndMs":-416.6,"requests":11,"encodedBytes":1103055,"startupScriptMs":75.95}
+        },
+        "runs": {
+          "cold": [
+            {"readyMs":210.9,"framesMs":231.6,"longestTaskMs":0,"coreStartMs":4.3,"cssEndMs":15.9,"requests":11,"encodedBytes":1103055,"startupScriptMs":62.89,"titleWallMs":26.9,"titleScriptMs":7.39,"bodyWallMs":51.4,"bodyScriptMs":36.02,"asciiWallMs":56.34,"asciiScriptMs":37.16,"chineseWallMs":45.26,"chineseScriptMs":28.62,"mixedWallMs":57.67,"mixedScriptMs":36.64},
+            {"readyMs":219.6,"framesMs":240,"longestTaskMs":0,"coreStartMs":4.3,"cssEndMs":16,"requests":11,"encodedBytes":1103055,"startupScriptMs":72.17,"titleWallMs":26.73,"titleScriptMs":7.19,"bodyWallMs":55.52,"bodyScriptMs":40.56,"asciiWallMs":62.79,"asciiScriptMs":41.94,"chineseWallMs":47.76,"chineseScriptMs":28.6,"mixedWallMs":58.87,"mixedScriptMs":37.4},
+            {"readyMs":219.4,"framesMs":240.5,"longestTaskMs":0,"coreStartMs":4.7,"cssEndMs":18.4,"requests":11,"encodedBytes":1103055,"startupScriptMs":65.27,"titleWallMs":24.45,"titleScriptMs":7.37,"bodyWallMs":47.7,"bodyScriptMs":35.55,"asciiWallMs":56.44,"asciiScriptMs":37.96,"chineseWallMs":54.18,"chineseScriptMs":33.03,"mixedWallMs":58.26,"mixedScriptMs":37.54},
+            {"readyMs":224.5,"framesMs":245.2,"longestTaskMs":0,"coreStartMs":4.4,"cssEndMs":17.5,"requests":11,"encodedBytes":1103055,"startupScriptMs":68.86,"titleWallMs":27.05,"titleScriptMs":7.66,"bodyWallMs":69.19,"bodyScriptMs":48.48,"asciiWallMs":73.82,"asciiScriptMs":48.36,"chineseWallMs":58.25,"chineseScriptMs":36.67,"mixedWallMs":76.41,"mixedScriptMs":48.47},
+            {"readyMs":224.6,"framesMs":241.1,"longestTaskMs":0,"coreStartMs":4.9,"cssEndMs":17.8,"requests":11,"encodedBytes":1103055,"startupScriptMs":69.73,"titleWallMs":46.54,"titleScriptMs":12.74,"bodyWallMs":62.51,"bodyScriptMs":45.35,"asciiWallMs":75.47,"asciiScriptMs":48.75,"chineseWallMs":52.26,"chineseScriptMs":31.8,"mixedWallMs":51.77,"mixedScriptMs":31.47},
+            {"readyMs":223.8,"framesMs":246.9,"longestTaskMs":0,"coreStartMs":4.5,"cssEndMs":16.3,"requests":11,"encodedBytes":1103055,"startupScriptMs":68.94,"titleWallMs":25.65,"titleScriptMs":7.61,"bodyWallMs":61.87,"bodyScriptMs":42.34,"asciiWallMs":80.76,"asciiScriptMs":52.86,"chineseWallMs":58.58,"chineseScriptMs":36.56,"mixedWallMs":95.25,"mixedScriptMs":56.33},
+            {"readyMs":278.9,"framesMs":296.6,"longestTaskMs":63,"coreStartMs":5.7,"cssEndMs":23.4,"requests":11,"encodedBytes":1103055,"startupScriptMs":86.26,"titleWallMs":50.21,"titleScriptMs":13.47,"bodyWallMs":94.18,"bodyScriptMs":64.48,"asciiWallMs":114.5,"asciiScriptMs":70,"chineseWallMs":88.09,"chineseScriptMs":49.43,"mixedWallMs":94.64,"mixedScriptMs":53.77},
+            {"readyMs":220.5,"framesMs":245.6,"longestTaskMs":0,"coreStartMs":4.4,"cssEndMs":16.9,"requests":11,"encodedBytes":1103055,"startupScriptMs":79.98,"titleWallMs":26.44,"titleScriptMs":7.74,"bodyWallMs":60.88,"bodyScriptMs":44.77,"asciiWallMs":69.99,"asciiScriptMs":44.31,"chineseWallMs":42.01,"chineseScriptMs":26.09,"mixedWallMs":60.06,"mixedScriptMs":38.76},
+            {"readyMs":274.3,"framesMs":296.7,"longestTaskMs":62,"coreStartMs":5.3,"cssEndMs":22,"requests":11,"encodedBytes":1103055,"startupScriptMs":86.23,"titleWallMs":54.78,"titleScriptMs":13.43,"bodyWallMs":114.09,"bodyScriptMs":73.81,"asciiWallMs":96.27,"asciiScriptMs":60.3,"chineseWallMs":81.49,"chineseScriptMs":46.77,"mixedWallMs":108.43,"mixedScriptMs":61.78}
+          ],
+          "hover": [
+            {"readyMs":108.8,"framesMs":137.3,"longestTaskMs":0,"coreStartMs":-427.4,"cssEndMs":-416.8,"requests":11,"encodedBytes":1103055,"startupScriptMs":75.95},
+            {"readyMs":108.8,"framesMs":133.4,"longestTaskMs":0,"coreStartMs":-426.6,"cssEndMs":-416.2,"requests":11,"encodedBytes":1103055,"startupScriptMs":73.73},
+            {"readyMs":114.4,"framesMs":140.1,"longestTaskMs":0,"coreStartMs":-427.9,"cssEndMs":-417.5,"requests":11,"encodedBytes":1103055,"startupScriptMs":65.75},
+            {"readyMs":119.5,"framesMs":141.9,"longestTaskMs":54,"coreStartMs":-426.6,"cssEndMs":-416.6,"requests":11,"encodedBytes":1103055,"startupScriptMs":69.19},
+            {"readyMs":114.8,"framesMs":127.4,"longestTaskMs":51,"coreStartMs":-426.3,"cssEndMs":-415,"requests":11,"encodedBytes":1103055,"startupScriptMs":65.39},
+            {"readyMs":147.6,"framesMs":171.6,"longestTaskMs":65,"coreStartMs":-429.6,"cssEndMs":-415.4,"requests":11,"encodedBytes":1103055,"startupScriptMs":82.64},
+            {"readyMs":146.4,"framesMs":162.5,"longestTaskMs":67,"coreStartMs":-427.8,"cssEndMs":-414.8,"requests":11,"encodedBytes":1103055,"startupScriptMs":80.96},
+            {"readyMs":145.2,"framesMs":159.9,"longestTaskMs":64,"coreStartMs":-428.1,"cssEndMs":-417.5,"requests":11,"encodedBytes":1103055,"startupScriptMs":81.47},
+            {"readyMs":159.6,"framesMs":175.3,"longestTaskMs":70,"coreStartMs":-428.9,"cssEndMs":-416.6,"requests":11,"encodedBytes":1103055,"startupScriptMs":88.24}
+          ]
+        }
+      },
+      "baseline": {
+        "median": {
+          "cold": {"readyMs":359,"framesMs":368.2,"longestTaskMs":217,"coreStartMs":4.2,"cssEndMs":16.5,"requests":11,"encodedBytes":1103054,"startupScriptMs":196.58,"titleWallMs":35.57,"titleScriptMs":10.57,"bodyWallMs":64.44,"bodyScriptMs":44.96,"asciiWallMs":76.87,"asciiScriptMs":52.71,"chineseWallMs":78.92,"chineseScriptMs":54.06,"mixedWallMs":113.9,"mixedScriptMs":82.14},
+          "hover": {"readyMs":248.4,"framesMs":265,"longestTaskMs":167,"coreStartMs":-426.6,"cssEndMs":-416.4,"requests":11,"encodedBytes":1103054,"startupScriptMs":198.5}
+        },
+        "runs": {
+          "cold": [
+            {"readyMs":350.1,"framesMs":368.2,"longestTaskMs":215,"coreStartMs":4.2,"cssEndMs":16.5,"requests":11,"encodedBytes":1103054,"startupScriptMs":202.39,"titleWallMs":25,"titleScriptMs":7.18,"bodyWallMs":52.45,"bodyScriptMs":37.08,"asciiWallMs":75.01,"asciiScriptMs":51.87,"chineseWallMs":80.61,"chineseScriptMs":54.06,"mixedWallMs":106.46,"mixedScriptMs":78.05},
+            {"readyMs":340.4,"framesMs":347.4,"longestTaskMs":209,"coreStartMs":3.9,"cssEndMs":16.3,"requests":11,"encodedBytes":1103054,"startupScriptMs":184.87,"titleWallMs":55.16,"titleScriptMs":14.94,"bodyWallMs":103.68,"bodyScriptMs":71.22,"asciiWallMs":102.19,"asciiScriptMs":64.69,"chineseWallMs":89.5,"chineseScriptMs":59.71,"mixedWallMs":114.96,"mixedScriptMs":83.5},
+            {"readyMs":338.2,"framesMs":357.9,"longestTaskMs":203,"coreStartMs":3.9,"cssEndMs":15.7,"requests":11,"encodedBytes":1103054,"startupScriptMs":196.58,"titleWallMs":29.16,"titleScriptMs":8.47,"bodyWallMs":64.44,"bodyScriptMs":44.96,"asciiWallMs":76.87,"asciiScriptMs":52.71,"chineseWallMs":74.27,"chineseScriptMs":51.87,"mixedWallMs":113.9,"mixedScriptMs":82.14},
+            {"readyMs":342.9,"framesMs":349.1,"longestTaskMs":207,"coreStartMs":4.3,"cssEndMs":15.8,"requests":11,"encodedBytes":1103054,"startupScriptMs":184.95,"titleWallMs":37.64,"titleScriptMs":10.63,"bodyWallMs":102.86,"bodyScriptMs":67.14,"asciiWallMs":95.99,"asciiScriptMs":62.77,"chineseWallMs":78.92,"chineseScriptMs":54.52,"mixedWallMs":147.01,"mixedScriptMs":100.28},
+            {"readyMs":374.1,"framesMs":391.4,"longestTaskMs":229,"coreStartMs":3.8,"cssEndMs":16.1,"requests":11,"encodedBytes":1103054,"startupScriptMs":215.36,"titleWallMs":35.57,"titleScriptMs":10.57,"bodyWallMs":62.03,"bodyScriptMs":43.93,"asciiWallMs":74.95,"asciiScriptMs":52.47,"chineseWallMs":65.32,"chineseScriptMs":45.07,"mixedWallMs":104.53,"mixedScriptMs":76.84},
+            {"readyMs":359,"framesMs":366.1,"longestTaskMs":221,"coreStartMs":4.1,"cssEndMs":16.5,"requests":11,"encodedBytes":1103054,"startupScriptMs":196.21,"titleWallMs":40.13,"titleScriptMs":11.43,"bodyWallMs":69.78,"bodyScriptMs":49.18,"asciiWallMs":77.23,"asciiScriptMs":53.12,"chineseWallMs":73.1,"chineseScriptMs":50.35,"mixedWallMs":126.14,"mixedScriptMs":92.17},
+            {"readyMs":552.2,"framesMs":560.9,"longestTaskMs":325,"coreStartMs":7.6,"cssEndMs":34.8,"requests":11,"encodedBytes":1103054,"startupScriptMs":284.96,"titleWallMs":70.05,"titleScriptMs":17.46,"bodyWallMs":124.27,"bodyScriptMs":81.16,"asciiWallMs":141.09,"asciiScriptMs":88.13,"chineseWallMs":177.45,"chineseScriptMs":102.82,"mixedWallMs":179.43,"mixedScriptMs":124.37},
+            {"readyMs":398,"framesMs":404.7,"longestTaskMs":217,"coreStartMs":6,"cssEndMs":24.4,"requests":11,"encodedBytes":1103054,"startupScriptMs":196.39,"titleWallMs":25.35,"titleScriptMs":7.69,"bodyWallMs":55.02,"bodyScriptMs":39.98,"asciiWallMs":71.17,"asciiScriptMs":49.23,"chineseWallMs":81.42,"chineseScriptMs":55.09,"mixedWallMs":110.67,"mixedScriptMs":81.8},
+            {"readyMs":449.8,"framesMs":457.6,"longestTaskMs":278,"coreStartMs":5.5,"cssEndMs":24.2,"requests":11,"encodedBytes":1103054,"startupScriptMs":247.04,"titleWallMs":26.16,"titleScriptMs":7.67,"bodyWallMs":53.74,"bodyScriptMs":38.91,"asciiWallMs":64.83,"asciiScriptMs":46.32,"chineseWallMs":64.44,"chineseScriptMs":45.94,"mixedWallMs":98.4,"mixedScriptMs":73.96}
+          ],
+          "hover": [
+            {"readyMs":234.5,"framesMs":251.3,"longestTaskMs":157,"coreStartMs":-426.4,"cssEndMs":-416.1,"requests":11,"encodedBytes":1103054,"startupScriptMs":190.77},
+            {"readyMs":251.8,"framesMs":270.7,"longestTaskMs":167,"coreStartMs":-427.2,"cssEndMs":-417.2,"requests":11,"encodedBytes":1103054,"startupScriptMs":205.44},
+            {"readyMs":259.4,"framesMs":265.6,"longestTaskMs":170,"coreStartMs":-426.4,"cssEndMs":-416,"requests":11,"encodedBytes":1103054,"startupScriptMs":196.98},
+            {"readyMs":248.4,"framesMs":265,"longestTaskMs":167,"coreStartMs":-425.8,"cssEndMs":-416.2,"requests":11,"encodedBytes":1103054,"startupScriptMs":201.71},
+            {"readyMs":237.7,"framesMs":257.6,"longestTaskMs":157,"coreStartMs":-426.6,"cssEndMs":-416.2,"requests":11,"encodedBytes":1103054,"startupScriptMs":195.72},
+            {"readyMs":270.6,"framesMs":291.6,"longestTaskMs":179,"coreStartMs":-426.7,"cssEndMs":-416.5,"requests":11,"encodedBytes":1103054,"startupScriptMs":220.28},
+            {"readyMs":330.5,"framesMs":339.9,"longestTaskMs":215,"coreStartMs":-432.4,"cssEndMs":-416.7,"requests":11,"encodedBytes":1103054,"startupScriptMs":248.67},
+            {"readyMs":246.4,"framesMs":262.1,"longestTaskMs":163,"coreStartMs":-427.5,"cssEndMs":-416.9,"requests":11,"encodedBytes":1103054,"startupScriptMs":198.5},
+            {"readyMs":231.1,"framesMs":248.5,"longestTaskMs":155,"coreStartMs":-426.2,"cssEndMs":-416.4,"requests":11,"encodedBytes":1103054,"startupScriptMs":188.26}
+          ]
+        }
+      }
+    }
+  ]
+}

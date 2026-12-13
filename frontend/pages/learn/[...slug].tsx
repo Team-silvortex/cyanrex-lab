@@ -5,6 +5,21 @@ import { useEffect, useMemo, useState } from "react";
 import MarkdownDocument from "../../src/components/MarkdownDocument";
 import SidebarLayout from "../../src/components/SidebarLayout";
 import { useI18n } from "../../src/i18n/context";
+import { SUPPORTED_LOCALES, type Locale } from "../../src/i18n/lookup";
+
+function courseSources(locale: Locale): Locale[] {
+  if (locale === "zh-Hant") return ["zh-Hant", "zh-CN", "en"];
+  if (locale === "zh-CN") return ["zh-CN", "en"];
+  return locale === "en" ? ["en", "zh-CN"] : [locale, "en", "zh-CN"];
+}
+
+function sourceName(locale: Locale, source: Locale) {
+  if (locale === "zh-Hant") {
+    if (source === "zh-CN") return "簡體中文";
+    if (source === "en") return "英文";
+  }
+  return SUPPORTED_LOCALES.find(entry => entry.code === source)?.label ?? source;
+}
 
 export default function CourseDocumentPage() {
   const { locale, t } = useI18n();
@@ -21,14 +36,6 @@ export default function CourseDocumentPage() {
   const [contentLocale, setContentLocale] = useState<string>(locale);
   const labId = slug.startsWith("labs/") ? slug.slice("labs/".length) : "";
 
-  const fallbackLocaleName: Record<string, string> = {
-    "zh-CN": "简体中文",
-    en: "English",
-    es: "Español",
-    ja: "日本語",
-    ko: "한국어",
-  };
-
   useEffect(() => {
     if (!slug) return;
 
@@ -37,7 +44,7 @@ export default function CourseDocumentPage() {
     setMarkdown("");
     setUsedFallback(false);
 
-    const candidates = locale === "zh-CN" ? ["zh-CN", "en"] : [locale, "en", "zh-CN"];
+    const candidates = courseSources(locale);
     const loadMarkdown = async () => {
       for (const candidate of candidates) {
         if (controller.signal.aborted) return;
@@ -50,7 +57,7 @@ export default function CourseDocumentPage() {
           setContentLocale(candidate);
           const isFallback = candidate !== locale;
           setUsedFallback(isFallback);
-          setFallbackLocale(isFallback ? (fallbackLocaleName[candidate] ?? candidate) : "");
+          setFallbackLocale(isFallback ? sourceName(locale, candidate) : "");
           setError("");
           return;
         } catch (error) {

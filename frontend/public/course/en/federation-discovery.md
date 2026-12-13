@@ -10,7 +10,7 @@ stays local to its teaching domain, not a global owner of peers or their private
 **F0 and F1a in 0.6.6 are pure Rust preparation modules**, not a running federation service.
 F1a adds compact TXT data handling and a bounded local candidate cache.
 The separate F1b adapter adds an explicitly called Linux IPv4 single-query browser;
-it is not mounted in either application. The discovery panel has no pairing controls. Traversal, relay
+it is not mounted in either application. Traversal, relay
 transport and cross-authority workspace access remain open.
 Included in source 0.6.7, F1c adds a separate explicit `cyanrex-discovery` command, not startup integration.
 F1d adds pure announcement/goodbye wire preparation, not a running announcer.
@@ -28,6 +28,7 @@ Included in source 0.6.8, F1o prepares bounded multicast response bytes from fre
 **Version 0.7.8** includes F1p and [F1q announcement and withdrawal](#f1q-announcement-and-withdrawal). The isolated tests exercise a UDP round trip.
 **Version 0.7.9** adds [short announcements](#f1r-short-lan-announcement), [combined presence and discovery](#f1s-combined-presence-and-discovery), a [live candidate list](#f1t-live-candidate-list) and a [Linux desktop panel](#f1u-linux-desktop-panel). Neither application starts them automatically.
 **Source 0.8.0** includes [F2b–F2f node proofs, mutual approval and local pairing](federation-node-identity.md).
+**0.8.1 [F2g](federation-node-identity.md#f2g-desktop-pairing-and-key-management)** adds operator-controlled pairing and key management to the desktop panel.
 Older F1 `Unreleased` labels below preserve implementation stages and dated evidence.
 
 ## Trust and responsibility
@@ -90,7 +91,7 @@ use a separate Linux library API. F0 neither generates keys nor verifies possess
 
 F2f adds the separate `cyanrex-pair` command. For a single LAN pairing, operators select the addresses
 on the same private subnet, fingerprints and protocol. `connect-lan` makes a fresh mDNS query to match
-that selection before connecting to `accept-lan`. The panel never initiates the connection. After TLS
+that selection before connecting to `accept-lan`. Discovery alone cannot initiate pairing. After TLS
 closes, operators compare the complete code independently and exchange approval signatures manually.
 Each side saves and confirms its own record. Physical LAN interoperability remains unverified.
 
@@ -859,19 +860,23 @@ For Rust callers, `PresenceWatch::start` owns one worker. The CLI uses `start_ch
 
 The standalone panel can stay open between runs. Opening it leaves LAN discovery off. Each confirmed run **announces this node** and lists compatible peers. For discovery alone, use [`browse-lan`](#f1c-explicit-discovery-command).
 
-Use a Linux desktop with GTK 4 and GJS. From the repository root, build the worker and open the panel. Replace the example IDs with your exact non-root UID, GID and supplementary groups, sorted numerically without duplicates. Use `none` only for an empty group list.
+Use a Linux desktop with GTK 4 and GJS. From the repository root, build the discovery worker and the two pairing tools, then open the panel. Replace the example IDs with your exact non-root UID, GID and supplementary groups, sorted numerically without duplicates. Use `none` only for an empty group list.
 
 ```bash
-cargo build --manifest-path engine/Cargo.toml --locked --bin cyanrex-lan-worker
+cargo build --manifest-path engine/Cargo.toml --locked --bin cyanrex-lan-worker --bin cyanrex-node --bin cyanrex-pair
 gjs -m desktop/lan/main.mjs --uid 1000 --gid 1000 --groups 27,1000
 ```
 
-The panel expects `engine/target/debug/cyanrex-lan-worker` in this checkout. It follows the system language for Chinese, Korean and English.
+The panel uses `engine/target/debug/cyanrex-lan-worker` in this checkout for discovery and looks for the pairing tools alongside it.
+
+Use the language menu at the top right to switch between English, Simplified Chinese, Traditional Chinese, Spanish, Japanese and Korean. The choice lasts for this window. Each new window follows the [system language preferences](localization.md#linux-desktop-panel). Switching languages keeps form entries, nearby nodes and the current pairing step in place. The approval timer keeps running.
+
+For [desktop pairing](federation-node-identity.md#f2g-desktop-pairing-and-key-management), open **Pairing & keys** on each machine first. Prepare the local identity and pairing registry, then use that identity’s current fingerprint in the public declaration.
 
 1. Enter the intended interface, instance, host label and duration (4–120 seconds). Paste a fresh, reviewed [F0 declaration](#f0-contract) as JSON containing only public information. The panel and worker arguments can expose the declaration to local observers.
 2. Select **Review announcement** and check the endpoint. The panel takes the address and port from the declaration's sole private IPv4 `direct` hint. It sets TTL to the selected duration and the probe timeout to two seconds. Allow at least the duration plus three seconds of remaining declaration lifetime when starting.
-3. Check **Allow this announcement**, then select **Start discovery** to launch one worker. This approval applies to one run. It checks the process identity and original declaration before network access. The [live list](#f1t-live-candidate-list) contains unverified claims. No entry initiates pairing, registration or a connection.
-4. Select **Stop discovery** to clear the list and request withdrawal. The panel closes the worker's stdin pipe. Only EOF requests a stop, and any data is an error. Wait for the child to exit before starting another run.
+3. Check **Allow this announcement**, then select **Start discovery** to launch one worker. This approval applies to one run. It checks the process identity and original declaration before network access. The [live list](#f1t-live-candidate-list) contains unverified claims. Select **Pair** on a current row to review that peer. Selection alone makes no connection and grants no trust.
+4. Select **Stop discovery** to clear the list and request withdrawal. The panel closes the discovery worker's stdin pipe. Only EOF requests a stop, and any data is an error. Wait for this worker to exit before starting another run. A pairing already in progress runs independently. Cancel it separately in **Pairing & keys**.
 
 The panel confirms a local withdrawal only after a matching final row, complete output and a successful process exit. A conflict, failure or missing confirmation leaves withdrawal unconfirmed. Nothing retries, renews the declaration, installs a daemon or exposes a control API. Every new run needs a fresh review and confirmation.
 
@@ -881,7 +886,7 @@ The panel confirms a local withdrawal only after a matching final row, complete 
 |---|---|---|
 | F0 | Bounded announcements, compatibility and policy-filtered unverified hints | Pure preparation module; not mounted |
 | F1 | Opt-in LAN mDNS/DNS-SD adapter, bounded candidate cache, expiry and interface controls | F1a–F1o shipped in 0.6.8 and F1p/F1q in 0.7.8. Version 0.7.9 includes F1r–F1u with timed announcements, discovery, live updates and a Linux desktop panel. Physical LAN interoperability and persistent background service management remain open |
-| F2 | Persistent node key, challenge proof, explicit invitation/approval, revocation and replay defense | F2a in 0.7.0 adds local keys and `cyanrex-node`. In 0.8.0, F2b rejects replayed responses, F2c binds proofs to one TLS 1.3 connection and F2d verifies both approvals for that round. F2e saves local pairings, requires renewed approval after key rotation and supports offline revocation. F2f adds `cyanrex-pair` for loopback and LAN use. Rotation and revocation do not propagate automatically. |
+| F2 | Persistent node key, challenge proof, explicit invitation/approval, revocation and replay defense | F2a in 0.7.0 adds local keys and `cyanrex-node`. In 0.8.0, F2b rejects replayed responses, F2c binds proofs to one TLS 1.3 connection and F2d verifies both approvals for that round. F2e saves local pairings, requires renewed approval after key rotation and supports offline revocation. F2f adds `cyanrex-pair` for loopback and LAN use. In 0.8.1, F2g brings LAN pairing and local key management to the desktop. Rotation and revocation do not propagate automatically. |
 | F3 | Native direct connection and traversal, explicitly configured self-hosted encrypted relay fallback | Planned; no transport dependency selected |
 | F4 | Narrow cross-authority workspace grants and separately verified resource commands | Planned; current same-authority rejection remains |
 | F5 | Multiple-node/offline/relay failure acceptance, Android/browser bridging and operational controls | Planned; no decentralized deployment acceptance |

@@ -24,7 +24,9 @@ F2f 新增独立 Linux 命令 `cyanrex-pair`。两端各自用 `init` 初始化�
 在 `127.0.0.1` 上可用 `accept-local` 和 `connect-local` 演练。运行 `accept-lan` 和 `connect-lan` 时，
 操作者须明确选择网卡、同一私网子网内的地址、节点指纹和协议。`connect-lan` 会重新用 mDNS 查找所选对端。
 证明连接关闭后，双方通过独立可信渠道比对完整核对码，手工交换批准签名，再分别保存。每份回执只确认本机写入。
-桌面发现面板仍无配对入口。
+
+0.8.1 的 [F2g](federation-node-identity.md#f2g-桌面配对与密钥管理) 让 GTK 面板调用同一组 Linux 工具。
+实时候选提供待核实的地址和指纹，双方各自核对对端身份并批准本轮证明。本机密钥管理也可离线操作。
 
 源码 **0.6.6** 已收录回环／TLS 宿主、受限 Session、私人 Task 命令、原绑定文本发布及可选保存壳，
 Task 绑定发布／严格 HTTP 经默认关闭 `--task-text-publication` 启用；0.6.6 正文切片还要求

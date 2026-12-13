@@ -23,7 +23,7 @@ test("first text is an explicit local action behind the original body capability
 
 test("first-text UI labels remain complete in every existing language", async () => {
   const { labels } = await import(new URL(`${directory}/labels.js`, root));
-  for (const locale of ["en", "zh-CN", "es", "ja", "ko"]) {
+  for (const locale of ["en", "zh-CN", "es", "ja", "ko", "zh-Hant"]) {
     assert.deepEqual(Object.keys(labels[locale]).sort(), Object.keys(labels.en).sort());
     assert.ok(labels[locale].bodyAddFirst?.trim(), locale);
   }

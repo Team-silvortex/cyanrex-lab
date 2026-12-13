@@ -133,5 +133,5 @@ teaching runtime and verification. It also links archived status snapshots and c
 Dated reports retain their original versions, failures and limits; they are not current test results.
 
 Use the [changelog](../../CHANGELOG.md) for release contents and Unreleased fixes.
-[Translation coverage](localization.md) explains the five interface languages, bilingual guides
-and the explicit course-body fallback.
+[Translation coverage](localization.md) lists the interface languages for each entry point,
+including Traditional Chinese support in 0.8.1, and explains the bilingual guides and course fallback.

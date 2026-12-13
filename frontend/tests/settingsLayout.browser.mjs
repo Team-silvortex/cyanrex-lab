@@ -1,3 +1,4 @@
+import { interfaceLocales } from "./helpers/interfaceLocales.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { registerHooks } from "node:module";
@@ -187,7 +188,7 @@ settingsTest("resize metrics refresh and closed-menu locale changes keep unsaved
   const counts = ["/settings/events", "/settings/compiler", "/settings/ai-agents"].map(path => readCount(f, path));
   const aiElement = await f.ai("zh-CN").elementHandle();
   try {
-    for (const [width, locale] of [[1440, "en"], [960, "es"], [390, "ja"], [320, "ko"], [1440, "zh-CN"]]) {
+    for (const [width, locale] of [[1440, "en"], [960, "es"], [390, "ja"], [320, "ko"], [320, "zh-Hant"], [1440, "zh-CN"]]) {
       await f.page.setViewportSize({ width, height: 900 });
       await changeLocale(f, locale);
       await f.refresh(locale).click();
@@ -245,14 +246,14 @@ settingsTest("confirmed event saves write only events and compiler while indepen
   assert.deepEqual(f.writes, f.expectedWrites);
 });
 
-settingsTest("all five narrow-screen locales keep failed event saving blocked stale metrics explicit and AI cancellation reachable", async f => {
+settingsTest("all six narrow-screen locales keep failed event saving blocked stale metrics explicit and AI cancellation reachable", async f => {
   await f.aiName("zh-CN").fill("Keep this unsaved AI name");
   f.view.metricsFail = true;
   await f.refresh("zh-CN").click();
   await f.performance.getByText(text("zh-CN", "settings.metricsStale"), { exact: true }).waitFor();
   const originalUrl = f.page.url();
   const expectedLinks = ["/learn", "/learn/troubleshooting", "/learn/teacher-guide", "/learn/student-guide", "/learn/concepts", "/learn/labs/01-first-program"];
-  for (const locale of ["zh-CN", "en", "es", "ja", "ko"]) {
+  for (const locale of interfaceLocales) {
     await f.page.setViewportSize({ width: 390, height: 900 }); await changeLocale(f, locale);
     for (const width of [390, 320]) {
       await f.page.setViewportSize({ width, height: 900 });

@@ -31,7 +31,7 @@ async function run(body) {
   if (failure) throw failure;
 }
 
-test("cached environment explanations follow all four locales without changing raw process output or refetching", { timeout: 60000 }, () => run(async f => {
+test("cached environment explanations follow all six locales without changing raw process output or refetching", { timeout: 60000 }, () => run(async f => {
   const calls = [];
   const raw = "clang version fixture 1.0\nunaltered raw output";
   await readRoute(f, "/helper/environment", { overall_ok: true, generated_at: "2026-10-13T00:00:00Z",
@@ -45,6 +45,8 @@ test("cached environment explanations follow all four locales without changing r
   await f.page.getByRole("button", { name: "运行环境检查", exact: true }).click();
   for (const [locale, guidance, label] of [
     ["zh-CN", "原生 Linux 后端；eBPF 程序操作宿主机内核。", "内核 BTF"],
+    ["zh-Hant", "原生 Linux 後端會在主機核心上執行 eBPF 程式。", "核心 BTF"],
+    ["ko", "네이티브 Linux 백엔드입니다. eBPF 프로그램은 호스트 커널을 대상으로 합니다.", "커널 BTF"],
     ["en", "Native Linux backend; eBPF programs target the host kernel.", "kernel_btf"],
     ["es", "Backend Linux nativo; los programas eBPF usan el kernel del anfitrión.", "BTF del kernel"],
     ["ja", "ネイティブ Linux バックエンドです。eBPF プログラムはホストのカーネルを対象とします。", "カーネル BTF"],
@@ -74,6 +76,8 @@ test("teaching summaries and automatic feedback translate while teacher comments
   await f.page.goto(`${baseUrl}/learn`);
   for (const [locale, summary, feedback] of [
     ["zh-CN", "编译并加载 XDP Pass，再检查其生命周期。", "未验证到预期的内核挂载。"],
+    ["zh-Hant", "編譯並載入 XDP Pass，再檢查其生命週期。", "無法確認程式是否已掛載至預期的核心位置。"],
+    ["ko", "XDP Pass를 컴파일하고 로드한 다음 수명 주기를 살펴봅니다.", "예상한 커널 연결을 검증하지 못했습니다."],
     ["en", "Compile and load XDP Pass, then inspect its lifecycle.", "The expected kernel attachment was not verified."],
     ["es", "Compila y carga XDP Pass e inspecciona su ciclo de vida.", "No se verificó el enlace al kernel esperado."],
     ["ja", "XDP Pass をコンパイルしてロードし、そのライフサイクルを確認します。", "想定したカーネルへのアタッチが確認できませんでした。"],

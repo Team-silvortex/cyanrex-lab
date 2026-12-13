@@ -7,6 +7,31 @@ const root = new URL("../../", import.meta.url);
 const read = file => readFile(new URL(file, root), "utf8");
 const ui = "engine/src/bin/cyanrex-platform/session_ui";
 
+test("private web panels resolve Chinese script preferences and preserve exact decision placeholders", async () => {
+  const { labels, chooseLocale } = await import(new URL(ui + "/labels.js", root));
+  const { chooseReviewLocale } = await import(new URL("engine/src/platform_http/review/ui/reviewers.js", root));
+  for (const resolve of [chooseLocale, chooseReviewLocale]) {
+    for (const tag of ["zh-Hant", "zh-TW", "zh_TW", "zh-hk", "zh-MO", "zh-Hant-CN"])
+      assert.equal(resolve(["fr", tag, "en"]), "zh-Hant", tag);
+    for (const tag of ["zh", "zh-CN", "zh-SG", "zh-Hans-TW"])
+      assert.equal(resolve([tag]), "zh-CN", tag);
+    assert.equal(resolve(["ko-KR", "zh-TW"]), "ko");
+    assert.equal(resolve(["en-US", "zh-TW"]), "en");
+    assert.equal(resolve(["bad tag", "zh-Hant"]), "zh-Hant");
+    assert.equal(resolve([]), "en");
+  }
+  assert.equal(labels["zh-Hant"].login, "登入");
+  assert.equal(labels["zh-Hant"].language, "語言");
+  const html = await read(ui + "/index.html");
+  const sections = [...html.matchAll(/class="section-number"[^>]*data-i18n="(\w+)"/g)];
+  assert.deepEqual(sections.map(([, key]) => labels["zh-Hant"][key]), ["01 / 登入", "02 / 工作階段", "03 / 任務"]);
+  const args = text => (text.match(/\{\w+\}/g) ?? []).sort();
+  for (const [key, reference] of Object.entries(labels.en)) {
+    assert.ok(labels["zh-Hant"][key].trim(), key);
+    assert.deepEqual(args(labels["zh-Hant"][key]), args(reference), key);
+  }
+});
+
 test("Session page is a final explicit CLI flag merged only inside the existing private host", async () => {
   const cli = await read("engine/src/bin/cyanrex-platform/main.rs");
   assert.match(cli, /take\(19\)/);
@@ -123,7 +148,7 @@ test("real Chrome UI behavior is explicit opt-in and clearly separate from actua
   const browser = await read("scripts/tests/platformSessionUi.browser.mjs");
   assert.equal([...browser.matchAll(/^test\(/gm)].length, 12);
   assert.match(browser, /explicitly mocked/);
-  for (const value of ["pagehide", "pageshow", "5000", '"en", "zh-CN", "es", "ja", "ko"', "width: 360"])
+  for (const value of ["pagehide", "pageshow", "5000", '"en", "zh-CN", "es", "ja", "ko", "zh-Hant"', "width: 360"])
     assert.ok(browser.includes(value), value);
   const helper = await read("scripts/tests/platformSessionUi/browserFixture.mjs");
   assert.match(helper, /MOCK Session APIs/);

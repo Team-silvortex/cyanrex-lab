@@ -1,7 +1,7 @@
 import { labels } from "./receipt-labels.js";
 import { inputBytes, listedReceipt, listedVerdict, reviewPageSize } from "./receipt-api.js";
 import { receiptFlow } from "./receipt-flow.js";
-import { reviewerPicker } from "./reviewers.js";
+import { chooseReviewLocale, reviewerPicker } from "./reviewers.js";
 
 const el = id => document.getElementById(id);
 const locale = el("locale"), receipt = el("receipt"), verdict = el("verdict"), comment = el("comment");
@@ -262,8 +262,7 @@ function language() {
   render(flow.state, false);
 }
 
-const lang = navigator.language.toLowerCase();
-locale.value = lang.startsWith("zh") ? "zh-CN" : lang.startsWith("ko") ? "ko" : "en";
+locale.value = chooseReviewLocale(navigator.languages);
 locale.addEventListener("change", language);
 el("return-list").addEventListener("click", flow.returnToList);
 if (picker) el("open-outbox").addEventListener("click", () => {

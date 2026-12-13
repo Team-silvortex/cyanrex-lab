@@ -1,0 +1,373 @@
+{
+  "date": "2026-12-13",
+  "scope": "Local production builds, synthetic drafts and mocked Engine reads. Both include the same six interface languages on top of 28a2c51.",
+  "node": "24.21.0",
+  "next": "15.5.29",
+  "browser": "Chrome 159.0.8154.58",
+  "scripts": [
+    "frontend/scripts/bench-web-start.mjs --browser",
+    "frontend/scripts/bench-task-draft.mjs"
+  ],
+  "initialScriptBytes": {
+    "method": "Next production build manifest in the same checkout, summed per-file gzip, shared JavaScript counted once per route. Excludes deferred chunks and styles.",
+    "before": {
+      "/_app": {
+        "raw": 626757,
+        "gzip": 200841
+      },
+      "/login": {
+        "raw": 638473,
+        "gzip": 205542
+      },
+      "/tasks/new": {
+        "raw": 649553,
+        "gzip": 209259
+      }
+    },
+    "after": {
+      "/_app": {
+        "raw": 578976,
+        "gzip": 182313
+      },
+      "/login": {
+        "raw": 590801,
+        "gzip": 187057
+      },
+      "/tasks/new": {
+        "raw": 601772,
+        "gzip": 190731
+      }
+    }
+  },
+  "browserMs": {
+    "method": "Separate local builds. One warmup and nine fresh contexts per build, baseline first. Task readiness includes fixture setup on the page. Switch is six locale changes. Each input burst includes browser automation and excludes import/export.",
+    "fixture": "32 items, editing the title and the first empty plaintext item, 24 ASCII keystrokes per burst. The other 31 items hold 256 KiB each. Export checked every run.",
+    "before": {
+      "taskMs": {
+        "median": 134.5,
+        "runs": [
+          123.2,
+          121.4,
+          128.6,
+          134.5,
+          142.5,
+          132.1,
+          150.6,
+          137.9,
+          135.3
+        ]
+      },
+      "editorMs": {
+        "median": 425.6,
+        "runs": [
+          430.1,
+          402.9,
+          425.6,
+          410.5,
+          414.6,
+          432.9,
+          474.4,
+          436,
+          409
+        ]
+      },
+      "switchMs": {
+        "median": 10.8,
+        "runs": [
+          14.1,
+          10.7,
+          10.6,
+          11.8,
+          10.6,
+          10.8,
+          15,
+          11,
+          10.6
+        ]
+      },
+      "title24Ms": {
+        "median": 496.77,
+        "runs": [
+          468.8,
+          473.07,
+          496.77,
+          479.2,
+          482.22,
+          496.9,
+          499.86,
+          508.88,
+          538.52
+        ]
+      },
+      "text24Ms": {
+        "median": 543.16,
+        "runs": [
+          514.03,
+          537.69,
+          543.16,
+          534.75,
+          527.52,
+          561.92,
+          591.21,
+          575.01,
+          591.52
+        ]
+      }
+    },
+    "after": {
+      "taskMs": {
+        "median": 133.1,
+        "runs": [
+          148.9,
+          151.7,
+          142.1,
+          149.9,
+          130.4,
+          130.3,
+          133.1,
+          124,
+          128
+        ]
+      },
+      "editorMs": {
+        "median": 437.7,
+        "runs": [
+          450.9,
+          449.2,
+          471.5,
+          466.5,
+          419.6,
+          432,
+          437.7,
+          427.9,
+          398
+        ]
+      },
+      "switchMs": {
+        "median": 11.9,
+        "runs": [
+          11.9,
+          13.7,
+          13.3,
+          13.2,
+          10,
+          11.1,
+          12.3,
+          10.9,
+          9.3
+        ]
+      },
+      "title24Ms": {
+        "median": 35.24,
+        "runs": [
+          39.45,
+          35.24,
+          42.74,
+          40.79,
+          43.45,
+          26.44,
+          29.77,
+          33.92,
+          30.07
+        ]
+      },
+      "text24Ms": {
+        "median": 53.66,
+        "runs": [
+          62.83,
+          65.88,
+          62.15,
+          65.24,
+          53.66,
+          53.12,
+          48.07,
+          53.43,
+          50.96
+        ]
+      }
+    }
+  },
+  "draftMutationMs": {
+    "method": "Node data mutations only. Three alternating runs per build. Each run reports P50 and P95 from 51 samples after 10 warmups.",
+    "before": [
+      {
+        "items": 1,
+        "bytes": 168,
+        "operation": "title",
+        "reusedItems": 0,
+        "p50Ms": {
+          "median": 0.0186,
+          "runs": [
+            0.0185,
+            0.0186,
+            0.0186
+          ]
+        },
+        "p95Ms": {
+          "median": 0.0331,
+          "runs": [
+            0.0331,
+            0.0329,
+            0.0331
+          ]
+        }
+      },
+      {
+        "items": 1,
+        "bytes": 168,
+        "operation": "firstText",
+        "reusedItems": 0,
+        "p50Ms": {
+          "median": 0.0136,
+          "runs": [
+            0.0136,
+            0.0138,
+            0.0136
+          ]
+        },
+        "p95Ms": {
+          "median": 0.0229,
+          "runs": [
+            0.0229,
+            0.0247,
+            0.0207
+          ]
+        }
+      },
+      {
+        "items": 32,
+        "bytes": 8129816,
+        "operation": "title",
+        "reusedItems": 0,
+        "p50Ms": {
+          "median": 15.6149,
+          "runs": [
+            15.6149,
+            15.6162,
+            14.9936
+          ]
+        },
+        "p95Ms": {
+          "median": 20.9095,
+          "runs": [
+            20.919,
+            20.9095,
+            17.1479
+          ]
+        }
+      },
+      {
+        "items": 32,
+        "bytes": 8129816,
+        "operation": "firstText",
+        "reusedItems": 0,
+        "p50Ms": {
+          "median": 15.7366,
+          "runs": [
+            15.8787,
+            15.7366,
+            15.3012
+          ]
+        },
+        "p95Ms": {
+          "median": 21.4105,
+          "runs": [
+            22.0026,
+            21.4105,
+            20.8013
+          ]
+        }
+      }
+    ],
+    "after": [
+      {
+        "items": 1,
+        "bytes": 168,
+        "operation": "title",
+        "reusedItems": 1,
+        "p50Ms": {
+          "median": 0.01,
+          "runs": [
+            0.0099,
+            0.01,
+            0.0104
+          ]
+        },
+        "p95Ms": {
+          "median": 0.0143,
+          "runs": [
+            0.0143,
+            0.0133,
+            0.0148
+          ]
+        }
+      },
+      {
+        "items": 1,
+        "bytes": 168,
+        "operation": "firstText",
+        "reusedItems": 0,
+        "p50Ms": {
+          "median": 0.0119,
+          "runs": [
+            0.0129,
+            0.0115,
+            0.0119
+          ]
+        },
+        "p95Ms": {
+          "median": 0.0238,
+          "runs": [
+            0.0238,
+            0.0238,
+            0.0238
+          ]
+        }
+      },
+      {
+        "items": 32,
+        "bytes": 8129816,
+        "operation": "title",
+        "reusedItems": 32,
+        "p50Ms": {
+          "median": 0.0272,
+          "runs": [
+            0.0272,
+            0.0259,
+            0.0289
+          ]
+        },
+        "p95Ms": {
+          "median": 0.0449,
+          "runs": [
+            0.0449,
+            0.0445,
+            0.0485
+          ]
+        }
+      },
+      {
+        "items": 32,
+        "bytes": 8129816,
+        "operation": "firstText",
+        "reusedItems": 31,
+        "p50Ms": {
+          "median": 0.0349,
+          "runs": [
+            0.0349,
+            0.0345,
+            0.0361
+          ]
+        },
+        "p95Ms": {
+          "median": 0.0505,
+          "runs": [
+            0.0505,
+            0.0488,
+            0.0507
+          ]
+        }
+      }
+    ]
+  }
+}

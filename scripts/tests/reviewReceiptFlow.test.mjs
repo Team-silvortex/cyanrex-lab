@@ -367,8 +367,10 @@ test("receipt UI is local, translated and explicitly selected for CI", async () 
   assert.match(await read("index.html"), /href="\/platform\/reviews\/receipt"/);
   assert.doesNotMatch(html, /<form|https?:\/\/|on(?:click|input|submit)=/);
   for (const [, key] of html.matchAll(/data-t="(\w+)"/g)) assert.ok(labels[key], key);
+  assert.deepEqual([...html.matchAll(/<option value="(en|zh-CN|ko|zh-Hant)">/g)].map(m => m[1]),
+    ["en", "zh-CN", "ko", "zh-Hant"]);
   for (const row of Object.values(labels)) {
-    assert.equal(row.length, 3);
+    assert.equal(row.length, 4);
     assert.ok(row.every(s => s.trim()));
   }
   for (const name of ["receipt.js", "receipt-api.js", "receipt-flow.js"]) {

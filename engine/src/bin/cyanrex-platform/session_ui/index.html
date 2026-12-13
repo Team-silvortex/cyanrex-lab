@@ -21,6 +21,7 @@
           <option value="es">Español</option>
           <option value="ja">日本語</option>
           <option value="ko">한국어</option>
+          <option value="zh-Hant">繁體中文</option>
         </select>
       </div>
     </header>
@@ -34,7 +35,7 @@
 
     <div class="workspace">
       <section class="card login-card" aria-labelledby="login-title">
-        <p class="section-number" aria-hidden="true">01 / ACCESS</p>
+        <p class="section-number" aria-hidden="true" data-i18n="accessSection">01 / ACCESS</p>
         <h2 id="login-title" data-i18n="loginTitle">Sign in to this host</h2>
         <p class="muted" data-i18n="loginDescription">Use an existing platform account and its one-time code. This page does not create accounts.</p>
         <form id="session-form" data-testid="session-form" method="post" action="/platform/v1/session/login" novalidate>
@@ -59,7 +60,7 @@
       </section>
 
       <section class="card session-card" aria-labelledby="session-title">
-        <p class="section-number" aria-hidden="true">02 / SESSION</p>
+        <p class="section-number" aria-hidden="true" data-i18n="sessionSection">02 / SESSION</p>
         <h2 id="session-title" data-i18n="sessionTitle">Know what is confirmed</h2>
         <p class="muted" data-i18n="sessionDescription">A session check observes current access. It does not prove an earlier request succeeded or rolled back.</p>
         <div class="status-box">
@@ -81,7 +82,7 @@
       </section>
     </div>
     <section class="card tasks-card" aria-labelledby="tasks-title">
-      <p class="section-number" aria-hidden="true">03 / TASKS</p>
+      <p class="section-number" aria-hidden="true" data-i18n="tasksSection">03 / TASKS</p>
       <h2 id="tasks-title" data-i18n="tasksTitle">Your private tasks</h2>
       <p class="muted" data-i18n="tasksDescription">Load metadata explicitly, then reopen one task. A list entry does not prove its content is still readable.</p>
       <div class="task-actions">

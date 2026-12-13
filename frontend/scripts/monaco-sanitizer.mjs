@@ -132,6 +132,17 @@ export function rewriteChunkReferences(source, nextStem) {
   return result;
 }
 
+// Only after replaceBundledSanitizer has checked the exact upstream SHA-256.
+// In 0.55.1 ContextKey's Parser throws and catches one private token by identity.
+// It stores diagnostics separately. Capturing a stack for that token at module load
+// can force V8 to reparse the whole AMD factory to collect source positions.
+function optimizeContextKeyParser(source) {
+  const initializer = "ac._parseError=new Error,ac)";
+  check(source.split(initializer).length === 2 && source.split("ac._parseError").length === 6,
+    "unexpected context key parser sentinel or reference count");
+  return source.replace(initializer, "ac._parseError=Symbol(),ac)");
+}
+
 export function prepareMonacoSanitizer({ files, dompurifySource, monacoVersion, dompurifyVersion }) {
   check(monacoVersion === MONACO_SANITIZER.monacoVersion && dompurifyVersion === MONACO_SANITIZER.dompurifyVersion,
     "unreviewed package version; update the sanitizer contract explicitly");
@@ -139,7 +150,8 @@ export function prepareMonacoSanitizer({ files, dompurifySource, monacoVersion, 
   const actual = [...files].filter(([, source]) => source.includes(originalStem)).map(([name]) => name).sort();
   check(JSON.stringify(actual) === JSON.stringify([...referenceFiles].sort()), "AMD reference inventory changed");
   for (const name of actual) check(files.get(name).split(originalStem).length === 2, "duplicate AMD reference");
-  const patched = replaceBundledSanitizer(files.get(MONACO_SANITIZER.originalFile), dompurifySource);
+  const sanitized = replaceBundledSanitizer(files.get(MONACO_SANITIZER.originalFile), dompurifySource);
+  const patched = optimizeContextKeyParser(sanitized);
   const nextStem = `editor.api-cyanrex-${sha256(patched).slice(0, 16)}`, chunkFile = `${nextStem}.js`;
   check(!files.has(chunkFile), "generated chunk already exists in upstream assets");
   const replacements = new Map();

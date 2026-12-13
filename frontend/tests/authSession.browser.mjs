@@ -1,3 +1,4 @@
+import { interfaceLocales } from "./helpers/interfaceLocales.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -61,7 +62,7 @@ test("failed logout stays on the current page, reports uncertainty and permits a
       if (before === 0) {
         await f.page.setViewportSize({ width: 320, height: 844 });
         await f.page.locator(".menu-toggle").click();
-        for (const locale of ["en", "es", "ja", "zh-CN"]) {
+        for (const locale of interfaceLocales) {
           await f.page.locator(".sidebar-footer select").selectOption(locale);
           const warning = f.page.locator(".sidebar-footer [role=alert]");
           await warning.waitFor();

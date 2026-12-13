@@ -22,17 +22,22 @@ for the complete frontend/Engine boundary.
 - `/terminal`: teacher-managed module command bus and eBPF workspace handoff (compatible legacy administrators; not a system shell)
 - `/login`, `/register`, `/otp-setup`, `/account`: account and TOTP flows
 
-The interface supports Simplified Chinese, English, Spanish, Japanese, and Korean (`ko`, 한국어).
-Select Korean on the login page or in the sidebar; the choice persists in this browser.
-All 865 owned UI entries are translated, including local editor explanations and safety confirmations.
-Course bodies remain English/Chinese; missing Korean content shows an explicit English fallback notice.
+The 0.8.1 web interface adds **繁體中文** (`zh-Hant`) to the five languages in 0.8.0
+(English, Simplified Chinese, Spanish, Japanese and Korean). Select a language on the login page
+or in the sidebar. This browser remembers your choice. The selection also applies to local
+editor explanations and safety confirmations.
+The [0.5.9 translation review](../docs/en/localization.md) covered 865 entries in five languages.
+
+Course texts are available in English and Simplified Chinese. If a Traditional Chinese text is
+missing, the app tries Simplified Chinese, then English. Missing Korean texts use English first.
+The page identifies the language of the fallback text.
 `npm run test:korean-browser` covers production-page switching, undo, confirmation, narrow screens,
 preference persistence and course fallback. See [translation scope](../docs/en/localization.md).
 
 The local Task workspace keeps title and whole-draft actions compact, bounds the content list,
 and gives the current editor more room. Language capabilities remain below the source; local-only
 warnings and destructive confirmations remain visible. The mobile navigation scrolls independently
-of its close control. `npm run test:task-layout-browser` checks real geometry, five languages,
+of its close control. `npm run test:task-layout-browser` checks real geometry, six languages,
 32-item selection and unchanged editor/model/undo; it uses the same optional browser setup below.
 
 Settings keeps event/compiler save and reload beside their fields, with metric refresh in its own
@@ -40,7 +45,7 @@ card. Desktop places settings and performance side by side; narrow screens stack
 Runner, AI metadata and documentation have separate sections that stay mounted without hash
 navigation. Resizing, changing language or refreshing metrics preserves unsaved settings and AI
 drafts. `npm run test:settings-layout-browser` checks these boundaries, reviewed writes, read failures
-and five-language mobile controls against the built frontend with mocked Engine traffic.
+and six-language mobile controls against the built frontend with mocked Engine traffic.
 
 The Events page separates filter fields, history refresh/export and destructive deletion.
 Controls have at least 44 px height, long payloads scroll within their cards without truncation,
@@ -69,6 +74,58 @@ Verify a production build with:
 ```bash
 npm run build
 ```
+
+## Local performance checks
+
+From `frontend/` with Node 22.23+ or 24, run `node scripts/bench-task-draft.mjs` to measure
+title and text changes with one item and with 32 items. The larger case keeps 31 × 256 KiB
+of text unchanged. Only items previously validated and frozen by the draft module are reused.
+Imported items, duplicate IDs, revisions and serialized size limits still receive their checks.
+
+After `npm run build`, `node scripts/bench-web-start.mjs` reports the initial JavaScript files
+for each route, counting shared files once and calculating gzip per file. The production build
+stores one key list with six columns of messages. Switching languages requires no extra fetch.
+
+For browser timings, start `npm run start -- --hostname 127.0.0.1 --port 3217` in a second
+terminal and run `node scripts/bench-web-start.mjs --browser` with the Playwright setup below.
+Each of nine measured runs after one warmup uses a fresh browser context and mocked Engine
+reads. The script times task readiness, opening the first editor, six language switches and
+two bursts of 24 keystrokes in the large draft. Typing times include browser automation and
+exclude import and export. Compare builds on the same machine under similar load.
+The [2026-12-13 measurements](../reports/benchmarks/2026-12-13-web-draft/result.json) include
+individual browser runs and the before/after script sizes.
+
+### First editor and typing
+
+An empty draft or a title edit alone loads no Monaco files. The first editor fetches its
+local entry script, patched core and stylesheet in parallel. On an empty task, a primary mouse
+press or 180 ms of hover or keyboard focus on **Add text** starts these three downloads early.
+This can transfer about 1 MiB even without a click. Touch scrolling and browsers reporting
+data saver skip this hint. Only opening the editor runs the loader and creates a model.
+The hashed core is cacheable for a year. The entry script and stylesheet still revalidate.
+
+Run `node scripts/bench-monaco.mjs` against the local production server above. Optionally set
+`CYANREX_UI_BASELINE_URL` to a second loopback build to alternate their order across nine rounds.
+The [comparison](../reports/benchmarks/2026-12-13-monaco/result.json) separates a direct click
+from a click after 600 ms of hover. Times start at the click. Negative resource times indicate
+earlier downloads. Readiness requires a mounted editor and an enabled filename field. Two
+animation frames give a rendering checkpoint, not an exact paint time. The same 32-item draft
+measures typing wall time and browser script time separately. Cache reuse is excluded.
+
+The first editor creates its model on the next animation frame after Monaco loads. A 100 ms
+timer covers tabs where frames have stopped. Switching documents after startup skips the wait.
+During asset generation, the pinned Monaco 0.55.1 context parser uses a private symbol to
+signal parse failures by identity. This avoids capturing a stack when the core loads. Review
+the initializer, its five references and the generated asset inventory when upgrading Monaco.
+
+Run `node scripts/bench-monaco.mjs --typing` to compare warm editors over 19 rounds. Each
+burst types 24 ASCII characters into a short body or the middle of a long ASCII, Chinese or
+mixed document. An accepted draft stores only its validated UTF-8 byte count alongside each
+immutable item. A small edit compares unchanged text in blocks of 2,048 UTF-16 units and checks
+the changed span with whole Unicode characters at both edges. Imports still get full validation.
+The [script and input measurements](../reports/benchmarks/2026-12-13-monaco-execution/result.json)
+separate Chrome with and without a debugger attached. The large reduction in startup script
+time under Playwright does not predict the same reduction in ordinary page startup time.
 
 ## Compiler and editor intelligence regressions
 

@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import ts from "typescript";
+import { interfaceLocales } from "./helpers/interfaceLocales.mjs";
 
 const root = new URL("../src/i18n/", import.meta.url).href;
 const resolver = registerHooks({ resolve(specifier, context, next) {
@@ -12,8 +13,11 @@ const resolver = registerHooks({ resolve(specifier, context, next) {
   }
   return next(specifier, context);
 } });
-let translations;
-try { ({ translations } = await import("../src/i18n/translations.ts")); }
+let translations, SUPPORTED_LOCALES, translate, legacyTemplates;
+try {
+  ({ translations, SUPPORTED_LOCALES } = await import("../src/i18n/translations.ts"));
+  ({ translate, legacyTemplates } = await import("../src/i18n/lookup.ts"));
+}
 finally { resolver.deregister(); }
 function flatten(dict, prefix = "", result = {}) {
   for (const [key, value] of Object.entries(dict)) {
@@ -26,7 +30,21 @@ function flatten(dict, prefix = "", result = {}) {
 const dictionaries = Object.fromEntries(Object.entries(translations).map(([locale, dict]) => [locale, flatten(dict)]));
 const placeholders = text => [...text.matchAll(/\{(\w+)\}/g)].map(match => match[1]).sort();
 
+test("Traditional Chinese is a distinct selectable locale with localized account and workspace controls", () => {
+  assert.deepEqual(SUPPORTED_LOCALES.filter(item => item.code === "zh-Hant"), [{ code: "zh-Hant", label: "繁體中文" }]);
+  const hant = dictionaries["zh-Hant"];
+  assert.equal(hant["layout.language"], "語言");
+  assert.equal(hant["auth.login"], "登入");
+  assert.equal(hant["layout.logout"], "登出");
+  assert.match(hant["learn.documentFallback"], /\{language\}/);
+  assert.match(hant["taskDraft.importFilesConfirm"], /檔案/);
+  assert.match(hant["editorIntelligence.plainText"], /純文字/);
+  assert.match(hant["draftAgent.revoke"], /撤銷/);
+});
+
 test("every supported locale explicitly covers the complete English dictionary with matching interpolation", () => {
+  assert.deepEqual([...interfaceLocales].sort(), SUPPORTED_LOCALES.map(item => item.code).sort());
+  assert.deepEqual(Object.keys(dictionaries).sort(), [...interfaceLocales].sort());
   const expected = Object.keys(dictionaries.en).sort();
   for (const [locale, dict] of Object.entries(dictionaries)) {
     assert.deepEqual(Object.keys(dict).sort(), expected, locale);
@@ -37,13 +55,31 @@ test("every supported locale explicitly covers the complete English dictionary w
   }
 });
 
-test("Chinese human-facing labels do not remain English while protocol names and examples stay literal", () => {
-  for (const key of ["auth.secretLabel", "ebpf.detachedCount", "ebpf.detachState", "ebpf.resultPinPath"]) {
-    assert.notEqual(dictionaries["zh-CN"][key], dictionaries.en[key], key);
+test("one shared lookup index preserves every shipped message, dynamic value and literal fallback", () => {
+  for (const [locale, dict] of Object.entries(dictionaries)) {
+    for (const [key, value] of Object.entries(dict)) {
+      assert.equal(translate(locale, key), value, `${locale}.${key}`);
+      const vars = Object.fromEntries(placeholders(value).map(name => [name, `$${name} {literal} 📝`]));
+      assert.equal(translate(locale, key, vars), value.replace(/\{(\w+)\}/g, (_, name) => vars[name]), key);
+    }
+    for (const key of ["layout", "unknown.key", "toString", "__proto__", "constructor"]) {
+      assert.equal(translate(locale, key), key);
+    }
   }
-  for (const key of ["aiAgents.protocols.openai_responses", "aiAgents.protocols.anthropic_messages",
-    "aiAgents.protocols.gemini_generate_content", "terminal.moduleNamePlaceholder"]) {
-    assert.equal(dictionaries["zh-CN"][key], dictionaries.en[key], key);
+  assert.deepEqual(legacyTemplates, Object.entries(translations.en.runtimeText));
+  assert.equal(translate("fr", "auth.login"), dictionaries.en["auth.login"]);
+  assert.equal(translate("zh-Hant", "learn.documentFallback", {}), dictionaries["zh-Hant"]["learn.documentFallback"]);
+});
+
+test("Chinese human-facing labels do not remain English while protocol names and examples stay literal", () => {
+  for (const locale of ["zh-CN", "zh-Hant"]) {
+    for (const key of ["auth.secretLabel", "ebpf.detachedCount", "ebpf.detachState", "ebpf.resultPinPath"]) {
+      assert.notEqual(dictionaries[locale][key], dictionaries.en[key], `${locale}.${key}`);
+    }
+    for (const key of ["aiAgents.protocols.openai_responses", "aiAgents.protocols.anthropic_messages",
+      "aiAgents.protocols.gemini_generate_content", "terminal.moduleNamePlaceholder"]) {
+      assert.equal(dictionaries[locale][key], dictionaries.en[key], `${locale}.${key}`);
+    }
   }
 });
 

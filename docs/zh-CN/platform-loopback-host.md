@@ -98,8 +98,9 @@ HTTP 不加 Secure。确认退出才清 Cookie。TCP 交付不证明浏览器收
 `/platform/ui/labels.js`、`/platform/ui/tasks.js`、`/platform/ui/task-edit.js`、`/platform/ui/task-contract.js`、`/platform/ui/request.js` 和
 `/platform/ui/style.css`，另加 `/platform/ui/body-contract.js` 及 `/platform/ui/task-save/` 下的
 `taskContentSave.js`、`taskSaveContract.js`、`taskDraft.js`、`taskPayloadLanguage.js`；不带开关时这些路径仍不存在。在配置的
-字面回环 Origin 打开 `/platform/`，可用英语、简体中文、西班牙语、日语和韩语，语言选择
-只保存在页面内存。它不是 Next.js、目录服务器、代理或教学应用替代品。
+字面回环 Origin 打开 `/platform/`。0.8.0 的会话与任务面板支持英语、简体中文、西班牙语、日语和韩语，
+0.8.1 版还可选择**繁體中文**（`zh-Hant`）。语言选择只保存在页面内存。
+该面板不提供 Next.js 应用、目录服务器或代理，也不替代教学应用。
 
 0.6.6 共享 `request.js` 由 Session、读取器、显示信息和正文编辑器调用。
 它只接受这些调用的规范相对路径／方法，正文发布仅接受准确 Task 绑定路径，固定同源 Cookie 模式及 marker，

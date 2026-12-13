@@ -242,9 +242,9 @@ test("a bounded synthetic ready-empty response stream cannot reach success or st
   await f.noLeaks();
 }));
 
-test("all five production languages cover every label at 360px with usable touch confirmation", { timeout: 25_000 }, () => run({ viewport: { width: 360, height: 900 }, touch: true }, async f => {
+test("all six production languages cover every label at 360px with usable touch confirmation", { timeout: 25_000 }, () => run({ viewport: { width: 360, height: 900 }, touch: true }, async f => {
   await open(f);
-  for (const language of ["en", "zh-CN", "es", "ja", "ko"]) {
+  for (const language of ["en", "zh-CN", "es", "ja", "ko", "zh-Hant"]) {
     await f.page.locator("#locale").selectOption(language);
     const result = await f.page.evaluate(async language => {
       const { labels } = await import("/platform/ui/labels.js");

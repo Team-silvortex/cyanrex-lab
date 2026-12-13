@@ -7,7 +7,7 @@ key possession and operator approval. **F2a** shipped in source 0.7.0 and provid
 Source **0.8.0** includes F2b through F2f. **F2b** verifies keys offline and **F2c** binds that proof to a dedicated TLS connection.
 **F2d** lets both operators approve that round. **F2e** saves pairings locally and supports key
 rotation and revocation. **[F2f](#f2f-pair-two-nodes)** adds a standalone Linux command for both operators.
-The desktop panel still shows unverified candidates and has no approval controls.
+**[F2g](#f2g-desktop-pairing-and-key-management)** adds LAN pairing and local key management to the Linux desktop panel in 0.8.1.
 
 ## Explicit local operation
 
@@ -313,6 +313,53 @@ Read the current local revision with `show` first. Confirm each operation separa
 | Rotate locally | `"$pair" rotate-local "${local_args[@]}" --revision "$REVISION"` then `rotate LOCAL_PIN`. Update `LOCAL_PIN`, `local_args` and the announced fingerprint. Previously active peers become `needs_approval`. |
 | Accept a peer's replacement key | Verify the new fingerprint together and start a new pairing round. The operator accepting that key updates `PEER_PIN`, appends `--replace OLD_PEER_PIN` to the accept or connect command, enters `replace OLD_PEER_PIN OTHER_CODE` and exchanges signatures. The old fingerprint becomes `rotated`. This option excludes `--confirm-existing`. |
 | Revoke offline | `"$pair" revoke "${local_args[@]}" --revision "$REVISION" --peer-node "$PEER_PIN"` then `revoke PEER_PIN`. The local record becomes permanently `revoked`. The peer receives no notification. |
+
+## F2g desktop pairing and key management
+
+**Version 0.8.1**
+
+On each Linux machine, [build and open the GTK panel](federation-discovery.md#f1u-linux-desktop-panel).
+The panel starts `cyanrex-lan-worker` for discovery and uses `cyanrex-node` and `cyanrex-pair` for explicit
+identity and pairing actions. For a loopback rehearsal, use the [F2f commands](#f2f-pair-two-nodes).
+
+### Prepare both nodes
+
+1. Open **Pairing & keys** and enter the absolute path to your own `0700` directory. Load the existing
+   identity or confirm creation once in an empty directory. Verify the local fingerprint.
+2. Inspect the pairing registry. Initialize it only for a node that has never had one. A read failure
+   calls for inspection of the directory. Never replace files to bypass a failed read.
+3. Return to discovery. Each operator starts a timed announcement with the current local fingerprint
+   and a single direct private IPv4 endpoint on the same subnet. Agree on a compatible protocol and
+   use empty `required_capabilities`. Keep TLS paths and all approval material out of both announcements.
+
+### Pair from the live list
+
+1. On each machine, choose **Pair** next to the other node. The candidate remains unverified and must
+   still be current when you start. Check the addresses and protocol. Enter the full peer fingerprint
+   obtained independently from the other operator over a trusted channel.
+2. A accepts and supplies absolute PEM paths for the server certificate chain and matching TLS key.
+   B connects and supplies the path to its trusted CA. Follow the [F2f certificate requirements](#prepare-each-end).
+   Start A first. Wait for A to report readiness before starting B. B checks discovery again before connecting.
+3. After the dedicated proof connection closes, compare the fingerprints, protocol and full 64-digit
+   comparison code on both screens via the trusted channel. Enter the code supplied by the other operator
+   to approve. If anything differs, decline. Both operators must approve independently.
+4. Exchange the approval signatures manually on that channel. Enter the other operator’s 128 lowercase
+   hex digits to finish. Approval and saving must fit in the original 120 seconds. Inspect the local
+   record on each node. Neither receipt proves the other side saved. Pairing grants no workspace access.
+
+**Stopping discovery does not cancel a pairing already started.** Cancel that operation separately.
+A sent signature cannot be recalled. If the result is unclear, inspect both local registries before
+proceeding. If only one node saved, start a fresh proof. The node with the active record confirms it
+again (`--confirm-existing`) without rewriting it. The missing side saves normally.
+
+### Manage keys locally
+
+- **Rotate** only after stopping discovery. Confirm with the full current local fingerprint. Update the
+  declaration before announcing again. Each active peer now requires new approval. When accepting the
+  other node’s new key, explicitly identify its old fingerprint for replacement (`--replace`) and
+  verify its new fingerprint independently. Both sides repeat proof and approval.
+- **Revoke** a peer offline by confirming its full fingerprint. Revocation is permanent in this local
+  registry. Neither rotation nor revocation updates another node automatically.
 
 ## Verification and next boundary
 

@@ -1,9 +1,32 @@
-import { useRef } from "react";
+import { memo, useMemo, useRef } from "react";
 import { useI18n } from "../../i18n/context";
 import TextPayloadEditor from "../editor/EditorWorkspace";
+import { useEditorIntent } from "../editor/useEditorIntent";
 import { MAX_TASK_PAYLOAD_ITEMS } from "./taskDraft";
 import { useTaskDraftController } from "./useTaskDraftController";
 import TaskDraftAgent from "./TaskDraftAgent";
+
+type PayloadRowsProps = {
+  items: readonly { id: string; filename: string }[];
+  selectedId: string | null;
+  busy: boolean;
+  selectItem: (id: string) => void;
+};
+
+// Rows depend on ordered names and identities, never on document text or edit history.
+const PayloadRows = memo(function PayloadRows({ items, selectedId, busy, selectItem }: PayloadRowsProps) {
+  const { t } = useI18n();
+  const label = t("taskDraft.textItem");
+  return <>{items.map(item => <li key={item.id}>
+    <button data-testid={`task-payload-item-${item.id}`} data-payload-id={item.id} type="button"
+      className={`task-payload-item${item.id === selectedId ? " is-selected" : ""}`} aria-pressed={item.id === selectedId}
+      disabled={busy} onClick={() => selectItem(item.id)}>
+      <span className="task-payload-filename">{item.filename}</span><span className="meta">{label}</span>
+    </button>
+  </li>)}</>;
+}, (prev, next) => prev.busy === next.busy && prev.selectedId === next.selectedId && prev.selectItem === next.selectItem
+  && prev.items.length === next.items.length
+  && prev.items.every((item, i) => item.id === next.items[i].id && item.filename === next.items[i].filename));
 
 /** A local draft container, not a persisted Task or a source of server authority. */
 export default function TaskDraftWorkspace() {
@@ -16,6 +39,15 @@ export default function TaskDraftWorkspace() {
   const { draft, generation, selectedId, selected, dirty, notice, busy, dialog,
     readGrantedDraft, changeTitle, addText, changeItem, removeText, reset, importDraft, importFiles, exportDraft, selectItem,
   } = useTaskDraftController(t);
+  const editorIntent = useEditorIntent(!busy && !draft.payload.length);
+  const full = draft.payload.length >= MAX_TASK_PAYLOAD_ITEMS;
+  const agentPanel = useMemo(() =>
+    <TaskDraftAgent key={generation} busy={busy} full={full}
+      controls={{ titleField, addButton, payloadList, readGrantedDraft, changeTitle, addText }} />,
+  [generation, busy, full, readGrantedDraft, changeTitle, addText]);
+  const activeEditor = useMemo(() => selected ? <TextPayloadEditor key={selected.id} item={selected} disabled={busy}
+    onChange={(expected, patch) => changeItem(selected.id, generation, expected, patch)} /> : null,
+  [selected, busy, generation, changeItem]);
 
   return <div className="task-draft-workspace">
     {dialog}
@@ -44,39 +76,31 @@ export default function TaskDraftWorkspace() {
           <span className="meta">{t("taskDraft.payloadCount", { count: draft.payload.length, max: MAX_TASK_PAYLOAD_ITEMS })}</span>
         </div>
         {draft.payload.length === 0 && <p className="meta">{t("taskDraft.payloadHint")}</p>}
-        <button ref={addButton} data-testid="task-payload-add" type="button" className="button-secondary"
-          disabled={busy || draft.payload.length >= MAX_TASK_PAYLOAD_ITEMS} onClick={addText}>{t("taskDraft.addText")}</button>
+        <button ref={addButton} {...editorIntent} data-testid="task-payload-add" type="button" className="button-secondary"
+          disabled={busy || full} onClick={addText}>{t("taskDraft.addText")}</button>
         <input data-testid="task-text-import" ref={textFiles} hidden type="file" multiple
           accept="text/*,.json,.yaml,.yml,.toml,.xml,.rs,.py,.c,.h,.cpp,.hpp,.ts,.js,.md,.sql,.sh"
-          disabled={busy || draft.payload.length >= MAX_TASK_PAYLOAD_ITEMS}
+          disabled={busy || full}
           onChange={event => {
             // FileList is live: capture it before clearing so this selection can be retried.
             const files = Array.from(event.currentTarget.files || []);
             event.currentTarget.value = ""; importFiles(files);
           }} />
         <button data-testid="task-text-import-open" type="button" className="button-secondary"
-          disabled={busy || draft.payload.length >= MAX_TASK_PAYLOAD_ITEMS}
+          disabled={busy || full}
           onClick={() => textFiles.current?.click()}>{t("taskDraft.importFiles")}</button>
         <ul ref={payloadList} data-testid="task-payload-list" className="task-payload-list">
-          {draft.payload.map(item => <li key={item.id}>
-            <button data-testid={`task-payload-item-${item.id}`} data-payload-id={item.id} type="button"
-              className={`task-payload-item${item.id === selectedId ? " is-selected" : ""}`} aria-pressed={item.id === selectedId}
-              disabled={busy} onClick={() => selectItem(item.id)}>
-              <span className="task-payload-filename">{item.filename}</span><span className="meta">{t("taskDraft.textItem")}</span>
-            </button>
-          </li>)}
+          <PayloadRows items={draft.payload.map(({ id, filename }) => ({ id, filename }))}
+            selectedId={selectedId} busy={busy} selectItem={selectItem} />
         </ul>
         {draft.payload.length === 0 && <p className="meta">{t("taskDraft.noPayload")}</p>}
         <button data-testid="task-payload-remove" type="button" className="button-danger" disabled={busy || !selected}
           onClick={removeText}>{t("taskDraft.remove")}</button>
       </aside>
       <section key={generation} className="task-payload-content" aria-label={t("taskDraft.selectedPayload")}>
-        {selected ? <TextPayloadEditor key={selected.id} item={selected} disabled={busy}
-          onChange={(expected, patch) => changeItem(selected.id, generation, expected, patch)} />
-          : <div className="panel task-payload-empty"><h3>{t("taskDraft.emptyTitle")}</h3><p className="meta">{t("taskDraft.emptyDescription")}</p></div>}
+        {activeEditor ?? <div className="panel task-payload-empty"><h3>{t("taskDraft.emptyTitle")}</h3><p className="meta">{t("taskDraft.emptyDescription")}</p></div>}
       </section>
     </div>
-    <TaskDraftAgent key={generation} busy={busy} full={draft.payload.length >= MAX_TASK_PAYLOAD_ITEMS}
-      controls={{ titleField, addButton, payloadList, readGrantedDraft, changeTitle, addText }} />
+    {agentPanel}
   </div>;
 }

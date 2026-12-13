@@ -230,8 +230,10 @@ test("the owner page is self-contained, translated and stores no credentials or 
   assert.doesNotMatch(html, /<form|type="password"|on(?:click|input|submit)=|https?:\/\//);
   assert.doesNotMatch(js, /innerHTML|insertAdjacentHTML|document\.cookie|localStorage|sessionStorage|indexedDB|console\.|sendBeacon|XMLHttpRequest/);
   for (const [, key] of html.matchAll(/data-t="(\w+)"/g)) assert.ok(labels[key], key);
+  assert.deepEqual([...html.matchAll(/<option value="(en|zh-CN|ko|zh-Hant)">/g)].map(m => m[1]),
+    ["en", "zh-CN", "ko", "zh-Hant"]);
   for (const row of Object.values(labels)) {
-    assert.equal(row.length, 3);
+    assert.equal(row.length, 4);
     assert.ok(row.every(label => label.length > 0));
   }
   assert.match(await read("review.css"), /@media/);

@@ -58,9 +58,9 @@ test("append reuses one transport and the original thirteen assets without growi
   assert.equal([...(await read("scripts/tests/platformTaskAppendBody.browser.mjs")).matchAll(/^test\(/gm)].length, 12);
 });
 
-test("all five dictionaries explain first text, one appended tail and separate Artifact/Task confirmation", async () => {
+test("all six dictionaries explain first text, one appended tail and separate Artifact/Task confirmation", async () => {
   const { labels } = await import(new URL(`${directory}/labels.js`, root));
-  for (const locale of ["en", "zh-CN", "es", "ja", "ko"]) {
+  for (const locale of ["en", "zh-CN", "es", "ja", "ko", "zh-Hant"]) {
     assert.deepEqual(Object.keys(labels[locale]).sort(), Object.keys(labels.en).sort());
     for (const key of ["bodyAddFirst", "bodyAddText", "bodyAppendConfirmDescription"])
       assert.ok(labels[locale][key]?.trim(), `${locale}: ${key}`);

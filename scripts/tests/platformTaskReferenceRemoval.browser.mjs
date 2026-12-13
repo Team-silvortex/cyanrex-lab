@@ -329,10 +329,10 @@ test("a bounded browser timeout remains terminal and never applies a later netwo
   assert.equal(f.puts().length, 1); assert.equal(f.api(f.task).length, 1);
 }));
 
-test("five locales at 360px retain a Cancel-focused reference-removal confirmation with zero writes", { timeout: 30_000 }, () => run({
+test("six locales at 360px retain a Cancel-focused reference-removal confirmation with zero writes", { timeout: 30_000 }, () => run({
   viewport: { width: 360, height: 940 }, touch: true }, async f => {
   await open(f);
-  for (const locale of ["en", "zh-CN", "es", "ja", "ko"]) {
+  for (const locale of ["en", "zh-CN", "es", "ja", "ko", "zh-Hant"]) {
     const requests = f.api().length;
     await f.page.locator("#locale").selectOption(locale);
     await f.page.locator("#remove-task-text").scrollIntoViewIfNeeded();

@@ -34,6 +34,8 @@ test("locale changes update actual snippets accessibility and plain-text labels 
     try {
       const expected = [
         { locale: "zh-CN", plain: "纯文本", aria: "代码编辑器", snippet: "Rust 函数片段" },
+        { locale: "zh-Hant", plain: "純文字", aria: "程式碼編輯器", snippet: "Rust 函式片段" },
+        { locale: "ko", plain: "일반 텍스트", aria: "코드 편집기", snippet: "Rust 함수 코드 조각" },
         { locale: "en", plain: "Plain text", aria: "Code editor", snippet: "Rust function snippet" },
         { locale: "es", plain: "Texto sin formato", aria: "Editor de código", snippet: "Fragmento de función de Rust" },
         { locale: "ja", plain: "プレーンテキスト", aria: "コードエディター", snippet: "Rust 関数スニペット" },

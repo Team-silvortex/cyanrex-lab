@@ -103,9 +103,9 @@ test("mock UI and a distinct real SQL/browser selector are exact opt-in CI selec
   assert.match(await read(".github/workflows/ci.yml"), /&& bash scripts\/test-platform-browser-ci\.sh/);
 });
 
-test("five-language read-only task guidance is current and bilingual host guides have course mirrors", async () => {
+test("six-language read-only task guidance is current and bilingual host guides have course mirrors", async () => {
   const { labels } = await import(new URL(`${directory}/labels.js`, root));
-  for (const language of ["en", "zh-CN", "es", "ja", "ko"]) {
+  for (const language of ["en", "zh-CN", "es", "ja", "ko", "zh-Hant"]) {
     assert.deepEqual(Object.keys(labels[language]).sort(), Object.keys(labels.en).sort());
     for (const key of ["tasksTitle", "tasksReadOnly", "tasksEmptyPayload", "tasksUnknown", "taskStatus_in_review"])
       assert.ok(labels[language][key]?.trim(), `${language}:${key}`);

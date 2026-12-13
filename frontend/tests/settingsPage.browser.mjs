@@ -218,7 +218,10 @@ test("blank and fractional drafts cannot be confirmed; discarding a draft needs 
 test("locale changes preserve the draft and never reload or mutate settings", () => run(async f => {
   await f.ready(); await f.page.getByRole("spinbutton").fill("717");
   const count = (await f.requests()).length;
-  for (const [locale, reload] of [["zh-CN", "重新读取设置"], ["es", "Recargar configuración"], ["ja", "設定を再読み込み"], ["en", "Reload Settings"]]) {
+  for (const [locale, reload] of [
+    ["zh-CN", "重新读取设置"], ["zh-Hant", "重新讀取設定"], ["ko", "설정 다시 불러오기"],
+    ["es", "Recargar configuración"], ["ja", "設定を再読み込み"], ["en", "Reload Settings"],
+  ]) {
     await f.page.evaluate(locale => fixture.setLocale(locale), locale); await f.advance(1);
     assert.equal(await f.button(reload).count(), 1);
     assert.equal(await f.page.getByRole("spinbutton").inputValue(), "717");

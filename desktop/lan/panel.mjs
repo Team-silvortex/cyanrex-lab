@@ -55,6 +55,7 @@ export function prepare(identity, input, now) {
     "--port", port, "--ttl", String(duration), "--advertisement", advertisement,
     "--duration-seconds", String(duration)]);
   return Object.freeze({args, endpoint: address, network, instance, host, duration,
+    acceptsPairing: ad.required_capabilities.length === 0,
     fingerprint: ad.node_fingerprint, authority: ad.authority_id, expires: ad.expires_at, issued: ad.issued_at});
 }
 
@@ -80,7 +81,38 @@ export class Panel {
 
   #show(phase, candidates = []) {
     this.state = {phase, candidates};
+    if (this.#run?.selected) this.current(this.#run.selected);
     this.#notify(this.state);
+  }
+
+  // A row is a route proposal, never an approval. A fresh discovery run or any missing,
+  // ambiguous or changed observation retires the selection even if it later reappears.
+  select(peer) {
+    const run = this.#run;
+    if (!run || !this.state.candidates.includes(peer) || peer.connection_hints.length !== 1)
+      return null;
+    const {network, fingerprint: local, endpoint: listen, acceptsPairing} = run.ticket;
+    const endpoint = peer.connection_hints[0];
+    if (peer.claimed_node_fingerprint === local || endpoint.split(":")[0] === listen.split(":")[0])
+      return null;
+    run.snapshot = JSON.stringify(peer);
+    run.selected = Object.freeze({network, local, listen, acceptsPairing, endpoint,
+      pin: peer.claimed_node_fingerprint, protocol: peer.negotiated_protocol, instance: peer.instance,
+      expires: peer.advertisement_expires_at});
+    return this.current(run.selected) ? run.selected : null;
+  }
+
+  current(choice) {
+    const run = this.#run;
+    if (!choice || !run || choice !== run.selected) return false;
+    const now = this.#unix();
+    const matches = this.state.candidates.filter(peer => peer.instance === choice.instance
+      || peer.claimed_node_fingerprint === choice.pin || peer.connection_hints.includes(choice.endpoint));
+    if (this.state.phase === "active" && now >= run.ticket.issued
+        && now < Math.min(run.expires, choice.expires) && this.#ms() < run.deadline
+        && matches.length === 1 && JSON.stringify(matches[0]) === run.snapshot) return true;
+    run.selected = null;
+    return false;
   }
 
   review(input) {
@@ -102,7 +134,7 @@ export class Panel {
     }
     const run = {
       model: new WatchModel(), deadline: this.#ms() + (ticket.duration + 8) * 1000,
-      expires: ticket.expires, stopping: false, aborting: false, draining: false,
+      ticket, expires: ticket.expires, stopping: false, aborting: false, draining: false,
     };
     this.#run = run;
     try {

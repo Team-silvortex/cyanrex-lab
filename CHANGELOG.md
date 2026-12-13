@@ -4,6 +4,11 @@ All notable changes to Cyanrex Lab are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-13
+
+- Add [pairing and key management](docs/en/federation-node-identity.md#f2g-desktop-pairing-and-key-management) to the Linux discovery panel. Operators can verify a selected peer, exchange approval signatures, inspect local records, rotate keys and revoke a peer offline. Pairing grants no workspace access. The [desktop language menu](docs/en/localization.md#linux-desktop-panel) adds Traditional Chinese, Spanish and Japanese during pairing. [Traditional Chinese on the web](docs/en/localization.md#traditional-chinese-on-the-web) covers the main interface, private sessions, tasks, sharing and review receipts.
+- Reduce [web startup and draft editing work](frontend/README.md#first-editor-and-typing) by precomputing the six-language catalog, fetching local Monaco assets in parallel and reusing validation results for unchanged text. The [benchmark report](reports/benchmarks/2026-12-13-monaco-execution/result.json) separates cold startup from repeated typing in large documents.
+
 ## [0.8.0] - 2026-12-13
 
 - Add [node key proofs](docs/en/federation-node-identity.md#f2b-one-round-key-proof) and the Linux [`cyanrex-pair` command](docs/en/federation-node-identity.md#f2f-pair-two-nodes). After a [dedicated TLS 1.3 proof](docs/en/federation-node-identity.md#f2c-dedicated-tls-proof) over loopback or a selected private LAN, both operators can [approve the same round](docs/en/federation-node-identity.md#f2d-mutual-approval) and independently [save pairings, rotate keys and revoke peers](docs/en/federation-node-identity.md#f2e-local-pairing-records). Pairing grants no workspace access.
@@ -253,17 +258,8 @@ network cases passed; default ignored cases, remote CI and deployed acceptance r
 ### Added
 
 - Add separate F1i retained quiet probing: move the original two sockets, queues, lease/deadline and ingress accounting into an opaque receive-only handle, with a fixed 250 ms review window that cannot renew any original bound. Late conflicts, malformed input, cancellation and interface or time failures close permanently. Close/Drop sends nothing; old F1g/F1h returns still release all sockets. No announcement, controller handoff, automatic retry, startup or permission is added.
-- Add the explicit F1h `MdnsProbeController`: freeze configuration, claim expiry and the original
-  interface across at most four admitted attempts within thirty seconds of first use. Conflict
-  completion starts a five-second cooldown; early calls perform no interface/entropy/socket work.
-  Recheck the original lease, deadline and interface around active I/O; silence finishes and other
-  errors close without automatic retry, retained sockets, announcements or publication authority.
-  This is per-object history, not a process-wide limit or a new CLI/startup service.
-- Add explicit Linux F1g `probe_once` with owned multicast/unicast channels, bounded nonblocking
-  entropy, three spaced typed proposals and a final listening interval. Share ingress budgets,
-  freeze wall/monotonic lease bounds, reject interface/clock/deadline/cancellation failures and
-  oversized-MTU proposals, and conservatively stop on observed claims. Keep all existing browse
-  APIs unchanged; no announcement, ownership permit, tiebreak/retry, CLI/startup, pairing or grant.
+- Add the explicit F1h `MdnsProbeController`: freeze configuration, claim expiry and the original interface across at most four admitted attempts within thirty seconds of first use. Conflict completion starts a five-second cooldown; early calls perform no interface/entropy/socket work. Recheck the original lease, deadline and interface around active I/O; silence finishes and other errors close without automatic retry, retained sockets, announcements or publication authority. This is per-object history, not a process-wide limit or a new CLI/startup service.
+- Add explicit Linux F1g `probe_once` with owned multicast/unicast channels, bounded nonblocking entropy, three spaced typed proposals and a final listening interval. Share ingress budgets, freeze wall/monotonic lease bounds, reject interface/clock/deadline/cancellation failures and oversized-MTU proposals, and conservatively stop on observed claims. Keep all existing browse APIs unchanged; no announcement, ownership permit, tiebreak/retry, CLI/startup, pairing or grant.
 - Add an explicit Linux F1f receive-only `MdnsUnicastReceiver`, exclusively bound to the selected
   local IPv4 address at port 5353. Keep multicast and unicast destination admission separate while
   sharing bounded ancillary/provenance validation; reject overlapping listeners without port reuse
@@ -1947,7 +1943,8 @@ cross-user collaboration. The frozen public API compatibility baseline remains 0
 The canonical package metadata advanced directly from `0.2.9` to `0.3.1`. Version `0.3.0` identifies
 the frozen API compatibility snapshot only; it was not a package release and must not be tagged.
 
-[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.9...v0.8.0
 [0.7.9]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.8...v0.7.9
 [0.7.8]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.7...v0.7.8

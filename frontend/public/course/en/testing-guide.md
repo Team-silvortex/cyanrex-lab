@@ -1031,13 +1031,13 @@ bash scripts/test-platform-browser-task-reference-removal.sh
 ```
 
 The Session UI runner uses real Chrome and production assets/CSP with **mock Session APIs**. It checks
-locked confirmation, bounded responses, unknown outcomes/no write replay, five languages and 360px
+locked confirmation, bounded responses, unknown outcomes/no write replay, six languages and 360px
 touch layout. Recovery events are synthetic persisted `pagehide/pageshow`, not actual BFCache
 navigation acceptance; the empty-frame and late-response cases explicitly substitute fetch.
 
 The empty-creation runner selects 14 mocked Chrome cases: Cancel-focused confirmation, exact one-shot
 collection POST, strict empty-Draft receipts, preserved known workspace/owner across local discard,
-terminal unknown outcomes, denial/lifecycle quarantine and all five locales at 360px. These are not
+terminal unknown outcomes, denial/lifecycle quarantine and all six locales at 360px. These are not
 SQL permission or real BFCache evidence. Its separate real plain-host SQL/browser selector uses
 natural password/TOTP/Cookies, Cancel/no writes, exact created owner/head/outbox with no Artifact
 changes, explicit fresh GET before editing, and revoked-Session refusal. It does not establish TLS,
@@ -1046,7 +1046,7 @@ The first-text mock runner selects 12 Chrome cases independently from the origin
 explicitly read empty manual Draft can add exactly one local text, behind both capability flags.
 Cancel sends no writes; even empty text needs strict POST 201 then independent PUT 200. Cases retain
 original title/baseline/pins, exact submitted bytes, unknown-prefix/no-replay and denial/lifecycle
-quarantine, nonempty-slot compatibility and five-language 360px controls. Mock replies do not prove SQL.
+quarantine, nonempty-slot compatibility and six-language 360px controls. Mock replies do not prove SQL.
 Its separate `platform_browser_task_first_body_tdd` runner selects two exact plain SQL/browser cases:
 successful first publication/replacement and Session revocation before PUT. Both use real SQL lock
 queues to observe a confirmed Artifact with Task still empty revision 1 while the actual different
@@ -1067,7 +1067,7 @@ The separate reference-removal mock runner covers a clean explicitly read manual
 review, positional removal with duplicate display names, first/middle/last/only items, unchanged remaining
 CRLF/pins, one PUT without POST/DELETE/automatic GET, strict receipts and the explicit fresh-read gate.
 It also checks dirty/pending/terminal refusal, denial-header quarantine, controlled late replies,
-synthetic page lifecycle and all five locales at 360px. These are mocked API observations, not SQL
+synthetic page lifecycle and all six locales at 360px. These are mocked API observations, not SQL
 authorization or actual BFCache. `platformTaskReferenceRemovalContract.test.mjs` adds independent narrow
 supplied-value descriptor/receipt checks without widening the original metadata-only contract.
 The real `platform_browser_task_reference_removal_tdd` runner selects two exact plain SQL/browser
@@ -1110,7 +1110,7 @@ against the same full original baseline, strict 201 original-title Artifact rece
 original-revision PUT and strict 200 Task receipt. Metadata-only edits still issue one PUT/no POST;
 disabled capability remains metadata-only. Cases cover Cancel-focused review, fixed order/CRLF,
 separate confirmed prefixes, conflict/unknown without replay, 401/403-header quarantine, pagehide/late
-replies, final-PUT timeout/late-200 refusal, five languages and 360px layout. These mock results do not
+replies, final-PUT timeout/late-200 refusal, six languages and 360px layout. These mock results do not
 prove SQL authority or real partial-prefix/late-confirmation behavior.
 Success combines confirmed metadata with frozen submitted bytes; it is not a fresh content reread.
 
@@ -1541,13 +1541,20 @@ Live CLI execution under a mapped identity and physical LAN interoperability rem
 ### F1u desktop panel checks
 
 From the repository root, run `bash scripts/test-lan-panel.sh` for the [Linux desktop panel](federation-discovery.md#f1u-linux-desktop-panel).
-It runs the following checks, then exercises the real GTK 4 interface with a simulated worker on an
-isolated Xvfb display. To isolate a failure, run just the relevant command.
+It tests discovery and the 0.8.1 [F2g desktop pairing flow](federation-node-identity.md#f2g-desktop-pairing-and-key-management),
+including GTK 4 controls with simulated workers on an
+isolated Xvfb display. The six desktop languages share the same keys and placeholders. Switch languages
+while viewing live rows, entering a fingerprint, comparing codes and exchanging signatures. Check that
+the original values and pending decisions survive without starting a new operation. These checks can also run separately.
 
 ```bash
+node scripts/tests/lanLanguages.test.mjs
 node scripts/tests/lanPanel.test.mjs
 node scripts/tests/lanPanelModel.test.mjs
+node scripts/tests/lanPairCodec.test.mjs
+node scripts/tests/lanPairPanel.test.mjs
 gjs -m desktop/lan/tests/transport.mjs
+gjs -m desktop/lan/tests/pair-transport.mjs
 ```
 
 After building the worker, run `gjs -m desktop/lan/tests/worker.mjs` separately. This starts the
@@ -1555,9 +1562,18 @@ actual Rust child over the panel's pipes with a mismatched UID and an invalid de
 checks for rejection with exit code 77 before network access.
 The Node tests cover review, confirmation, stale events, deadlines, candidate validation and final
 status. The GJS transport tests use a synthetic child to check pipe closure, truncated or oversized
-rows and process exit.
+rows and process exit. For pairing, check that a candidate alone cannot start proof or approve a peer.
+Confirm that rotation and revocation target the intended fingerprints and that stopping discovery
+leaves a separate pairing operation under operator control.
 These offline checks do not establish physical LAN interoperability, execution under a mapped
 identity or installation on a desktop.
+
+After building `cyanrex-lan-worker`, `cyanrex-node` and `cyanrex-pair`, run
+`bash scripts/test-lan-panel.sh --native` as an ordinary user with `setpriv`, `timeout` and OpenSSL.
+This adds disposable identities and certificates in private temporary directories. Real GTK controls
+exercise local creation, reopening and rotation. Two controllers use synthetic discovery rows and a
+test-only loopback adapter with real Rust children for TLS, one-sided recovery, peer replacement
+and offline revocation. The production LAN commands still need separate two-device acceptance.
 
 ## Live and release acceptance
 

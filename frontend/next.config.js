@@ -1,8 +1,26 @@
 const { buildContentSecurityPolicy } = require("./config/security-headers");
+const { readFileSync } = require("node:fs");
+
+// The asset sync verifies this inventory. Inline only the patched filename, never the manifest.
+const inventory = readFileSync(require.resolve("./scripts/monaco-assets.sha256"), "utf8");
+const cores = [...inventory.matchAll(/^[a-f0-9]{64}  (editor\.api-cyanrex-[a-f0-9]{16}\.js)\r?$/gm)];
+if (cores.length !== 1) throw new Error("Expected one patched Monaco core in the asset inventory");
+const monacoCore = cores[0][1];
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  env: { CYANREX_MONACO_CORE: monacoCore },
+  webpack(config, { dev }) {
+    if (!dev) {
+      config.module.rules.push({
+        test: /[\\/]src[\\/]i18n[\\/]catalog\.ts$/,
+        resourceQuery: /^$/,
+        use: require.resolve("./config/catalog-loader.cjs"),
+      });
+    }
+    return config;
+  },
   // Only the Docker builder packages a self-contained server. Local builds use next start.
   ...(process.env.CYANREX_NEXT_STANDALONE === "1" ? { output: "standalone" } : {}),
   async headers() {
@@ -18,6 +36,11 @@ const nextConfig = {
             value: buildContentSecurityPolicy(process.env.NEXT_PUBLIC_ENGINE_URL),
           },
         ],
+      },
+      // Only this patched file has a content-derived name. Revalidate the AMD entry and CSS.
+      {
+        source: "/monaco/vs/" + monacoCore,
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
       {
         source: "/join",

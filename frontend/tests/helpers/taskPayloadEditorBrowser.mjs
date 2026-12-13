@@ -10,17 +10,19 @@ export const textItem = (id, overrides = {}) => ({
 export const taskDraft = (payload = [], title = "") => ({ format: "cyanrex.task-draft", version: 1, title, payload });
 
 // Real Next routes and Monaco models; only identity and unread-count reads are mocked.
-export async function setupTask(browser, { path = "/tasks/new", viewport = { width: 1440, height: 900 } } = {}) {
+export async function setupTask(browser, { path = "/tasks/new", viewport = { width: 1440, height: 900 },
+  initialLocale = "zh-CN", uiBaseUrl = baseUrl } = {}) {
+  const uiOrigin = new URL(uiBaseUrl).origin;
   const context = await browser.newContext({ viewport, acceptDownloads: true, serviceWorkers: "block" });
   const errors = [], engineRequests = [];
-  await context.addInitScript(() => localStorage.setItem("cyanrex_locale", "zh-CN"));
+  if (initialLocale) await context.addInitScript(locale => localStorage.setItem("cyanrex_locale", locale), initialLocale);
   const page = await context.newPage();
   page.setDefaultTimeout(10000);
   page.on("pageerror", error => errors.push(error.message));
   page.on("websocket", () => errors.push("Unexpected WebSocket connection"));
   await context.route("**/*", route => {
     const request = route.request(), url = new URL(request.url());
-    if (url.origin === new URL(baseUrl).origin && ["GET", "HEAD"].includes(request.method())) return route.continue();
+    if (url.origin === uiOrigin && ["GET", "HEAD"].includes(request.method())) return route.continue();
     errors.push(`Unexpected request: ${request.method()} ${url.origin}${url.pathname}`);
     return route.abort();
   });
@@ -28,7 +30,7 @@ export async function setupTask(browser, { path = "/tasks/new", viewport = { wid
     const request = route.request(), url = new URL(request.url()), method = request.method();
     engineRequests.push({ path: url.pathname, method, bytes: request.postDataBuffer()?.length || 0 });
     const headers = {
-      "access-control-allow-origin": new URL(baseUrl).origin,
+      "access-control-allow-origin": uiOrigin,
       "access-control-allow-credentials": "true", "access-control-allow-methods": "GET, OPTIONS",
       "access-control-allow-headers": "content-type", "cache-control": "no-store",
     };
@@ -43,7 +45,7 @@ export async function setupTask(browser, { path = "/tasks/new", viewport = { wid
     return route.fulfill({ status: 403, headers, json: { message: "Task payload fixtures forbid network writes" } });
   });
   try {
-    await page.goto(`${baseUrl}${path}`);
+    await page.goto(`${uiBaseUrl}${path}`);
     await page.getByTestId("task-title").waitFor();
     const items = page.getByTestId("task-payload-list").locator("button[data-payload-id]");
     const fixture = {

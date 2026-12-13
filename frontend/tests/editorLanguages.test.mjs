@@ -49,6 +49,21 @@ const request = (entry, model, token) => entry.provider.provideCompletionItems(
   model, { lineNumber: 3, column: 4 }, { triggerKind: 0 }, token,
 );
 
+test("a scoped snippet registration touches only the active language and retires with its editor", () => {
+  for (const language of ["plaintext", "typescript", "constructor", "python", "rust"]) {
+    const f = monacoFixture(), e = editorFixture(language);
+    const handle = registerBasicLanguageIntelligence(f.monaco, e.editor, undefined, language);
+    const expected = ["python", "rust"].includes(language) ? [language] : [];
+    assert.deepEqual(f.registrations.map(entry => entry.language), expected);
+    for (const entry of f.registrations) assert.ok(request(entry, e.model, e.token).suggestions.length);
+    e.destroy(); handle.dispose();
+    for (const entry of f.registrations) {
+      assert.equal(entry.removed, 1);
+      assert.deepEqual(request(entry, e.model, e.token).suggestions, []);
+    }
+  }
+});
+
 test("registry is immutable, unique and contains every advertised built-in language", () => {
   const expected = ["typescript", "javascript", "json", "html", "css", "rust", "python", "c", "cpp", "markdown", "yaml", "sql", "shell", "plaintext"];
   assert.deepEqual(BUILTIN_LANGUAGES.map(item => item.id), expected);

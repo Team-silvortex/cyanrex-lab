@@ -40,10 +40,11 @@ export function useConfirmedAction() {
     current.current = action;
     setPending(action);
   };
+  const isBusy = useCallback(() => current.current !== null, []);
   return {
     request,
     busy: pending !== null,
-    isBusy: () => current.current !== null,
+    isBusy,
     dialog: pending ? <ConfirmationDialog action={pending} onClose={close} /> : null,
   };
 }

@@ -1,3 +1,4 @@
+import { interfaceLocales } from "./helpers/interfaceLocales.mjs";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { registerHooks } from "node:module";
@@ -95,6 +96,92 @@ async function remember(page) {
   } catch (error) { await editor?.dispose(); await model.dispose(); throw error; }
 }
 
+// Watch just the controlled inputs during a single edit. Always restore React's own descriptors.
+function unrelatedInputReads(page, target) {
+  return page.evaluate(async target => {
+    const counts = {};
+    const native = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+    const originals = ["editor-filename", "lese-title"].map(id => {
+      const field = document.querySelector('[data-testid="' + id + '"]');
+      const descriptor = Object.getOwnPropertyDescriptor(field, "value");
+      const base = descriptor ?? native;
+      counts[id] = 0;
+      Object.defineProperty(field, "value", { ...base, get() { counts[id]++; return base.get.call(this); } });
+      return () => descriptor ? Object.defineProperty(field, "value", descriptor) : delete field.value;
+    });
+    try {
+      if (target === "title") {
+        const title = document.querySelector('[data-testid="task-title"]');
+        native.set.call(title, "Updated");
+        title.dispatchEvent(new Event("input", { bubbles: true }));
+      } else {
+        const editor = window.monaco.editor.getEditors()[0];
+        editor.executeEdits("typing", [{ range: editor.getModel().getFullModelRange(), text: "new text" }]);
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      }
+      return counts;
+    } finally { for (const restore of originals) restore(); }
+  }, target);
+}
+
+layoutTest("body edits leave filename and draft agent fields alone without losing the latest revision", async f => {
+  const id = await f.add();
+  await layoutReady(f.page);
+  const reads = await unrelatedInputReads(f.page, "body");
+  await f.page.getByTestId("editor-filename").fill("notes.txt");
+  await f.language("markdown");
+  assert.deepEqual((await f.export()).payload, [
+    textItem(id, { filename: "notes.txt", language: "markdown", text: "new text", revision: 4 }),
+  ]);
+  assert.deepEqual(reads, { "editor-filename": 0, "lese-title": 0 });
+});
+
+layoutTest("body edits leave the import control alone and download still uses the latest text", async f => {
+  const id = await f.add();
+  await layoutReady(f.page);
+  const rewrites = await f.page.getByTestId("editor-import").evaluate(async input => {
+    let writes = 0;
+    const observer = new MutationObserver(entries => { writes += entries.length; });
+    observer.observe(input, { attributeFilter: ["type", "name"] });
+    try {
+      const editor = window.monaco.editor.getEditors()[0];
+      editor.executeEdits("typing", [{ range: editor.getModel().getFullModelRange(), text: "latest text" }]);
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return writes;
+    } finally { observer.disconnect(); }
+  });
+  const pending = f.page.waitForEvent("download");
+  await f.page.getByTestId("editor-download").click();
+  const download = await pending, chunks = [];
+  for await (const chunk of await download.createReadStream()) chunks.push(chunk);
+  assert.equal(Buffer.concat(chunks).toString("utf8"), "latest text");
+  assert.deepEqual((await f.export()).payload, [textItem(id, { text: "latest text", revision: 2 })]);
+  assert.equal(rewrites, 0, "body edits must not rewrite the file input attributes");
+});
+
+layoutTest("title edits leave the editor controls alone and same-name payloads remain independent", async f => {
+  const payload = Array.from({ length: 32 }, (_, i) => textItem(`item_${i}`, { text: String(i) }));
+  await f.import(taskDraft(payload)); await f.current(payload[0]); await layoutReady(f.page);
+  const title = f.page.getByTestId("task-title");
+  await title.focus();
+  const reads = await unrelatedInputReads(f.page, "title");
+  assert.equal(await title.evaluate(field => document.activeElement === field), true);
+  assert.deepEqual(await f.export(), taskDraft(payload, "Updated"));
+  assert.deepEqual(reads, { "editor-filename": 0, "lese-title": 0 });
+  await f.item("item_31").click(); await f.current(payload[31]);
+  await f.page.getByTestId("editor-filename").fill("renamed.txt");
+  assert.equal(await f.item("item_31").locator(".task-payload-filename").innerText(), "renamed.txt");
+  assert.equal(await f.item("item_0").locator(".task-payload-filename").innerText(), payload[0].filename);
+  assert.equal(await f.item("item_31").getAttribute("aria-pressed"), "true");
+  await f.page.getByTestId("task-payload-remove").click();
+  await f.page.getByRole("dialog").waitFor();
+  assert.equal(await f.items.evaluateAll(items => items.every(item => item.disabled)), true);
+  await f.page.keyboard.press("Escape");
+  await f.page.getByRole("dialog").waitFor({ state: "detached" });
+  assert.deepEqual(await f.ids(), payload.map(item => item.id));
+  await f.item("item_0").click(); await f.current(payload[0]);
+});
+
 layoutTest("desktop task editing starts compactly and responsive resizing preserves the real model editor and undo", async f => {
   assert.equal(await f.page.locator(".monaco-editor").count(), 0);
   const original = await seed(f);
@@ -176,16 +263,17 @@ layoutTest("a full 32-item long-filename collection scrolls independently on mob
   assert.deepEqual(await f.export(), original, "scrolling and selecting consume no payload revision");
 }, { viewport: { width: 390, height: 900 } });
 
-layoutTest("all five locales fit long task metadata and the short mobile menu keeps its close button visible without replacing the model", async f => {
+layoutTest("all six locales fit long task metadata and the short mobile menu keeps its close button visible without replacing the model", async f => {
   const original = await seed(f, { filename: `${"p".repeat(125)}.ts` }, `Long task title ${"t".repeat(180)}`);
   const identity = await remember(f.page);
   try {
-    for (const locale of ["zh-CN", "en", "es", "ja", "ko"]) {
+    for (const locale of interfaceLocales) {
       await f.page.setViewportSize({ width: 390, height: 900 });
       const menu = f.page.locator(".menu-toggle");
       await menu.click();
       await f.page.locator(".sidebar-footer select").selectOption(locale);
       await f.page.waitForFunction(value => document.documentElement.lang === value, locale);
+      assert.equal(await f.item(original.payload[0].id).locator(".meta").textContent(), translated(locale, "taskDraft.textItem"));
       await f.page.locator(".sidebar-footer select").focus();
       await f.page.keyboard.press("Escape");
       assert.equal(await menu.getAttribute("aria-expanded"), "false");

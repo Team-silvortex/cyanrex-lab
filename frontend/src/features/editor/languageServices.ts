@@ -109,6 +109,7 @@ const snippets: Readonly<Record<string, readonly Snippet[]>> = {
 export function registerBasicLanguageIntelligence(
   monaco: typeof Monaco, editor: Monaco.editor.IStandaloneCodeEditor,
   translate?: (key: string) => string,
+  activeLanguage?: string,
 ): Monaco.IDisposable {
   let disposed = false;
   const registrations: Monaco.IDisposable[] = [];
@@ -118,6 +119,7 @@ export function registerBasicLanguageIntelligence(
     for (const registration of registrations.splice(0)) registration.dispose();
   }
   for (const [language, templates] of Object.entries(snippets)) {
+    if (activeLanguage !== undefined && activeLanguage !== language) continue;
     registrations.push(monaco.languages.registerCompletionItemProvider(language, {
       provideCompletionItems(model, position, _context, token) {
         const current = () => !disposed && !token.isCancellationRequested
@@ -138,6 +140,6 @@ export function registerBasicLanguageIntelligence(
       },
     }));
   }
-  registrations.push(editor.onDidDispose(dispose));
+  if (registrations.length) registrations.push(editor.onDidDispose(dispose));
   return { dispose };
 }

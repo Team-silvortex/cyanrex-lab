@@ -309,17 +309,17 @@ test("dirty navigation defaults to Cancel and only explicit discard can abandon 
   });
 });
 
-test("five locales at 360px preserve the tail, retained-prefix locks and Cancel-focused review without writes", { timeout: 30_000 }, () => run({
+test("six locales at 360px preserve the tail, retained-prefix locks and Cancel-focused review without writes", { timeout: 30_000 }, () => run({
   viewport: { width: 360, height: 940 }, touch: true }, async f => {
   await open(f);
-  for (const locale of ["en", "zh-CN", "es", "ja", "ko"]) {
+  for (const locale of ["en", "zh-CN", "es", "ja", "ko", "zh-Hant"]) {
     await f.page.locator("#locale").selectOption(locale); await f.page.locator("#add-first-task-text").scrollIntoViewIfNeeded();
     assert.equal(await f.page.locator("#add-first-task-text").getAttribute("data-i18n"), "bodyAddText");
     const box = await f.page.locator("#add-first-task-text").boundingBox();
     assert.ok(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= 361);
   }
   await add(f); await f.page.locator("#task-edit-item").selectOption({ index: 0 });
-  for (const locale of ["en", "zh-CN", "es", "ja", "ko"]) {
+  for (const locale of ["en", "zh-CN", "es", "ja", "ko", "zh-Hant"]) {
     const requests = f.api().length; await f.page.locator("#locale").selectOption(locale); await locked(f);
     const observed = await f.page.evaluate(async selected => {
       const { labels } = await import("/platform/ui/labels.js");

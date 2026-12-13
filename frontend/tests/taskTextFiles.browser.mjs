@@ -1,3 +1,4 @@
+import { interfaceLocales } from "./helpers/interfaceLocales.mjs";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import {
@@ -320,7 +321,7 @@ taskTextTest("new text-import controls and confirmation fit 960 and 390 pixels a
     ]);
     await f.current(exported.payload[0]);
     assert.equal(await f.item(exported.payload[0].id).getAttribute("aria-pressed"), "true");
-    for (const locale of ["zh-CN", "en", "es", "ja"]) {
+    for (const locale of interfaceLocales) {
       await f.page.locator(".menu-toggle").click();
       await f.page.locator(".sidebar-footer select").selectOption(locale);
       await f.page.keyboard.press("Escape");

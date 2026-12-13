@@ -32,9 +32,9 @@ test("reference-removal runner is explicit and the existing CI browser bootstrap
   assert.doesNotMatch(browser, /test\.skip|test\.only|ignoreHTTPSErrors|document\.cookie|actual BFCache/);
 });
 
-test("all five dictionaries distinguish removing one Task reference from immutable Artifact deletion", async () => {
+test("all six dictionaries distinguish removing one Task reference from immutable Artifact deletion", async () => {
   const { labels } = await import(new URL(`${ui}/labels.js`, root));
-  for (const locale of ["en", "zh-CN", "es", "ja", "ko"]) {
+  for (const locale of ["en", "zh-CN", "es", "ja", "ko", "zh-Hant"]) {
     assert.deepEqual(Object.keys(labels[locale]).sort(), Object.keys(labels.en).sort());
     for (const key of ["referenceRemove", "referenceRemoveTitle", "referenceRemoveDescription", "referenceRemoved"])
       assert.ok(labels[locale][key]?.trim(), `${locale}: ${key}`);

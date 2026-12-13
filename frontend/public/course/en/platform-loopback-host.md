@@ -108,10 +108,10 @@ Explicit `--session-ui` enables only thirteen compiled assets: `/platform/`, `/p
 `/platform/ui/labels.js`, `/platform/ui/tasks.js`, `/platform/ui/task-edit.js`, `/platform/ui/task-contract.js`, `/platform/ui/request.js` and
 `/platform/ui/style.css`, plus `/platform/ui/body-contract.js` and the four
 `/platform/ui/task-save/{taskContentSave,taskSaveContract,taskDraft,taskPayloadLanguage}.js` mirrors.
-Without it those paths remain absent. Open
-`/platform/` on the configured literal-loopback Origin; the shell offers English, Simplified Chinese,
-Spanish, Japanese and Korean with an in-memory language selector. It is not Next.js, a directory
-server, a proxy or a replacement for the teaching application.
+Without it those paths remain absent. Open `/platform/` on the configured literal-loopback Origin.
+The 0.8.1 Session and Task panel adds **繁體中文** (`zh-Hant`) to the English, Simplified Chinese,
+Spanish, Japanese and Korean options in 0.8.0. The language choice stays in page memory only.
+The shell provides no Next.js app, directory server, proxy or replacement for the teaching application.
 
 The shared `request.js` serves Session, reader and editor requests. It admits only canonical relative
 paths/methods, including Task-bound publication, sets the same-origin Cookie mode and fixed marker,

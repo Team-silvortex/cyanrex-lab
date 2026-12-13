@@ -55,15 +55,30 @@ export async function loadReviewers(signal) {
   }
 }
 
+export function chooseReviewLocale(languages) {
+  for (const tag of languages ?? []) {
+    if (typeof tag !== "string") continue;
+    let locale;
+    try { locale = new Intl.Locale(tag.replaceAll("_", "-")); }
+    catch { continue; }
+    if (locale.language === "en" || locale.language === "ko") return locale.language;
+    if (locale.language === "zh") {
+      const traditional = locale.script === "Hant" || (!locale.script && ["TW", "HK", "MO"].includes(locale.region));
+      return traditional ? "zh-Hant" : "zh-CN";
+    }
+  }
+  return "en";
+}
+
 const copy = {
-  load: ["Load reviewers", "加载审阅者", "검토자 불러오기"],
-  reload: ["Reload reviewers", "重新加载审阅者", "검토자 새로고침"],
-  stop: ["Cancel loading", "取消加载", "불러오기 취소"],
-  title: ["Reviewer", "审阅者", "검토자"],
-  choose: ["Select one reviewer", "请选择一位审阅者", "검토자를 한 명 선택하세요"],
-  loading: ["Loading reviewers…", "正在加载审阅者…", "검토자를 불러오는 중…"],
-  empty: ["No reviewers available.", "暂无可选的审阅者。", "선택할 수 있는 검토자가 없습니다."],
-  error: ["Could not load reviewers. Check your owner session.", "无法加载审阅者，请检查所有者登录状态。", "검토자를 불러올 수 없습니다. 소유자 로그인 상태를 확인하세요."],
+  load: ["Load reviewers", "加载审阅者", "검토자 불러오기", "載入審閱者"],
+  reload: ["Reload reviewers", "重新加载审阅者", "검토자 새로고침", "重新載入審閱者"],
+  stop: ["Cancel loading", "取消加载", "불러오기 취소", "取消載入"],
+  title: ["Reviewer", "审阅者", "검토자", "審閱者"],
+  choose: ["Select one reviewer", "请选择一位审阅者", "검토자를 한 명 선택하세요", "請選擇一位審閱者"],
+  loading: ["Loading reviewers…", "正在加载审阅者…", "검토자를 불러오는 중…", "正在載入審閱者…"],
+  empty: ["No reviewers available.", "暂无可选的审阅者。", "선택할 수 있는 검토자가 없습니다.", "目前沒有可選擇的審閱者。"],
+  error: ["Could not load reviewers. Check your owner session.", "无法加载审阅者，请检查所有者登录状态。", "검토자를 불러올 수 없습니다. 소유자 로그인 상태를 확인하세요.", "無法載入審閱者，請確認是否已使用擁有者帳號登入。"],
 };
 
 export function reviewerPicker(canLoad, changed) {

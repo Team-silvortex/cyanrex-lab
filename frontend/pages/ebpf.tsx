@@ -6,6 +6,7 @@ import { useRouter } from "next/router";
 import SidebarLayout from "../src/components/SidebarLayout";
 import { useI18n } from "../src/i18n/context";
 import { sanitizeForDisplay } from "../src/utils/security";
+import { preloadMonacoAssets } from "../src/utils/monacoLoader";
 import EbpfResultPanel from "../src/features/ebpf/EbpfResultPanel";
 import EbpfTemplateSelector from "../src/features/ebpf/EbpfTemplateSelector";
 import CompileBackendSelector from "../src/features/ebpf/CompileBackendSelector";
@@ -14,7 +15,10 @@ import { useEbpfSafetyActions } from "../src/features/ebpf/useEbpfSafetyActions"
 import { AttemptResumePanel } from "../src/features/learning/AttemptResumePanel";
 import { getEngineUrl } from "../src/config/runtime";
 
-const MonacoEditor = dynamic(() => import("@monaco-editor/react"), {
+const MonacoEditor = dynamic(() => {
+  preloadMonacoAssets();
+  return import("@monaco-editor/react");
+}, {
   ssr: false,
 });
 

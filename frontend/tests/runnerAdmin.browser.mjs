@@ -1,3 +1,4 @@
+import { interfaceLocales } from "./helpers/interfaceLocales.mjs";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -45,7 +46,7 @@ test("malformed Runner inventory cannot crash neighboring settings controls", ()
 
 test("disabled Runner guidance distinguishes source and offline deployments without executing commands", () => run(async f => {
   await f.mount(); await f.inventory(agentInventory([], { enabled: false }), jobInventory([]));
-  for (const locale of ["en", "zh-CN", "es", "ja", "ko"]) {
+  for (const locale of interfaceLocales) {
     await f.page.evaluate(locale => fixture.setLocale(locale), locale); await f.advance(1);
     assert.equal(await f.page.locator("code").filter({ hasText: /^\.\/scripts\/runner-agent\.sh start$/ }).count(), 1);
     assert.equal(await f.page.locator("code").filter({ hasText: /^\.\/runner-agent\.sh start$/ }).count(), 1);

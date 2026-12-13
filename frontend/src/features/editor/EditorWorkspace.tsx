@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type * as Monaco from "monaco-editor";
 import { useI18n } from "../../i18n/context";
 import { useConfirmedAction } from "../../components/useConfirmedAction";
@@ -15,6 +15,32 @@ type Props = {
   onChange: (expectedRevision: number, patch: TextEditorPatch) => void;
   disabled?: boolean;
 };
+
+// Body edits advance the revision but do not change the filename or language selector.
+const DocumentFields = memo(function DocumentFields({ filename, language, busy, update }: {
+  filename: string; language: string; busy: boolean; update: (patch: TextEditorPatch) => void;
+}) {
+  const { t } = useI18n();
+  const changeLanguage = (id: string) => {
+    const next = getEditorLanguage(id);
+    if (!next || busy) return;
+    update({ language: id, ...(/^untitled\.[a-z]+$/.test(filename) ? { filename: `untitled${next.extension}` } : {}) });
+  };
+  return <>
+    <label className="field-label"><span>{t("editor.filename")}</span>
+      <input data-testid="editor-filename" value={filename} maxLength={128} disabled={busy}
+        onChange={event => update({ filename: event.target.value })} />
+    </label>
+    <label className="field-label"><span>{t("editor.language")}</span>
+      <select data-testid="language-select" value={language} disabled={busy} onChange={event => changeLanguage(event.target.value)}>
+        {!getEditorLanguage(language) && <option value={language}>{language}</option>}
+        {BUILTIN_LANGUAGES.map(item => <option key={item.id} value={item.id}>
+          {item.id === "plaintext" ? t("editorIntelligence.plainText") : item.label}
+        </option>)}
+      </select>
+    </label>
+  </>;
+});
 
 /** A content editor, not a content store. The parent owns the document and accepts each revision. */
 export default function EditorWorkspace({ item, onChange, disabled = false }: Props) {
@@ -37,11 +63,11 @@ export default function EditorWorkspace({ item, onChange, disabled = false }: Pr
     live.current = { ...current, item: { ...current.item, ...patch, revision: expected + 1 } };
     setNotice("");
   };
-  const commitText = (patch: TextEditorPatch) => {
+  const commitEdit = (patch: TextEditorPatch) => {
     if (safety.isBusy()) throw new Error("taskDraft.stale");
     commit(patch);
   };
-  const commitRef = useRef(commitText); commitRef.current = commitText;
+  const commitRef = useRef(commitEdit); commitRef.current = commitEdit;
   const changed = useCallback((text: string) => {
     try { commitRef.current({ text }); }
     catch (error) {
@@ -55,7 +81,9 @@ export default function EditorWorkspace({ item, onChange, disabled = false }: Pr
       });
     }
   }, []);
-  const { session, failed } = useEditorSession(container, item, changed, setProblems);
+  const { session, failed } = useEditorSession(container, item, changed, markers => {
+    setProblems(previous => !previous.length && !markers.length ? previous : markers);
+  }, disabled || safety.busy);
   editorSession.current = session;
   const busy = disabled || safety.busy || working || !session;
   const { filename, language } = item;
@@ -65,19 +93,13 @@ export default function EditorWorkspace({ item, onChange, disabled = false }: Pr
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
-  useEffect(() => { session?.editor.updateOptions({ readOnly: disabled || safety.busy }); }, [session, disabled, safety.busy]);
   useEffect(() => { session?.synchronize(item.language, item.text); }, [session, item.language, item.text]);
-  const update = (patch: TextEditorPatch) => {
+  const update = useCallback((patch: TextEditorPatch) => {
     if (busy) return;
-    try { commit(patch); }
+    try { commitRef.current(patch); }
     catch (error) { setNotice(error instanceof Error ? error.message : "taskDraft.invalid"); }
-  };
+  }, [busy]);
 
-  const changeLanguage = (id: string) => {
-    const next = getEditorLanguage(id);
-    if (!next || !session || busy) return;
-    update({ language: id, ...(/^untitled\.[a-z]+$/.test(filename) ? { filename: `untitled${next.extension}` } : {}) });
-  };
   const importFile = (file: File | undefined) => {
     if (!file || !session || disabled || safety.isBusy() || working) return;
     if (file.size > MAX_EDITOR_IMPORT_BYTES) { setNotice("editor.tooLarge"); return; }
@@ -127,38 +149,32 @@ export default function EditorWorkspace({ item, onChange, disabled = false }: Pr
     finally { if (mounted.current) setWorking(false); }
   };
 
-  return <div className="language-workspace">
-    {safety.dialog}
+  // The model paints its own text. Keep reconciling accepted revisions above, but reuse
+  // the surrounding controls until their display changes. Events use the latest committed handlers.
+  const actions = useRef({ importFile, download, reset, runAction });
+  useLayoutEffect(() => { actions.current = { importFile, download, reset, runAction }; });
+  const { dialog } = safety;
+  return useMemo(() => <div className="language-workspace">
+    {dialog}
     <section className="panel language-editor-panel">
       <div className="language-editor-toolbar">
-        <label className="field-label"><span>{t("editor.filename")}</span>
-          <input data-testid="editor-filename" value={filename} maxLength={128} disabled={busy}
-            onChange={event => update({ filename: event.target.value })} />
-        </label>
-        <label className="field-label"><span>{t("editor.language")}</span>
-          <select data-testid="language-select" value={language} disabled={busy} onChange={event => changeLanguage(event.target.value)}>
-            {unsupportedHint && <option value={language}>{language}</option>}
-            {BUILTIN_LANGUAGES.map(item => <option key={item.id} value={item.id}>
-              {item.id === "plaintext" ? t("editorIntelligence.plainText") : item.label}
-            </option>)}
-          </select>
-        </label>
+        <DocumentFields filename={filename} language={language} busy={busy} update={update} />
         <div className="language-editor-buttons" role="group" aria-label={t("editor.title")}>
           <input data-testid="editor-import" ref={upload} type="file" hidden onChange={event => {
-            const file = event.target.files?.[0]; event.target.value = ""; importFile(file);
+            const file = event.target.files?.[0]; event.target.value = ""; actions.current.importFile(file);
           }} />
           <button className="button-secondary" disabled={busy} onClick={() => upload.current?.click()}>{t("editor.import")}</button>
-          <button data-testid="editor-download" className="button-primary" disabled={busy} onClick={download}>{t("editor.download")}</button>
-          <button data-testid="editor-reset" className="button-danger" disabled={busy} onClick={reset}>{t("editor.reset")}</button>
+          <button data-testid="editor-download" className="button-primary" disabled={busy} onClick={() => actions.current.download()}>{t("editor.download")}</button>
+          <button data-testid="editor-reset" className="button-danger" disabled={busy} onClick={() => actions.current.reset()}>{t("editor.reset")}</button>
         </div>
       </div>
       <div className="language-editor-tools">
         <button data-testid="editor-completion" className="button-secondary" disabled={busy || !profile.capabilities.includes("completion")}
-          onClick={() => void runAction("editor.action.triggerSuggest")}>{t("editor.completion")}</button>
+          onClick={() => void actions.current.runAction("editor.action.triggerSuggest")}>{t("editor.completion")}</button>
         <button data-testid="editor-format" className="button-secondary" disabled={busy || !profile.capabilities.includes("format")}
-          onClick={() => void runAction("editor.action.formatDocument")}>{t("editor.format")}</button>
+          onClick={() => void actions.current.runAction("editor.action.formatDocument")}>{t("editor.format")}</button>
         <button data-testid="editor-symbols" className="button-secondary" disabled={busy || !profile.capabilities.includes("symbols")}
-          onClick={() => void runAction("editor.action.quickOutline")}>{t("editor.symbols")}</button>
+          onClick={() => void actions.current.runAction("editor.action.quickOutline")}>{t("editor.symbols")}</button>
       </div>
       {unsupportedHint && <p data-testid="editor-unsupported-hint" className="meta" role="status">
         {t("editor.unsupportedHint", { language })}
@@ -184,5 +200,5 @@ export default function EditorWorkspace({ item, onChange, disabled = false }: Pr
           </li>)}</ul>}
     </section>
     <p className="meta">{t("editor.serviceLimits")}</p>
-  </div>;
+  </div>, [busy, dialog, failed, filename, language, notice, problems, profile, session, t, unsupportedHint, update]);
 }

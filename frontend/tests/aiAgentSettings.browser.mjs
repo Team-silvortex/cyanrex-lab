@@ -169,7 +169,10 @@ test("reload cancellation and locale changes preserve the draft without network 
   await f.ready(); await f.input("Display name").fill("Keep this draft"); const count = (await f.requests()).length;
   await f.button("Reload AI configurations").click(); await f.page.keyboard.press("Escape"); await f.page.getByRole("dialog").waitFor({ state: "detached" });
   assert.equal(await f.input("Display name").inputValue(), "Keep this draft");
-  for (const [locale, label] of [["zh-CN", "重新读取 AI 配置"], ["es", "Recargar configuraciones AI"], ["ja", "AI 設定を再読み込み"], ["en", "Reload AI configurations"]]) {
+  for (const [locale, label] of [
+    ["zh-CN", "重新读取 AI 配置"], ["zh-Hant", "重新載入 AI 設定"], ["ko", "AI 설정 다시 불러오기"],
+    ["es", "Recargar configuraciones AI"], ["ja", "AI 設定を再読み込み"], ["en", "Reload AI configurations"],
+  ]) {
     await f.page.evaluate(locale => fixture.setLocale(locale), locale); await f.advance(1); await f.button(label).waitFor();
   }
   assert.equal(await f.input("Display name").inputValue(), "Keep this draft"); assert.equal((await f.requests()).length, count);

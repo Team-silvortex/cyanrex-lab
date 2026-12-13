@@ -4,6 +4,7 @@ import Gtk from 'gi://Gtk?version=4.0';
 import System from 'system';
 import {parseIdentity} from './panel.mjs';
 import {launch} from './transport.mjs';
+import {launchPair} from './pair-transport.mjs';
 import {createWindow} from './window.mjs';
 
 const usage = 'gjs -m desktop/lan/main.mjs --uid N --gid N --groups CSV|none';
@@ -20,6 +21,6 @@ try {
 }
 Gtk.init();
 const loop = new GLib.MainLoop(null, false);
-const ui = createWindow(identity, launch, GLib.get_language_names()[0], () => loop.quit());
+const ui = createWindow(identity, launch, GLib.get_language_names(), () => loop.quit(), launchPair);
 ui.window.present();
 loop.run();

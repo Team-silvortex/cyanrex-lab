@@ -1,6 +1,6 @@
 {
   "name": "@cyanrex/frontend",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "private": true,
   "scripts": {
     "postinstall": "node scripts/sync-monaco-assets.mjs",
@@ -31,7 +31,7 @@
     "test:compiler-check": "node --experimental-strip-types --test tests/compilerCheck.test.mjs",
     "test:semantic-completion": "node --experimental-strip-types --test tests/semanticCompletion.test.mjs",
     "test:editor-languages": "node --experimental-strip-types --test tests/editorLanguages.test.mjs tests/editorDocument.test.mjs tests/taskDraft.test.mjs tests/textFileImport.test.mjs tests/i18nCoverage.test.mjs tests/editorLocalization.test.mjs tests/legacyLocalization.test.mjs tests/cIntelligenceLocalization.test.mjs tests/koreanLocale.test.mjs tests/koreanProviders.test.mjs",
-    "test:localization-browser": "node --test tests/editorLocalization.browser.mjs tests/runtimeLocalization.browser.mjs tests/koreanLocale.browser.mjs",
+    "test:localization-browser": "node --test tests/editorLocalization.browser.mjs tests/runtimeLocalization.browser.mjs tests/koreanLocale.browser.mjs tests/traditionalChinese.browser.mjs",
     "test:korean-browser": "node --test tests/koreanLocale.browser.mjs",
     "test:multi-language-editor-browser": "node --test tests/multiLanguageEditor.browser.mjs",
     "test:task-payload-browser": "node --test tests/taskPayloadEditor.browser.mjs tests/editorFilenameImport.browser.mjs tests/taskNavigation.browser.mjs tests/taskTextFiles.browser.mjs tests/leseTaskHost.browser.mjs",

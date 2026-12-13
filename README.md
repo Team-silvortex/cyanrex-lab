@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md)
 
-Version: `0.8.0`
+Version: `0.8.1`
 
 Cyanrex is a self-hosted collaboration and teaching platform. A Task owns its goal and optional
 content payload; code and execution are not required. eBPF teaching is the first supported domain,
@@ -40,8 +40,10 @@ The [documentation index](docs/en/README.md) provides role-based reading paths. 
 | SDK and AI adaptation | Typed Engine client, host profiles and explicit agent tool-format adapters | No autonomous AI orchestration or provider transport |
 | Federation | Linux LAN discovery and [`cyanrex-pair`](docs/en/federation-node-identity.md#f2f-pair-two-nodes) for mutually approved pairing, key rotation and offline revocation | Discovery results are unverified. Pairing grants no workspace access. Traversal and relay transport remain open. |
 
-The UI supports English, Simplified Chinese, Spanish, Japanese and Korean. Course bodies are English
-and Simplified Chinese; other interface languages retain an explicit course-language fallback.
+The main web app, platform Session and Task panel, and Linux desktop panel support English,
+Simplified Chinese, **繁體中文** (`zh-Hant`), Spanish, Japanese and Korean. Course texts are available in English and Simplified Chinese.
+When a Traditional Chinese text is missing, the app tries Simplified Chinese first, then English,
+and identifies the language shown. See [translation coverage](docs/en/localization.md).
 
 See [project status](docs/en/project-status.md) for current gaps and next steps, and
 [capability maturity](docs/en/capability-maturity.md) for implementation and evidence detail.

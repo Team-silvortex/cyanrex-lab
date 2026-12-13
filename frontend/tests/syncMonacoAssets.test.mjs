@@ -18,6 +18,19 @@ export { purify as default };
 //# sourceMappingURL=purify.es.mjs.map
 `;
 
+test("the preload hint uses exactly the local patched Monaco core from the verified inventory", async () => {
+  const { default: config } = await import("../next.config.js");
+  const inventory = await readFile(new URL("../scripts/monaco-assets.sha256", import.meta.url), "utf8");
+  const names = inventory.trim().split(/\r?\n/).map(line => line.split("  ")[1])
+    .filter(name => name.startsWith("editor.api-"));
+  assert.equal(names.length, 1);
+  assert.match(names[0], /^editor\.api-cyanrex-[0-9a-f]{16}\.js$/);
+  assert.equal(config.env?.CYANREX_MONACO_CORE, names[0]);
+  const immutable = (await config.headers()).filter(rule => rule.headers.some(header =>
+    header.key === "Cache-Control" && header.value.includes("immutable")));
+  assert.deepEqual(immutable.map(rule => rule.source), ["/monaco/vs/" + names[0]]);
+});
+
 test("the official ESM default is isolated inside one expression without leaking bindings", () => {
   const wrapped = wrapOfficialSanitizer(fixture);
   const context = vm.createContext({ outside: "unchanged" });
@@ -172,6 +185,16 @@ test("real installed assets get a new deterministic chunk URL and no stale AMD r
   for (const source of result.replacements.values()) assert.ok(!source.includes(MONACO_SANITIZER.originalFile.slice(0, -3)));
   assert.match(result.replacements.get("editor/editor.main.js"), new RegExp(path.basename(result.chunkFile, ".js")));
   assert.match(result.replacements.get(result.chunkFile), /DOMPurify 3\.5\.0/);
+  const core = result.replacements.get(result.chunkFile);
+  assert.equal(core.match(/ac\._parseError=Symbol\(\),ac\)/g)?.length, 1,
+    "the private parser sentinel must not capture a stack during module evaluation");
+  const sanitized = replaceBundledSanitizer(files.get(MONACO_SANITIZER.originalFile), dompurifySource);
+  const reference = rewriteChunkReferences(sanitized, path.basename(result.chunkFile, ".js"));
+  const restored = core.replace("ac._parseError=Symbol(),ac)", "ac._parseError=new Error,ac)");
+  const digest = source => createHash("sha256").update(source).digest("hex");
+  assert.equal(digest(restored), digest(reference), "all bytes beyond the private initializer stay intact");
+  assert.equal(result.chunkFile, "editor.api-cyanrex-" +
+    digest(sanitized.replace("ac._parseError=new Error,ac)", "ac._parseError=Symbol(),ac)")).slice(0, 16) + ".js");
   for (const change of [{ monacoVersion: "0.57.0" }, { dompurifyVersion: "3.4.16" },
     { dompurifyVersion: "3.4.17" }, { dompurifyVersion: "3.4.18" }, { files: new Map() }]) {
     assert.throws(() => prepareMonacoSanitizer({ ...options, ...change }));

@@ -325,10 +325,10 @@ test("pagehide seals pending edits, best-effort unload stays guarded and a contr
   assert.equal(await f.page.locator("#task-metadata-editor").isVisible(), false);
 }));
 
-test("five complete locales keep metadata fields and Cancel-focused confirmations usable at 360px", { timeout: 25_000 }, () => run({ api: standard,
+test("six complete locales keep metadata fields and Cancel-focused confirmations usable at 360px", { timeout: 25_000 }, () => run({ api: standard,
   viewport: { width: 360, height: 940 }, touch: true }, async f => {
   await open(f); await edit(f);
-  for (const language of ["en", "zh-CN", "es", "ja", "ko"]) {
+  for (const language of ["en", "zh-CN", "es", "ja", "ko", "zh-Hant"]) {
     const requests = f.api().length; await f.page.locator("#locale").selectOption(language);
     const observed = await f.page.evaluate(async expected => {
       const { labels } = await import("/platform/ui/labels.js");

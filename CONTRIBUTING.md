@@ -192,12 +192,13 @@ local Markdown paths, so a new feature does not need a repeated paragraph in eve
 Update English and Chinese sources under `docs/`, then run `node frontend/scripts/sync-course-docs.mjs`;
 the `frontend/public/course/` tree is generated from those sources, not a second place to author changes.
 
-English is the primary source language for new interface strings and course
-material. When practical, update the matching Simplified Chinese content in
-the same pull request. Other supported interface languages are Spanish and
-Japanese and Korean (`ko`). New UI keys must be added to all five merged dictionaries; keep
-interpolation parameters, protocol identifiers and inserted code unchanged. Korean UI support does
-not imply Korean course bodies; retain the explicit fallback notice until those sources exist.
+Use English as the source for new interface strings and course material. When practical,
+update the matching Simplified Chinese course material in the same pull request.
+Add each new main web UI key to all six merged dictionaries.
+They cover English, Simplified Chinese, Traditional Chinese (`zh-Hant`), Spanish, Japanese and Korean (`ko`).
+Preserve interpolation parameters, protocol identifiers and inserted code. Keep the explicit
+course-language notice whenever the displayed text is in a different language from the interface.
+For Traditional Chinese, try Simplified Chinese before English if the requested text is missing.
 
 Course contributions should include:
 

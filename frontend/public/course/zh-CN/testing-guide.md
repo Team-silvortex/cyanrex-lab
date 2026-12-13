@@ -839,7 +839,7 @@ bash scripts/test-session-task-revisions.sh
 ### 可选的独立宿主 Session 网页
 
 原生宿主尾部的 `--session-ui` 参数在 `/platform/` 提供十三个固定资源，含原八个、`body-contract.js`
-及四个生成的 `task-save` 镜像，默认关闭。只开 UI 时，五语言私人 Task 页读取正文并确认手动 Draft
+及四个生成的 `task-save` 镜像，默认关闭。只开 UI 时，六种语言私人 Task 页读取正文并确认手动 Draft
 标题／显示标签保存，不改引用／顺序／字节／条数。同时开启发布／UI 开关才启用下述固定槽正文流程。
 不接创建、Run 写入、正常 Next 本地草稿／SDK、认证 API／权限或教学认证回退。以下显式测试均需绝对路径
 `CYANREX_PLAYWRIGHT_MODULE` 与 `CYANREX_CHROMIUM_PATH`：
@@ -880,17 +880,17 @@ bash scripts/test-platform-browser-task-reference-removal.sh
 ```
 
 Session UI runner 使用真实 Chrome、生产资源与 CSP，但 **Session API 为 mock**，检查确认锁、
-有界响应、未知结果不重放写入、五语言和 360px 触控布局。恢复事件由合成的 persisted
+有界响应、未知结果不重放写入、六种语言和 360px 触控布局。恢复事件由合成的 persisted
 `pagehide/pageshow` 触发，不代表真实 BFCache 导航验收；空帧及迟到响应用例明确使用 fetch 替身。
 
 空创建 runner 精确选择 14 条 mock Chrome 用例：默认取消、准确一次集合 POST、严格空 Draft 回执、
-本地丢弃后仍保留已知 workspace／owner、终态未知结果、拒绝／生命周期隔离和五语言 360px 布局。
+本地丢弃后仍保留已知 workspace／owner、终态未知结果、拒绝／生命周期隔离和六种语言 360px 布局。
 这些不证明 SQL 权限或真实 BFCache。独立真实明文 SQL／浏览器选择使用自然密码／TOTP／Cookie，
 核取消零写入、准确 owner／Task head／outbox 且 Artifact 不变、显式新 GET 后才编辑、Session
 撤销后拒绝创建；不证明 TLS、新 payload 槽位、重放／恢复或部署验收。
 首份文本 mock runner 独立选择 12 条 Chrome 用例：仅已显式读取的空手动 Draft 可在双开关下
 添加恰好一项本地文本。取消零写，空正文也须 POST 201 后独立 PUT 200；覆盖原基线／原标题、
-准确提交字节、未知前缀不重放、拒绝／生命周期隔离、非空兼容及五语 360px 控件，不证明 SQL 权限。
+准确提交字节、未知前缀不重放、拒绝／生命周期隔离、非空兼容及六种语言 360px 控件，不证明 SQL 权限。
 独立 `platform_browser_task_first_body_tdd` runner 精确选择两条明文 SQL／浏览器用例：首项保存成功，
 及 PUT 前 Session 撤销。两者通过真实 SQL 锁队列观察已确认 Artifact、仍为空且修订 1 的 Task，
 以及不同 backend 的实际 PUT 等待 Session 行；放行有效 Session 才能 PUT 200，撤销则为 401，
@@ -907,7 +907,7 @@ Artifact 保留而 Task／outbox 不变。复用旧正文角色、自然 Cookie 
 独立引用移除 mock runner 覆盖显式读取的干净手动 Draft、默认取消的预览、按原位置区分重名、
 首／中／末／唯一项移除、剩余 CRLF／pins 不变、单次 PUT 且无 POST／DELETE／自动 GET、严格
 回执及再次编辑前须显式新读。还核对 dirty／pending／终态拒绝、拒绝响应头隔离、受控迟到响应、
-合成页面生命周期及五语 360px；这些是 mock API 观察，不证明 SQL 授权或真实 BFCache。
+合成页面生命周期及六种语言 360px；这些是 mock API 观察，不证明 SQL 授权或真实 BFCache。
 `platformTaskReferenceRemovalContract.test.mjs` 独立核对窄范围给定值描述符／回执，不放宽原
 元数据保存的同引用契约。真实 `platform_browser_task_reference_removal_tdd` runner 精确选择
 两条明文 SQL／浏览器用例：中间／唯一引用成功移除，以及 PUT 前 Session 撤销拒绝。使用自然登录／
@@ -943,7 +943,7 @@ Unreleased `scripts/tests/platformTaskBody.browser.mjs` 另列举 13 条真实 C
 原 Task 标题后，最后才以原修订 PUT，并由严格 HTTP 200 Task 回执确认。仅元数据修改仍只有
 一次 PUT／零 POST；能力关闭时保持仅元数据编辑。覆盖默认取消的预览、固定顺序／CRLF、独立
 确认前缀、冲突／未知不重放、POST／最终 PUT 超时及迟到成功封闭、401／403 响应头隔离、
-pagehide／迟到响应、五语言和 360px 布局。
+pagehide／迟到响应、六种语言和 360px 布局。
 mock 结果不证明 SQL 权限或真实部分前缀／迟到确认。成功视图组合确认元数据与冻结的已提交文本，
 不是新鲜正文读取。
 
@@ -1299,20 +1299,34 @@ I/O、CLI 或启动；不证明 MTU、网络响应送达或完整 responder 验�
 ### F1u 桌面面板检查
 
 在仓库根目录运行 `bash scripts/test-lan-panel.sh` 检查 [Linux 局域网面板](federation-discovery.md#f1u-linux-局域网面板)。
-脚本依次执行以下检查，再通过模拟工作进程在隔离的 Xvfb 显示器上检验真实的 GTK 4 界面。
-排查单项失败时可单独运行相应命令。
+脚本检查发现和 0.8.1 的 [F2g 桌面配对流程](federation-node-identity.md#f2g-桌面配对与密钥管理)，
+包括通过模拟工作进程在隔离的 Xvfb 显示器上检验真实的 GTK 4 界面。
+检查六种桌面语言的词典键和占位符是否一致。在查看实时节点、输入指纹、核对码和交换签名时切换语言，
+确认原值与待确认的操作保持不变，且没有启动新操作。
+以下是可单独运行的部分检查。
 
 ```bash
+node scripts/tests/lanLanguages.test.mjs
 node scripts/tests/lanPanel.test.mjs
 node scripts/tests/lanPanelModel.test.mjs
+node scripts/tests/lanPairCodec.test.mjs
+node scripts/tests/lanPairPanel.test.mjs
 gjs -m desktop/lan/tests/transport.mjs
+gjs -m desktop/lan/tests/pair-transport.mjs
 ```
 
 构建面板工作进程后，还可单独运行 `gjs -m desktop/lan/tests/worker.mjs`。它通过实际面板管道
 启动 Rust 子进程，故意传入不匹配的 UID 和无效声明，检查联网前是否以退出码 77 拒绝。
 Node 测试覆盖复核、确认、迟到事件、截止时间、候选校验及终态判断。GJS 传输测试使用模拟
-子进程核对管道关闭、截断或超长的输出行以及进程退出。这些离线检查不涵盖物理局域网互通、
+子进程核对管道关闭、截断或超长的输出行以及进程退出。配对时要确认仅选候选不能发起证明或批准，
+换钥与撤销针对正确的指纹，停止发现后仍可单独控制已启动的配对。这些离线检查不涵盖物理局域网互通、
 映射身份下的真实收发或桌面安装验收。
+
+构建 `cyanrex-lan-worker`、`cyanrex-node` 和 `cyanrex-pair` 后，可作为普通用户运行
+`bash scripts/test-lan-panel.sh --native`。除上述检查外，还需 `setpriv`、`timeout` 和 OpenSSL。
+测试在临时私有目录内生成身份与证书。真实 GTK 控件覆盖本机创建、重开和换钥。
+双端控制器使用模拟发现数据和仅供测试的回环适配器，通过实际 Rust 子进程验证 TLS、单端补存、
+旧密钥替换及离线撤销。面板实际使用的局域网命令仍须在两台设备上另行验收。
 
 ## 真实与发布验收
 

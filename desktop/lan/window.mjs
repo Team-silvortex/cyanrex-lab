@@ -2,8 +2,10 @@ import GLib from 'gi://GLib';
 import Gdk from 'gi://Gdk?version=4.0';
 import Gtk from 'gi://Gtk?version=4.0';
 import Pango from 'gi://Pango';
-import {labels} from './labels.mjs';
+import {languages, resolveLanguage} from './labels.mjs';
 import {Panel} from './panel.mjs';
+import {createKeys} from './pair-view.mjs';
+import {box, icon, textGroup} from './widgets.mjs';
 
 const css = `
 .lan { background: #f2f6f7; color: #18333b; font-size: 14px; }
@@ -21,6 +23,9 @@ const css = `
 .lan .field { font-weight: 600; color: #33505a; font-size: 13px; }
 .lan .note { color: #536b73; font-size: 13px; }
 .lan .danger { color: #a43b21; }
+.lan .success { color: #116e64; }
+.lan .mast button.action { min-height: 28px; font-size: 13px; }
+.lan dropdown button { color: #145a52; background: #ebf5f4; border: none; }
 .lan .count { color: #146656; background: #e6f5f1; padding: 3px 9px; border-radius: 15px; }
 .lan .badge { color: #81521b; background: #fff1d8; border-radius: 6px; font-size: 12px; padding: 4px 9px; }
 .lan .circle { background: #e9f6f4; color: #278579; border-radius: 48px; padding: 22px; }
@@ -36,6 +41,7 @@ const css = `
 .lan button.primary:hover { background: #0e5b52; }
 .lan button.stop { color: #a43b21; background: #fff0e8; }
 .lan button.stop:hover { background: #ffdfd0; }
+.lan button.action:disabled { color: #65767a; background: #e8eeee; opacity: 0.76; }
 .lan list, .lan list row { background: transparent; color: #18333b; padding: 0px; }
 .lan list row { padding: 14px 0px; border-bottom: 1px solid #e0e9e9; }
 .lan .mono { font-family: monospace; font-size: 13px; }
@@ -54,35 +60,7 @@ function installStyle() {
     styled = true;
 }
 
-const box = (spacing, horizontal = false) => new Gtk.Box({
-    orientation: horizontal ? Gtk.Orientation.HORIZONTAL : Gtk.Orientation.VERTICAL, spacing,
-});
-const label = (text, cls, extra = {}) => new Gtk.Label({
-    label: text, xalign: 0, css_classes: [cls], ...extra,
-});
-const note = text => label(text, 'note', {wrap: true, max_width_chars: 38});
-const button = (text, cls) => new Gtk.Button({
-    label: text, css_classes: ['action', cls], hexpand: true,
-});
-const icon = (name, size, cls) => new Gtk.Image({
-    icon_name: name, pixel_size: size, css_classes: [cls], halign: Gtk.Align.CENTER, valign: Gtk.Align.CENTER,
-});
-function field(parent, name, widget) {
-    const stack = box(6);
-    const title = label(name, 'field');
-    title.set_mnemonic_widget(widget);
-    stack.append(title);
-    stack.append(widget);
-    parent.append(stack);
-    return widget;
-}
-function entry(parent, title, placeholder) {
-    return field(parent, title, new Gtk.Entry({
-        placeholder_text: placeholder, hexpand: true, width_chars: 9, max_length: 128,
-    }));
-}
-
-function showPeer(peer, text) {
+function showPeer(peer, protocol, pick, choose, {label, button}) {
     const row = box(14, true);
     row.append(icon('computer-symbolic', 22, 'count'));
     const body = box(5);
@@ -90,7 +68,7 @@ function showPeer(peer, text) {
     name.append(label(peer.instance, 'field', {
         hexpand: true, ellipsize: Pango.EllipsizeMode.END, max_width_chars: 18, tooltip_text: peer.instance,
     }));
-    name.append(label(text.protocol + ' ' + peer.negotiated_protocol, 'note'));
+    name.append(label(protocol, 'note'));
     body.append(name);
     const hints = peer.connection_hints.join('  ·  ');
     body.append(label(hints, 'mono', {
@@ -100,15 +78,25 @@ function showPeer(peer, text) {
         selectable: true, css_classes: ['mono', 'note'], ellipsize: Pango.EllipsizeMode.MIDDLE,
         max_width_chars: 24, tooltip_text: peer.claimed_node_fingerprint,
     }));
+    body.hexpand = true;
     row.append(body);
+    const pair = button(pick, 'secondary');
+    pair.hexpand = false;
+    pair.valign = Gtk.Align.CENTER;
+    pair.connect('clicked', () => choose(peer));
+    row.append(pair);
     return row;
 }
 
-export function createWindow(identity, launch, locale, onExit) {
+export function createWindow(identity, launch, locale, onExit, launchPair) {
     installStyle();
-    const t = labels(locale);
+    const initial = resolveLanguage(locale);
+    let {discovery: t, pairing: k} = initial;
+    const captions = textGroup();
+    const rows = textGroup();
+    const {label, note, button, field, entry} = captions;
     const window = new Gtk.Window({
-        title: t.title + ' · ' + t.desk, default_width: 960, default_height: 660, css_classes: ['lan'],
+        title: t.title + ' · ' + t.desk, default_width: 1000, default_height: 706, css_classes: ['lan'],
     });
     const page = box(0);
     const mast = box(15, true);
@@ -117,15 +105,36 @@ export function createWindow(identity, launch, locale, onExit) {
     const heading = box(2);
     heading.hexpand = true;
     heading.append(label(t.desk, 'brand'));
-    heading.append(label(t.title, 'headline'));
+    const headline = label(t.title, 'headline');
+    heading.append(headline);
     mast.append(heading);
-    const status = label(t.idle, 'status', {valign: Gtk.Align.CENTER});
+    const status = label(t.idle, 'status', {
+        valign: Gtk.Align.CENTER, wrap: true, max_width_chars: 23, justify: Gtk.Justification.CENTER,
+    });
     mast.append(status);
+    const stopFromKeys = button(() => t.stop, 'stop');
+    const keysButton = button(k.keys, 'secondary');
+    for (const control of [stopFromKeys, keysButton]) {
+        control.hexpand = false;
+        control.valign = Gtk.Align.CENTER;
+        mast.append(control);
+    }
+    const language = Gtk.DropDown.new_from_strings(languages.map(item => item.name));
+    language.valign = Gtk.Align.CENTER;
+    language.selected = languages.indexOf(initial);
+    mast.append(language);
+    function describeLanguage() {
+        language.tooltip_text = t.language;
+        language.update_property([Gtk.AccessibleProperty.LABEL], [t.language]);
+    }
+    describeLanguage();
     page.append(mast);
     const content = box(18, true);
     content.add_css_class('body');
     content.vexpand = true;
-    page.append(content);
+    const pages = new Gtk.Stack({vexpand: true, hhomogeneous: false, vhomogeneous: false});
+    pages.add_named(content, 'discovery');
+    page.append(pages);
     window.set_child(page);
 
     const left = box(13);
@@ -141,15 +150,15 @@ export function createWindow(identity, launch, locale, onExit) {
     const top = box(12, true);
     top.homogeneous = true;
     fields.append(top);
-    const network = entry(top, t.network, 'enp3s0');
-    const duration = field(top, t.seconds, Gtk.SpinButton.new_with_range(4, 120, 1));
+    const network = entry(top, () => t.network, 'enp3s0');
+    const duration = field(top, () => t.seconds, Gtk.SpinButton.new_with_range(4, 120, 1));
     duration.value = 60;
     duration.numeric = true;
     const pair = box(12, true);
     pair.homogeneous = true;
     fields.append(pair);
-    const instance = entry(pair, t.instance, 'studio');
-    const host = entry(pair, t.host, 'studio-host');
+    const instance = entry(pair, () => t.instance, 'studio');
+    const host = entry(pair, () => t.host, 'studio-host');
     const advertisement = new Gtk.TextView({
         wrap_mode: Gtk.WrapMode.CHAR, monospace: true, top_margin: 8, bottom_margin: 8,
         left_margin: 9, right_margin: 9, accepts_tab: false,
@@ -158,8 +167,8 @@ export function createWindow(identity, launch, locale, onExit) {
         vexpand: true, min_content_height: 90, child: advertisement, css_classes: ['editor'],
         hscrollbar_policy: Gtk.PolicyType.NEVER,
     });
-    field(fields, t.ad, editor);
-    fields.append(note(t.hint));
+    field(fields, () => t.ad, editor);
+    fields.append(note(() => t.hint));
 
     const detail = box(12);
     detail.vexpand = true;
@@ -178,41 +187,41 @@ export function createWindow(identity, launch, locale, onExit) {
     const claim = () => label('', 'mono', {
         wrap: true, wrap_mode: Pango.WrapMode.CHAR, max_width_chars: 32, selectable: true, attributes: literal,
     });
-    const authority = field(detail, t.authority, claim());
-    const fingerprint = field(detail, t.fingerprint, claim());
-    const disclose = note(t.disclose);
+    const authority = field(detail, () => t.authority, claim());
+    const fingerprint = field(detail, () => t.fingerprint, claim());
+    const disclose = note(() => t.disclose);
     detail.append(disclose);
-    const allow = new Gtk.CheckButton({label: t.allow});
+    const allow = captions.bind(new Gtk.CheckButton(), () => t.allow);
     detail.append(allow);
     left.append(detail);
     const warning = note('');
     warning.add_css_class('danger');
     warning.visible = false;
     left.append(warning);
-    const review = button(t.review, 'primary');
-    const stop = button(t.stop, 'stop');
+    const review = button(() => t.review, 'primary');
+    const stop = button(() => t.stop, 'stop');
     const actions = box(10, true);
-    const confirm = button(t.confirm, 'primary');
+    const confirm = button(() => t.confirm, 'primary');
     confirm.sensitive = false;
     allow.connect('toggled', () => { confirm.sensitive = allow.active; });
-    const back = button(t.edit, 'secondary');
+    const back = button(() => t.edit, 'secondary');
     actions.homogeneous = true;
     actions.append(confirm);
     actions.append(back);
     left.append(actions);
     left.append(review);
     left.append(stop);
-    left.append(label(t.settings, 'note', {xalign: 0.5}));
+    left.append(label(() => t.settings, 'note', {xalign: 0.5}));
 
     const right = box(15);
     right.add_css_class('card');
     right.hexpand = true;
     content.append(right);
     const line = box(10, true);
-    line.append(label(t.peers, 'title'));
+    line.append(label(() => t.peers, 'title'));
     const count = label('0', 'count');
     line.append(count);
-    line.append(label(t.unverified, 'badge', {hexpand: true, halign: Gtk.Align.END}));
+    line.append(label(() => t.unverified, 'badge', {hexpand: true, halign: Gtk.Align.END}));
     right.append(line);
     const empty = box(12);
     empty.valign = Gtk.Align.CENTER;
@@ -232,14 +241,76 @@ export function createWindow(identity, launch, locale, onExit) {
     });
     right.append(scroll);
     right.append(new Gtk.Separator());
-    right.append(note(t.inert));
+    right.append(note(() => t.inert));
 
     let ticket = null, closing = false, disposed = false;
-    const panel = new Panel(identity, launch, render, () => Date.now() / 1000,
-        () => GLib.get_monotonic_time() / 1000);
+    let describeRun = null;
+    let warningText = null;
+    function warn(text) {
+        warningText = text;
+        warning.label = text ? text() : '';
+        warning.visible = !!text;
+    }
+    const clock = () => GLib.get_monotonic_time() / 1000;
+    const panel = new Panel(identity, launch, render, () => Date.now() / 1000, clock);
+    let keys, viewingKeys = false;
+    let closingWrite = false;
+    function navigation() {
+        if (closingWrite && !keys.controller.busy) {
+            closingWrite = false;
+            if (keys.controller.state.phase === 'unknown') {
+                closing = false;
+                page.sensitive = true;
+            }
+        }
+        keysButton.label = viewingKeys ? k.back : k.keys;
+        keysButton.sensitive = !closing && !keys?.controller.busy;
+        headline.label = viewingKeys ? k.keys : t.title;
+        status.label = (viewingKeys && panel.state.phase !== 'active' ? k.discovery + ' · ' : '') + statusText;
+        stopFromKeys.visible = viewingKeys && panel.busy;
+        stopFromKeys.sensitive = stop.sensitive && !closing;
+        if (closing && !panel.busy && !keys?.controller.busy && !disposed) window.close();
+    }
+    let statusText = t.idle;
+    keys = createKeys({identity, launch: launchPair, discovery: panel, language: initial, clock, changed: navigation});
+    pages.add_named(keys.page, 'keys');
+    function navigate(selected = null) {
+        if (closing || keys.controller.busy) return;
+        if (viewingKeys) {
+            if (!keys.leave()) return;
+        } else {
+            abandon();
+            keys.enter(selected);
+        }
+        viewingKeys = !viewingKeys;
+        pages.visible_child_name = viewingKeys ? 'keys' : 'discovery';
+        navigation();
+    }
+    keysButton.connect('clicked', () => navigate());
+    stopFromKeys.connect('clicked', () => panel.stop());
+    function choose(peer) {
+        if (viewingKeys || closing) return;
+        const selected = panel.select(peer);
+        if (selected) navigate(selected);
+        else {
+            warn(() => k.expired);
+        }
+    }
+    function describeStatus(phase) {
+        const error = ['failed', 'conflict', 'expired', 'invalid', 'identity', 'unavailable'].includes(phase);
+        title.label = ticket ? t.checking : t.local;
+        statusText = error && !['failed', 'conflict'].includes(phase) ? t.blocked : t[phase];
+        status.css_classes = error ? ['status', 'alert'] : panel.busy ? ['status', 'live'] : ['status'];
+        caption.label = phase === 'active' ? t.listening : phase === 'idle' ? t.inactive : statusText;
+        message.label = ({
+            idle: t.offline, withdrawn: t.sent, active: t.passive, conflict: t.busyName,
+            failed: t.unknown, invalid: t.invalid, unavailable: t.unavailable, identity: t.identity,
+            expired: t.expired, probing: t.passive, starting: t.passive,
+        })[phase] ?? t.wait;
+        navigation();
+    }
     function render({phase, candidates}) {
         const busy = panel.busy;
-        const error = ['failed', 'conflict', 'expired', 'invalid', 'identity', 'unavailable'].includes(phase);
         fields.sensitive = !busy;
         fields.visible = !ticket && !busy;
         review.visible = !ticket && !busy;
@@ -248,21 +319,18 @@ export function createWindow(identity, launch, locale, onExit) {
         actions.visible = disclose.visible = allow.visible = !!ticket;
         if (!ticket) allow.active = false;
         detail.visible = !!ticket || busy;
-        title.label = ticket ? t.checking : t.local;
-        status.label = error && !['failed', 'conflict'].includes(phase) ? t.blocked : t[phase];
-        status.css_classes = error ? ['status', 'alert'] : busy ? ['status', 'live'] : ['status'];
+        if (!detail.visible) describeRun = null;
+        rows.clear();
         while (list.get_first_child()) list.remove(list.get_first_child());
-        for (const peer of candidates) list.append(showPeer(peer, t));
+        for (const peer of candidates) {
+            const protocol = () => t.protocol + ' ' + peer.negotiated_protocol;
+            list.append(showPeer(peer, protocol, () => k.pick, choose, rows));
+        }
         count.label = String(candidates.length);
         scroll.visible = candidates.length > 0;
         empty.visible = !scroll.visible;
-        caption.label = phase === 'active' ? t.listening : phase === 'idle' ? t.inactive : status.label;
-        message.label = ({
-            idle: t.offline, withdrawn: t.sent, active: t.passive, conflict: t.busyName,
-            failed: t.unknown, invalid: t.invalid, unavailable: t.unavailable, identity: t.identity,
-            expired: t.expired, probing: t.passive, starting: t.passive,
-        })[phase] ?? t.wait;
-        if (closing && !busy) window.close();
+        keys.sync();
+        describeStatus(phase);
     }
 
     function abandon() {
@@ -274,11 +342,11 @@ export function createWindow(identity, launch, locale, onExit) {
     for (const input of [network, instance, host, duration, advertisement.buffer]) {
         input.connect('changed', () => {
             abandon();
-            warning.visible = false;
+            warn(null);
         });
     }
     review.connect('clicked', () => {
-        if (ticket || panel.busy || closing) return;
+        if (ticket || panel.busy || closing || viewingKeys) return;
         duration.update();
         try {
             ticket = panel.review({
@@ -286,14 +354,18 @@ export function createWindow(identity, launch, locale, onExit) {
                 advertisement: advertisement.buffer.text,
             });
         } catch (error) {
-            warning.label = error.message === 'network' ? t.badNetwork : t[error.message] ?? t.invalid;
-            warning.visible = true;
+            const key = error.message === 'network' ? 'badNetwork' : error.message;
+            warn(() => Object.hasOwn(t, key) ? t[key] : t.invalid);
             return;
         }
-        warning.visible = false;
+        warn(null);
         summary.label = ticket.endpoint;
-        source.label = ticket.network + '   ·   ' + t.seconds + '   ' + ticket.duration;
-        names.label = t.instance + '   ' + ticket.instance + '\n' + t.host + '   ' + ticket.host;
+        const {network: iface, duration: seconds, instance: nodeName, host: hostname} = ticket;
+        describeRun = () => {
+            source.label = iface + '   ·   ' + t.seconds + '   ' + seconds;
+            names.label = t.instance + '   ' + nodeName + '\n' + t.host + '   ' + hostname;
+        };
+        describeRun();
         authority.label = ticket.authority;
         fingerprint.label = ticket.fingerprint;
         render(panel.state);
@@ -301,19 +373,38 @@ export function createWindow(identity, launch, locale, onExit) {
     });
     back.connect('clicked', abandon);
     confirm.connect('clicked', () => {
-        if (!ticket || !allow.active || panel.busy || closing) return;
+        if (!ticket || !allow.active || panel.busy || closing || viewingKeys) return;
         const approved = ticket;
         ticket = null;
         panel.confirm(approved);
     });
     stop.connect('clicked', () => panel.stop());
+    language.connect('notify::selected', () => {
+        const next = languages[language.selected];
+        if (!next || closing || disposed) return;
+        t = next.discovery;
+        k = next.pairing;
+        window.title = t.title + ' · ' + t.desk;
+        describeLanguage();
+        captions.refresh();
+        rows.refresh();
+        describeRun?.();
+        if (warningText) warn(warningText);
+        keys.translate(next);
+        describeStatus(panel.state.phase);
+    });
     const timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
         panel.tick();
+        keys.controller.tick();
+        keys.sync();
         return GLib.SOURCE_CONTINUE;
     });
     window.connect('close-request', () => {
         closing = true;
-        if (panel.busy) {
+        if (panel.busy || keys.controller.busy) {
+            closingWrite = keys.controller.busy;
+            page.sensitive = false;
+            keys.controller.cancel();
             panel.stop();
             return true;
         }
@@ -326,5 +417,6 @@ export function createWindow(identity, launch, locale, onExit) {
         return false;
     });
     render(panel.state);
-    return {window, network, instance, host, advertisement, review, allow, confirm, back, warning, summary, stop, list};
+    return {window, network, instance, host, advertisement, review, allow, confirm, back, warning, summary, stop, list,
+        keysButton, keys, stopFromKeys, language};
 }

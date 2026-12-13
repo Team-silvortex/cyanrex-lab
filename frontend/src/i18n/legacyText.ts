@@ -1,9 +1,14 @@
-import { runtimeTextRows } from "./locales/runtimeText";
-import { cIntelligenceRows } from "./locales/cIntelligence";
+import { legacyTemplates } from "./lookup";
 export type Translate = (key: string, variables?: Record<string, string | number>) => string;
 /** Presentation only. Unknown text, code and external diagnostics must retain their original bytes. */
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const patterns = [...runtimeTextRows, ...cIntelligenceRows].map(([key, english]) => {
+// Keep literal messages out of the regex scan. Never cache user-supplied message text.
+const exact = new Map<string, string>();
+const patterns = legacyTemplates.flatMap(([key, english]) => {
+  if (!/\{\w+\}/.test(english)) {
+    exact.set(english, key);
+    return [];
+  }
   const names: string[] = [];
   let offset = 0, pattern = "^";
   for (const match of english.matchAll(/\{(\w+)\}/g)) {
@@ -11,10 +16,12 @@ const patterns = [...runtimeTextRows, ...cIntelligenceRows].map(([key, english])
     names.push(match[1]); offset = match.index! + match[0].length;
   }
   pattern += escape(english.slice(offset)) + "(?![\\s\\S])";
-  return { key, names, pattern: new RegExp(pattern) };
+  return [{ key, names, pattern: new RegExp(pattern) }];
 });
 export function localizeLegacyText(message: string, translate: Translate): string {
   if (message.length > 4096) return message;
+  const literal = exact.get(message);
+  if (literal !== undefined) return translate(`runtimeText.${literal}`, {});
   for (const entry of patterns) {
     const match = entry.pattern.exec(message);
     if (!match) continue;

@@ -1,6 +1,6 @@
 # Project status
 
-Reviewed **2026-12-13**. Source version is **0.8.0**. The API compatibility baseline remains **0.3.0**. Fixed-slot Session-page saving requires both default-off publication/UI flags.
+Reviewed **2026-12-13**. Source version is **0.8.1**. The API compatibility baseline remains **0.3.0**. Fixed-slot Session-page saving requires both default-off publication/UI flags.
 Scoped plain/prefix/isolated-TLS results and the [previous 0.6.9 report](../../reports/releases/0.6.9/README.md) are not late-ACK/BFCache or deployed acceptance; earlier artifacts and dated evidence retain their scope.
 0.7.7 adds review receipts, an inbox, an outbox and an optional host roster of up to eight reviewers. Version 0.7.6 added an optional owner page for confirming shares, inviting a reviewer and revoking access. Version 0.7.5 added [two-person review](review-http.md) for one configured pair and a separate sharing preflight on retained host storage. The default hosts remain unchanged. Version 0.7.4 added [owner preflight for exact-version review](review-delegation-intent.md) and moved Chrono and its SQLx codec to test dependencies. The Runner clocks and [schema 2 capability network](current-capability-network.md) shipped in 0.7.3 retain their original behavior and 0.7.2 review context respectively.
 Version inclusion does not reclassify historical runs or source-only network scores as new CI, published-artifact or deployed acceptance evidence.
@@ -16,7 +16,7 @@ editor without requiring execution, automatic assessment or a Run. eBPF teaching
 
 The mainline has an explicit low-privilege private Task host; the normal browser still edits local drafts.
 The [federated direction](federation-discovery.md) includes F0/F1a–F1o in 0.6.8 and F1p/F1q in 0.7.8. Version 0.7.9 adds three opt-in Linux commands. Use `announce-lan` to announce, `presence-lan` for a final list of peers or `watch-lan` for live updates. The [F1u Linux desktop panel](federation-discovery.md#f1u-linux-desktop-panel) stays open between timed runs. Each run requires confirmation. Candidates remain unverified.
-[Node identity](federation-node-identity.md) includes F2a local keys since 0.7.0. Source 0.8.0 includes F2b–F2f. F2b/F2c verify possession offline or on one dedicated TLS 1.3 connection. F2d lets both operators approve the same F2c round. F2e lets each side save its pairing, rotate keys and revoke peers offline. The F2f Linux command `cyanrex-pair` supports loopback rehearsal and one pairing on a selected private LAN. Operators exchange approval signatures manually. The pairing UI, federated collaboration, traversal/relay transport, generic execution and deployed-LAN acceptance remain open.
+[Node identity](federation-node-identity.md) includes F2a local keys since 0.7.0. Source 0.8.0 includes F2b–F2f. F2b/F2c verify possession offline or on one dedicated TLS 1.3 connection. F2d lets both operators approve the same F2c round. F2e lets each side save its pairing, rotate keys and revoke peers offline. The F2f Linux command `cyanrex-pair` supports loopback rehearsal and one pairing on a selected private LAN. Operators exchange approval signatures manually. In 0.8.1, [F2g](federation-node-identity.md#f2g-desktop-pairing-and-key-management) adds LAN pairing and local key management to the desktop panel. Federated collaboration, traversal/relay transport, generic execution and deployed-LAN acceptance remain open.
 
 ## Current operating boundaries
 
@@ -59,9 +59,9 @@ hints survive import/export and use plain-text editing. JS/TS and configured JSO
 offer browser-local assistance; Rust, Python and C/C++ do not imply rust-analyzer, Pyright or clangd.
 There is no project filesystem or external LSP transport.
 
-The UI supports English, Simplified Chinese, Spanish, Japanese and Korean. English/Chinese project
-and course sources are maintained separately from interface translations; Korean UI support does
-not imply Korean course bodies. See [Task editing](editor.md) and [local file import](local-text-file-import.md).
+The 0.8.1 main web app and [Linux desktop panel](localization.md#linux-desktop-panel) support English, Simplified Chinese, Traditional Chinese (`zh-Hant`), Spanish, Japanese and Korean.
+Course texts are available in English and Simplified Chinese. For missing Traditional Chinese texts the app tries Simplified Chinese first, then English, and identifies the displayed language.
+See [Task editing](editor.md) and [local file import](local-text-file-import.md).
 
 ## Private platform host
 
@@ -99,8 +99,8 @@ Secure Cookies. Optional service notifications report verified Ready and pre-dra
 Neither mode supplies DNS/LAN hosting, an installed service, automatic restart, a proxy backend or
 a complete browser Task workflow. Plain loopback availability alone is not a Cookie-safe deployment plan.
 
-Introduced in 0.6.4, `--session-ui` is default-off: now thirteen fixed assets/five languages, dedicated Sessions,
-explicit 20-entry private pages and inert text/empty-payload reopening. Strict scope/revision/pins/hash
+Introduced in 0.6.4, `--session-ui` remains off by default. The 0.8.1 panel offers six languages using thirteen fixed assets.
+Dedicated Sessions support explicit 20-entry private pages and inert text/empty-payload reopening. Strict scope/revision/pins/hash
 checks use 128 KiB index/50 MiB content wire, 16,384 frames and 32 × 256 KiB decoded limits. A narrow
 manual-Draft title/display-label save preserves pins/order/bytes/count: one 64 KiB PUT, strict HTTP 200
 metadata ACK (128 KiB/4,096 frames), not a fresh text read. Save/dirty/unknown leave dialogs default Cancel.

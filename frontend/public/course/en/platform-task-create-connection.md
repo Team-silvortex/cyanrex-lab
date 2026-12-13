@@ -36,8 +36,8 @@ can duplicate work. Session denial/context changes hide and quarantine private D
 restoring a Session cannot revive the attempt. Nothing is stored in browser persistence.
 
 The request remains at most 64 KiB; replies use 128 KiB/4,096 frames and the existing ten-second
-browser wait. These are not server rollback deadlines. The thirteen static assets and five languages
-remain unchanged in number. Mocked Chrome and real SQL/browser evidence are distinct selections:
+browser wait. These are not server rollback deadlines. The 0.8.1 panel offers six languages
+using the same thirteen static assets. Mocked Chrome and real SQL/browser evidence are distinct selections:
 `scripts/test-platform-task-create-browser.sh` and `scripts/test-platform-browser-task-create.sh`.
 
 ## Strict empty-create contract

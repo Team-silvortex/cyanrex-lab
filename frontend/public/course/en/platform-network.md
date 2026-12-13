@@ -29,7 +29,11 @@ For `accept-lan` and `connect-lan`, select the interface, addresses on the same 
 fingerprints and protocol explicitly. `connect-lan` makes a fresh mDNS query for the selected peer.
 After the proof connection closes, both operators compare the full code through an independent trusted
 channel, exchange their approval signatures manually and save separately. Each receipt confirms only
-the local write. The desktop discovery panel has no pairing controls.
+the local write.
+
+In 0.8.1, [F2g](federation-node-identity.md#f2g-desktop-pairing-and-key-management) connects the GTK panel to the same Linux tools.
+A live candidate supplies a proposed address and fingerprint. Both operators must independently
+confirm the peer and approve the proof. Local key management also works offline.
 
 Source **0.6.6** includes loopback/TLS hosting, limited Sessions, private Task commands, retained text
 publication and an opt-in save shell. Fixed-slot body saving added in 0.6.6 requires both

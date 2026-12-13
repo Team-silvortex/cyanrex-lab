@@ -1,3 +1,4 @@
+import { interfaceLocales } from "./helpers/interfaceLocales.mjs";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { baseUrl, engineUrl, setupTask } from "./helpers/taskPayloadEditorBrowser.mjs";
@@ -72,7 +73,7 @@ test("helper ignores legacy stored reports and performs no reads on mount naviga
   await runButton(f.page).waitFor();
   assert.equal(await f.page.getByText("native-linux", { exact: true }).count(), 0);
   assert.equal(await f.page.getByText("fixture-helper-instance", { exact: true }).count(), 0);
-  for (const locale of ["en", "es", "ja", "ko", "zh-CN"]) {
+  for (const locale of interfaceLocales) {
     await f.page.locator(".sidebar-footer select").selectOption(locale);
     await f.page.waitForFunction(value => document.documentElement.lang === value, locale);
     assert.doesNotMatch(await f.page.locator("main").innerText(), /helper\.(?:explicitCheckHint|checkFailed)|old account error/);
@@ -119,7 +120,10 @@ for (const [label, report, status] of [
   test(`${label} rejects the whole pair and leaves the rest of the helper usable`, { timeout: 45000 }, () => fixture(async f => {
     const calls = await reads(f, (route, path) => route.fulfill({ headers, json: path === "/helper/environment" ? report : status }));
     await f.page.goto(`${baseUrl}/helper`); await runButton(f.page).click();
-    await f.page.getByRole("alert").waitFor();
+    // Next's route announcer can also expose an alert outside the page content.
+    const alert = f.page.getByRole("main").getByRole("alert");
+    await alert.waitFor();
+    assert.match(await alert.innerText(), /无法同时核实本次环境与 Runner 报告/);
     assert.equal(await runButton(f.page).isEnabled(), true);
     assert.equal(await f.page.getByText("native-linux", { exact: true }).count(), 0);
     assert.equal(await f.page.getByText("fixture-helper-instance", { exact: true }).count(), 0);
@@ -134,7 +138,7 @@ test("language changes translate a verified report without rereading or altering
   const calls = await reads(f, (route, path) => route.fulfill({ headers, json: path === "/helper/environment" ? report : runner() }));
   await f.page.goto(`${baseUrl}/helper`); await runButton(f.page).click();
   await f.page.getByText("native-linux", { exact: true }).waitFor();
-  for (const locale of ["en", "es", "ja", "ko", "zh-CN"]) {
+  for (const locale of interfaceLocales) {
     await f.page.locator(".sidebar-footer select").selectOption(locale);
     await f.page.waitForFunction(value => document.documentElement.lang === value, locale);
     assert.equal(await f.page.getByText(raw, { exact: true }).textContent(), raw);

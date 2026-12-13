@@ -183,11 +183,14 @@ test("metrics failures leave Runner cancellation and settings controls independe
   assert.equal((await f.page.evaluate(() => fixture.writes)).length, 1);
 }));
 
-test("unavailable and stale feedback translates without extra reads in all four locales", () => run(async f => {
+test("unavailable and stale feedback translates without extra reads in all six locales", () => run(async f => {
   await f.mount({ mode: "hook" }); await f.reply(metrics()); await f.waitIdle();
   await f.page.evaluate(() => { void fixture.metrics.refresh(); }); await f.reply({}, 503); await f.waitIdle();
   const count = (await f.ids()).length;
-  for (const [locale, text] of [["zh-CN", "未能刷新性能指标"], ["es", "No se pudieron"], ["ja", "性能指標を更新できませんでした"], ["en", "Could not refresh performance metrics"]]) {
+  for (const [locale, text] of [
+    ["zh-CN", "未能刷新性能指标"], ["zh-Hant", "無法更新效能指標"], ["ko", "성능 지표를 새로 고칠 수 없습니다"],
+    ["es", "No se pudieron"], ["ja", "性能指標を更新できませんでした"], ["en", "Could not refresh performance metrics"],
+  ]) {
     await f.page.evaluate(locale => fixture.setLocale(locale), locale); await f.advance(1);
     assert.ok((await f.state()).error.includes(text));
     assert.equal((await f.state()).stale, true);

@@ -1,8 +1,45 @@
 # Interface and documentation translation
 
-Included in source **0.5.9**, originally reviewed after **0.5.8** on **2026-10-13**. English, Simplified Chinese, Spanish,
-Japanese and Korean each explicitly contain **865 interface entries**, with matching interpolation parameters.
+In the **0.5.9** review on **2026-10-13**, English, Simplified Chinese, Spanish,
+Japanese and Korean each contained **865 interface entries**, with matching interpolation parameters.
 This is dictionary completeness, not a claim that every external diagnostic or third-party menu is translated.
+
+## Traditional Chinese on the web
+
+Select **繁體中文** (`zh-Hant`) on the login page or in the sidebar. The browser remembers
+the selection on this site. A fresh session without a saved preference starts in English.
+The 0.8.1 main interface has **885 entries per language** across all six languages.
+The Traditional Chinese dictionaries are in `frontend/src/i18n/locales/zhHant*.ts`.
+Switching languages preserves task titles, file names, drafts, comments and code as entered.
+
+The course reader looks for the requested article under `docs/zh-Hant/`, then `docs/zh-CN/`,
+then `docs/en/`. The current collection contains Simplified Chinese and English originals.
+When a translation is missing, a notice identifies the displayed language and the article
+declares its own `lang`. The surrounding controls remain in Traditional Chinese.
+
+The separate Session and Task pages support six languages. Sharing, reviewer selection and
+receipts support English, Simplified Chinese, Traditional Chinese and Korean. These pages
+use the browser's language list and keep manual changes only on the current page.
+Explicit `Hant` or `Hans` takes priority over the region. Without a script, `zh-TW`, `zh-HK`
+and `zh-MO` select Traditional Chinese.
+
+## Linux desktop panel
+
+The 0.8.1 [discovery panel](federation-discovery.md#f1u-linux-desktop-panel) and its
+[pairing and key controls](federation-node-identity.md#f2g-desktop-pairing-and-key-management)
+support English, Simplified Chinese, Traditional Chinese, Spanish, Japanese and Korean.
+The panel uses the first supported entry in the system language list, falling back to English.
+An explicit `Hant` or `Hans` script takes priority. Otherwise Taiwan, Hong Kong and Macao
+use Traditional Chinese and other Chinese locales use Simplified Chinese.
+
+The top-right menu changes the current window only. Both operators can use different languages.
+Compare the actual fingerprints, protocol and code over a separate trusted channel. The panel
+leaves these values, signatures and file paths unchanged. The browser keeps its own language
+preference and course sources.
+
+The desktop dictionaries live in `desktop/lan/locales/`. Add new keys to each of the six files.
+Run `node scripts/tests/lanLanguages.test.mjs` for dictionary and locale checks, then
+`bash scripts/test-lan-panel.sh` to verify the controls during language changes.
 
 ## Interface behavior
 
@@ -56,7 +93,9 @@ translated or rewritten by this pass.
 - `editorLocalization.test.mjs` and `cIntelligenceLocalization.test.mjs` check actual registered
   providers, display changes, unchanged code, current ownership/cancellation and repair identity.
 - `legacyLocalization.test.mjs` checks exact matching, preserved parameters and untouched unknown text.
-- `koreanLocale.test.mjs` checks all 865 Korean keys, parameters, critical safety copy and legacy display.
+- `traditionalChinese.browser.mjs` checks saved preferences, course fallback order, mixed-script
+  content and cancelling removal on a 320 px screen.
+- `koreanLocale.test.mjs` checks Korean keys, parameters, critical safety copy and legacy display.
 - `koreanProviders.test.mjs` exercises actual providers/markers and all 121 legacy templates with the
   merged Korean dictionary, keeping insertion, raw diagnostics and repair identities unchanged.
 - `koreanLocale.browser.mjs` checks live model/undo preservation, cancelled confirmation at 390/320 px,

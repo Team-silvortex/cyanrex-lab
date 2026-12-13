@@ -1,3 +1,4 @@
+import { interfaceLocales } from "./helpers/interfaceLocales.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { baseUrl, setup } from "./helpers/actionSafetyBrowser.mjs";
@@ -19,7 +20,7 @@ test("production event export downloads the verified JSON response without event
   } finally { await f.browser.close(); }
 });
 
-test("invalid time ranges stay visible and cannot export or delete in all four narrow-screen locales", { timeout: 45000 }, async () => {
+test("invalid time ranges stay visible and cannot export or delete in all six narrow-screen locales", { timeout: 45000 }, async () => {
   const f = await setup("student");
   try {
     f.state.events = [row]; await f.page.goto(`${baseUrl}/events`); await f.page.getByText("fixture.event", { exact: true }).waitFor();
@@ -27,14 +28,14 @@ test("invalid time ranges stay visible and cannot export or delete in all four n
     await f.page.locator('input[type="datetime-local"]').first().fill("2026-09-13T05:00");
     await f.page.locator('input[type="datetime-local"]').last().fill("2026-09-13T04:00");
     await f.page.setViewportSize({ width: 320, height: 844 });
-    for (const locale of ["en", "zh-CN", "es", "ja"]) {
+    for (const locale of interfaceLocales) {
       await f.page.locator(".menu-toggle").click();
       await f.page.locator(".sidebar-footer select").selectOption(locale);
       await f.page.locator(".menu-toggle").click();
       assert.equal(await f.page.locator("main [role=alert]").count(), 1);
       assert.equal(await f.page.locator("main button.button-danger").isDisabled(), true);
       assert.equal(await f.page.locator("main select").filter({ has: f.page.locator('option[value="csv"]') })
-        .locator("..").locator("..").getByRole("button").filter({ hasText: /Export|导出|エクスポート/ }).isDisabled(), true);
+        .locator("..").locator("..").getByRole("button").filter({ hasText: /Export|导出|匯出|エクスポート|내보내기/ }).isDisabled(), true);
       assert.equal(await f.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     }
     assert.equal(f.writes.length, 0); assert.equal(f.state.exports?.length || 0, 0); assert.deepEqual(f.errors, []);

@@ -82,6 +82,19 @@ async function setup(t, replies, locale = "en", width = 390, listed = false) {
 const entry = { ...receipt, task_id: task.task_id, task_revision: task.task_revision, title: markup,
   owner_id: work.owner_id, review_state: "invited" };
 
+test("Traditional Chinese receipt language switches keep the original receipt and send no request", async t => {
+  const {page, calls, fits} = await setup(t, {}, "zh-Hant", 320);
+  assert.equal(await page.innerText("h1"), "任務審閱");
+  for (const code of ["zh-CN", "ko", "zh-Hant"]) {
+    await page.selectOption("#locale", code);
+    assert.equal(await page.getAttribute("html", "lang"), code);
+    assert.equal(await page.inputValue("#receipt"), JSON.stringify(receipt, null, 2));
+    await fits();
+  }
+  assert.equal(await page.innerText("h1"), "任務審閱");
+  assert.deepEqual(calls, []);
+});
+
 test("mobile inbox pages are manual, translated and text-only until a single revision is selected", async t => {
   const { page, calls, state, fits } = await setup(t, {
     inbox: ({ offset }) => ({ schema_version: 1, offset, next_offset: offset ? null : 4,

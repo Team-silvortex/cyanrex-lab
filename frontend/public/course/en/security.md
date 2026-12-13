@@ -39,6 +39,12 @@ TLS key separate from the node signing key. A successful save confirms only the 
 After rotation, verify the new fingerprint with each peer. Revocation stays local and does not
 end remote sessions or change workspace grants.
 
+The 0.8.1 [F2g desktop controls](federation-node-identity.md#f2g-desktop-pairing-and-key-management)
+use these same tools. Enter paths to local PEM files only in the pairing view. Keep the announcement
+public and supply the peer fingerprint from an independent source. Discovery and pairing run in
+separate processes. Stopping discovery cannot recall a signature, cancel a pairing already started
+or undo a local write. If an outcome is unclear, inspect the local identity and registry before acting.
+
 F1c requires the existing non-root process gate and reports only unverified, non-reusable snapshots.
 It does not read private configuration, modify accounts, advertise services or open business connections.
 Unreleased F1d only prepares bounded announcement/goodbye bytes; cache-flush is not verified name
@@ -198,7 +204,7 @@ Clients must validate their explicit CA and exact IP; server key/SAN matching is
 Secure Cookies are not port-isolated. LAN/DNS listeners and Cookie-safe browser deployment remain separate.
 
 The default-off `--session-ui` flag adds thirteen fixed compiled assets on the exact literal-loopback
-Origin, with external scripts/styles, restrictive CSP and five-language labels. It calls existing
+Origin, with external scripts/styles and restrictive CSP. The 0.8.1 panel provides labels in six languages. It calls existing
 dedicated platform Session login/check/confirmed logout, current-owner Task index/content GETs and
 the existing manifest PUT, plus Task-bound POST when both flags enable body editing. It adds no Next.js/teaching-auth fallback,
 Task creation, Run writes, CORS, proxy,
@@ -286,7 +292,7 @@ new schema, grant or identity API. Confirmation freezes one ID/title and default
 the receipt is not a fresh GET or reusable authority. Unknown attempts remain terminal, local discard
 cannot erase known pins or establish rollback, and a replacement Task may duplicate committed work.
 Denial/context changes quarantine private DOM without cross-Session restoration. Thirteen fixed
-assets, five locales, existing transport budgets and explicit reopening remain separate from
+assets, six locales, existing transport budgets and explicit reopening remain separate from
 normal-app/SDK saving, sharing, Run and deployed acceptance.
 
 **Unreleased first-text action** separately accepts exactly one new text only on a complete empty

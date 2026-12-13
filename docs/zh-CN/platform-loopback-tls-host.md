@@ -13,8 +13,8 @@
 可选尾部开关按 `[--task-text-publication] [--notify-systemd] [--session-ui]` 排列。通知仅增加
 [服务状态报告](platform-host-notifications.md)，不证明客户端信任或持续健康。三个开关均默认关闭，
 不带开关的启动不变。显式 `--session-ui` 在 `/platform/` 及十二个编译内嵌 JS／CSS
-资源提供[固定 Session／私人 Task 壳](platform-loopback-host.md#可选浏览器-session-壳)，在准确 HTTPS Origin
-支持五种语言。只有同时启用 `--task-text-publication` 才开放既有固定槽正文编辑；不是 Next.js、
+资源提供[固定 Session／私人 Task 壳](platform-loopback-host.md#可选浏览器-session-壳)，仅供配置的准确 HTTPS Origin 使用。
+0.8.1 版支持六种语言，包括繁体中文（`zh-Hant`）。只有同时启用 `--task-text-publication` 才开放既有固定槽正文编辑；不是 Next.js、
 教学登录、CORS 服务或代理，也不增加数据库权限。
 
 ## 显式私有输入

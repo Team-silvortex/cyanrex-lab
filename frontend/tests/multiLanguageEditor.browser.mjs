@@ -1,6 +1,8 @@
+import { interfaceLocales } from "./helpers/interfaceLocales.mjs";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { baseUrl, setupEditor, confirmation, approve, waitForMarkers } from "./helpers/multiLanguageEditorBrowser.mjs";
+import { setupTask, taskDraft, textItem } from "./helpers/taskPayloadEditorBrowser.mjs";
 
 let browser;
 before(async () => {
@@ -17,6 +19,129 @@ function editorTest(name, body, options) {
   });
 }
 
+test("cold startup waits for a frame before creating a model and cannot revive a replaced document", { timeout: 30000 }, async () => {
+  const f = await setupTask(browser);
+  try {
+    const { page } = f;
+    await page.evaluate(() => {
+      // Hold the first layout and its background-tab fallback, not Playwright's own timers.
+      const frame = window.requestAnimationFrame.bind(window), timer = window.setTimeout.bind(window);
+      const frames = new Set();
+      window.requestAnimationFrame = callback => {
+        if (!window.monaco?.editor) return frame(callback);
+        frames.add(callback);
+        return 0;
+      };
+      window.setTimeout = (callback, delay, ...args) => {
+        if (!frames.has(callback)) return timer(callback, delay, ...args);
+        window.resumeFirstEditor = callback;
+        window.requestAnimationFrame = frame;
+        window.setTimeout = timer;
+        return 0;
+      };
+    });
+    await page.getByTestId("task-payload-add").click();
+    await page.waitForFunction(() => window.resumeFirstEditor || document.querySelector(".monaco-editor"), null, { polling: 10 });
+    assert.equal(await page.evaluate(() => typeof window.resumeFirstEditor), "function");
+    assert.equal(await page.evaluate(() => window.monaco.editor.getModels().length), 0);
+    const second = await f.add();
+    await f.setSource("second document");
+    await page.evaluate(async () => {
+      window.resumeFirstEditor();
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
+    await f.current(textItem(second, { text: "second document" }));
+    assert.equal(await page.evaluate(() => window.monaco.editor.getEditors().length), 1);
+    assert.equal((await f.export()).payload[0].text, "");
+    await f.assertLocalOnly();
+  } finally { await f.close(); }
+});
+
+test("first editor installs the final theme once even when animation frames stall", { timeout: 30000 }, async () => {
+  const f = await setupTask(browser);
+  try {
+    await f.page.evaluate(() => {
+      const frame = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = callback => {
+        if (!window.monaco?.editor || window.monaco.editor.getModels().length) return frame(callback);
+        window.frameStalled = true;
+        return 0;
+      };
+      window.themeRewrites = 0;
+      new MutationObserver(records => {
+        for (const record of records) {
+          if (record.target.matches?.("style.monaco-colors") && record.removedNodes.length) window.themeRewrites++;
+        }
+      }).observe(document.head, { childList: true, subtree: true });
+    });
+    await f.add();
+    assert.equal(await f.page.evaluate(() => window.frameStalled), true);
+    await f.page.locator(".monaco-editor.vs-dark").waitFor();
+    assert.equal(await f.page.evaluate(() => window.themeRewrites), 0);
+    await f.assertLocalOnly();
+  } finally { await f.close(); }
+});
+
+test("a large active document keeps middle edits byte-exact through undo, redo and overflow rollback", { timeout: 30000 }, async () => {
+  const f = await setupTask(browser);
+  try {
+    const half = ("文".repeat(21) + "\n").repeat(2047) + "a".repeat(62);
+    const item = textItem("mixed", { text: half + half });
+    const full = half + "😀" + half;
+    assert.equal(Buffer.byteLength(full), 256 * 1024);
+    await f.import(taskDraft([item]));
+    await f.current(item);
+    const insert = text => f.page.evaluate(({ offset, text }) => {
+      const editor = window.monaco.editor.getEditors()[0];
+      const position = editor.getModel().getPositionAt(offset);
+      editor.pushUndoStop();
+      editor.executeEdits("fixture", [{ range: window.monaco.Range.fromPositions(position), text }]);
+      editor.pushUndoStop();
+    }, { offset: half.length, text });
+    await insert("😀");
+    await f.current({ ...item, text: full });
+    await f.page.evaluate(() => window.monaco.editor.getModels()[0].undo());
+    await f.current(item);
+    await f.page.evaluate(() => window.monaco.editor.getModels()[0].redo());
+    await f.current({ ...item, text: full });
+    await insert("x");
+    await f.page.locator(".editor-notice[role=alert]").waitFor();
+    await f.current({ ...item, text: full });
+    assert.deepEqual((await f.export()).payload, [{ ...item, revision: 4, text: full }]);
+    await f.assertLocalOnly();
+  } finally { await f.close(); }
+});
+
+test("Chinese composition can be committed and cancelled in the middle of a large body", { timeout: 30000 }, async () => {
+  const f = await setupTask(browser);
+  try {
+    const half = ("文".repeat(33) + "\n").repeat(1215);
+    const item = textItem("chinese", { text: half + half });
+    await f.import(taskDraft([item]));
+    await f.current(item);
+    await f.page.evaluate(offset => {
+      const editor = window.monaco.editor.getEditors()[0];
+      editor.setPosition(editor.getModel().getPositionAt(offset));
+      editor.focus();
+    }, half.length);
+    // Chromium composition events exercise Monaco's intermediate edits, including cancellation.
+    const cdp = await f.page.context().newCDPSession(f.page);
+    const compose = text => cdp.send("Input.imeSetComposition", {
+      text, selectionStart: text.length, selectionEnd: text.length,
+    });
+    const check = middle => f.current({ ...item, text: half + middle + half });
+    await compose("ni"); await check("ni");
+    await compose("nihao"); await check("nihao");
+    await cdp.send("Input.insertText", { text: "你好" });
+    await check("你好");
+    await compose("quxiao"); await check("你好quxiao");
+    await compose(""); await check("你好");
+    await cdp.detach();
+    assert.ok((await f.export()).payload[0].text === half + "你好" + half);
+    await f.assertLocalOnly();
+  } finally { await f.close(); }
+});
+
 editorTest("a student can explicitly add TypeScript content to a task with local language assets", async f => {
   assert.equal(await f.page.getByTestId("language-select").inputValue(), "typescript");
   assert.equal(await f.source(), "");
@@ -31,6 +156,25 @@ editorTest("a student can explicitly add TypeScript content to a task with local
   const capability = await f.page.getByTestId("editor-capabilities").textContent();
   assert.ok(capability.trim());
   assert.doesNotMatch(capability, /editor\.[A-Za-z]/);
+});
+
+editorTest("malformed context expressions are contained and later keybindings still honor their conditions", async f => {
+  await f.page.evaluate(() => {
+    const editor = window.monaco.editor.getEditors()[0];
+    for (const [i, precondition] of ["a b", "a &&", "(a"].entries()) {
+      const action = editor.addAction({ id: "invalid-" + i, label: "Fixture", precondition, run() {} });
+      action.dispose();
+    }
+    const ready = editor.createContextKey("fixtureReady", false);
+    window.fixtureKeys = [];
+    const key = window.monaco.KeyCode.F8;
+    editor.addCommand(key, () => { window.fixtureKeys.push("off"); ready.set(true); }, "!fixtureReady");
+    editor.addCommand(key, () => window.fixtureKeys.push("on"), "fixtureReady && editorTextFocus");
+    editor.focus();
+  });
+  await f.page.keyboard.press("F8");
+  await f.page.keyboard.press("F8");
+  assert.deepEqual(await f.page.evaluate(() => window.fixtureKeys), ["off", "on"]);
 });
 
 editorTest("real JSON diagnostics clear after correction and the format button changes actual document text", async f => {
@@ -292,8 +436,8 @@ editorTest("client-side navigation disposes the old Monaco model and returning s
   assert.equal(await f.page.evaluate(() => window.monaco.editor.getModels()[0] === window.editorFixtureOldModel), false);
 });
 
-editorTest("all four interface languages fit a narrow editor without exposing untranslated keys", async f => {
-  for (const locale of ["zh-CN", "en", "es", "ja"]) {
+editorTest("all six interface languages fit a narrow editor without exposing untranslated keys", async f => {
+  for (const locale of interfaceLocales) {
     await f.page.locator(".menu-toggle").click();
     await f.page.locator(".sidebar-footer select").selectOption(locale);
     assert.ok((await f.page.locator(".task-draft-workspace .page-header h2").textContent()).trim());

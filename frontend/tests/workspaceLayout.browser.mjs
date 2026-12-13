@@ -1,3 +1,4 @@
+import { interfaceLocales } from "./helpers/interfaceLocales.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -184,12 +185,12 @@ test("classroom roster fits narrow screens and selecting a student brings the re
   } finally { await f.browser.close(); }
 });
 
-test("all four interface languages fit a compact editor and navigation", { timeout: 45000 }, async () => {
+test("all six interface languages fit a compact editor and navigation", { timeout: 45000 }, async () => {
   const f = await setup("admin", { width: 320, height: 844 });
   try {
     await f.page.goto(`${baseUrl}/ebpf`);
     await f.page.locator(".monaco-editor").waitFor();
-    for (const locale of ["en", "es", "ja", "zh-CN"]) {
+    for (const locale of interfaceLocales) {
       await f.page.locator(".menu-toggle").click();
       await f.page.locator(".sidebar-footer select").selectOption(locale);
       await noOverflow(f.page);

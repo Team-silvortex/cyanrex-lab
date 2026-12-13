@@ -54,6 +54,38 @@ test("adding content preserves order and owns an immutable copy of caller data",
   assert.throws(() => { next.payload[0].text = "not allowed"; }, TypeError);
 });
 
+test("editing reuses unchanged validated items and replaces only the selected revision", () => {
+  const original = parse(draft([item(), item({ id: "notes", text: "筆記 😀" })]));
+  const renamed = updateTaskTitle(original, "Title");
+  assert.equal(renamed.payload[0], original.payload[0]);
+  assert.equal(renamed.payload[1], original.payload[1]);
+  const edited = updatePayloadItem(renamed, "local_1", 1, { text: "Typing" });
+  assert.equal(edited.payload[1], original.payload[1]);
+  assert.notEqual(edited.payload[0], original.payload[0]);
+  assert.deepEqual(edited.payload[0], item({ revision: 2, text: "Typing" }));
+  assert.equal(original.payload[0].text, "");
+  fails(() => updatePayloadItem(edited, "local_1", 1, { text: "stale" }), "stale");
+  fails(() => addPayloadItem(edited, original.payload[0]));
+  assert.deepEqual(parseTaskDraft(encoder.encode(serializeTaskDraft(edited))), edited);
+  frozen(edited);
+});
+
+test("frozen caller copies receive full validation even when IDs and revisions match owned items", () => {
+  const owned = createTextPayloadItem("local_1");
+  const copy = Object.freeze({ ...owned });
+  const accepted = updateTaskTitle(draft([copy]), "Title");
+  assert.notEqual(accepted.payload[0], copy);
+  const bad = Object.freeze({ ...owned, text: "\0" });
+  const getter = Object.freeze(Object.defineProperty({ ...owned }, "text", {
+    get() { throw new Error("must not execute getter"); },
+  }));
+  for (const external of [bad, getter]) {
+    fails(() => updateTaskTitle(draft([external]), "Title"));
+    fails(() => updatePayloadItem(draft([external]), "local_1", 1, { text: "replacement" }));
+    fails(() => serializeTaskDraft(draft([external])));
+  }
+});
+
 test("bounded local IDs and duplicate detection never treat IDs as server references", () => {
   for (const id of ["a", "_-A09", "x".repeat(80), "__proto__", "constructor"]) {
     assert.equal(createTextPayloadItem(id).id, id);
@@ -153,6 +185,79 @@ test("per-item text limit counts UTF-8 bytes rather than characters", () => {
   for (const text of ["x".repeat(limit + 1), "😀".repeat(limit / 4) + "x"]) {
     fails(() => parse(draft([item({ text })])), "tooLarge");
     fails(() => serializeTaskDraft(draft([item({ text })])), "tooLarge");
+  }
+});
+
+test("small middle and trailing edits encode bounded spans of an owned document", () => {
+  const half = "中abc".repeat(20000);
+  let current = parse(draft([item({ text: half + half })]));
+  const original = TextEncoder.prototype.encode;
+  const counts = [];
+  try {
+    let units = 0;
+    TextEncoder.prototype.encode = function (value) {
+      units += value.length;
+      return original.call(this, value);
+    };
+    for (const text of [half + "😀" + half, half + "😀" + half + "!", half + "😀" + half, half + half]) {
+      units = 0;
+      current = updatePayloadItem(current, "local_1", current.payload[0].revision, { text });
+      counts.push(units);
+    }
+  } finally { TextEncoder.prototype.encode = original; }
+  for (const units of counts) assert.ok(units < 16384, "small edit re-encoded " + units + " UTF-16 units");
+  assert.deepEqual(current.payload[0], item({ revision: 5, text: half + half }));
+  frozen(current);
+});
+
+test("both boundaries can split surrogate pairs but an edit cannot leave an orphan half", () => {
+  const left = "a".repeat(2047) + "😀", right = "😇" + "b".repeat(2047);
+  const original = parse(draft([item({ text: left + "old" + right })]));
+  const next = updatePayloadItem(original, "local_1", 1, { text: left + "新" + right });
+  assert.equal(next.payload[0].text, left + "新" + right);
+  for (const text of [left.slice(0, -1) + "x" + right, left + "x" + right.slice(1), left.slice(0, -1),
+    left + "\u0085" + right, left + "\0" + "x".repeat(256 * 1024) + right]) {
+    fails(() => updatePayloadItem(next, "local_1", 2, { text }));
+  }
+  assert.equal(updatePayloadItem(next, "local_1", 2, { text: "" }).payload[0].text, "");
+});
+
+test("mixed-width replacements preserve exact byte limits across accepted and rejected revisions", () => {
+  const half = "a".repeat((256 * 1024 - 4) / 2);
+  const edited = (current, middle) => updatePayloadItem(current, "local_1", current.payload[0].revision,
+    { text: half + middle + half });
+  let current = parse(draft([item({ text: half + "😀" + half })]));
+  for (const middle of ["", "中", "中!", "éé", "1234", "😀"]) {
+    current = edited(current, middle);
+    assert.equal(current.payload[0].text, half + middle + half);
+    fails(() => edited(current, "😀!"), "tooLarge");
+    fails(() => edited(current, "😀!\0"));
+  }
+  assert.equal(current.payload[0].revision, 7);
+});
+
+test("deterministic edits agree with independent full validation at arbitrary UTF-16 offsets", () => {
+  let seed = 512;
+  const random = n => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    return Math.floor(seed / 2 ** 32 * n);
+  };
+  const inserts = ["", "é", "正文", "a😀b", "\r\n\t", "\udfff", "\ud800", "\0", "\x85"];
+  let current = parse(draft([item({ text: "字a😀é".repeat(2400) })]));
+  for (let i = 0; i < 160; i++) {
+    const { text: old, revision } = current.payload[0];
+    const pos = random(old.length + 1);
+    const text = old.slice(0, pos) + inserts[random(inserts.length)] + old.slice(pos + random(8));
+    const edit = () => updatePayloadItem(current, "local_1", revision, { text });
+    let expected;
+    try { expected = parse(draft([item({ text, revision: revision + 1 })])); }
+    catch (error) {
+      assert.equal(error.message, "taskDraft.invalid");
+      fails(edit);
+      continue;
+    }
+    current = edit();
+    assert.deepEqual(current, expected);
   }
 });
 

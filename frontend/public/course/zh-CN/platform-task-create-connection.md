@@ -28,7 +28,7 @@ workspace／owner 比较值在本地丢弃草稿后仍保留；首次尚无观�
 恢复 Session 不能复活旧尝试，不写浏览器持久存储。
 
 请求仍限 64 KiB，回复限 128 KiB／4,096 帧，复用十秒浏览器等待；这不是服务端回滚期限。
-仍是十三个静态资源、五语言。Mock Chrome 与真实 SQL／浏览器证据分别选择：
+0.8.1 的面板沿用十三个静态资源，支持六种语言。Mock Chrome 与真实 SQL／浏览器证据分别选择：
 `scripts/test-platform-task-create-browser.sh`、`scripts/test-platform-browser-task-create.sh`。
 
 ## 严格的空任务契约

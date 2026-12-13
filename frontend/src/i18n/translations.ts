@@ -4,6 +4,9 @@ import { ja } from "./locales/ja";
 import { ko } from "./locales/ko";
 import { koSharedTranslation } from "./locales/koShared";
 import { zhCN } from "./locales/zh_cn";
+import { zhHantCore } from "./locales/zhHantCore";
+import { zhHantRuntime } from "./locales/zhHantRuntime";
+import { zhHantWorkspace } from "./locales/zhHantWorkspace";
 import { taskDraftMessages } from "./locales/taskDraft";
 import { draftAgentMessages } from "./locales/draftAgent";
 import { aiAgentMessages } from "./locales/aiAgents";
@@ -11,7 +14,7 @@ import { editorIntelligenceMessages } from "./locales/editorIntelligence";
 import { runtimeTextMessages } from "./locales/runtimeText";
 import { helperDiagnosticsMessages } from "./locales/helperDiagnostics";
 
-export type Locale = "zh-CN" | "en" | "es" | "ja" | "ko";
+export type Locale = "zh-CN" | "zh-Hant" | "en" | "es" | "ja" | "ko";
 
 export interface TranslationDict {
   [key: string]: string | TranslationDict;
@@ -20,6 +23,7 @@ export interface TranslationDict {
 export const SUPPORTED_LOCALES: Array<{ code: Locale; label: string }> = [
   { code: "en", label: "English" },
   { code: "zh-CN", label: "简体中文" },
+  { code: "zh-Hant", label: "繁體中文" },
   { code: "es", label: "Español" },
   { code: "ja", label: "日本語" },
   { code: "ko", label: "한국어" },
@@ -27,7 +31,7 @@ export const SUPPORTED_LOCALES: Array<{ code: Locale; label: string }> = [
 
 export const DEFAULT_LOCALE: Locale = "en";
 
-function withHelperDiagnostics(base: TranslationDict, locale: Locale): TranslationDict {
+function withHelperDiagnostics(base: TranslationDict, locale: keyof typeof helperDiagnosticsMessages): TranslationDict {
   const helper = base.helper, settings = base.settings;
   if (typeof helper !== "object" || typeof settings !== "object") throw new Error("Missing helper/settings translation namespace");
   return { ...base, helper: { ...helper, ...helperDiagnosticsMessages[locale].helper },
@@ -35,6 +39,7 @@ function withHelperDiagnostics(base: TranslationDict, locale: Locale): Translati
 }
 
 export const translations: Record<Locale, TranslationDict> = {
+  "zh-Hant": { ...zhHantCore, ...zhHantWorkspace, ...zhHantRuntime },
   "zh-CN": { ...withHelperDiagnostics(zhCN, "zh-CN"), taskDraft: taskDraftMessages["zh-CN"], aiAgents: aiAgentMessages["zh-CN"], editorIntelligence: editorIntelligenceMessages["zh-CN"], runtimeText: runtimeTextMessages["zh-CN"], draftAgent: draftAgentMessages["zh-CN"] },
   en: { ...withHelperDiagnostics(en, "en"), taskDraft: taskDraftMessages.en, aiAgents: aiAgentMessages.en, editorIntelligence: editorIntelligenceMessages.en, runtimeText: runtimeTextMessages.en, draftAgent: draftAgentMessages["en"] },
   es: { ...withHelperDiagnostics(es, "es"), taskDraft: taskDraftMessages.es, aiAgents: aiAgentMessages.es, editorIntelligence: editorIntelligenceMessages.es, runtimeText: runtimeTextMessages.es, draftAgent: draftAgentMessages["es"] },

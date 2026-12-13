@@ -337,17 +337,17 @@ test("dirty leave defaults to Cancel and explicit discard clears the local first
   });
 });
 
-test("five complete locales keep the first-text button, fields and Cancel-focused confirmation usable at 360px", { timeout: 25_000 }, () => run({ api: standard,
+test("six complete locales keep the first-text button, fields and Cancel-focused confirmation usable at 360px", { timeout: 25_000 }, () => run({ api: standard,
   viewport: { width: 360, height: 940 }, touch: true }, async f => {
   await open(f);
-  for (const locale of ["en", "zh-CN", "es", "ja", "ko"]) {
+  for (const locale of ["en", "zh-CN", "es", "ja", "ko", "zh-Hant"]) {
     await f.page.locator("#locale").selectOption(locale);
     await f.page.locator("#add-first-task-text").scrollIntoViewIfNeeded();
     const box = await f.page.locator("#add-first-task-text").boundingBox();
     assert.ok(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= 361);
   }
   await add(f);
-  for (const locale of ["en", "zh-CN", "es", "ja", "ko"]) {
+  for (const locale of ["en", "zh-CN", "es", "ja", "ko", "zh-Hant"]) {
     const reads = f.api().length; await f.page.locator("#locale").selectOption(locale);
     const observed = await f.page.evaluate(async language => {
       const { labels } = await import("/platform/ui/labels.js");

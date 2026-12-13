@@ -174,3 +174,44 @@ test("wall expiry and a hung output pipe retire a run without waiting for a new 
   run.closed(-1);
   assert.equal(panel.state.phase, "failed");
 });
+
+test("a selection belongs to one run and one unambiguous live observation, never a copied row", () => {
+  const {panel, start, clock} = fixture();
+  const run = start();
+  const update = (revision, candidates) => run.line(JSON.stringify({...JSON.parse(row("active", revision)), candidates}));
+  update(1, [peer]);
+  assert.equal(panel.select(peer), null);
+  const selected = panel.select(panel.state.candidates[0]);
+  assert.equal(selected.pin, peer.claimed_node_fingerprint);
+  assert.equal(selected.network, form.network);
+  assert.equal(selected.local, ad.node_fingerprint);
+  assert.equal(selected.listen, ad.hints[0].address);
+  assert.equal(selected.endpoint, peer.connection_hints[0]);
+  assert.ok(Object.isFrozen(selected));
+  update(2, [peer]);
+  assert.ok(panel.current(selected));
+  update(3, []);
+  update(4, [peer]);
+  assert.equal(panel.current(selected), false);
+  update(5, [peer, {...peer, instance: "alias"}]);
+  assert.equal(panel.select(panel.state.candidates[0]), null);
+  update(6, [peer]);
+  const later = panel.select(panel.state.candidates[0]);
+  clock.unix = 1100;
+  assert.equal(panel.current(later), false);
+  assert.equal(panel.select(panel.state.candidates[0]), null);
+});
+
+test("edits to a peer claim and stopping discovery both invalidate the pending choice", () => {
+  const {panel, start} = fixture();
+  const run = start();
+  run.line(row("active", 2));
+  const first = panel.select(panel.state.candidates[0]);
+  assert.ok(panel.current(first));
+  run.line(row("active", 3).replace("10.23.0.2", "10.23.0.3"));
+  assert.equal(panel.current(first), false);
+  const second = panel.select(panel.state.candidates[0]);
+  assert.ok(panel.current(second));
+  panel.stop();
+  assert.equal(panel.current(second), false);
+});

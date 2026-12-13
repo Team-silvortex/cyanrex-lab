@@ -71,8 +71,9 @@ Commands also check the expected identities and owners of the ledger namespace a
 tables. The router creates no pool or tables. Both standalone routers remain available.
 
 1. Sign in through the host as the owner. Open `/platform/reviews` on the configured origin
-   without query parameters. The static page supports English, Simplified Chinese and
-   Korean. Each POST checks the current Session independently of loading the page.
+   without query parameters. The review and receipt pages in 0.8.0 support English, Simplified Chinese
+   and Korean. The 0.8.1 pages also offer **繁體中文** (`zh-Hant`).
+   Each POST checks the current Session independently of loading the page.
 2. Choose read-only sharing (the default) or an invitation for one opinion. Enter the Task
    UUID and revision, then the policy name and version. In pair mode enter the reviewer's
    public principal UUID. With a configured roster, select the reviewer as described below.

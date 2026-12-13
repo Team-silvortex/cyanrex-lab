@@ -1,0 +1,454 @@
+{
+  "date": "2026-12-13",
+  "scope": "Local Next production builds with six interface languages and frozen draft reuse on top of 28a2c51. Baseline excludes the Monaco preload, response cache policy and render changes. Both use the same installed dependencies.",
+  "node": "24.21.0",
+  "next": "15.5.29",
+  "playwright": "1.58.2",
+  "script": "frontend/scripts/bench-monaco.mjs",
+  "method": [
+    "Loopback, 1440 x 900, zh-CN, new browser context for each scenario, HTTP cache disabled by request routing, mocked identity and unread-count reads. One unmeasured cold run per build. Nine paired rounds alternate which build goes first.",
+    "Cold uses a direct DOM click without any pointer or focus lead. Hover uses the same click after 600 ms with the mouse over Add text. Times start at the click and exclude that lead. Negative values indicate assets requested or received before the click.",
+    "readyMs waits for a mounted Monaco editor and enabled filename field. framesMs includes two subsequent animation frames, a rendering checkpoint. encodedBytes counts compressed resource bodies from the Monaco path through this checkpoint.",
+    "Each cold sample then imports 32 files, edits the initially empty first file and leaves 31 x 256 KiB of text unchanged. WallMs covers 24 ASCII keystrokes including automation. ScriptMs is the Chrome ScriptDuration delta through two subsequent frames. Import and export are outside these intervals.",
+    "Title script time and first-open time declined. Body typing wall time was essentially unchanged. These local measurements do not predict mobile or network latency."
+  ],
+  "browser": "159.0.8154.58",
+  "hoverMs": 600,
+  "results": {
+    "current": {
+      "median": {
+        "cold": {
+          "readyMs": 332.6,
+          "framesMs": 349.4,
+          "coreStartMs": 3.9,
+          "cssEndMs": 15.6,
+          "requests": 11,
+          "encodedBytes": 1103054,
+          "titleWallMs": 24.01,
+          "titleScriptMs": 6.82,
+          "bodyWallMs": 47.16,
+          "bodyScriptMs": 34.84
+        },
+        "hover": {
+          "readyMs": 228.1,
+          "framesMs": 245.2,
+          "coreStartMs": -425.8,
+          "cssEndMs": -415,
+          "requests": 11,
+          "encodedBytes": 1103054
+        }
+      },
+      "runs": {
+        "cold": [
+          {
+            "readyMs": 342.1,
+            "framesMs": 359.4,
+            "coreStartMs": 4.1,
+            "cssEndMs": 16.6,
+            "requests": 11,
+            "encodedBytes": 1103054,
+            "titleWallMs": 48.32,
+            "titleScriptMs": 11.81,
+            "bodyWallMs": 89.59,
+            "bodyScriptMs": 60.05
+          },
+          {
+            "readyMs": 323.6,
+            "framesMs": 338.9,
+            "coreStartMs": 3.7,
+            "cssEndMs": 14.9,
+            "requests": 11,
+            "encodedBytes": 1103054,
+            "titleWallMs": 24.01,
+            "titleScriptMs": 6.98,
+            "bodyWallMs": 46.5,
+            "bodyScriptMs": 34.61
+          },
+          {
+            "readyMs": 331.9,
+            "framesMs": 347.2,
+            "coreStartMs": 3.9,
+            "cssEndMs": 15.2,
+            "requests": 11,
+            "encodedBytes": 1103054,
+            "titleWallMs": 23.89,
+            "titleScriptMs": 6.72,
+            "bodyWallMs": 45.56,
+            "bodyScriptMs": 33.73
+          },
+          {
+            "readyMs": 395.2,
+            "framesMs": 414.8,
+            "coreStartMs": 4.8,
+            "cssEndMs": 19.6,
+            "requests": 11,
+            "encodedBytes": 1103054,
+            "titleWallMs": 29.77,
+            "titleScriptMs": 8.89,
+            "bodyWallMs": 77.69,
+            "bodyScriptMs": 54.14
+          },
+          {
+            "readyMs": 332.6,
+            "framesMs": 349.4,
+            "coreStartMs": 3.6,
+            "cssEndMs": 14.6,
+            "requests": 11,
+            "encodedBytes": 1103054,
+            "titleWallMs": 24.65,
+            "titleScriptMs": 6.82,
+            "bodyWallMs": 47.16,
+            "bodyScriptMs": 34.41
+          },
+          {
+            "readyMs": 330.2,
+            "framesMs": 338.3,
+            "coreStartMs": 3.7,
+            "cssEndMs": 15.6,
+            "requests": 11,
+            "encodedBytes": 1103054,
+            "titleWallMs": 23.35,
+            "titleScriptMs": 6.75,
+            "bodyWallMs": 55.76,
+            "bodyScriptMs": 39.6
+          },
+          {
+            "readyMs": 326.2,
+            "framesMs": 343.7,
+            "coreStartMs": 3.7,
+            "cssEndMs": 15.1,
+            "requests": 11,
+            "encodedBytes": 1103054,
+            "titleWallMs": 23.79,
+            "titleScriptMs": 6.79,
+            "bodyWallMs": 47.07,
+            "bodyScriptMs": 34.84
+          },
+          {
+            "readyMs": 334.1,
+            "framesMs": 350.7,
+            "coreStartMs": 4.7,
+            "cssEndMs": 16.4,
+            "requests": 11,
+            "encodedBytes": 1103054,
+            "titleWallMs": 22.59,
+            "titleScriptMs": 6.53,
+            "bodyWallMs": 44.88,
+            "bodyScriptMs": 33.67
+          },
+          {
+            "readyMs": 414,
+            "framesMs": 434,
+            "coreStartMs": 5.5,
+            "cssEndMs": 19.7,
+            "requests": 11,
+            "encodedBytes": 1103054,
+            "titleWallMs": 38.82,
+            "titleScriptMs": 11.15,
+            "bodyWallMs": 76.24,
+            "bodyScriptMs": 53.97
+          }
+        ],
+        "hover": [
+          {
+            "readyMs": 306.4,
+            "framesMs": 314.2,
+            "coreStartMs": -427.9,
+            "cssEndMs": -415.8,
+            "requests": 11,
+            "encodedBytes": 1103054
+          },
+          {
+            "readyMs": 225.3,
+            "framesMs": 232.3,
+            "coreStartMs": -424.8,
+            "cssEndMs": -414.6,
+            "requests": 11,
+            "encodedBytes": 1103054
+          },
+          {
+            "readyMs": 228.4,
+            "framesMs": 248.1,
+            "coreStartMs": -424.3,
+            "cssEndMs": -414.6,
+            "requests": 11,
+            "encodedBytes": 1103054
+          },
+          {
+            "readyMs": 227.8,
+            "framesMs": 244,
+            "coreStartMs": -425.4,
+            "cssEndMs": -415,
+            "requests": 11,
+            "encodedBytes": 1103054
+          },
+          {
+            "readyMs": 228.1,
+            "framesMs": 245.2,
+            "coreStartMs": -426,
+            "cssEndMs": -416,
+            "requests": 11,
+            "encodedBytes": 1103054
+          },
+          {
+            "readyMs": 226.3,
+            "framesMs": 233.7,
+            "coreStartMs": -425.1,
+            "cssEndMs": -414.1,
+            "requests": 11,
+            "encodedBytes": 1103054
+          },
+          {
+            "readyMs": 227.6,
+            "framesMs": 245.2,
+            "coreStartMs": -425.8,
+            "cssEndMs": -415.7,
+            "requests": 11,
+            "encodedBytes": 1103054
+          },
+          {
+            "readyMs": 252.4,
+            "framesMs": 271.8,
+            "coreStartMs": -426.3,
+            "cssEndMs": -415.4,
+            "requests": 11,
+            "encodedBytes": 1103054
+          },
+          {
+            "readyMs": 294.2,
+            "framesMs": 316.8,
+            "coreStartMs": -426.8,
+            "cssEndMs": -414.3,
+            "requests": 11,
+            "encodedBytes": 1103054
+          }
+        ]
+      }
+    },
+    "baseline": {
+      "median": {
+        "cold": {
+          "readyMs": 358.2,
+          "framesMs": 371.3,
+          "coreStartMs": 20.1,
+          "cssEndMs": 352.2,
+          "requests": 11,
+          "encodedBytes": 1103054,
+          "titleWallMs": 27.22,
+          "titleScriptMs": 10.43,
+          "bodyWallMs": 47.01,
+          "bodyScriptMs": 35.01
+        },
+        "hover": {
+          "readyMs": 350.2,
+          "framesMs": 362,
+          "coreStartMs": 19.4,
+          "cssEndMs": 342.9,
+          "requests": 11,
+          "encodedBytes": 1103054
+        }
+      },
+      "runs": {
+        "cold": [
+          {
+            "readyMs": 469.3,
+            "framesMs": 478.4,
+            "coreStartMs": 33.9,
+            "cssEndMs": 460.4,
+            "requests": 11,
+            "encodedBytes": 1103054,
+            "titleWallMs": 54.63,
+            "titleScriptMs": 17.58,
+            "bodyWallMs": 86.83,
+            "bodyScriptMs": 58.31
+          },
+          {
+            "readyMs": 352.7,
+            "framesMs": 372.8,
+            "coreStartMs": 20,
+            "cssEndMs": 347.2,
+            "requests": 11,
+            "encodedBytes": 1103054,
+            "titleWallMs": 27.42,
+            "titleScriptMs": 10.46,
+            "bodyWallMs": 47.01,
+            "bodyScriptMs": 34.85
+          },
+          {
+            "readyMs": 352.2,
+            "framesMs": 359.7,
+            "coreStartMs": 26.2,
+            "cssEndMs": 345.9,
+            "requests": 11,
+            "encodedBytes": 1103054,
+            "titleWallMs": 27.22,
+            "titleScriptMs": 10.43,
+            "bodyWallMs": 44.04,
+            "bodyScriptMs": 33.28
+          },
+          {
+            "readyMs": 358.2,
+            "framesMs": 365.2,
+            "coreStartMs": 18.9,
+            "cssEndMs": 352.2,
+            "requests": 11,
+            "encodedBytes": 1103054,
+            "titleWallMs": 47.89,
+            "titleScriptMs": 16.72,
+            "bodyWallMs": 78.98,
+            "bodyScriptMs": 55.26
+          },
+          {
+            "readyMs": 362.1,
+            "framesMs": 376.8,
+            "coreStartMs": 19.7,
+            "cssEndMs": 356.5,
+            "requests": 11,
+            "encodedBytes": 1103054,
+            "titleWallMs": 25.52,
+            "titleScriptMs": 9.17,
+            "bodyWallMs": 44.35,
+            "bodyScriptMs": 32.71
+          },
+          {
+            "readyMs": 357.8,
+            "framesMs": 371.3,
+            "coreStartMs": 22.8,
+            "cssEndMs": 351.5,
+            "requests": 11,
+            "encodedBytes": 1103054,
+            "titleWallMs": 26.59,
+            "titleScriptMs": 9.96,
+            "bodyWallMs": 46.34,
+            "bodyScriptMs": 35.01
+          },
+          {
+            "readyMs": 340.3,
+            "framesMs": 353.5,
+            "coreStartMs": 20.1,
+            "cssEndMs": 334,
+            "requests": 11,
+            "encodedBytes": 1103054,
+            "titleWallMs": 26.37,
+            "titleScriptMs": 9.56,
+            "bodyWallMs": 51.44,
+            "bodyScriptMs": 37.05
+          },
+          {
+            "readyMs": 358.7,
+            "framesMs": 366.4,
+            "coreStartMs": 20,
+            "cssEndMs": 353,
+            "requests": 11,
+            "encodedBytes": 1103054,
+            "titleWallMs": 26.4,
+            "titleScriptMs": 9.42,
+            "bodyWallMs": 42.27,
+            "bodyScriptMs": 32.19
+          },
+          {
+            "readyMs": 437.9,
+            "framesMs": 447.1,
+            "coreStartMs": 32.1,
+            "cssEndMs": 427.6,
+            "requests": 11,
+            "encodedBytes": 1103054,
+            "titleWallMs": 29.42,
+            "titleScriptMs": 11.06,
+            "bodyWallMs": 55.61,
+            "bodyScriptMs": 40.63
+          }
+        ],
+        "hover": [
+          {
+            "readyMs": 354.5,
+            "framesMs": 362,
+            "coreStartMs": 19.4,
+            "cssEndMs": 347.7,
+            "requests": 11,
+            "encodedBytes": 1103054
+          },
+          {
+            "readyMs": 347.2,
+            "framesMs": 368.5,
+            "coreStartMs": 19.7,
+            "cssEndMs": 340.2,
+            "requests": 11,
+            "encodedBytes": 1103054
+          },
+          {
+            "readyMs": 340.9,
+            "framesMs": 348.1,
+            "coreStartMs": 19.5,
+            "cssEndMs": 334.1,
+            "requests": 11,
+            "encodedBytes": 1103054
+          },
+          {
+            "readyMs": 433.2,
+            "framesMs": 442.2,
+            "coreStartMs": 25.5,
+            "cssEndMs": 423.4,
+            "requests": 11,
+            "encodedBytes": 1103054
+          },
+          {
+            "readyMs": 351.7,
+            "framesMs": 360.5,
+            "coreStartMs": 18.9,
+            "cssEndMs": 343.3,
+            "requests": 11,
+            "encodedBytes": 1103054
+          },
+          {
+            "readyMs": 350.2,
+            "framesMs": 373,
+            "coreStartMs": 18.8,
+            "cssEndMs": 342.9,
+            "requests": 11,
+            "encodedBytes": 1103054
+          },
+          {
+            "readyMs": 340.7,
+            "framesMs": 347.5,
+            "coreStartMs": 18.4,
+            "cssEndMs": 334.6,
+            "requests": 11,
+            "encodedBytes": 1103054
+          },
+          {
+            "readyMs": 341.4,
+            "framesMs": 348.2,
+            "coreStartMs": 18.9,
+            "cssEndMs": 335.1,
+            "requests": 11,
+            "encodedBytes": 1103054
+          },
+          {
+            "readyMs": 357.2,
+            "framesMs": 365.7,
+            "coreStartMs": 21.2,
+            "cssEndMs": 348.7,
+            "requests": 11,
+            "encodedBytes": 1103054
+          }
+        ]
+      }
+    }
+  },
+  "cacheCheck": {
+    "method": "Separate Chrome context, no request routing. Two same-origin fetches of the hashed core across page navigations in one context. Transfer size includes response headers.",
+    "samples": [
+      {
+        "cacheControl": "public, max-age=31536000, immutable",
+        "transferBytes": 963958,
+        "decodedBytes": 3734154
+      },
+      {
+        "cacheControl": "public, max-age=31536000, immutable",
+        "transferBytes": 0,
+        "decodedBytes": 3734154
+      }
+    ]
+  }
+}

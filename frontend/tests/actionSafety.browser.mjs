@@ -1,3 +1,4 @@
+import { interfaceLocales } from "./helpers/interfaceLocales.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -162,7 +163,7 @@ test("confirmation stays usable in every language on mobile and navigation disca
     await f.page.goto(`${baseUrl}/ebpf`);
     await f.page.locator(".monaco-editor").waitFor();
     await f.page.setViewportSize({ width: 320, height: 844 });
-    for (const locale of ["en", "es", "ja", "zh-CN"]) {
+    for (const locale of interfaceLocales) {
       await f.page.locator(".menu-toggle").click();
       await f.page.locator(".sidebar-footer select").selectOption(locale);
       await f.page.keyboard.press("Escape");

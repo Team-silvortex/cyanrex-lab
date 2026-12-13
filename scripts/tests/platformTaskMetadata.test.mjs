@@ -166,7 +166,7 @@ test("quarantine clears private DOM while Cancel-focused leave and lifecycle gen
     assert.ok(reader.includes(value), value);
 });
 
-test("metadata remains a fixed opt-in asset alongside the shared transport with complete inert five-language controls", async () => {
+test("metadata remains a fixed opt-in asset alongside the shared transport with complete inert six-language controls", async () => {
   const source = await read(`${directory}.rs`), { labels } = await import(new URL(`${directory}/labels.js`, root));
   assert.deepEqual([...source.matchAll(/\.route\(\s*"([^"]+)"/g)].map(match => match[1]),
     ["/platform/", "/platform/ui/app.js", "/platform/ui/labels.js", "/platform/ui/style.css",
@@ -177,7 +177,7 @@ test("metadata remains a fixed opt-in asset alongside the shared transport with 
   assert.doesNotMatch(source, /\.fallback\(|ServeDir|std::(?:fs|env)|tokio::fs|PgPool|AuthService|reqwest/);
   const keys = Object.keys(labels.en).filter(key => key.startsWith("meta"));
   assert.ok(keys.length >= 20);
-  for (const language of ["en", "zh-CN", "es", "ja", "ko"]) {
+  for (const language of ["en", "zh-CN", "es", "ja", "ko", "zh-Hant"]) {
     assert.deepEqual(Object.keys(labels[language]).sort(), Object.keys(labels.en).sort());
     for (const key of keys) assert.ok(labels[language][key]?.trim(), `${language}:${key}`);
   }

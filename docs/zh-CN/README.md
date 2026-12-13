@@ -120,4 +120,4 @@ eBPF 始终运行于 Linux 内核。Docker Desktop 和 WSL2 使用 Linux 虚拟�
 沿链路抓虫记录。分日期报告保留当时版本、失败与限制，不是当前测试结果。
 
 [更新日志](../../CHANGELOG.md)记录发布内容及 Unreleased 修复；
-[翻译覆盖](localization.md)说明五种界面语言、双语指南和明确的课程正文回退。
+[翻译覆盖](localization.md)说明各入口支持的界面语言（含 0.8.1 新增的繁体中文）、双语指南和课程正文回退。

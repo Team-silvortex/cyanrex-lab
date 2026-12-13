@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useConfirmedAction } from "../../components/useConfirmedAction";
 import { safeEditorFilename } from "../editor/document";
 import { useDraftWarning } from "../editor/useDraftWarning";
@@ -35,8 +35,8 @@ export function useTaskDraftController(t: (key: string, vars?: Record<string, st
     return () => { mounted.current = false; revision.current++; };
   }, []);
 
-  const choose = (id: string | null) => { selectedRef.current = id; setSelectedId(id); };
-  const commit = (next: TaskDraft, replace = false, empty = false) => {
+  const choose = useCallback((id: string | null) => { selectedRef.current = id; setSelectedId(id); }, []);
+  const commit = useCallback((next: TaskDraft, replace = false, empty = false) => {
     // Update authority refs before scheduling renders, including title-only edits.
     draftRef.current = next;
     revision.current++;
@@ -46,30 +46,30 @@ export function useTaskDraftController(t: (key: string, vars?: Record<string, st
       choose(next.payload[0]?.id ?? null);
     }
     setDraft(next); setDirty(!empty); setNotice("");
-  };
+  }, [choose]);
   const checkReviewed = (expected: number, signal: AbortSignal) => {
     if (!mounted.current || signal.aborted || revision.current !== expected) throw new Error(t("taskDraft.stale"));
   };
-  const changeTitle = (title: string) => {
+  const changeTitle = useCallback((title: string) => {
     if (!mounted.current || safety.isBusy()) return false;
     try { commit(updateTaskTitle(draftRef.current, title)); return true; }
     catch (error) { setNotice(errorKey(error)); return false; }
-  };
-  const addText = () => {
+  }, [commit, safety.isBusy]);
+  const addText = useCallback(() => {
     if (!mounted.current || safety.isBusy()) return false;
     try {
       const item = createTextPayloadItem(localItemId());
       commit(addPayloadItem(draftRef.current, item)); choose(item.id);
       return true;
     } catch (error) { setNotice(errorKey(error)); return false; }
-  };
+  }, [choose, commit, safety.isBusy]);
   // A grant captures one generation. Read the synchronous model ref even
   // when React has not yet re-rendered a replacement or an intervening edit.
-  const readGrantedDraft = () => {
+  const readGrantedDraft = useCallback(() => {
     if (!mounted.current || generation !== generationRef.current || safety.isBusy()) throw new Error("taskDraft.stale");
     return draftRef.current;
-  };
-  const changeItem = (id: string, ownerGeneration: number, expectedRevision: number,
+  }, [generation, safety.isBusy]);
+  const changeItem = useCallback((id: string, ownerGeneration: number, expectedRevision: number,
     patch: Partial<Pick<TextPayloadItem, "filename" | "language" | "text">>) => {
     if (!mounted.current || safety.isBusy() || generationRef.current !== ownerGeneration || selectedRef.current !== id) {
       throw new Error("taskDraft.stale");
@@ -80,7 +80,7 @@ export function useTaskDraftController(t: (key: string, vars?: Record<string, st
       // The controlled editor must restore its accepted value and surface the failure.
       throw new Error(key);
     }
-  };
+  }, [commit, safety.isBusy]);
   const removeText = () => {
     if (!mounted.current || safety.isBusy()) return;
     const target = draftRef.current.payload.find(item => item.id === selectedRef.current);
@@ -171,9 +171,10 @@ export function useTaskDraftController(t: (key: string, vars?: Record<string, st
   const selectItem = (id: string | null) => {
     if (mounted.current && !safety.isBusy()) choose(id);
   };
+  const selectPayload = useCallback(selectItem, [choose, safety.isBusy]);
 
   return {
     draft, generation, selectedId, selected, dirty, notice, busy: safety.busy, dialog: safety.dialog,
-    readGrantedDraft, changeTitle, addText, changeItem, removeText, reset, importDraft, importFiles, exportDraft, selectItem,
+    readGrantedDraft, changeTitle, addText, changeItem, removeText, reset, importDraft, importFiles, exportDraft, selectItem: selectPayload,
   };
 }

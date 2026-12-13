@@ -29,7 +29,7 @@ Use the map for current wiring, the full architecture for implementation detail,
 - [Detailed system architecture](architecture.md)
 - [Target platform architecture](next-architecture.md)
 - [Federated nodes, discovery and traversal stages](federation-discovery.md)
-- [Node identity and pairing with `cyanrex-node` and `cyanrex-pair`](federation-node-identity.md) covers key storage, offline and TLS-bound proofs, mutual approval, local records, rotation and revocation.
+- [Node identity and pairing](federation-node-identity.md) covers desktop controls, `cyanrex-node`, `cyanrex-pair`, key proofs, mutual approval, local records, rotation and revocation.
 - [Current platform feature and module network](platform-network.md)
 - [Capability tensor and dated maturity evidence](capability-maturity.md)
 - [Platform and eBPF concepts](concepts.md)

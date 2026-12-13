@@ -6,8 +6,9 @@ const resolver = registerHooks({ resolve(s, c, next) {
   return c.parentURL?.startsWith(root) && s.startsWith(".") && !/\.[cm]?[jt]sx?$/.test(s)
     ? next(new URL(`${s}.ts`, c.parentURL).href, c) : next(s, c);
 } });
-let localizeLegacyText, localDiagnosticCode, runtimeTextRows, cIntelligenceRows, applyMarkers;
+let localizeLegacyText, localDiagnosticCode, runtimeTextRows, cIntelligenceRows, applyMarkers, translations;
 try {
+  ({ translations } = await import("../src/i18n/translations.ts"));
   ({ localizeLegacyText, localDiagnosticCode } = await import("../src/i18n/legacyText.ts"));
   ({ runtimeTextRows } = await import("../src/i18n/locales/runtimeText.ts"));
   ({ cIntelligenceRows } = await import("../src/i18n/locales/cIntelligence.ts"));
@@ -34,13 +35,14 @@ test("local diagnostic identity remains independent from the displayed language"
   assert.equal(localDiagnosticCode("an external diagnostic"), undefined);
 });
 
-const locales = ["en", "zh-CN", "es", "ja"];
+const rowLocales = ["en", "zh-CN", "es", "ja"];
+const locales = Object.keys(translations);
 const rows = [...runtimeTextRows, ...cIntelligenceRows];
 const format = (template, variables) => template.replace(/\{(\w+)\}/g, (_, name) => variables[name]);
 const translator = locale => (key, variables = {}) => {
   const row = rows.find(row => `runtimeText.${row[0]}` === key);
   assert.ok(row, `no fallback for ${locale}: ${key}`);
-  return format(row[locales.indexOf(locale) + 1], variables);
+  return format(translations[locale].runtimeText[row[0]], variables);
 };
 test("every known template resolves through the real adapter in all locales without losing literal parameters", () => {
   assert.equal(new Set(rows.map(row => row[0])).size, rows.length);
@@ -49,8 +51,15 @@ test("every known template resolves through the real adapter in all locales with
     const variables = Object.fromEntries([...row[1].matchAll(/\{(\w+)\}/g)].map(match =>
       [match[1], match[1] === "path" ? "/sys/fs/bpf" : `exact_☕_${match[1]}`]));
     const original = format(row[1], variables);
-    for (const locale of locales) assert.equal(localizeLegacyText(original, translator(locale)),
-      format(row[locales.indexOf(locale) + 1], variables), `${locale}: ${row[0]}`);
+    for (const locale of locales) {
+      const template = translations[locale].runtimeText[row[0]];
+      const id = `${locale}: ${row[0]}`;
+      if (rowLocales.includes(locale)) assert.equal(template, row[rowLocales.indexOf(locale) + 1], id);
+      const display = localizeLegacyText(original, translator(locale));
+      assert.equal(display, format(template, variables), id);
+      if (locale === "zh-Hant") assert.match(display, /\p{Script=Han}/u, id);
+      for (const value of Object.values(variables)) assert.ok(display.includes(value), id);
+    }
   }
 });
 test("actual marker projection localizes only display while preserving repair identity and source positions", () => {

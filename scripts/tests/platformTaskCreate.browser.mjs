@@ -332,10 +332,10 @@ test("pagehide seals a pending creation and controlled late success cannot reviv
   assert.equal(f.posts().length, 0, "the deliberately intercepted fetch made no real HTTP POST");
 }));
 
-test("five complete locales keep creation and Cancel-focused confirmations usable at 360px", { timeout: 25_000 }, () => run({ api: standard,
+test("six complete locales keep creation and Cancel-focused confirmations usable at 360px", { timeout: 25_000 }, () => run({ api: standard,
   viewport: { width: 360, height: 940 }, touch: true }, async f => {
   await open(f); await fill(f);
-  for (const language of ["en", "zh-CN", "es", "ja", "ko"]) {
+  for (const language of ["en", "zh-CN", "es", "ja", "ko", "zh-Hant"]) {
     const requests = f.api().length; await f.page.locator("#locale").selectOption(language);
     const observed = await f.page.evaluate(async expected => {
       const { labels } = await import("/platform/ui/labels.js");

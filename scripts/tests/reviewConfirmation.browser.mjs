@@ -75,6 +75,27 @@ async function setup(t, { width, locale, drop = "", reviewers }) {
   return { page, calls, unexpected, state };
 }
 
+test("Traditional Chinese owner controls preserve the selected reviewer without sending another request", async t => {
+  const { page, calls, unexpected } = await setup(t, {
+    width: 320, locale: "zh-Hant", reviewers: () => [{ reviewer_id: id(2), label: "陈老师 · 原文" }],
+  });
+  assert.equal(await page.innerText("h1"), "分享任務版本");
+  assert.equal(await page.innerText("#load-reviewers"), "載入審閱者");
+  await page.click("#load-reviewers");
+  await page.locator("#reviewer-choice:enabled").waitFor();
+  await page.selectOption("#reviewer-choice", id(2));
+  for (const code of ["ko", "zh-CN", "zh-Hant"]) {
+    await page.selectOption("#locale", code);
+    assert.equal(await page.getAttribute("html", "lang"), code);
+    assert.equal(await page.innerText("#reviewer-choice option:checked"), "陈老师 · 原文");
+    assert.equal(await page.inputValue("#reviewer-choice"), id(2));
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
+  assert.equal(await page.innerText("#load-reviewers"), "重新載入審閱者");
+  assert.deepEqual(calls.map(item => item.action), ["reviewers"]);
+  assert.deepEqual(unexpected, []);
+});
+
 test("listed recipients require selection and invalidate preflight on change or reload", async t => {
   const entries = [{ reviewer_id: id(2), label: "Kim" }, { reviewer_id: id(8), label: "<img> 리" }];
   const { page, calls, unexpected, state } = await setup(t, { width: 320, locale: "ko", reviewers: () => entries });

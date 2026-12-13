@@ -1,5 +1,5 @@
-// One owned child per confirmed operation. The parent never sends commands or
-// configuration on stdin. Closing the pipe asks the worker to withdraw.
+// Discovery is read-only. Closing its input asks the worker to withdraw.
+// The pairing transport reuses the same pipe drain and process ownership.
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 
@@ -24,14 +24,17 @@ export function launch(argv, handlers) {
 
 // Also used by the offline tests with a synthetic child. Never accept an
 // executable path from the UI, a received row, PATH or the working directory.
-export function monitor(child, {line, fault, closed, eof = () => {}}) {
+export function monitor(child, {line, fault, closed, eof = () => {}},
+  {maxRowBytes = MAX_ROW_BYTES, decision = null} = {}) {
   const input = child.get_stdin_pipe();
   const output = child.get_stdout_pipe();
   const reads = new Gio.Cancellable();
   const decoder = new TextDecoder("utf-8", {fatal: true});
-  const row = new Uint8Array(MAX_ROW_BYTES);
+  const row = new Uint8Array(maxRowBytes);
   let used = 0;
   let stopped = false;
+  let failed = false;
+  let prompt = false;
   let aborted = false;
   let exited = false;
   let drained = false;
@@ -42,7 +45,7 @@ export function monitor(child, {line, fault, closed, eof = () => {}}) {
     if (!exited || !drained || finished)
       return;
     finished = true;
-    closed(aborted ? -1 : status);
+    closed(aborted || failed ? -1 : status);
   }
 
   function stop() {
@@ -67,9 +70,17 @@ export function monitor(child, {line, fault, closed, eof = () => {}}) {
   }
 
   function fail() {
-    if (aborted || finished)
+    if (failed || aborted || finished)
       return;
-    abort();
+    failed = true;
+    if (decision) {
+      // An observation or write failure can overlap an irreversible local
+      // change. Close stdin and drain the child; only its owner may force exit.
+      reads.cancel();
+      stop();
+    } else {
+      abort();
+    }
     try {
       fault();
     } catch {
@@ -77,18 +88,37 @@ export function monitor(child, {line, fault, closed, eof = () => {}}) {
     }
   }
 
+  function send(text) {
+    if (!failed && !aborted && !stopped && !exited && !drained && !finished) {
+      try {
+        if (!prompt || !decision(text) || !(input instanceof Gio.PollableOutputStream)
+            || !input.can_poll()) throw new Error();
+        prompt = false;
+        // Exactly one bounded line per prompt, well below Linux PIPE_BUF.
+        // Never queue, replay or block the GTK thread on a stalled reader.
+        const bytes = new TextEncoder().encode(text + "\n");
+        if (input.write_nonblocking(bytes, null) === bytes.length) return true;
+      } catch {
+        // Neither the submitted decision nor the underlying error is public.
+      }
+      fail();
+    }
+    throw new Error("Pairing input unavailable");
+  }
+
   function consume(chunk) {
     let offset = 0;
-    while (!aborted && offset < chunk.length) {
+    while (!failed && !aborted && offset < chunk.length) {
       const lf = chunk.indexOf(10, offset);
       const end = lf < 0 ? chunk.length : lf;
-      if (used + end - offset >= MAX_ROW_BYTES)
+      if (used + end - offset >= maxRowBytes)
         throw new Error("Invalid worker row");
       row.set(chunk.subarray(offset, end), used);
       used += end - offset;
       if (lf < 0)
         return;
       // Decode only a complete row. A character can span two pipe reads.
+      prompt = true;
       line(decoder.decode(row.subarray(0, used)));
       used = 0;
       offset = lf + 1;
@@ -99,11 +129,12 @@ export function monitor(child, {line, fault, closed, eof = () => {}}) {
     output.read_bytes_async(4096, GLib.PRIORITY_DEFAULT, reads, (source, result) => {
       try {
         const bytes = source.read_bytes_finish(result);
-        if (!aborted && bytes.get_size() > 0) {
+        if (!failed && !aborted && bytes.get_size() > 0) {
           consume(bytes.get_data());
-          if (!aborted)
+          if (!failed && !aborted)
             return read();
-        } else if (!aborted) {
+        } else if (!failed && !aborted) {
+          prompt = false;
           if (used > 0)
             fail();
           else
@@ -134,5 +165,5 @@ export function monitor(child, {line, fault, closed, eof = () => {}}) {
     finish();
   });
   read();
-  return {stop, abort};
+  return decision ? {send, stop, abort} : {stop, abort};
 }

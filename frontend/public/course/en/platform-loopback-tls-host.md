@@ -15,7 +15,8 @@ Optional trailing flags are ordered `[--task-text-publication] [--notify-systemd
 [service-state reporting](platform-host-notifications.md), not client trust or continuous health.
 All flags default off; unflagged startup remains unchanged. Explicit `--session-ui` enables the
 [fixed Session/private Task shell](platform-loopback-host.md#optional-browser-session-shell) at `/platform/`
-and its twelve compiled JS/CSS assets, in five languages on this exact HTTPS Origin. Only combining
+and its twelve compiled JS/CSS assets on this exact HTTPS Origin. The 0.8.1 shell supports six
+languages, including Traditional Chinese (`zh-Hant`). Only combining
 it with `--task-text-publication` enables the 0.6.6 fixed-slot body editor: sequential strict
 201 original-title Artifact confirmations, then the original-revision manifest PUT and strict 200.
 Metadata-only edits retain one PUT/no POST. This adds no Next.js/SDK/teaching login, CORS, proxy or grants;

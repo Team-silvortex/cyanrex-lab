@@ -28,11 +28,11 @@ test("empty Task creation reuses the closed shell and the existing terminal edit
   assert.match(html, /id="new-task"[^>]*data-i18n="createStart"[^>]*disabled/);
 });
 
-test("creation has five-language deliberate and unknown-outcome labels without changing public API", async () => {
+test("creation has six-language deliberate and unknown-outcome labels without changing public API", async () => {
   const { labels } = await import(new URL(`${directory}/labels.js`, root));
   const keys = ["createStart", "createReview", "createConfirmTitle", "createConfirmDescription", "createConfirm",
     "createDraft", "createPending", "createSaved", "createLeaveUnknown"];
-  for (const locale of ["en", "zh-CN", "es", "ja", "ko"]) {
+  for (const locale of ["en", "zh-CN", "es", "ja", "ko", "zh-Hant"]) {
     assert.deepEqual(Object.keys(labels[locale]).sort(), Object.keys(labels.en).sort());
     for (const key of keys) assert.ok(labels[locale][key]?.trim(), `${locale}:${key}`);
   }

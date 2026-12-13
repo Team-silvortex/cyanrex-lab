@@ -1,3 +1,4 @@
+import { interfaceLocales } from "./helpers/interfaceLocales.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { registerHooks } from "node:module";
@@ -151,13 +152,13 @@ const approve = (f, current = "zh-CN") => f.page.getByRole("dialog").getByRole("
   name: text(current, "safety.confirm", { action: text(current, "events.deleteFiltered") }), exact: true,
 });
 
-eventTest("event controls partition ordinary and dangerous actions and fit five desktop mobile locales without clipping raw payloads", async f => {
+eventTest("event controls partition ordinary and dangerous actions and fit six desktop mobile locales without clipping raw payloads", async f => {
   assert.equal(await f.page.locator(".events-workspace").count(), 1);
   assert.equal(await f.controls.count(), 1); assert.equal(await f.list.count(), 1);
   assert.equal(await f.actions.getByRole("button").count(), 2); assert.equal(await f.danger.getByRole("button").count(), 1);
   assert.equal(await f.actions.getByRole("button", { name: text("zh-CN", "events.deleteFiltered"), exact: true }).count(), 0);
   await custom(f);
-  for (const current of ["zh-CN", "en", "es", "ja", "ko"]) {
+  for (const current of interfaceLocales) {
     await f.page.setViewportSize({ width: 1440, height: 900 }); await locale(f, current);
     for (const width of [1440, 390, 320]) {
       await f.page.setViewportSize({ width, height: 900 });
@@ -188,7 +189,7 @@ eventTest("custom filters export format resize and locale changes preserve one e
   const url = f.page.url(), path = await f.page.evaluate(() => window.next.router.asPath);
   const history = f.requests.filter(request => request.path === "/events" && request.method === "GET").length;
   const sockets = await f.page.evaluate(() => window.fixtureSockets.length);
-  for (const [width, current] of [[1440, "en"], [960, "es"], [390, "ja"], [320, "ko"], [1440, "zh-CN"]]) {
+  for (const [width, current] of [[1440, "en"], [960, "es"], [390, "ja"], [320, "ko"], [320, "zh-Hant"], [1440, "zh-CN"]]) {
     await f.page.setViewportSize({ width, height: 900 }); await locale(f, current);
     for (const [key, value] of [["category", "platform"], ["severity", "warning"], ["range", "custom"], ["export", "csv"]]) {
       assert.equal(await f.select(current, key).inputValue(), value);
@@ -240,7 +241,7 @@ eventTest("read acknowledgement failure stays explicit across layout changes and
   await f.page.getByRole("button", { name: text("zh-CN", "events.retryMarkRead"), exact: true }).waitFor();
   const acknowledgements = f.requests.filter(request => request.path === "/events/mark-read" && request.method === "POST").length;
   const url = f.page.url();
-  for (const [width, current] of [[390, "zh-CN"], [320, "en"], [390, "es"], [320, "ja"], [390, "ko"]]) {
+  for (const [width, current] of [[390, "zh-CN"], [320, "en"], [390, "es"], [320, "ja"], [320, "zh-Hant"], [390, "ko"]]) {
     await f.page.setViewportSize({ width, height: 900 }); await locale(f, current);
     await f.controls.getByText(text(current, "events.markReadFailed"), { exact: true }).waitFor();
     await fitAndHit(f.controls.getByRole("button", { name: text(current, "events.retryMarkRead"), exact: true }), `${current} read acknowledgement retry`);

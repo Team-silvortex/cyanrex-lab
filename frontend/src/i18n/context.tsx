@@ -10,11 +10,10 @@ import {
 
 import {
   DEFAULT_LOCALE,
-  Locale,
+  type Locale,
   SUPPORTED_LOCALES,
-  TranslationDict,
-  translations,
-} from "./translations";
+  translate,
+} from "./lookup";
 
 type I18nContextValue = {
   locale: Locale;
@@ -52,17 +51,7 @@ export function I18nProvider({ children }: PropsWithChildren) {
   }, []);
 
   const t = useCallback(
-    (key: string, vars?: Record<string, string | number>) => {
-      const raw =
-        lookupTranslation(translations[locale], key) ??
-        lookupTranslation(translations.en, key) ??
-        key;
-      if (!vars) return raw;
-      return raw.replace(/\{(\w+)\}/g, (_, name: string) => {
-        const value = vars[name];
-        return value === undefined ? `{${name}}` : String(value);
-      });
-    },
+    (key: string, vars?: Record<string, string | number>) => translate(locale, key, vars),
     [locale],
   );
 
@@ -85,16 +74,4 @@ export function useI18n() {
     throw new Error("useI18n must be used inside I18nProvider");
   }
   return ctx;
-}
-
-function lookupTranslation(dict: TranslationDict, key: string): string | null {
-  const parts = key.split(".");
-  let current: string | TranslationDict | undefined = dict;
-
-  for (const part of parts) {
-    if (!current || typeof current === "string") return null;
-    current = current[part];
-  }
-
-  return typeof current === "string" ? current : null;
 }

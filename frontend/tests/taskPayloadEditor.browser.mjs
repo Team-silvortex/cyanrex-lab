@@ -1,3 +1,4 @@
+import { interfaceLocales } from "./helpers/interfaceLocales.mjs";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { readFile } from "node:fs/promises";
@@ -34,6 +35,115 @@ taskTest("a new task accepts a non-code title without inventing any payload or e
   await f.page.getByTestId("task-title").fill("Discuss next week's reading");
   assert.deepEqual(await f.export(), taskDraft([], "Discuss next week's reading"));
   assert.ok((await f.page.getByTestId("task-draft-status").textContent()).trim());
+  assert.deepEqual(await monacoResources(f.page), []);
+});
+
+const monacoResources = page => page.evaluate(() => performance.getEntriesByType("resource")
+  .filter(e => e.name.includes("/monaco/vs/")).map(e => [new URL(e.name).pathname, e.initiatorType]));
+
+function assertParallelAssets(entries) {
+  for (const file of [/\/editor\.api-cyanrex-[0-9a-f]{16}\.js$/, /\/editor\/editor\.main\.js$/, /\/editor\/editor\.main\.css$/]) {
+    assert.deepEqual(entries.filter(([path]) => file.test(path)).map(([, initiator]) => initiator), ["link"]);
+  }
+}
+
+taskTest("Monaco cold click preloads the verified core and stylesheet once, including across new models", async f => {
+  const [core, entry] = await Promise.all([
+    f.page.waitForResponse(response => response.url().includes("/monaco/vs/editor.api-cyanrex-")),
+    f.page.waitForResponse(response => response.url().endsWith("/monaco/vs/editor/editor.main.js")),
+    f.page.getByTestId("task-payload-add").evaluate(button => button.click()),
+  ]);
+  await f.current(textItem("first"));
+  await f.add();
+  assertParallelAssets(await monacoResources(f.page));
+  assert.match(core.headers()["cache-control"], /immutable/);
+  assert.doesNotMatch(entry.headers()["cache-control"] ?? "", /immutable/);
+});
+
+taskTest("Monaco starts the local download on primary mouse press, without waiting for a slow hover", async f => {
+  const add = f.page.getByTestId("task-payload-add");
+  const hints = await add.evaluate(button => {
+    const count = () => document.querySelectorAll('link[rel="preload"][href*="/monaco/vs/"]').length;
+    const press = buttonIndex => button.dispatchEvent(new PointerEvent("pointerdown",
+      { pointerType: "mouse", button: buttonIndex, bubbles: true }));
+    press(2);
+    const secondary = count();
+    press(0);
+    return [secondary, count()];
+  });
+  assert.deepEqual(hints, [0, 3]);
+  assert.deepEqual(await f.ids(), []);
+});
+
+for (const intent of ["hover", "keyboard focus"]) {
+  taskTest("Monaco intent loads only static files on " + intent + " until the user acts", async f => {
+    const { page } = f;
+    const add = page.getByTestId("task-payload-add");
+    if (intent === "hover") await add.hover();
+    else {
+      await page.getByTestId("task-draft-reset").focus();
+      await page.keyboard.press("Tab");
+      assert.equal(await add.evaluate(button => button === document.activeElement), true);
+    }
+    await page.waitForFunction(() => performance.getEntriesByType("resource")
+      .filter(e => e.name.includes("/monaco/vs/")).length >= 3);
+    const entries = await monacoResources(page);
+    assertParallelAssets(entries);
+    assert.equal(entries.length, 3);
+    assert.equal(await page.evaluate(() => !!window.monaco), false);
+    assert.deepEqual(await f.ids(), []);
+    await f.add();
+    assertParallelAssets(await monacoResources(page));
+  });
+}
+
+taskTest("Monaco intent ignores transient focus, touch and data saver, and still honors keyboard activation", async f => {
+  const { page } = f;
+  // Playwright's virtual clock replaces Performance with an empty resource timeline.
+  const requests = [];
+  page.on("request", request => {
+    if (request.url().includes("/monaco/vs/")) requests.push(new URL(request.url()).pathname);
+  });
+  await page.clock.install();
+  const add = page.getByTestId("task-payload-add");
+  await add.evaluate(button => {
+    button.focus(); button.blur();
+    button.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "touch" }));
+    button.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }));
+  });
+  await page.clock.fastForward(500);
+  const hints = () => page.locator('link[rel="preload"][href*="/monaco/vs/"]').count();
+  assert.equal(await hints(), 0);
+  await page.evaluate(() => Object.defineProperty(navigator, "connection", { value: { saveData: true } }));
+  await add.hover(); await add.focus();
+  await add.dispatchEvent("pointerdown", { pointerType: "mouse", button: 0 });
+  await page.clock.fastForward(500);
+  assert.equal(await hints(), 0);
+  assert.deepEqual(requests, []);
+  await page.keyboard.press("Enter");
+  await f.current(textItem("first"));
+  assert.equal(await hints(), 3);
+  assert.equal(requests.filter(path => path.includes("/editor.api-cyanrex-")).length, 1);
+});
+
+taskTest("Monaco accepted text is read once per edit and preserves undo and revision ownership", async f => {
+  const id = await f.add();
+  const reads = await f.page.evaluate(async () => {
+    const editor = window.monaco.editor.getEditors()[0], model = editor.getModel();
+    let calls = 0;
+    const original = model.getValue;
+    model.getValue = function (...args) { calls++; return original.apply(this, args); };
+    try {
+      editor.executeEdits("typing", [{ range: model.getFullModelRange(), text: "edited" }]);
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return calls;
+    } finally { model.getValue = original; }
+  });
+  assert.deepEqual((await f.export()).payload, [textItem(id, { text: "edited", revision: 2 })]);
+  await f.page.evaluate(() => window.monaco.editor.getModels()[0].undo());
+  await f.current(textItem(id));
+  assert.deepEqual((await f.export()).payload, [textItem(id, { revision: 3 })]);
+  assert.equal(reads, 1);
 });
 
 taskTest("the editor compatibility route renders the same empty task container and adds plain text explicitly", async f => {
@@ -457,13 +567,13 @@ taskTest("switching payloads disposes old models and prevents stale diagnostics 
   } finally { await oldModel.dispose(); }
 });
 
-taskTest("task and payload controls fit narrow screens in all four interface languages without raw translation keys", async f => {
+taskTest("task and payload controls fit narrow screens in all six interface languages without raw translation keys", async f => {
   const unknown = textItem("narrow_unknown_hint", { language: "future-lang+v2" });
   await f.import(taskDraft([unknown], "A writing task with independently editable content"));
   await f.current({ ...unknown, language: "plaintext" });
   await f.page.getByTestId("editor-filename").fill("a-long-but-valid-payload-filename.md");
   await f.setSource("A private writing payload, not a program.");
-  for (const locale of ["zh-CN", "en", "es", "ja"]) {
+  for (const locale of interfaceLocales) {
     await f.page.locator(".menu-toggle").click();
     await f.page.locator(".sidebar-footer select").selectOption(locale);
     await f.page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth);
