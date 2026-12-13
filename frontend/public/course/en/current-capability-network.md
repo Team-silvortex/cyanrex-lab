@@ -188,7 +188,10 @@ The 0.7.6 R4b2 router connects the two and adds an owner page for sharing, invit
 
 In **0.7.7 (2026-12-12)**, R4b3 adds a [receipt page](review-http.md) where reviewers can submit an opinion and owners can accept an approved revision.
 R4b4 and R4b5 let the reviewer find current shares in the inbox and the owner track each invitation through acceptance in the outbox. Opening a row checks the caller's Session and exact revision again.
-R4b6 retains the fixed pair and lets hosts opt into a roster of up to eight reviewers. Only the owner can load available choices, share and track by recipient. Reviewers see their own inbox. Push notifications and default host integration remain open.
+R4b6 retains the fixed pair and lets hosts opt into a roster of up to eight reviewers. Only the owner can load available choices, share and track by recipient. Reviewers see their own inbox.
+In 0.8.3, owners can revoke an individual share from the [outbox](review-http.md#owner-outbox). The [activity page](review-http.md#collaboration-activity) shows a timeline for each share on request. Only the owner sees acceptance and revocation records. Optional [threads](review-http.md#conversation-threads) preserve read status separately for each participant.
+Hosts that enable [two-way text](review-http.md#two-way-text-messages) also provide [Conversations](review-http.md#conversations-and-message-history) for active received and sent shares.
+The current list page or conversation updates while visible and still supports manual refresh. History loads 20 messages at a time, up to 100 per share. Server push and default host integration remain open.
 
 In 0.7.8, a separate [event outbox](review-delegation-store.md#delegation-events) lets owners pull committed issue and revoke events. The snapshot scores stay unchanged.
 

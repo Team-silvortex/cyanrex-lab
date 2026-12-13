@@ -71,25 +71,47 @@ R4b6 (0.7.7) adds three roster cases for the combined router. They cover
 the 1–8 reviewer limit and matching configurations, owner-only list visibility,
 stale account instances, suspended or removed reviewers, and two independent
 approvals of the same revision. Only the selected opinion may back the single
-acceptance. The runner selects **20 SQL cases** (7 + 4 + 6 + 3) in addition to
+acceptance. Three [activity](review-http.md#collaboration-activity) cases cover visibility,
+ordering, revocation, sparse pages and strict request fields. Three [thread](review-http.md#conversation-threads) cases
+check durable read markers across a new connection, repeated confirmation, recipient isolation and table replacement.
+Three [messaging](review-http.md#two-way-text-messages) cases check concurrent sends on separate connections, duplicate submissions, read progress during new replies, isolation and unavailable storage.
+Two [conversation and history](review-http.md#conversations-and-message-history) cases check roster isolation, list ordering,
+both cursor directions, unread positions and broken bindings outside the requested page.
+The runner selects **31 SQL cases** (7 + 4 + 6 + 3 + 3 + 3 + 3 + 2) in addition to
 the **8 standalone HTTP cases** above.
 
-Run `node --test scripts/tests/reviewConfirmationPage.test.mjs scripts/tests/reviewReceipt*.test.mjs`
-for owner confirmation, the R4b3 receipt page added in 0.7.7, reviewer selection and both mailboxes.
+Run `node --test scripts/tests/reviewConfirmationPage.test.mjs scripts/tests/reviewReceipt*.test.mjs scripts/tests/reviewActivityFlow.test.mjs scripts/tests/reviewThread*.test.mjs scripts/tests/reviewLiveFlow.test.mjs`
+for owner confirmation, the R4b3 receipt page, reviewer selection, both mailboxes,
+activity, message paging and late replies during synchronization.
 With `CYANREX_PLAYWRIGHT_MODULE` and `CYANREX_CHROMIUM_PATH` configured, run
-`node --test scripts/tests/reviewConfirmation.browser.mjs scripts/tests/reviewReceipt.browser.mjs`
+`node --test scripts/tests/reviewConfirmation.browser.mjs scripts/tests/reviewReceipt.browser.mjs scripts/tests/reviewActivity.browser.mjs scripts/tests/reviewThread.browser.mjs scripts/tests/reviewSync.browser.mjs`
 for Chrome checks with simulated responses. Check that changing the selection or
 reloading the roster cancels an earlier confirmation and that returning to the
-outbox preserves the selected reviewer.
+outbox preserves the selected reviewer. Check all four languages, local times and
+switching between activity and a mailbox on a narrow touch screen.
+Verify that hiding the page pauses updates and showing it resumes them. Loading older
+messages should preserve reading position and incoming replies should preserve drafts.
+A failed update should clear the conversation and stop automatic reads.
 
 With the same browser settings and the isolated `CYANREX_TEST_DATABASE_URL`
 above, run `bash scripts/test-platform-review-browser.sh`. One Rust test runs
-two independent real Chrome scenarios with fresh PostgreSQL fixtures. The fixed
-pair scenario expects 22 POSTs. The roster scenario selects the second of two
-reviewers and expects 26 POSTs, including four owner-only list requests.
+five independent real Chrome scenarios with fresh PostgreSQL fixtures. The fixed
+pair scenario expects 29 POSTs. The roster scenario selects the second of two
+reviewers and expects 34 POSTs, including five owner-only list requests.
+Both open an accepted opinion from activity and return to its timeline.
+The third scenario closes the sharing page and revokes from a fresh roster outbox
+in 32 POSTs. The fourth enables threads for one pair. Its 35 POSTs include opening a
+thread, marking a message and reloading the activity page for each participant.
+The fixture verifies two distinct readers in PostgreSQL. These four scenarios check both participants' views after revocation.
+In the fifth, the reviewer opens a share from Activity and asks a question. The owner
+opens it from Conversations and replies. The reply appears automatically without
+disturbing the reviewer's draft. Both acknowledge their incoming text. The reviewer
+reloads and the owner revokes. The next automatic read is denied, clearing the messages and draft.
+The number of extra read-only polls varies with timing.
+SQL checks two messages, two separate receipts, no system acknowledgement and no verdict.
 Each scenario uses isolated owner and reviewer contexts. Its private pipe permits
 up to 64 exchanges, including GETs, POSTs and the completion message. The adapter
-passes requests to the combined Axum router and checks the exact sequence through
+passes requests to the combined Axum router and checks the workflow through
 revocation and subsequent denied reads. The fixture supplies synthetic Sessions.
 Verify host login, TLS and deployed LAN behavior separately.
 

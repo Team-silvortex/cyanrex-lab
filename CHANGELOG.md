@@ -4,6 +4,13 @@ All notable changes to Cyanrex Lab are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.8.3] - 2026-12-13
+
+- Browse [conversations](docs/en/review-http.md#conversations-and-message-history) by the latest message or share time and load older messages 20 at a time. Visible conversations check for replies automatically while preserving the draft and reading position. The list omits message previews.
+- Add [two-way text messages](docs/en/review-http.md#two-way-text-messages) to explicitly enabled share conversations. Both participants can reply, refresh and mark incoming text as read independently of review decisions. See [proposal #7](https://github.com/Team-silvortex/cyanrex-lab/issues/7).
+- Add opt-in [conversation threads and personal unread markers](docs/en/review-http.md#conversation-threads). Reopen the messages for a share from Activity and explicitly mark the other person's message as read. The host provisions a separate marker table.
+- Follow [collaboration activity](docs/en/review-http.md#collaboration-activity) from the review page or either mailbox. Each share has a timeline scoped to the signed-in participant. Owners can check revocations without reopening the work.
+- Let owners [revoke a single share from the outbox](docs/en/review-http.md#owner-outbox) after closing the original sharing page. Confirm the recipient and task revision first. A missing or mismatched reply leaves the outcome unknown.
 - Give the [frontend CI Chrome check](docs/en/testing-guide.md) up to ten seconds for one version query on a cold runner. Keep lookup and post-exit pipe waits bounded to three seconds each, with no retries.
 
 ## [0.8.2] - 2026-12-13
@@ -1930,7 +1937,8 @@ cross-user collaboration. The frozen public API compatibility baseline remains 0
 The canonical package metadata advanced directly from `0.2.9` to `0.3.1`. Version `0.3.0` identifies
 the frozen API compatibility snapshot only; it was not a package release and must not be tagged.
 
-[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.2...HEAD
+[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.3...HEAD
+[0.8.3]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.9...v0.8.0

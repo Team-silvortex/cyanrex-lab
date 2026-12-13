@@ -24,7 +24,8 @@ account IDs, select a different workspace or change the configured recipient.
 The adapter opens no listener and installs no schema. Neither the teaching application nor
 the default platform host mounts these routes. The caller supplies Session issuance and
 secure transport. The combined router can offer reviewer selection as described below.
-Notifications and SDK integration remain separate.
+The combined router also offers [collaboration activity](#collaboration-activity).
+Push notifications and SDK integration remain separate.
 
 ## Owner check before sharing
 
@@ -85,10 +86,10 @@ tables. The router creates no pool or tables. Both standalone routers remain ava
    UTC times, recipient, access, version and attachments before confirming. Editing,
    cancelling or expiry requires a new check. Only confirmation generates the delegation
    UUID and sends the share or invitation.
-4. After a confirmed write, keep the receipt for later revocation via HTTP. Owners can
-   find active receipts in their outbox. Reviewers can use their inbox or receive the receipt privately.
-   The page lets you revoke only the current receipt. If the response is lost, keep the
-   original delegation ID and treat delivery as unknown. Do not automatically replay a write.
+4. After a confirmed write, the owner can revoke the current share on this page or
+   find it later in [My outbox](#owner-outbox). Reviewers can use their inbox or
+   receive the receipt privately. If the response is lost, keep the original delegation
+   ID and treat delivery as unknown. Do not automatically replay a write.
 
 ## Choosing a reviewer from a roster
 
@@ -134,7 +135,7 @@ unrevoked share available again. A replacement account never inherits the old gr
 the sharing page. Sign in separately through the host. Either person can paste the JSON
 receipt from the owner page and choose an action. Keep the receipt out of URLs. It contains
 only `schema_version`, `delegation_id` and `delegation_revision`. The server checks the
-current Session on every POST. The pages provide no login or historical archive.
+current Session on every POST. The pages provide no login or message archive for inactive shares.
 
 1. **Reviewer.** Open the shared Task and check its owner, title, revision and ordered
    attachments. A read-only share lets you inspect the work. Only a pending invitation
@@ -154,6 +155,180 @@ attachments nor offers a download.
 If a write response is lost, its outcome is unknown. The page never resends a write
 automatically. Reopen the Task to check whether an opinion was submitted, or check
 acceptance as the owner. An unavailable result cannot prove that a write failed.
+
+## Collaboration activity
+
+On `/platform/reviews/receipt`, choose **Activity** and then **Received** or **Sent**.
+You can also open **Activity** from either mailbox. In roster mode, choose one reviewer
+for sent updates. Switching between a mailbox and activity keeps that person selected
+and starts at the first page because the two lists sort differently.
+
+Each share shows its latest visible update in local time. Expand **Timeline and IDs**
+for earlier events. **Refresh** checks the current page. Activity reads existing records
+on request without polling or storing a separate copy of the messages.
+Hosts can enable [personal unread markers](#conversation-threads).
+
+- **Received** shows read-only shares, invitations and your own submission times.
+  The owner's acceptance stays private and has no effect on the order of your updates.
+- **Sent** shows the reviewer's verdict and whether you accepted that specific approval.
+  Revocation replaces the entire summary with the delegation ID and revision, reviewer ID,
+  issue time and revocation time. This record can outlast the original access window while
+  both accounts remain available. The reviewer loses the entry.
+- Opening a revision or opinion checks access again. **Back to activity** reloads the
+  original page. To copy a receipt or revoke a share, use **My outbox**.
+  Missing entries alone do not establish revocation or the outcome of a write.
+
+Only the combined router exposes `POST /platform/v1/reviews/activity`. It shares the
+request limit and headers of the mailboxes. Send `{"schema_version":1,"box":"inbox","offset":0}`
+or change `box` to `"outbox"`. Include `reviewer_id` only for a roster outbox, where it
+is required. The response echoes `schema_version`, `box` and `offset`, with `next_offset`
+and `items`. The [inbox paging rules](#reviewer-inbox) apply, including sparse pages.
+Results sort by latest visible time descending, then delegation ID ascending.
+
+Each `active` item has `kind`, a mailbox summary in `entry`, `issued_at`, `reviewed_at`
+and `accepted_at`. The latter two are null when absent or hidden. A `revoked` item
+has only `kind`, `delegation_id`, `delegation_revision`, `reviewer_id`, `issued_at`
+and `revoked_at`. Times are UTC to the second. No item contains an attachment,
+opinion text or acceptance receipt.
+
+## Conversation threads
+
+When enabled, choose **Activity → Received** or **Sent**, then **View messages**.
+Every share has its own conversation, even when two people review the same version.
+The original PostgreSQL records supply the messages in order of issue, submission
+and acceptance. Only participants entitled to each event can see it. Hosts can
+also enable [two-way text messages](#two-way-text-messages).
+
+**Unread on this page** counts visible conversations with an incoming message you
+have not acknowledged. The reviewer receives the share or invitation. The owner
+receives the submitted opinion. Each participant can receive at most one such
+message per delegation. Your own actions never mark the other person's message
+as read. Use the button on an incoming message to open its exact revision or
+opinion. This runs a fresh check and does not change read status.
+
+**Mark as read** saves your progress for this account across sessions and devices.
+The other person does not receive a read receipt. A lost response leaves progress
+unconfirmed. Reopen Activity to check. Revoked, expired and superseded shares
+cannot open a conversation or accept a marker. The owner's minimal revocation
+record carries no unread state.
+
+### Host configuration
+
+1. As the schema owner, select the intended schema-3 ledger and run
+   [0026](../../engine/migrations/0026_collaboration_review_thread_reads.sql) once.
+   Keep the existing ledger and read-only preflight grants unchanged. The command
+   role needs SELECT and INSERT on `collaboration_review_thread_reads`.
+2. Retain the original table OID with the trusted ledger configuration. Pass
+   `state.with_activity_threads(table_oid)?` into `build_platform_review_router`.
+   The host never installs the table on startup. A replacement table needs explicit
+   review. Without this option, the original activity response is unchanged and
+   both thread commands are unavailable.
+3. The table stores only the installation, delegation, principal and account IDs.
+   Row presence records one acknowledgement. Repeating it adds no rows. Existing
+   incoming messages start unread. Historical markers remain after revocation.
+
+The enabled activity response adds `unread` to each active item. The following
+POSTs under `/platform/v1/reviews/` use the same Session and request checks as activity.
+Both return `schema_version`, `box` and the current active `item`.
+
+| Command | Fields in addition to the original three receipt fields |
+| --- | --- |
+| `thread` | `box` set to `inbox` or `outbox` |
+| `mark-read` | The same `box`, `confirm: true` and `message` set to `share` for the inbox or `review` for the outbox |
+
+Neither request accepts a participant ID. The current Session and the exact
+delegation determine the pair. Marking a future opinion is refused.
+
+### Two-way text messages
+
+Open a share from [Conversations](#conversations-and-message-history) or **Activity → View messages**.
+The sender and recipient can both write a question
+or reply and choose **Send message**. They can discuss a read-only share without
+changing editing, review or acceptance rights. The conversation updates while visible.
+You can also select **Refresh messages**. If delivery is
+uncertain, reopen the conversation and check before sending again. The page never
+resends automatically. Drafts live only on the current page.
+
+**Mark messages as read** covers incoming text up to the last reply displayed
+when you clicked. A later reply stays unread. **Mark activity as read** separately
+acknowledges the invitation or formal opinion. A conversation with both reminders
+counts once on this page. Activity keeps its review ordering and hides message text.
+
+Each share holds up to 100 plain text messages ordered by server sequence. The limit
+per message is 2,000 UTF-8 bytes. Tabs and LF line breaks are allowed. Blank messages
+and other control characters are rejected. A full thread remains readable and can
+still be acknowledged. Revocation, expiry or a superseding version blocks subsequent
+reads and sends. Revocation retains stored history and cannot recall previously
+displayed content. The host stores readable UTF-8 bytes. Protect database and backup
+access accordingly. This feature does not provide end-to-end encryption.
+
+**Host setup**
+
+Complete the 0026 setup above. Have the same schema owner run
+[0027](../../engine/migrations/0027_collaboration_review_thread_messages.sql) once
+in that ledger. Grant the command role only SELECT and INSERT on the two new tables.
+Retain the original message and receipt table OIDs and pass
+`state.with_activity_threads(read_oid)?.with_thread_messages(messages_oid, receipts_oid)?`.
+Hosts with only 0026 retain the existing progress-only contract.
+See [proposal #7](https://github.com/Team-silvortex/cyanrex-lab/issues/7).
+
+When enabled, active items include `text_unread`. The `thread` and `mark-read` commands
+and both commands below still return the current `item` and the full `messages` array.
+Each message has `sequence`, `message_id`,
+`own`, `text`, `sent_at` and the caller's `unread` flag. The new POSTs require the same
+selector and `box` as `thread` plus the fields below.
+
+| Command | Additional fields |
+| --- | --- |
+| `send-message` | `confirm: true`, a nonzero lowercase hyphenated UUID `message_id` and `text`. Repeating the same ID and text as the same sender on this share returns current history. A different sender or payload using the same key gets 409. |
+| `mark-messages-read` | `confirm: true` and the last displayed incoming sequence in `through`. Older confirmations never move progress back. A future sequence or an outgoing message conflicts. |
+
+### Conversations and message history
+
+On `/platform/reviews/receipt`, choose **Conversations**, then **Received** or **Sent**.
+In roster mode, choose one reviewer for sent conversations. Each active share has one
+conversation. The list sorts by the most recent text message, newest first, using
+the issue time for shares without messages. Ties use ascending delegation ID.
+The list shows the title, revision, time and unread badge without a text preview.
+Revoked shares disappear from both participants' conversation lists.
+
+Open a conversation to see its latest 20 messages. **Load earlier messages** adds up
+to 20 older messages at a time and preserves your reading position. If earlier unread
+replies exist, load the first unread one before marking messages as read. Paging and
+automatic updates never acknowledge a message. When a reply arrives while you are
+reading older messages, choose **New messages · Jump to latest** to see it.
+**Back to conversations** reloads the list page you came from.
+
+While the page is visible, the browser checks the current list page or fetches new
+messages in the open conversation about every 2.5 seconds. If more new messages are
+waiting, it fetches another page after about 250 ms. Hiding the page pauses checks.
+Showing it again triggers an immediate check. Updates preserve the draft you are typing.
+If a current read fails, access lapses or a reply fails validation, the page clears
+the list or conversation and stops updating. Reopen it to check access. The server
+does not push messages and the page does not retry failed requests automatically.
+
+The combined router provides these read-only POSTs with the text message configuration
+above. No additional migration is required. Each request checks the existing Session
+and share permissions. Standalone routers and hosts configured only for activity
+read markers do not provide these endpoints.
+
+- `POST /platform/v1/reviews/conversations` uses the request fields, roster scope and
+  paging rules of `activity`. The `items` array includes only `active` entries with
+  `unread`, `text_unread` and an additional `last_message_at` in UTC to whole seconds,
+  or null if nobody has sent a message.
+- `POST /platform/v1/reviews/message-page` takes the three receipt fields and `box` used
+  by `thread`. Omit the cursor for the latest 20 messages. Pass an integer `before`
+  (2–100) for the preceding 20, or an integer `after` (0–100) for the next 20.
+  The cursors are mutually exclusive and omit the indicated message. Invalid format
+  or range returns 400. An otherwise valid cursor beyond the current total returns
+  409 after authorization.
+
+The page returns `schema_version`, `box`, the current `item` without `last_message_at`,
+and `messages` in consecutive ascending sequence order. The conversation-wide `total`
+is at most 100. The caller's `read_through` is the last acknowledged incoming sequence,
+or 0. The earliest unread incoming sequence is `first_unread`, or null. Both this
+field and `item.text_unread` cover the whole conversation, even when the current page
+contains no unread messages.
 
 ## Reviewer inbox
 
@@ -181,6 +356,18 @@ is null. Refreshing checks the current page again. Results can change between re
 shares to the configured reviewer. Expand a row to copy the private receipt, even
 before the reviewer responds. Revoked, expired and superseded revisions disappear
 on a fresh read. An empty page cannot establish whether an earlier write succeeded.
+
+To stop access after closing the sharing page, expand **Receipt and access** on
+the specific row and choose **Revoke access**. Check the recipient ID, Task ID,
+revision and delegation ID, especially if you shared the same revision twice.
+**Keep access** returns to the list without a request. **Confirm revocation** sends
+one `revoke` request for this delegation. Other shares, delivered copies and existing
+acceptance records stay unchanged.
+
+Only a matching receipt with the next delegation revision confirms revocation.
+Choose **Back to outbox** to reload the same recipient and page. If the reply is
+missing or inconsistent, access may still be active. Check the displayed delegation
+ID with the operator. The page does not repeat the request.
 
 **View opinion** makes a separate `opinion` request. The page checks the original
 receipt, Task revision, reviewer and verdict before showing the opinion. For an
@@ -295,19 +482,31 @@ mismatches and shared capacity. Six mailbox cases check paging across stale revi
 participant isolation, request contracts, expiry during a lock wait and the distinction
 between different opinions on one accepted revision. Three roster cases exercise
 two independent reviewers, unavailable accounts, list privacy and request validation.
-This runner selects 20 SQL cases in addition to the eight standalone cases above.
+Three activity cases check participant-specific timelines, revocation and paging.
+Three more check the read markers after reconnection, account isolation and table replacement.
+Three message cases cover concurrent sends, private progress, isolation and storage failures.
+Two cases check conversation order, roster isolation, history paging and invalid off-page records.
+This runner selects 31 SQL cases in addition to the eight standalone cases above.
 
 Run the page and receipt checks with
-`node --test scripts/tests/reviewConfirmationPage.test.mjs scripts/tests/reviewReceipt*.test.mjs`.
+`node --test scripts/tests/reviewConfirmationPage.test.mjs scripts/tests/reviewReceipt*.test.mjs scripts/tests/reviewActivityFlow.test.mjs scripts/tests/reviewThread*.test.mjs scripts/tests/reviewLiveFlow.test.mjs`.
 For Chrome, set `CYANREX_PLAYWRIGHT_MODULE` and `CYANREX_CHROMIUM_PATH`, then run
-`node --test scripts/tests/reviewConfirmation.browser.mjs scripts/tests/reviewReceipt.browser.mjs`.
-Both suites load the actual pages and content security policy with simulated API responses.
+`node --test scripts/tests/reviewConfirmation.browser.mjs scripts/tests/reviewReceipt.browser.mjs scripts/tests/reviewActivity.browser.mjs scripts/tests/reviewThread.browser.mjs scripts/tests/reviewSync.browser.mjs`.
+All five suites load the actual pages and content security policy with simulated API responses.
+They include checks for foreground updates, reading position and draft preservation.
 
 To exercise the whole workflow, keep the Chrome settings, set `CYANREX_TEST_DATABASE_URL`
 to an isolated PostgreSQL instance with role and database creation privileges, and run
-`bash scripts/test-platform-review-browser.sh`. The fixture runs two independent
-Chrome scenarios, one fixed pair and one selection from a two-person roster.
-Each uses separate owner and reviewer contexts and a fresh PostgreSQL fixture.
+`bash scripts/test-platform-review-browser.sh`. The first two Chrome scenarios
+revoke on the original sharing page with a fixed pair and a two-person roster.
+The third closes that page and revokes from a fresh outbox tab in roster mode.
+The fourth enables threads for a fixed pair and confirms both personal markers in SQL.
+The first four check both activity views after revocation. In the fifth, the reviewer
+opens a share from Activity and asks a question. The owner replies from Conversations.
+This checks automatic updates with a draft in progress, both text acknowledgements,
+reload and denial after revocation. The number of read-only polls varies with timing.
+Each scenario
+uses separate owner and reviewer contexts and a fresh PostgreSQL fixture.
 A private pipe forwards browser requests to the combined Axum router. Each scenario
 allows 64 exchanges including GETs, POSTs and the completion message.
 Host login, TLS and deployment on a LAN still require separate checks.

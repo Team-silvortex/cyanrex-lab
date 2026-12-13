@@ -3,7 +3,9 @@
 //! No application database, external listener, login or TLS acceptance is involved.
 use super::{
     fixture::{manifest, snapshot, Fixture},
-    support::{ordinary_members, Harness},
+    query,
+    support::{ordinary_members, provision_messages, provision_reads, Harness, LEDGER},
+    Row,
 };
 use axum::{
     body::{to_bytes, Body},
@@ -26,12 +28,23 @@ use tower::ServiceExt;
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL, explicit Playwright and Chrome"]
 async fn postgres_platform_review_browser_two_sessions() {
-    // Separate databases, ledgers, browser contexts and message budgets for the two modes.
-    browser_case(false).await;
-    browser_case(true).await;
+    // Each scenario gets an independent database, ledger, browser contexts and message budget.
+    browser_case(false, false, Conversation::Disabled).await;
+    browser_case(true, false, Conversation::Disabled).await;
+    browser_case(true, true, Conversation::Disabled).await;
+    browser_case(false, false, Conversation::Progress).await;
+    browser_case(false, false, Conversation::Discussion).await;
 }
 
-async fn browser_case(listed: bool) {
+enum Conversation {
+    Disabled,
+    Progress,
+    Discussion,
+}
+
+async fn browser_case(listed: bool, revoke_from_outbox: bool, conversation: Conversation) {
+    let threads = !matches!(conversation, Conversation::Disabled);
+    let messages = matches!(conversation, Conversation::Discussion);
     Fixture::checked(move |f| {
         Box::pin(async move {
             let h = Harness::new(f).await;
@@ -45,10 +58,18 @@ async fn browser_case(listed: bool) {
                 h.roster_router(PlatformReviewRoster::new(pair[0], choices).unwrap())
                     .await
             } else {
+                let mut commands = h.commands(pair, origin);
+                if threads {
+                    commands = commands.with_activity_threads(provision_reads(f).await).unwrap();
+                }
+                if messages {
+                    let (texts, receipts) = provision_messages(f).await;
+                    commands = commands.with_thread_messages(texts, receipts).unwrap();
+                }
                 build_platform_review_router(
                     h.storage().await,
                     h.binding(&h.ledger, pair),
-                    h.commands(pair, origin),
+                    commands,
                 )
                 .unwrap()
             };
@@ -65,12 +86,29 @@ async fn browser_case(listed: bool) {
             // Only synthetic ordinary-member Sessions, never the fixture administrator.
             let config = json!({
                 "origin": origin, "intent": intent, "owner": h.tokens[1], "reviewer": h.tokens[2],
-                "listed":listed
+                "listed": listed, "revokeFromOutbox": revoke_from_outbox, "threads":threads,
+                "messages": messages
             });
             timeout(Duration::from_secs(90), drive(app, config))
                 .await
                 .expect("review browser deadline exceeded");
-            let after = h.check_ledger([1, 1, 2, 1, 1]).await;
+            let expected = if messages { [1,1,2,1,0] } else { [1,1,2,1,1] };
+            let after = h.check_ledger(expected).await;
+            if messages {
+                // The two text acknowledgements never consume an invitation or file an opinion.
+                let opinions = query(&format!("SELECT count(review_id) FROM {LEDGER}.collaboration_delegated_reviews"))
+                    .fetch_one(f.owner()).await.unwrap().get::<i64,_>(0);
+                assert_eq!(opinions, 0);
+                for (table, column, count) in [("messages","sender_id",2),("receipts","actor_id",2),("reads","actor_id",0)] {
+                    let row = query(&format!("SELECT count(*), count(DISTINCT {column}) FROM {LEDGER}.collaboration_review_thread_{table}"))
+                        .fetch_one(f.owner()).await.unwrap();
+                    assert_eq!((row.get::<i64,_>(0),row.get::<i64,_>(1)),(count,count));
+                }
+            } else if threads {
+                let count = query(&format!("SELECT count(DISTINCT actor_id) FROM {LEDGER}.collaboration_review_thread_reads"))
+                    .fetch_one(f.owner()).await.unwrap().get::<i64,_>(0);
+                assert_eq!(count,2);
+            }
             assert!(before.last() == after.last());
             assert!(rows == snapshot(f).await && files == h.files());
             h.finish().await;
@@ -176,6 +214,11 @@ async fn drive(app: Router, config: Value) {
             "setup",
             "invitation",
             "open",
+            "question",
+            "reply",
+            "refresh",
+            "reopen",
+            "revoked-thread",
             "attachment",
             "submit",
             "opinion",

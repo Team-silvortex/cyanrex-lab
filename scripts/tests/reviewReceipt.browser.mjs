@@ -1,88 +1,8 @@
-// Real Chrome and the shipped CSP, with synthetic replies for non-happy paths.
-// reviewReceipt.live.mjs covers the separate two-Session Axum/SQL acceptance.
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import { after, before, test } from "node:test";
-import { pathToFileURL } from "node:url";
+import { test } from "node:test";
 import { mobileViewport, reachable } from "./platformMobile.mjs";
-
-const root = new URL("../../engine/src/platform_http/review/", import.meta.url);
-const origin = "https://receipt-fixture.invalid";
-const base = "/platform/reviews/";
-const api = "/platform/v1/reviews/";
-const pageUrl = origin + base + "receipt";
-const id = n => "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
-const receipt = { schema_version: 1, delegation_id: id(1), delegation_revision: 1 };
-const task = { ...receipt, task_id: id(2), task_revision: 3, policy: { name: "sample.review", version: 1 } };
-const choice = { ...task, review_id: id(3), review_revision: 1 };
-const markup = "<b>Budget</b> & <img src=/private>";
-const opinion = { ...choice, reviewer_id: id(4), verdict: "approved", comment: markup };
-const accepted = { ...choice, accepted_at: "2026-12-12T04:05:06Z" };
-const pin = (n, bytes) => ({
-  artifact_id: id(n), revision_id: id(n + 1), sha256: createHash("sha256").update(bytes).digest("hex"),
-  bytes_base64: Buffer.from(bytes).toString("base64"),
-});
-const work = { ...task, title: "Meeting", definition: null, owner_id: id(5), review_state: "invited", status: "draft",
-  manifest: null, inputs: [pin(6, markup), pin(8, Buffer.from([0, 255]))] };
-const assets = new Map([
-  ["receipt", ["receipt.html", "text/html"]],
-  ...["receipt.js", "receipt-flow.js", "receipt-labels.js", "receipt-api.js", "reviewers.js"].map(k => [k, [k, "text/javascript"]]),
-  ...["review.css", "receipt.css"].map(k => [k, [k, "text/css"]]),
-]);
-
-let browser;
-before(async () => {
-  const { chromium } = await import(pathToFileURL(process.env.CYANREX_PLAYWRIGHT_MODULE));
-  browser = await chromium.launch({ executablePath: process.env.CYANREX_CHROMIUM_PATH });
-});
-after(async () => browser?.close());
-
-async function setup(t, replies, locale = "en", width = 390, listed = false) {
-  const context = await browser.newContext({ viewport: { width, height: 812 }, locale, serviceWorkers: "block",
-    isMobile: width <= 500, hasTouch: width <= 500 });
-  const page = await context.newPage();
-  page.setDefaultTimeout(5000);
-  const csp = (await readFile(new URL("ui.rs", root), "utf8")).match(/const POLICY: &str = "([^"]+)";/)[1];
-  const calls = [], errors = [];
-  t.after(async () => { await context.close(); assert.deepEqual(errors, []); });
-  page.on("pageerror", () => errors.push("script error"));
-  await context.route("**/*", async route => {
-    const req = route.request();
-    const url = new URL(req.url());
-    const invalid = () => { errors.push("unexpected request"); return route.abort(); };
-    if (url.origin !== origin || url.search || url.hash) return invalid();
-    if (req.method() === "GET" && url.pathname.startsWith(base)) {
-      const file = assets.get(url.pathname.slice(base.length));
-      if (!file) return invalid();
-      const body = await readFile(new URL("ui/" + file[0], root), "utf8");
-      return route.fulfill({ status: 200, contentType: file[1] + "; charset=utf-8",
-        headers: { "content-security-policy": csp, "cache-control": "no-store", "x-content-type-options": "nosniff" },
-        body: listed && file[0] === "receipt.html" ? body.replace('<html lang="en">', '<html lang="en" data-reviewers>') : body });
-    }
-    const headers = await req.allHeaders();
-    const action = url.pathname.slice(api.length);
-    if (!url.pathname.startsWith(api) || req.method() !== "POST" || !Object.hasOwn(replies, action)
-      || headers.origin !== origin || headers["x-cyanrex-platform-request"] !== "1") return invalid();
-    const data = req.postDataJSON();
-    calls.push({ action, data });
-    const result = replies[action](data);
-    return result ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(result) })
-      : route.abort("failed");
-  });
-  const state = phase => page.locator('#status[data-state="' + phase + '"]').waitFor();
-  const fits = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  await page.goto(pageUrl);
-  await state("draft");
-  await fits();
-  assert.equal(await page.inputValue("#locale"), locale);
-  await page.fill("#receipt", JSON.stringify(receipt, null, 2));
-  assert.deepEqual(calls, []);
-  return { page, calls, state, fits };
-}
-
-const entry = { ...receipt, task_id: task.task_id, task_revision: task.task_revision, title: markup,
-  owner_id: work.owner_id, review_state: "invited" };
+import { accepted, choice, entry, id, markup, opinion, pageUrl, pin, receipt, sent, setup, task, work }
+  from "./reviewBrowserFixture.mjs";
 
 test("Traditional Chinese receipt language switches keep the original receipt and send no request", async t => {
   const {page, calls, fits} = await setup(t, {}, "zh-Hant", 320);
@@ -120,6 +40,7 @@ test("mobile inbox pages are manual, translated and text-only until a single rev
   assert.ok(await page.isHidden("#inbox-empty"));
   assert.ok(await page.isHidden("#details"));
   assert.equal(await rows.locator("img").count(), 0);
+  assert.equal(await rows.locator(".revoke-share").count(), 0);
   assert.ok((await rows.nth(1).innerText()).includes(markup));
   assert.ok((await page.innerText("#inbox-owner")).includes(work.owner_id));
   const details = rows.nth(1).locator("details");
@@ -174,9 +95,6 @@ test("pagehide and a changed entry clear all list data without automatic reads",
   assert.deepEqual(calls.map(c => c.action), ["inbox", "inbox", "open"]);
 });
 
-const sent = { ...receipt, task_id: task.task_id, task_revision: task.task_revision, title: markup,
-  reviewer_id: opinion.reviewer_id, review_state: "approved" };
-
 test("only the listed owner outbox requests reviewers and pins the selection on return", async t => {
   const { page, calls, state, fits } = await setup(t, {
     inbox: () => ({ schema_version: 1, offset: 0, next_offset: null, items: [] }),
@@ -202,7 +120,7 @@ test("only the listed owner outbox requests reviewers and pins the selection on 
   assert.ok((await page.textContent("#outbox-filter")).includes("王".repeat(21)));
   assert.ok((await page.textContent("#outbox-reviewer")).includes(sent.reviewer_id));
   await fits();
-  await page.click("#outbox-items button");
+  await page.click("#outbox-items li > button");
   await state("opinion");
   await page.click("#return-list");
   await state("outbox");
@@ -266,9 +184,13 @@ test("mobile outbox shows progress and recoverable receipts without fetching opi
   for (const [i, item] of items.entries()) {
     const row = rows.nth(i);
     assert.ok(!(await row.innerText()).includes(item.reviewer_id));
-    assert.equal(await row.locator("button").count(), i < 2 ? 0 : 1);
+    assert.equal(await row.locator(":scope > button").count(), i < 2 ? 0 : 1);
+    const revoke = row.locator("details button.revoke-share");
+    assert.equal(await revoke.count(), 1);
+    assert.ok(await revoke.isHidden());
     assert.ok(await row.locator("pre").isHidden());
     await row.locator("summary").click();
+    assert.ok(await revoke.isVisible());
     assert.deepEqual(JSON.parse(await row.locator("pre").innerText()), { ...receipt, delegation_id: item.delegation_id });
   }
   await fits();
@@ -278,7 +200,7 @@ test("mobile outbox shows progress and recoverable receipts without fetching opi
   await page.selectOption("#locale", "en");
   await fits();
   assert.equal(calls.length, 2);
-  await rows.nth(2).locator("button").click();
+  await rows.nth(2).locator(":scope > button").click();
   await state("opinion");
   assert.equal(await rows.count(), 0);
   assert.equal(await page.textContent("#outbox-reviewer"), "");
@@ -296,6 +218,101 @@ test("mobile outbox shows progress and recoverable receipts without fetching opi
   ]);
 });
 
+test("listed mobile outbox revokes just the confirmed share and reloads its recipient and page on request", async t => {
+  const selected = { ...sent, delegation_id: id(17), task_revision: 217, review_state: "read_only" };
+  const other = { ...selected, delegation_id: id(16) };
+  const selector = { ...receipt, delegation_id: selected.delegation_id };
+  let revoked = false;
+  const { page, calls, state, fits } = await setup(t, {
+    reviewers: () => ({ schema_version: 1, reviewers: [
+      { reviewer_id: id(12), label: "Lee" }, { reviewer_id: sent.reviewer_id, label: "Min" },
+    ] }),
+    outbox: ({ offset }) => ({ schema_version: 1, offset, next_offset: offset ? null : 4,
+      items: offset ? (revoked ? [other] : [other, selected]) : [] }),
+    revoke: () => { revoked = true; return { ...selector, delegation_revision: 2 }; },
+  }, "zh-Hant", 320, true);
+  await mobileViewport(page);
+  await page.tap("#outbox");
+  await page.selectOption("#reviewer-choice", selected.reviewer_id);
+  await page.tap("#open-outbox");
+  await state("outbox");
+  await page.tap("#outbox-next");
+  const row = page.locator("#outbox-items li").nth(1);
+  async function ask() {
+    const details = row.locator("details");
+    if (!await details.evaluate(node => node.open)) await details.locator("summary").tap();
+    const action = details.locator("button.revoke-share");
+    await reachable(action);
+    await action.tap();
+    await state("confirmRevoke");
+    assert.ok(await page.locator("#cancel-revoke").evaluate(node => node === document.activeElement));
+    assert.ok(await page.isHidden("#outbox-panel"));
+    assert.ok(await page.isHidden("#start"));
+  }
+  await ask();
+  await page.tap("#cancel-revoke");
+  await state("outbox");
+  assert.ok(await page.isHidden("#revocation"));
+  assert.equal(calls.length, 3);
+  await ask();
+  const captions = new Set();
+  for (const locale of ["zh-Hant", "ko", "en", "zh-CN"]) {
+    await page.selectOption("#locale", locale);
+    captions.add(await page.innerText("#confirm-revoke"));
+    const summary = await page.innerText("#revocation");
+    for (const value of [selected.title, selected.reviewer_id, selected.delegation_id, selected.task_id, "217"]) {
+      assert.ok(summary.includes(value));
+    }
+    assert.ok(!summary.includes(other.delegation_id));
+    assert.equal(await page.locator("#revocation img").count(), 0);
+    await fits();
+  }
+  assert.equal(captions.size, 4);
+  assert.equal(calls.length, 3);
+  await reachable(page.locator("#confirm-revoke"));
+  await page.tap("#confirm-revoke");
+  await state("revoked");
+  assert.ok(await page.isHidden("#confirm-revoke"));
+  assert.equal(calls.length, 4);
+  await fits();
+  await page.tap("#return-list");
+  await state("outbox");
+  assert.equal(await page.locator("#outbox-items li").count(), 1);
+  assert.ok(!(await page.textContent("body")).includes(selected.delegation_id));
+  const query = offset => ({ action: "outbox", data: { schema_version: 1, offset, reviewer_id: selected.reviewer_id } });
+  assert.deepEqual(calls, [
+    { action: "reviewers", data: { schema_version: 1 } }, query(0), query(4),
+    { action: "revoke", data: { ...selector, confirm: true } }, query(4),
+  ]);
+});
+
+test("a lost outbox revoke response stays unknown and pagehide removes its private details", async t => {
+  const { page, calls, state } = await setup(t, {
+    outbox: () => ({ schema_version: 1, offset: 0, next_offset: null, items: [{ ...sent, review_state: "accepted" }] }),
+    revoke: () => null,
+  }, "en", 1100);
+  await page.click("#outbox");
+  await page.click("#outbox-items summary");
+  await page.click("#outbox-items button.revoke-share");
+  await state("confirmRevoke");
+  await page.click("#confirm-revoke");
+  await state("revokeUnknown");
+  assert.ok((await page.innerText("#revocation")).includes(sent.delegation_id));
+  assert.ok(await page.isHidden("#confirm-revoke"));
+  assert.ok(await page.isHidden("#cancel-revoke"));
+  await page.selectOption("#locale", "ko");
+  await state("revokeUnknown");
+  await page.evaluate(() => dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
+  await state("draft");
+  assert.equal(await page.inputValue("#receipt"), "");
+  const body = await page.textContent("body");
+  for (const value of [sent.title, sent.delegation_id, sent.task_id, sent.reviewer_id]) assert.ok(!body.includes(value));
+  assert.deepEqual(calls, [
+    { action: "outbox", data: { schema_version: 1, offset: 0 } },
+    { action: "revoke", data: { ...receipt, confirm: true } },
+  ]);
+});
+
 test("accepted entries never re-enable confirmation even after a failed detail check", async t => {
   let checks = 0;
   const { page, calls, state } = await setup(t, {
@@ -303,7 +320,7 @@ test("accepted entries never re-enable confirmation even after a failed detail c
     opinion: () => opinion, acceptance: () => ++checks > 1 ? accepted : null,
   });
   await page.click("#outbox");
-  await page.click("#outbox-items li button");
+  await page.click("#outbox-items li > button");
   await state("opinion");
   assert.ok(await page.isHidden("#prepare-accept"));
   assert.ok(await page.isHidden("#confirm-accept"));

@@ -95,6 +95,108 @@ const sent = { ...selector, task_id: task.task_id, task_revision: task.task_revi
   reviewer_id: opinion.reviewer_id, title: work.title, review_state: "approved" };
 const outbox = { ...page, items: [sent] };
 
+test("only the owner's current outbox row can open a cancellable revocation", async () => {
+  const fresh = structuredClone(outbox);
+  const pages = [outbox, fresh];
+  const { flow, calls } = setup({ inbox: () => page, outbox: () => pages.shift() });
+  await flow.inbox();
+  flow.askRevoke(entry);
+  await flow.revoke(entry);
+  assert.equal(flow.state.phase, "inbox");
+  flow.clear();
+  await flow.outbox();
+  await flow.outbox("refresh");
+  flow.askRevoke(sent);
+  flow.askRevoke({ ...sent });
+  const current = fresh.items[0];
+  await flow.revoke(current);
+  assert.equal(flow.state.phase, "outbox");
+  flow.askRevoke(current);
+  assert.equal(flow.state.phase, "confirmRevoke");
+  const first = flow.state.revocation;
+  assert.deepEqual(first, sent);
+  assert.notEqual(first, current);
+  assert.ok(Object.isFrozen(first));
+  await flow.outbox("next");
+  await flow.select(current);
+  await flow.returnToList();
+  flow.cancelRevoke(first);
+  assert.equal(flow.state.phase, "outbox");
+  assert.equal(flow.state.page, fresh);
+  flow.askRevoke(current);
+  await flow.revoke(first);
+  flow.cancelRevoke(first);
+  assert.equal(flow.state.phase, "confirmRevoke");
+  flow.clear();
+  await flow.revoke(first);
+  assert.deepEqual(flow.state, { phase: "draft" });
+  assert.deepEqual(calls.map(c => c.action), ["inbox", "outbox", "outbox"]);
+});
+
+test("revocation pins one row, submits once and returns to the same recipient and offset on demand", async () => {
+  for (const review_state of ["invited", "read_only", "approved", "commented", "changes_requested", "accepted"]) {
+    const selected = { ...sent, review_state, delegation_id: uuid(9) };
+    const next = { ...outbox, items: [sent, selected], offset: 4, next_offset: null };
+    const pages = [outbox, next, { ...next, items: [sent] }];
+    const done = Promise.withResolvers();
+    const { flow, calls } = setup({ outbox: () => pages.shift(), revoke: () => done.promise }, true);
+    await flow.outbox();
+    await flow.openOutbox(sent.reviewer_id);
+    await flow.outbox("next");
+    flow.askRevoke(selected);
+    const target = flow.state.revocation;
+    flow.askRevoke(sent);
+    selected.delegation_id = sent.delegation_id;
+    const pending = flow.revoke(target);
+    assert.equal(flow.state.phase, "revoking");
+    assert.equal(flow.state.previous, undefined);
+    await flow.revoke(target);
+    flow.cancelRevoke(target);
+    await flow.returnToList();
+    assert.equal(flow.state.phase, "revoking");
+    assert.equal(calls[2].bound, target);
+    assert.deepEqual(calls[2].data, { ...selector, delegation_id: uuid(9), confirm: true });
+    done.resolve({ ...selector, delegation_id: uuid(9), delegation_revision: 2 });
+    await pending;
+    assert.equal(flow.state.phase, "revoked");
+    assert.equal(flow.returnBox, "outbox");
+    await flow.revoke(target);
+    assert.equal(calls.length, 3);
+    await flow.returnToList();
+    assert.deepEqual(flow.state.page.items, [sent]);
+    assert.deepEqual(calls.map(c => c.action), ["outbox", "outbox", "revoke", "outbox"]);
+    assert.deepEqual(calls.at(-1).data, { schema_version: 1, offset: 4, reviewer_id: sent.reviewer_id });
+  }
+});
+
+test("a lost revocation cannot be replayed and a late result cannot revive cleared data", async () => {
+  for (const clear of [false, true]) {
+    const late = Promise.withResolvers();
+    const { flow, calls } = setup({ outbox: () => outbox, revoke: () => late.promise });
+    await flow.outbox();
+    flow.askRevoke(sent);
+    const target = flow.state.revocation;
+    const pending = flow.revoke(target);
+    if (clear) {
+      flow.clear();
+      assert.ok(calls[1].signal.aborted);
+      late.resolve({ ...selector, delegation_revision: 2 });
+    } else late.reject(new Error("private"));
+    await pending;
+    await flow.revoke(target);
+    await flow.check();
+    await flow.returnToList();
+    assert.equal(flow.returnBox, undefined);
+    assert.deepEqual(calls.map(c => c.action), ["outbox", "revoke"]);
+    if (clear) assert.deepEqual(flow.state, { phase: "draft" });
+    else {
+      assert.equal(flow.state.phase, "revokeUnknown");
+      assert.equal(flow.state.revocation.delegation_id, sent.delegation_id);
+      assert.ok(!JSON.stringify(flow.state).includes("private"));
+    }
+  }
+});
+
 test("listed outboxes pin the chosen reviewer through pagination, refresh and return only", async () => {
   const next = { ...outbox, offset: 4, next_offset: null };
   const pages = [outbox, next, next, next];
@@ -373,11 +475,13 @@ test("receipt UI is local, translated and explicitly selected for CI", async () 
     assert.equal(row.length, 4);
     assert.ok(row.every(s => s.trim()));
   }
-  for (const name of ["receipt.js", "receipt-api.js", "receipt-flow.js"]) {
+  for (const name of ["receipt.js", "receipt-api.js", "receipt-flow.js", "receipt-live.js"]) {
     assert.doesNotMatch(await read(name), /innerHTML|insertAdjacentHTML|document\.cookie|localStorage|sessionStorage|indexedDB|console\.|sendBeacon|XMLHttpRequest/);
   }
   const ci = await readFile(new URL("../test-platform-browser-ci.sh", import.meta.url), "utf8");
   assert.match(ci, /^node --test scripts\/tests\/reviewReceipt\.browser\.mjs$/m);
+  assert.match(ci, /^node --test scripts\/tests\/reviewActivity\.browser\.mjs$/m);
+  assert.match(ci, /^node --test scripts\/tests\/reviewSync\.browser\.mjs$/m);
   assert.match(ci, /^bash scripts\/test-platform-review-browser\.sh$/m);
   const runner = await readFile(new URL("../test-platform-review-browser.sh", import.meta.url), "utf8");
   assert.match(runner, /^run_review_sql_tests platform_review_browser_tdd browser::postgres_platform_review_browser_two_sessions$/m);

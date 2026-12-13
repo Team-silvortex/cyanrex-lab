@@ -71,16 +71,15 @@ impl SessionReviewWork {
             .await
             .map_err(|_| Error::Unavailable)
     }
+}
 
+impl SessionReviewAccess {
     /// The reviewer sees submission status without an opinion ID or comment.
-    pub(super) async fn access(
-        &self,
-        tx: &mut Tx<'_>,
-        store: &ReviewDelegationStore,
+    pub(super) fn from_invitation(
         record: &StoredReviewDelegation,
-    ) -> ReadResult<SessionReviewAccess> {
-        let invitation = self.invitation(tx, store, record).await?;
-        Ok(match invitation {
+        invitation: Option<ReviewInvitation>,
+    ) -> Self {
+        match invitation {
             None => SessionReviewAccess::ReadOnly,
             Some(ReviewInvitation::Open) => {
                 SessionReviewAccess::Invited(record.intent().policy().clone())
@@ -88,7 +87,7 @@ impl SessionReviewWork {
             Some(ReviewInvitation::Submitted(_)) => {
                 SessionReviewAccess::Submitted(record.intent().policy().clone())
             }
-        })
+        }
     }
 }
 
@@ -181,7 +180,8 @@ impl DurableAuthSource {
                     .await?;
                 context.select_target(&mut tx, store.namespace()).await?;
                 if let Some(work) = work {
-                    let access = work.access(&mut tx, store, record).await?;
+                    let invitation = work.invitation(&mut tx, store, record).await?;
+                    let access = SessionReviewAccess::from_invitation(record, invitation);
                     result = Some((work, access));
                 }
             }

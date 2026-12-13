@@ -38,6 +38,16 @@ const inbox = { ...first, next_offset: 4, items: [entry] };
 const sent = { ...receipt, task_id: work.task_id, task_revision: work.task_revision, title: work.title,
   reviewer_id: opinion.reviewer_id, review_state: "approved" };
 const outbox = { ...first, next_offset: 4, items: [sent] };
+const revoke = { ...receipt, confirm: true };
+const revoked = { ...receipt, delegation_revision: 2 };
+const receivedQuery = { ...first, box: "inbox" };
+const sentQuery = { ...first, box: "outbox" };
+const activityQuery = { ...sentQuery, reviewer_id: sent.reviewer_id };
+const issued = "2026-12-12T09:10:30Z", reviewed = "2026-12-12T09:11:31Z", decided = "2026-12-12T09:15:31Z";
+const active = { kind: "active", entry: sent, issued_at: issued, reviewed_at: reviewed, accepted_at: null };
+const withdrawn = { kind: "revoked", delegation_id: id(8), delegation_revision: 2,
+  reviewer_id: sent.reviewer_id, issued_at: issued, revoked_at: decided };
+const activity = { ...sentQuery, next_offset: 4, items: [withdrawn, active] };
 
 test("inbox accepts sparse pages and only aligned offsets", async t => {
   let page = { ...inbox, items: [] };
@@ -119,6 +129,95 @@ test("a selected reviewer can scope only outbox pages and must match every retur
   assert.deepEqual(await listed("outbox", query), page);
 });
 
+test("activity requires a box and accepts one selected reviewer only for a roster outbox", async t => {
+  let page = activity;
+  const fetch = t.mock.method(globalThis, "fetch", async () => json(page));
+  const listed = query => request("activity", query, undefined, undefined, true);
+  for (const bad of [first, activityQuery, { ...sentQuery, box: "all" }, { ...sentQuery, schema_version: 2 },
+    { ...receivedQuery, owner_id: entry.owner_id }, { ...sentQuery, offset: 1 }, { ...sentQuery, offset: 256 }])
+    await assert.rejects(request("activity", bad));
+  for (const bad of [sentQuery, { ...activityQuery, box: "inbox" }, { ...activityQuery, reviewer_id: null },
+    { ...activityQuery, reviewer_id: id(0) }, { ...activityQuery, confirm: true }]) await assert.rejects(listed(bad));
+  await assert.rejects(request("outbox", sentQuery));
+  assert.equal(fetch.mock.callCount(), 0);
+  assert.deepEqual(await listed(activityQuery), activity);
+  assert.deepEqual(JSON.parse(fetch.mock.calls[0].arguments[1].body), activityQuery);
+  page = { ...activity, box: "inbox", items: [] };
+  assert.deepEqual(await listed(receivedQuery), page);
+  page = { ...page, offset: 252, next_offset: null };
+  assert.deepEqual(await request("activity", { ...receivedQuery, offset: 252 }), page);
+});
+
+test("activity only shows timestamps backed by the visible status and exact entry type", async t => {
+  let page;
+  t.mock.method(globalThis, "fetch", async () => json(page));
+  for (const [query, row, states] of [
+    [receivedQuery, entry, ["read_only", "invited", "submitted"]],
+    [sentQuery, sent, ["read_only", "invited", "commented", "changes_requested", "approved", "accepted"]],
+  ]) {
+    for (const review_state of states) {
+      const item = { ...active, entry: { ...row, review_state },
+        reviewed_at: ["read_only", "invited"].includes(review_state) ? null : reviewed,
+        accepted_at: review_state === "accepted" ? decided : null };
+      page = { ...query, next_offset: null, items: [item] };
+      assert.deepEqual(await request("activity", query), page);
+      for (const patch of [
+        { reviewed_at: item.reviewed_at ? null : reviewed }, { accepted_at: item.accepted_at ? null : decided },
+        { reviewed_at: undefined }, { accepted_at: undefined }, { kind: "unknown" }, { revoked_at: null },
+        { entry: { ...item.entry, comment: "PRIVATE" } }, { entry: { ...item.entry, delegation_revision: 2 } },
+      ]) {
+        page.items = [{ ...item, ...patch }];
+        await assert.rejects(request("activity", query), { message: "Review request failed" });
+      }
+    }
+  }
+  page = { ...receivedQuery, next_offset: null, items: [withdrawn] };
+  await assert.rejects(request("activity", receivedQuery));
+});
+
+test("activity is bounded, scoped to one peer, and never includes task details for revoked shares", async t => {
+  let page;
+  const fetch = t.mock.method(globalThis, "fetch", async () => json(page));
+  let requests = 0;
+  for (const patch of [
+    { schema_version: 2 }, { box: "inbox" }, { box: undefined }, { offset: 4 }, { next_offset: 8 },
+    { items: null }, { reviewer_id: sent.reviewer_id }, { items: [active, active] },
+    { items: [{ ...withdrawn, delegation_id: sent.delegation_id }, active] },
+    { items: [withdrawn, { ...active, entry: { ...sent, reviewer_id: id(9) } }] },
+    { items: [1, 2, 3, 4, 5].map(n => ({ ...withdrawn, delegation_id: id(n) })) },
+    ...[{ task_id: sent.task_id }, { title: "PRIVATE" }, { entry: sent }, { reviewed_at: reviewed },
+      { reviewer_id: id(0) }, { delegation_id: id(0) }, { delegation_revision: 1 }, { issued_at: undefined },
+      { revoked_at: null }].map(change => ({ items: [{ ...withdrawn, ...change }] })),
+  ]) {
+    page = { ...activity, ...patch };
+    await assert.rejects(request("activity", sentQuery), { message: "Review request failed" });
+    assert.equal(fetch.mock.callCount(), ++requests);
+  }
+  for (const item of [active, withdrawn]) {
+    page = { ...activity, items: [item] };
+    await assert.rejects(request("activity", { ...activityQuery, reviewer_id: id(9) }, undefined, undefined, true));
+  }
+});
+
+test("activity validates UTC seconds and sorts by the latest visible timestamp with ascending ID ties", async t => {
+  let page = { ...activity };
+  t.mock.method(globalThis, "fetch", async () => json(page));
+  const recorded = { ...active, entry: { ...sent, review_state: "accepted" }, accepted_at: decided };
+  page.items = [recorded, withdrawn];
+  assert.deepEqual(await request("activity", sentQuery), page);
+  for (const items of [
+    [withdrawn, recorded], [active, withdrawn], [{ ...active, issued_at: decided }],
+    [{ ...recorded, accepted_at: issued }], [{ ...withdrawn, issued_at: decided, revoked_at: reviewed }],
+    ...[null, 0, "2026-02-29T10:00:00Z", "2026-10-01T24:00:00Z", "1969-12-31T23:59:59Z",
+      "2026-12-12T09:10:29+00:00", "2026-12-12T09:10:29.000Z"].map(issued_at => [{ ...active, issued_at }]),
+    [{ ...active, reviewed_at: accepted.accepted_at }], [{ ...recorded, accepted_at: "PRIVATE" }],
+    [{ ...withdrawn, revoked_at: "2026-12-12T10:63:45Z" }],
+  ]) {
+    page.items = items;
+    await assert.rejects(request("activity", sentQuery), { message: "Review request failed" });
+  }
+});
+
 test("only the three exact receipt fields are accepted from owner page or compact JSON", () => {
   const serialized = JSON.stringify(receipt);
   assert.deepEqual(parseReceipt("\r\n " + JSON.stringify(receipt, null, 2) + " "), receipt);
@@ -148,17 +247,18 @@ test("review comments follow the engine UTF-8 byte, scalar and control bounds", 
     assert.throws(() => decision({ ...opinion, ...change }));
 });
 
-test("seven explicit same-origin actions use only the fields of their own wire contract", async t => {
+test("nine explicit same-origin actions use only the fields of their own wire contract", async t => {
   let next;
   const fetch = t.mock.method(globalThis, "fetch", async () => json(next));
   const { signal } = new AbortController();
-  for (const [action, data, result] of [
-    ["inbox", first, inbox], ["outbox", first, outbox],
-    ["open", receipt, work], ["submit", edit, opinion], ["opinion", receipt, opinion],
+  for (const [action, data, result, expected] of [
+    ["inbox", first, inbox], ["outbox", first, outbox], ["activity", sentQuery, activity],
+    ["open", receipt, work], ["submit", edit, opinion, work], ["opinion", receipt, opinion],
     ["accept", { ...keys, confirm: true }, accepted], ["acceptance", keys, accepted],
+    ["revoke", revoke, revoked, sent],
   ]) {
     next = result;
-    assert.deepEqual(await request(action, data, signal, action === "submit" ? work : undefined), result);
+    assert.deepEqual(await request(action, data, signal, expected), result);
     const [url, options] = fetch.mock.calls.at(-1).arguments;
     assert.equal(url, "/platform/v1/reviews/" + action);
     assert.deepEqual(JSON.parse(options.body), data);
@@ -176,7 +276,40 @@ test("seven explicit same-origin actions use only the fields of their own wire c
     ["accept", { ...opinion, confirm: true }],
     ["opinion", { ...receipt, task_id: work.task_id }], ["revoke", receipt], ["../other", receipt],
   ]) await assert.rejects(request(action, data, signal, expected));
-  assert.equal(fetch.mock.callCount(), 7);
+  assert.equal(fetch.mock.callCount(), 9);
+});
+
+test("revocation requires an exact active outbox entry and literal confirmation before dispatch", async t => {
+  const fetch = t.mock.method(globalThis, "fetch", async () => json(revoked));
+  for (const row of [undefined, entry, receipt, work, opinion,
+    ...[{ schema_version: 2 }, { delegation_id: id(40) }, { delegation_revision: 2 }, { reviewer_id: id(0) },
+      { task_revision: 0 }, { title: "" }, { review_state: "submitted" }, { owner_id: id(12) }]
+      .map(change => ({ ...sent, ...change }))]) {
+    await assert.rejects(request("revoke", revoke, undefined, row), /Review request failed/);
+  }
+  for (const data of [receipt, { ...revoke, reviewer_id: sent.reviewer_id }, { ...revoke, task_id: sent.task_id },
+    ...[false, undefined, "true", 1, null].map(confirm => ({ ...receipt, confirm }))]) {
+    await assert.rejects(request("revoke", data, undefined, sent, true), /Review request failed/);
+  }
+  await assert.rejects(request("revoke", { ...revoke, delegation_revision: 2 }, undefined,
+    { ...sent, delegation_revision: 2 }));
+  assert.equal(fetch.mock.callCount(), 0);
+  for (const review_state of ["read_only", "invited", "changes_requested", "commented", "approved", "accepted"]) {
+    assert.deepEqual(await request("revoke", revoke, undefined, { ...sent, review_state }, true), revoked);
+    assert.deepEqual(JSON.parse(fetch.mock.calls.at(-1).arguments[1].body), revoke);
+  }
+  assert.equal(fetch.mock.callCount(), 6);
+});
+
+test("revocation accepts only the next revision of the same receipt without retry or error detail", async t => {
+  let next, sends = 0;
+  const fetch = t.mock.method(globalThis, "fetch", async () => next);
+  for (next of [json(receipt), json({ ...revoked, delegation_revision: 3 }), json({ ...revoked, schema_version: 2 }),
+    json({ ...revoked, delegation_id: id(19) }), json({ ...revoked, confirm: true }), json({ ...revoked, title: "PRIVATE" }),
+    json(JSON.stringify(revoked).replace("{", '{"delegation_revision":1,')), json(revoked, 201), json("PRIVATE", 503)]) {
+    await assert.rejects(request("revoke", revoke, undefined, sent), { message: "Review request failed" });
+    assert.equal(fetch.mock.callCount(), ++sends);
+  }
 });
 
 test("open checks exact ordered text and binary contents and supports catalog definitions", async t => {

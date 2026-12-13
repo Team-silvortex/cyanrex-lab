@@ -295,6 +295,73 @@ fn page_item(index: usize, summary: Summary) -> SessionReviewPageItem {
     }
 }
 
+mod thread_wire;
+
+#[test]
+fn activity_binds_one_mailbox_and_only_a_roster_outbox_may_select_a_recipient() {
+    let parse = |s: &str, listed| wire::activity(s.as_bytes(), listed).ok();
+    let inbox = r#"{"schema_version":1,"box":"inbox","offset":0}"#;
+    let outbox = inbox.replace("inbox", "outbox");
+    let selected = |s: &str| s.replace('}', &format!(r#","reviewer_id":"{}"}}"#, id(6)));
+    for listed in [true, false] {
+        assert!(matches!(parse(inbox, listed), Some((Side::Inbox, 0, None))));
+        assert!(parse(&selected(inbox), listed).is_none());
+        for bad in [
+            inbox.replace('}', r#","reviewer_id":null}"#),
+            inbox.replace('}', r#","box":"outbox"}"#),
+            inbox.replace('}', r#","confirm":true}"#),
+            inbox.replace("inbox", "other"),
+            inbox.replace("\"inbox\"", r#"{"inbox":null}"#),
+            inbox.replace(":0", ":2"),
+            inbox.replace(":0", ":256"),
+            inbox.replace(":1", ":2"),
+            r#"[1,"inbox",0]"#.to_owned(),
+        ] {
+            assert!(parse(&bad, listed).is_none());
+        }
+    }
+    assert!(matches!(
+        parse(&outbox, false),
+        Some((Side::Outbox, 0, None))
+    ));
+    assert!(parse(&outbox, true).is_none());
+    assert!(parse(&selected(&outbox), false).is_none());
+    assert!(matches!(parse(&selected(&outbox), true),
+        Some((Side::Outbox, 0, Some(peer))) if peer == participant(6).principal().principal_id));
+}
+
+#[tokio::test]
+async fn activity_hides_revoked_work_and_never_serializes_a_revocation_to_an_inbox() {
+    use crate::services::auth_service::durable_source::{
+        SessionReviewActivityItem, SessionReviewActivityPage,
+    };
+    use crate::timestamp::UtcTimestamp;
+    use axum::body::to_bytes;
+    let page = || SessionReviewActivityPage {
+        next_offset: None,
+        items: vec![SessionReviewActivityItem::Revoked {
+            delegation_id: id(10).parse().unwrap(),
+            delegation_revision: 2.try_into().unwrap(),
+            reviewer_id: id(6).parse().unwrap(),
+            issued_at: UtcTimestamp::from_unix_parts(12, 0).unwrap(),
+            revoked_at: UtcTimestamp::from_unix_parts(15, 0).unwrap(),
+        }],
+    };
+    assert!(super::response::activity(Side::Inbox, 0, page()).is_err());
+    let reply = super::response::activity(Side::Outbox, 4, page())
+        .ok()
+        .unwrap();
+    let body = to_bytes(reply.into_body(), 1024).await.unwrap();
+    assert_eq!(
+        serde_json::from_slice::<Value>(&body).unwrap(),
+        json!({
+            "schema_version":1, "box":"outbox", "offset":4, "next_offset":null,
+            "items":[{"kind":"revoked", "delegation_id":id(10), "delegation_revision":2,
+                "reviewer_id":id(6), "issued_at":"1970-01-01T00:00:12Z", "revoked_at":"1970-01-01T00:00:15Z"}]
+        })
+    );
+}
+
 async fn check_page(
     side: Side,
     offset: u32,

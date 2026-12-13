@@ -30,5 +30,16 @@ review_preflight_tests=(
   roster::postgres_platform_review_roster_decisions
   roster::postgres_platform_review_roster_visibility
   roster::postgres_platform_review_roster_wire
+  activity::postgres_platform_review_activity_timeline
+  activity::postgres_platform_review_activity_roster
+  activity::postgres_platform_review_activity_wire
+  threads::postgres_platform_review_threads_persistence
+  threads::postgres_platform_review_threads_roster
+  threads::postgres_platform_review_threads_wire
+  messages::postgres_platform_review_messages_persistence
+  messages::postgres_platform_review_messages_isolation
+  messages::postgres_platform_review_messages_wire
+  conversations::postgres_platform_review_conversations_history
+  conversations::postgres_platform_review_conversations_roster
 )
 run_review_sql_tests platform_review_preflight_tdd "${review_preflight_tests[@]}"

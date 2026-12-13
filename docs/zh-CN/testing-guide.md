@@ -61,21 +61,34 @@ Session 到期。这里只认证元数据管理，不认证历史签发、内容
 R4b6（0.7.7）为组合路由增加三项名单测试，覆盖 1 至 8 名审阅者的配置范围与配置一致性、
 仅所有者可见的名单、失效的账户实例、暂停或移除审阅者，以及两人分别审阅通过同一版本。
 只有选定的那条意见可以作为唯一一次接纳的依据。
-该脚本共选取 **20 项 SQL 测试**（7 + 4 + 6 + 3），另有上述 **8 项独立 HTTP 测试**。
+三项[活动中心](review-http.md#活动中心)测试检查可见范围、排序、撤销、空页和严格请求字段。
+三项[协作会话](review-http.md#协作会话)测试检查已读标记在断开并重连后仍然生效、重复确认、参与人隔离和表替换。
+三项[文字消息](review-http.md#双向文字消息)测试覆盖独立连接并发发言、重复提交、新回复到达时的已读进度、会话隔离和存储异常。
+两项[会话列表与历史分页](review-http.md#会话列表与历史分页)测试检查名单隔离、会话排序、前后翻页、
+未读位置和页外消息绑定异常。该脚本共选取 **31 项 SQL 测试**（7 + 4 + 6 + 3 + 3 + 3 + 3 + 2），另有上述 **8 项独立 HTTP 测试**。
 
-运行 `node --test scripts/tests/reviewConfirmationPage.test.mjs scripts/tests/reviewReceipt*.test.mjs`
-检查所有者确认、0.7.7 新增的 R4b3 回执页、选择审阅者和收发件箱操作。配置 `CYANREX_PLAYWRIGHT_MODULE` 和
+运行 `node --test scripts/tests/reviewConfirmationPage.test.mjs scripts/tests/reviewReceipt*.test.mjs scripts/tests/reviewActivityFlow.test.mjs scripts/tests/reviewThread*.test.mjs scripts/tests/reviewLiveFlow.test.mjs`
+检查所有者确认、R4b3 回执页、选择审阅者、收发件箱、活动中心、消息分页和同步时的迟到响应。配置 `CYANREX_PLAYWRIGHT_MODULE` 和
 `CYANREX_CHROMIUM_PATH` 后，运行
-`node --test scripts/tests/reviewConfirmation.browser.mjs scripts/tests/reviewReceipt.browser.mjs`
+`node --test scripts/tests/reviewConfirmation.browser.mjs scripts/tests/reviewReceipt.browser.mjs scripts/tests/reviewActivity.browser.mjs scripts/tests/reviewThread.browser.mjs scripts/tests/reviewSync.browser.mjs`
 检查模拟响应下的 Chrome 页面行为。重点核对改选或重新加载名单使原确认失效，
-以及返回发件箱时仍限定原先选中的审阅者。
+以及返回发件箱时仍限定原先选中的审阅者。在窄屏触控模式下核对四种语言、本地时间和收发件箱与活动中心的双向切换。
+核对隐藏页面时暂停同步、重新显示后更新、加载更早消息时保持阅读位置、来信不覆盖草稿，以及同步失败后清空会话并停止读取。
 
 保留浏览器配置，将 `CYANREX_TEST_DATABASE_URL` 指向上述独占测试库，再运行
-`bash scripts/test-platform-review-browser.sh`。同一项 Rust 测试驱动两个独立的真实 Chrome 场景，
-各自创建 PostgreSQL 夹具。固定双人场景预期 22 次 POST。名单场景选择两名候选人中的第二位，
-预期 26 次 POST，其中 4 次由所有者读取名单。每个场景分别隔离所有者和审阅者的浏览器会话，
+`bash scripts/test-platform-review-browser.sh`。同一项 Rust 测试驱动五个独立的真实 Chrome 场景，
+各自创建 PostgreSQL 夹具。固定双人场景预期 29 次 POST。名单场景选择两名候选人中的第二位，
+预期 34 次 POST，其中 5 次由所有者读取名单。两者都从活动中心打开已接纳的意见并返回时间线。
+第三个场景关闭原分享页，从新打开的名单模式发件箱撤销，共 32 次 POST。
+第四个场景在固定双人模式启用会话，共 35 次 POST，包含双方各一次打开会话、标为已读、重新读取活动页。
+夹具直接核对 PostgreSQL 中有两位不同的已读者。前四个场景都核对邀请消息和撤销后双方的动态。
+第五个场景中，审阅者从活动中心打开会话并提问，所有者从会话列表打开同一分享并回复。
+回复自动出现时，审阅者的草稿应保持原样。双方各自标记文字已读。审阅者重新加载后，所有者撤销，
+下一次自动读取被拒绝，消息和草稿随即清空。额外的只读轮询次数随时序变化。
+数据库中应有两条文字和两条个人已读记录，审阅进度仍未读，也没有正式意见。
+每个场景分别隔离所有者和审阅者的浏览器会话，
 私有管道最多交互 64 次，包含 GET、POST 和结束消息。测试适配器将请求交给组合 Axum 路由，
-核对从邀请到撤销、再到重新读取被拒绝的完整请求顺序。会话由夹具提供。
+核对从邀请到撤销、再到重新读取被拒绝的操作顺序。会话由夹具提供。
 宿主登录、TLS 和实际局域网部署仍需单独验收。
 
 0.7.4 的 [R0 授权意向](review-delegation-intent.md)新增纯精确版本契约；其测试不证明当前权限、

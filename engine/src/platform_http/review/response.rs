@@ -12,9 +12,10 @@ use crate::{
     platform_http::errors::HttpError,
     services::{
         auth_service::durable_source::{
-            SessionDelegatedReview, SessionReviewAccess, SessionReviewPage, SessionReviewPageItem,
-            SessionReviewProgress as Progress, SessionReviewSide as Side, SessionReviewSummary,
-            SessionReviewWork, SessionTaskAcceptance,
+            ReviewThreadReply, SessionDelegatedReview, SessionReviewAccess,
+            SessionReviewActivityItem, SessionReviewActivityPage, SessionReviewPage,
+            SessionReviewPageItem, SessionReviewProgress as Progress, SessionReviewSide as Side,
+            SessionReviewSummary, SessionReviewWork, SessionTaskAcceptance,
         },
         review_delegation_store::StoredReviewDelegation,
     },
@@ -198,6 +199,228 @@ pub(super) fn page(side: Side, offset: u32, page: SessionReviewPage) -> Reply {
                 .items
                 .into_iter()
                 .map(|item| PageItem::new(side, item))
+                .collect::<Result<_, _>>()?,
+        },
+    )
+}
+
+// Keep revoked delegations structurally separate. Never send a title, task ID,
+// opinion or an active selector after access has ended.
+#[derive(Serialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+enum Activity {
+    Active {
+        entry: PageItem,
+        issued_at: UtcTimestamp,
+        reviewed_at: Option<UtcTimestamp>,
+        accepted_at: Option<UtcTimestamp>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        unread: Option<bool>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        text_unread: Option<bool>,
+    },
+    Revoked {
+        delegation_id: ReviewDelegationId,
+        delegation_revision: RevisionNumber,
+        reviewer_id: PrincipalId,
+        issued_at: UtcTimestamp,
+        revoked_at: UtcTimestamp,
+    },
+}
+
+impl Activity {
+    fn new(side: Side, item: SessionReviewActivityItem) -> Result<Self, HttpError> {
+        match item {
+            SessionReviewActivityItem::Active {
+                entry,
+                issued_at,
+                reviewed_at,
+                accepted_at,
+                unread,
+                text_unread,
+                ..
+            } => {
+                let accepted = matches!(
+                    entry.summary,
+                    SessionReviewSummary::Sent {
+                        progress: Progress::Accepted,
+                        ..
+                    }
+                );
+                if accepted != accepted_at.is_some()
+                    || (text_unread.is_some() && unread.is_none())
+                    || (unread == Some(true) && side == Side::Outbox && reviewed_at.is_none())
+                {
+                    return Err(unavailable());
+                }
+                Ok(Self::Active {
+                    entry: PageItem::new(side, entry)?,
+                    issued_at,
+                    reviewed_at,
+                    accepted_at,
+                    unread,
+                    text_unread,
+                })
+            }
+            SessionReviewActivityItem::Revoked {
+                delegation_id,
+                delegation_revision,
+                reviewer_id,
+                issued_at,
+                revoked_at,
+            } if side == Side::Outbox => Ok(Self::Revoked {
+                delegation_id,
+                delegation_revision,
+                reviewer_id,
+                issued_at,
+                revoked_at,
+            }),
+            _ => Err(unavailable()),
+        }
+    }
+}
+
+fn mailbox(side: Side) -> &'static str {
+    match side {
+        Side::Inbox => "inbox",
+        Side::Outbox => "outbox",
+    }
+}
+
+pub(super) fn thread(side: Side, reply: ReviewThreadReply) -> Reply {
+    #[derive(Serialize)]
+    struct Message {
+        sequence: u32,
+        message_id: uuid::Uuid,
+        own: bool,
+        text: String,
+        sent_at: UtcTimestamp,
+        unread: bool,
+    }
+    #[derive(Serialize)]
+    struct Window {
+        total: u32,
+        read_through: u32,
+        first_unread: Option<u32>,
+    }
+    #[derive(Serialize)]
+    struct Thread {
+        schema_version: u8,
+        #[serde(rename = "box")]
+        mailbox: &'static str,
+        item: Activity,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        messages: Option<Vec<Message>>,
+        #[serde(flatten)]
+        window: Option<Window>,
+    }
+    let (item, messages, window) = match reply {
+        ReviewThreadReply::Ready { item, messages } => (item, messages, None),
+        ReviewThreadReply::Page { item, page } => (
+            item,
+            Some(page.messages),
+            Some(Window {
+                total: page.total,
+                read_through: page.read_through,
+                first_unread: page.first_unread,
+            }),
+        ),
+        ReviewThreadReply::Conflict => return Err(super::errors::conflict()),
+    };
+    let item = *item;
+    let unread = match &window {
+        Some(window) => Some(window.first_unread.is_some()),
+        None => messages
+            .as_ref()
+            .map(|rows| rows.iter().any(|row| row.unread)),
+    };
+    if !matches!(
+        &item,
+        SessionReviewActivityItem::Active {
+            unread: Some(_),
+            text_unread,
+            ..
+        } if *text_unread == unread
+    ) {
+        return Err(unavailable());
+    }
+    let messages = messages.map(|rows| {
+        rows.into_iter()
+            .map(|row| Message {
+                sequence: row.sequence,
+                message_id: row.message_id,
+                own: row.own,
+                text: row.text,
+                sent_at: row.sent_at,
+                unread: row.unread,
+            })
+            .collect()
+    });
+    json(
+        StatusCode::OK,
+        Thread {
+            schema_version: 1,
+            mailbox: mailbox(side),
+            item: Activity::new(side, item)?,
+            messages,
+            window,
+        },
+    )
+}
+
+pub(super) fn conversations(side: Side, offset: u32, page: SessionReviewActivityPage) -> Reply {
+    #[derive(Serialize)]
+    struct Conversation {
+        #[serde(flatten)]
+        summary: Activity,
+        last_message_at: Option<UtcTimestamp>,
+    }
+    feed(side, offset, page, |item| {
+        let SessionReviewActivityItem::Active {
+            last_message_at,
+            text_unread: Some(_),
+            ..
+        } = item
+        else {
+            return Err(unavailable());
+        };
+        Ok(Conversation {
+            summary: Activity::new(side, item)?,
+            last_message_at,
+        })
+    })
+}
+
+pub(super) fn activity(side: Side, offset: u32, page: SessionReviewActivityPage) -> Reply {
+    feed(side, offset, page, |item| Activity::new(side, item))
+}
+
+fn feed<T: Serialize>(
+    side: Side,
+    offset: u32,
+    page: SessionReviewActivityPage,
+    project: impl Fn(SessionReviewActivityItem) -> Result<T, HttpError>,
+) -> Reply {
+    #[derive(Serialize)]
+    struct Feed<T> {
+        schema_version: u8,
+        #[serde(rename = "box")]
+        mailbox: &'static str,
+        offset: u32,
+        next_offset: Option<u32>,
+        items: Vec<T>,
+    }
+    json(
+        StatusCode::OK,
+        Feed {
+            schema_version: 1,
+            mailbox: mailbox(side),
+            offset,
+            next_offset: page.next_offset,
+            items: page
+                .items
+                .into_iter()
+                .map(project)
                 .collect::<Result<_, _>>()?,
         },
     )

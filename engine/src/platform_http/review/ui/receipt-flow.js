@@ -1,28 +1,49 @@
 // A receipt identifies a revision, never a role. Only an explicit read selects the workflow.
 // Keep the checked selector and decision in memory, independently of editable DOM values.
-import { decision, listedReceipt, listedVerdict, parseReceipt, request, reviewPageSize, submission } from "./receipt-api.js";
+import { checkedConversations, checkedMessagePage, checkedThread, decision, listedReceipt, listedVerdict, messageLimit, parseReceipt, request, reviewPageSize,
+  submission, validMessage } from "./receipt-api.js";
 
-export function receiptFlow({ send = request, update = () => {}, listed = false } = {}) {
-  let state = { phase: "draft" }, active;
+// Bind acknowledgement controls to one opening, even when a later read has identical data.
+function threadSnapshot(item) {
+  return Object.freeze({ ...item, entry: Object.freeze({ ...item.entry }) });
+}
+
+const freezeRows = rows => Object.freeze(rows.map(row => Object.freeze(row)));
+
+export function receiptFlow({ send = request, update = () => {}, listed = false, threads = false, messages = false, live = false } = {}) {
+  messages = threads && messages;
+  live = messages && live;
+  let state = { phase: "draft" }, active, reading;
   // While inspecting one entry, remember only how to request its page again.
   let position;
-  const returnBox = () => ["opinion", "accepted", "read_only", "submitted"].includes(state.phase)
+  const returnBox = () => ["opinion", "accepted", "read_only", "submitted", "revoked", "thread"].includes(state.phase)
     ? position?.box : undefined;
   const set = (next, focus = true) => { state = next; update(next, focus); };
+  function pauseSync() {
+    const previous = reading;
+    reading = undefined;
+    previous?.abort();
+  }
   function clear() {
+    pauseSync();
     active?.abort();
     active = undefined;
     position = undefined;
     set({ phase: "draft" });
   }
-  async function run(action, data, pending, success, failure, work) {
+  function options() {
+    const { messages: history, firstUnread, readThrough, total } = state;
+    return { messages, live, history, firstUnread, readThrough, total };
+  }
+  async function run(action, data, pending, success, failure, work, context = { messages, live }) {
+    pauseSync();
     const current = new AbortController();
     active = current;
     const timer = setTimeout(() => current.abort(), 30000);
     set(pending);
     let result;
     try {
-      const reply = await send(action, data, current.signal, work, listed);
+      const reply = await send(action, data, current.signal, work, listed, threads, context);
       current.signal.throwIfAborted();
       result = success(reply);
     } catch {
@@ -35,8 +56,89 @@ export function receiptFlow({ send = request, update = () => {}, listed = false 
       set(result);
     }
   }
+  function currentPage() {
+    return { box: state.phase, side: state.page.box, offset: state.page.offset, reviewer_id: state.reviewer_id };
+  }
+  const currentConversation = item => messages && state.phase === "thread" && state.thread === item;
+  function pageState(reply, data, target, context) {
+    const page = checkedMessagePage(reply, data, target, context);
+    const history = context.history ?? [];
+    const rows = data.before ? [...page.messages, ...history] : [...history, ...page.messages];
+    return { phase: "thread", box: data.box, thread: threadSnapshot(page.item),
+      messages: freezeRows(rows.map(row => row.unread && row.sequence <= page.read_through
+        ? { ...row, unread: false } : row)),
+      firstUnread: page.first_unread, readThrough: page.read_through, total: page.total,
+      reviewer_id: position.reviewer_id };
+  }
+  // Passive reads leave the composer and user actions available. Retire a read before
+  // navigation or a write, even if the same share is reopened before the reply arrives.
+  async function sync(older = false) {
+    if (!live || active || reading || !["thread", "conversations"].includes(state.phase)) return;
+    const { page, thread, box, reviewer_id } = state;
+    const context = options();
+    const first = context.history?.[0]?.sequence;
+    if (older && !(first > 1)) return;
+    const data = page
+      ? { schema_version: 1, box: page.box, offset: page.offset, ...(reviewer_id ? { reviewer_id } : {}) }
+      : { ...listedReceipt(thread.entry), box,
+          ...(older ? { before: first } : { after: context.history.at(-1)?.sequence ?? 0 }) };
+    const current = new AbortController();
+    reading = current;
+    const timer = setTimeout(() => current.abort(), 10000);
+    let next;
+    try {
+      const reply = await send(page ? "conversations" : "message-page", data, current.signal, thread, listed, threads, context);
+      current.signal.throwIfAborted();
+      if (reading !== current) return;
+      if (page) {
+        const fresh = checkedConversations(reply, data, listed);
+        if (JSON.stringify(fresh) !== JSON.stringify(page)) next = { ...state, page: fresh };
+      } else if (reply.messages.length || reply.total !== state.total || reply.read_through !== state.readThrough
+          || reply.first_unread !== state.firstUnread || JSON.stringify(reply.item) !== JSON.stringify(thread)) {
+        next = pageState(reply, data, thread, context);
+      } else checkedMessagePage(reply, data, thread, context);
+    } catch {
+      next = { phase: "error", notice: page ? "conversationsFailed" : "threadFailed" };
+    } finally {
+      clearTimeout(timer);
+      if (reading === current) {
+        reading = undefined;
+        if (next) set(next, false);
+      }
+    }
+  }
+  function threadRequest(action, item, extra = {}) {
+    const box = position.side;
+    const target = threadSnapshot(item);
+    const context = options();
+    const { history } = context;
+    const data = { ...listedReceipt(target.entry), box, ...extra };
+    const sending = action === "send-message";
+    const viewing = action === "thread" || action === "message-page";
+    if (!viewing) data.confirm = true;
+    if (action === "mark-read") data.message = box === "inbox" ? "share" : "review";
+    const scope = position.reviewer_id ? { reviewer_id: position.reviewer_id } : {};
+    const pending = { phase: sending ? "sendingMessage" : viewing ? "loading" : "marking", fromList: viewing };
+    if (history && !sending) pending.keepDraft = true;
+    const notice = sending ? "messageUnknown" : viewing ? "threadFailed" : "markUnknown";
+    return run(action, data, pending, reply => {
+      if (action === "message-page") return pageState(reply, data, target, context);
+      const thread = threadSnapshot(checkedThread(reply, data, target, context));
+      const next = { phase: "thread", box, thread, ...scope };
+      if (messages) next.messages = freezeRows(reply.messages.map(row => ({ ...row })));
+      if (live) {
+        // Legacy mutation replies carry all messages. Keep the currently loaded window.
+        next.total = reply.messages.length;
+        next.firstUnread = reply.messages.find(row => row.unread)?.sequence ?? null;
+        next.readThrough = reply.messages.findLast(row => !row.own && !row.unread)?.sequence ?? 0;
+        next.messages = Object.freeze(next.messages.slice((history[0]?.sequence ?? 1) - 1));
+      }
+      if (sending) next.sentMessage = true;
+      return next;
+    }, { phase: "error", notice }, target, context);
+  }
   function lookup(action, selector, entry) {
-    position = entry ? { box: state.phase, offset: state.page.offset, reviewer_id: state.reviewer_id } : undefined;
+    if (state.phase !== "thread") position = entry ? currentPage() : undefined;
     const owner = action === "opinion";
     const notice = owner ? (entry ? "outboxEntryFailed" : "opinionFailed") : (entry ? "entryFailed" : "openFailed");
     // An opinion carries a verdict, not the title or acceptance record. Compare exactly what both provide.
@@ -53,16 +155,24 @@ export function receiptFlow({ send = request, update = () => {}, listed = false 
       return { phase, selector, work: reply };
     }, { phase: "error", notice });
   }
-  async function loadPage(box, direction = "first", selected) {
+  async function loadPage(box, direction = "first", selected, activity = false) {
+    if (box !== "inbox" && box !== "outbox") return;
     const { phase, page } = state;
+    const conversations = activity === "conversations";
+    if (conversations && !live) return;
+    const action = conversations ? "conversations" : activity ? "activity" : box;
     let offset;
     const scoped = listed && box === "outbox";
-    if (direction === "first" && ["draft", "error"].includes(phase)) {
-      if (scoped) return set({ phase: "chooseReviewer" });
+    if (direction === "first") {
+      const fromStart = activity ? phase === "chooseActivity" && conversations === !!state.conversations : ["draft", "error"].includes(phase);
+      // Switching views keeps the selected pair but starts over in the new sort order.
+      const samePair = activity ? phase === box : phase === "activity" && page.box === box;
+      if (!fromStart && !samePair) return;
+      if (fromStart && scoped) return set({ phase: "chooseReviewer", activity });
       offset = 0;
-    } else if (direction === "selected" && scoped && phase === "chooseReviewer") offset = 0;
-    else if (direction === "return" && box === returnBox()) offset = position.offset;
-    else if (phase !== box) return;
+    } else if (direction === "selected" && scoped && phase === "chooseReviewer" && state.activity === activity) offset = 0;
+    else if (direction === "return" && action === returnBox() && (!activity || box === position.side)) offset = position.offset;
+    else if (phase !== action || (activity && page.box !== box)) return;
     else if (direction === "refresh") offset = page.offset;
     else if (direction === "next" && page.next_offset !== null) offset = page.next_offset;
     else if (direction === "prev" && page.offset > 0) offset = page.offset - reviewPageSize;
@@ -71,8 +181,11 @@ export function receiptFlow({ send = request, update = () => {}, listed = false 
     if (scoped && !reviewer_id) return;
     const scope = scoped ? { reviewer_id } : {};
     position = undefined;
-    await run(box, { schema_version: 1, offset, ...scope }, { phase: "loading", fromList: true },
-      reply => ({ phase: box, page: reply, ...scope }), { phase: "error", notice: box + "Failed" });
+    const source = activity ? { box } : {};
+    await run(action, { schema_version: 1, offset, ...source, ...scope }, { phase: "loading", fromList: true },
+      reply => ({ phase: action, page: conversations ? checkedConversations(reply,
+        { schema_version: 1, offset, ...source, ...scope }, listed) : reply, ...scope }),
+      { phase: "error", notice: action + "Failed" });
   }
   function back() {
     if (state.phase === "preview") {
@@ -87,17 +200,79 @@ export function receiptFlow({ send = request, update = () => {}, listed = false 
     get returnBox() { return returnBox(); },
     returnToList() {
       const box = returnBox();
-      if (box) return loadPage(box, "return");
+      if (box) return loadPage(position.side ?? box, "return", undefined, box === "conversations" ? box : box === "activity");
     },
     clear, back,
+    showActivity() {
+      if (["draft", "error"].includes(state.phase)) set({ phase: "chooseActivity" });
+    },
+    activity: (box, direction) => loadPage(box, direction, undefined, true),
+    showConversations() {
+      if (live && ["draft", "error"].includes(state.phase)) set({ phase: "chooseActivity", conversations: true });
+    },
+    conversations: (box, direction) => loadPage(box, direction, undefined, "conversations"),
+    pauseSync,
+    sync: () => sync(),
+    olderMessages(item) {
+      if (currentConversation(item)) { pauseSync(); return sync(true); }
+    },
+    openThread(item) {
+      if (!threads || !["activity","conversations"].includes(state.phase) || !state.page.items.includes(item) || item.kind !== "active") return;
+      if (listed && state.page.box === "outbox" && item.entry.reviewer_id !== state.reviewer_id) return;
+      position = currentPage();
+      return threadRequest(live ? "message-page" : "thread", item);
+    },
+    markRead(item) {
+      if (!threads || state.phase !== "thread" || state.thread !== item || !item.unread) return;
+      return threadRequest("mark-read", item);
+    },
+    refreshThread(item) {
+      if (live && currentConversation(item)) { pauseSync(); return sync(); }
+      if (currentConversation(item)) return threadRequest("thread", item);
+    },
+    sendMessage(item, text) {
+      if (!currentConversation(item) || !validMessage(text) || (state.total ?? state.messages.length) >= messageLimit) return;
+      let message_id;
+      try { message_id = crypto.randomUUID(); }
+      catch { pauseSync(); return set({ phase: "error", notice: "messageUnavailable" }); }
+      return threadRequest("send-message", item, { message_id, text });
+    },
+    markMessagesRead(item) {
+      if (!currentConversation(item) || !item.text_unread) return;
+      if (live && (state.firstUnread < state.messages[0]?.sequence || !state.messages.some(row => row.unread))) return;
+      const through = state.messages.findLast(row => !row.own)?.sequence;
+      if (!through) return;
+      return threadRequest("mark-messages-read", item, { through });
+    },
     inbox: direction => loadPage("inbox", direction),
     outbox: direction => loadPage("outbox", direction),
-    openOutbox: id => loadPage("outbox", "selected", id),
+    openOutbox: id => loadPage("outbox", "selected", id, state.activity),
+    askRevoke(item) {
+      if (state.phase !== "outbox" || !state.page.items.includes(item)) return;
+      if (listed && item.reviewer_id !== state.reviewer_id) return;
+      // A fresh snapshot also binds the confirmation buttons to this specific prompt.
+      set({ phase: "confirmRevoke", revocation: Object.freeze({ ...item }), previous: state });
+    },
+    cancelRevoke(target) {
+      if (state.phase === "confirmRevoke" && state.revocation === target) set(state.previous);
+    },
+    async revoke(target) {
+      if (state.phase !== "confirmRevoke" || state.revocation !== target) return;
+      const { page, reviewer_id } = state.previous;
+      position = { box: "outbox", offset: page.offset, reviewer_id };
+      await run("revoke", { ...listedReceipt(target), confirm: true }, { phase: "revoking", revocation: target },
+        () => ({ phase: "revoked", revocation: target }),
+        { phase: "revokeUnknown", revocation: target }, target);
+    },
     async select(item) {
-      if (!state.page?.items.includes(item)) return;
-      const owner = state.phase === "outbox";
-      if (owner && !listedVerdict(item)) return;
-      await lookup(owner ? "opinion" : "open", listedReceipt(item), { ...item });
+      const thread = state.phase === "thread";
+      if (thread ? state.thread !== item : !state.page?.items.includes(item)) return;
+      const activity = state.phase === "activity";
+      if ((activity || thread) && item.kind !== "active") return;
+      const entry = activity || thread ? item.entry : item;
+      const owner = (thread ? state.box : activity ? state.page.box : state.phase) === "outbox";
+      if (owner && !listedVerdict(entry)) return;
+      await lookup(owner ? "opinion" : "open", listedReceipt(entry), { ...entry });
     },
     edited() {
       if (state.phase === "review" && state.notice === "invalidComment") {

@@ -34,6 +34,12 @@ mod records;
 mod schema;
 mod shape;
 mod sql_origin;
+#[cfg(unix)]
+mod thread_messages;
+#[cfg(unix)]
+mod thread_reads;
+#[cfg(unix)]
+mod thread_tables;
 
 #[cfg(unix)]
 pub use outbox::{ReviewDelegationEvent, ReviewDelegationOutbox};
@@ -54,9 +60,14 @@ pub(crate) use mutation::PendingReviewDelegationMutation;
 #[cfg(unix)]
 pub(crate) use opinion::ReviewInvitation;
 #[cfg(unix)]
-pub(crate) use pages::{ReviewPageSide, REVIEW_PAGE_SIZE};
+pub(crate) use pages::{ReviewPageSide, ReviewPageView, REVIEW_PAGE_SIZE};
 #[cfg(unix)]
 pub(crate) use schema::verify_session_marker;
+#[cfg(unix)]
+pub(crate) use thread_messages::{
+    valid_thread_text, MessagePage, MessageWindow, ThreadMessage, ThreadMessageAction,
+    ThreadMessageTables, MAX_THREAD_MESSAGES,
+};
 
 pub const MAX_REVIEW_DELEGATIONS: u32 = 256;
 #[cfg(unix)]

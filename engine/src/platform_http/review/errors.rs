@@ -24,7 +24,7 @@ pub(super) fn unavailable() -> HttpError {
     HttpError::dispatched(S::SERVICE_UNAVAILABLE, "service_unavailable")
 }
 
-fn conflict() -> HttpError {
+pub(super) fn conflict() -> HttpError {
     HttpError::dispatched(S::CONFLICT, "conflict")
 }
 

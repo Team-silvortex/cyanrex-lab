@@ -13,8 +13,13 @@ use crate::{
         errors::HttpError,
     },
     services::{
-        auth_service::durable_source::{SessionTaskAcceptanceRequest, REVIEW_PAGE_SIZE},
-        review_delegation_store::MAX_REVIEW_DELEGATIONS,
+        auth_service::durable_source::{
+            ReviewThreadAction, ReviewThreadRequest, SessionReviewSide,
+            SessionTaskAcceptanceRequest, REVIEW_PAGE_SIZE,
+        },
+        review_delegation_store::{
+            valid_thread_text, MessageWindow, MAX_REVIEW_DELEGATIONS, MAX_THREAD_MESSAGES,
+        },
         review_store::HumanReviewEdit,
     },
 };
@@ -52,6 +57,35 @@ fn checked_offset(offset: u32) -> Result<u32, HttpError> {
         return Err(HttpError::invalid_request());
     }
     Ok(offset)
+}
+
+// Only a named outbox takes a recipient. Missing and explicit null are distinct.
+fn recipient<'de, D: Deserializer<'de>>(input: D) -> Result<Option<PrincipalId>, D::Error> {
+    PrincipalId::deserialize(input).map(Some)
+}
+
+pub(super) fn activity(
+    bytes: &[u8],
+    listed: bool,
+) -> Result<(SessionReviewSide, u32, Option<PrincipalId>), HttpError> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Request {
+        schema_version: CoreSchemaVersion,
+        #[serde(rename = "box")]
+        mailbox: String,
+        offset: u32,
+        #[serde(default, deserialize_with = "recipient")]
+        reviewer_id: Option<PrincipalId>,
+    }
+    let request: Request = parse(bytes)?;
+    let _ = request.schema_version;
+    let side = match request.mailbox.as_str() {
+        "inbox" if request.reviewer_id.is_none() => SessionReviewSide::Inbox,
+        "outbox" if request.reviewer_id.is_some() == listed => SessionReviewSide::Outbox,
+        _ => return Err(HttpError::invalid_request()),
+    };
+    Ok((side, checked_offset(request.offset)?, request.reviewer_id))
 }
 
 pub(super) fn reviewers(bytes: &[u8]) -> Result<(), HttpError> {
@@ -160,6 +194,153 @@ fn intent(
     )
     .map(Some)
     .map_err(|_| HttpError::invalid_request())
+}
+
+fn thread_side(side: &str, revision: RevisionNumber) -> Result<SessionReviewSide, HttpError> {
+    match (side, u64::from(revision)) {
+        ("inbox", 1) => Ok(SessionReviewSide::Inbox),
+        ("outbox", 1) => Ok(SessionReviewSide::Outbox),
+        _ => Err(HttpError::invalid_request()),
+    }
+}
+
+// A read must omit both confirmation and message. One grant can deliver only
+// one incoming system message per side, independent of timestamps or page order.
+pub(super) fn thread(bytes: &[u8], mode: Mode) -> Result<ReviewThreadRequest, HttpError> {
+    fn message<'de, D: Deserializer<'de>>(input: D) -> Result<Option<String>, D::Error> {
+        String::deserialize(input).map(Some)
+    }
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Request {
+        schema_version: CoreSchemaVersion,
+        #[serde(rename = "box")]
+        side: String,
+        delegation_id: ReviewDelegationId,
+        delegation_revision: RevisionNumber,
+        #[serde(default, deserialize_with = "message")]
+        message: Option<String>,
+        #[serde(default)]
+        confirm: Mode,
+    }
+    let req: Request = parse(bytes)?;
+    let _ = req.schema_version;
+    let side = thread_side(&req.side, req.delegation_revision)?;
+    let incoming = match side {
+        SessionReviewSide::Inbox => "share",
+        SessionReviewSide::Outbox => "review",
+    };
+    let mark = mode == Mode::Confirm;
+    if req.confirm != mode || req.message.as_deref() != mark.then_some(incoming) {
+        return Err(HttpError::invalid_request());
+    }
+    Ok(ReviewThreadRequest {
+        side,
+        id: req.delegation_id,
+        revision: req.delegation_revision,
+        action: if mark {
+            ReviewThreadAction::MarkSystemRead
+        } else {
+            ReviewThreadAction::Inspect
+        },
+    })
+}
+
+// Cursors are strict, exclusive sequence numbers within one authorized conversation.
+pub(super) fn message_page(bytes: &[u8]) -> Result<ReviewThreadRequest, HttpError> {
+    fn cursor<'de, D: Deserializer<'de>>(input: D) -> Result<Option<u32>, D::Error> {
+        u32::deserialize(input).map(Some)
+    }
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Page {
+        schema_version: CoreSchemaVersion,
+        #[serde(rename = "box")]
+        side: String,
+        delegation_id: ReviewDelegationId,
+        delegation_revision: RevisionNumber,
+        #[serde(default, deserialize_with = "cursor")]
+        before: Option<u32>,
+        #[serde(default, deserialize_with = "cursor")]
+        after: Option<u32>,
+    }
+    let req: Page = parse(bytes)?;
+    let _ = req.schema_version;
+    let window = match (req.before, req.after) {
+        (None, None) => MessageWindow::Latest,
+        (Some(n @ 2..=MAX_THREAD_MESSAGES), None) => MessageWindow::Before(n),
+        (None, Some(n @ 0..=MAX_THREAD_MESSAGES)) => MessageWindow::After(n),
+        _ => return Err(HttpError::invalid_request()),
+    };
+    Ok(ReviewThreadRequest {
+        side: thread_side(&req.side, req.delegation_revision)?,
+        id: req.delegation_id,
+        revision: req.delegation_revision,
+        action: ReviewThreadAction::Page(window),
+    })
+}
+
+// The client supplies one idempotency key, never a sender or a recipient.
+pub(super) fn send_message(bytes: &[u8]) -> Result<ReviewThreadRequest, HttpError> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Send {
+        schema_version: CoreSchemaVersion,
+        #[serde(rename = "box")]
+        side: String,
+        delegation_id: ReviewDelegationId,
+        delegation_revision: RevisionNumber,
+        message_id: String,
+        text: String,
+        confirm: Mode,
+    }
+    let req: Send = parse(bytes)?;
+    let _ = req.schema_version;
+    let message_id =
+        uuid::Uuid::parse_str(&req.message_id).map_err(|_| HttpError::invalid_request())?;
+    if req.confirm != Mode::Confirm
+        || message_id.is_nil()
+        || message_id.to_string() != req.message_id
+        || !valid_thread_text(&req.text)
+    {
+        return Err(HttpError::invalid_request());
+    }
+    Ok(ReviewThreadRequest {
+        side: thread_side(&req.side, req.delegation_revision)?,
+        id: req.delegation_id,
+        revision: req.delegation_revision,
+        action: ReviewThreadAction::Send {
+            message_id,
+            text: req.text,
+        },
+    })
+}
+
+pub(super) fn mark_messages_read(bytes: &[u8]) -> Result<ReviewThreadRequest, HttpError> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Acknowledge {
+        schema_version: CoreSchemaVersion,
+        #[serde(rename = "box")]
+        side: String,
+        delegation_id: ReviewDelegationId,
+        delegation_revision: RevisionNumber,
+        through: u32,
+        confirm: Mode,
+    }
+    let req: Acknowledge = parse(bytes)?;
+    let _ = req.schema_version;
+    if req.confirm != Mode::Confirm || !(1..=MAX_THREAD_MESSAGES).contains(&req.through) {
+        return Err(HttpError::invalid_request());
+    }
+    Ok(ReviewThreadRequest {
+        side: thread_side(&req.side, req.delegation_revision)?,
+        id: req.delegation_id,
+        revision: req.delegation_revision,
+        action: ReviewThreadAction::MarkTextsRead {
+            through: req.through,
+        },
+    })
 }
 
 // Require literal true for accept/revoke. Even null or false must not be silently ignored

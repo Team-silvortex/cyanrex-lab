@@ -7,8 +7,11 @@ use crate::{
         PlatformReviewBinding, PlatformReviewPreflightConnector, PlatformReviewRoster,
         PlatformStorageConnectionError, PlatformStorageConnector,
     },
-    services::auth_service::durable_source::{
-        DurableAuthSource, SessionReviewDelegationIssueWorkspace,
+    services::{
+        auth_service::durable_source::{
+            DurableAuthSource, ReviewThreadTables, SessionReviewDelegationIssueWorkspace,
+        },
+        review_delegation_store::ThreadMessageTables,
     },
 };
 use axum::{http::StatusCode, middleware, routing::any, Router};
@@ -35,6 +38,10 @@ pub enum ReviewHttpConfigError {
     Platform(#[from] TaskContentHttpConfigError),
     #[error("review HTTP requires distinct participants in the configured authority")]
     InvalidParticipants,
+    #[error("review threads require one original table identifier")]
+    InvalidThreadTable,
+    #[error("text messages require active threads and two distinct original table identifiers")]
+    InvalidMessageTables,
 }
 
 #[derive(Clone)]
@@ -44,6 +51,7 @@ pub struct ReviewHttpState {
     roster: PlatformReviewRoster,
     origin: String,
     admission: Arc<Semaphore>,
+    threads: Option<ReviewThreadTables>,
 }
 
 impl ReviewHttpState {
@@ -93,7 +101,44 @@ impl ReviewHttpState {
             roster,
             origin: origin.to_owned(),
             admission: Arc::new(Semaphore::new(max_in_flight)),
+            threads: None,
         })
+    }
+
+    /// Opt in on the combined router only. Supply the original OID of the separately
+    /// provisioned read-marker table in this ledger. Never discover or adopt it on use.
+    pub fn with_activity_threads(mut self, table_oid: u32) -> Result<Self, ReviewHttpConfigError> {
+        if table_oid == 0 || self.threads.is_some() {
+            return Err(ReviewHttpConfigError::InvalidThreadTable);
+        }
+        self.threads = Some(ReviewThreadTables {
+            reads: table_oid,
+            messages: None,
+        });
+        Ok(self)
+    }
+
+    /// Permit personal text replies only on an explicitly enabled thread host.
+    /// Both table identities come from the schema owner at provisioning time.
+    pub fn with_thread_messages(
+        mut self,
+        messages: u32,
+        receipts: u32,
+    ) -> Result<Self, ReviewHttpConfigError> {
+        let tables = self
+            .threads
+            .as_mut()
+            .ok_or(ReviewHttpConfigError::InvalidMessageTables)?;
+        if tables.messages.is_some()
+            || messages == receipts
+            || [messages, receipts]
+                .iter()
+                .any(|&oid| oid == 0 || oid == tables.reads)
+        {
+            return Err(ReviewHttpConfigError::InvalidMessageTables);
+        }
+        tables.messages = Some(ThreadMessageTables { messages, receipts });
+        Ok(self)
     }
 }
 
@@ -122,8 +167,34 @@ pub fn build_platform_review_router(
         return Err(PlatformStorageConnectionError::InvalidConfig);
     }
     connector.bind_commands(&mut state.workspace)?;
-    let page = ui::routes(&state.origin, state.roster.is_listed());
+    let messages = state
+        .threads
+        .is_some_and(|tables| tables.messages.is_some());
+    let page = ui::routes(
+        &state.origin,
+        state.roster.is_listed(),
+        state.threads.is_some(),
+        messages,
+    );
     let mut app = commands();
+    if state.threads.is_some() {
+        app = app
+            .route("/platform/v1/reviews/thread", any(handlers::thread))
+            .route("/platform/v1/reviews/mark-read", any(handlers::thread));
+    }
+    if messages {
+        app = app
+            .route(
+                "/platform/v1/reviews/conversations",
+                any(handlers::activity),
+            )
+            .route("/platform/v1/reviews/message-page", any(handlers::thread))
+            .route("/platform/v1/reviews/send-message", any(handlers::thread))
+            .route(
+                "/platform/v1/reviews/mark-messages-read",
+                any(handlers::thread),
+            );
+    }
     if state.roster.is_listed() {
         app = app.route("/platform/v1/reviews/reviewers", any(handlers::reviewers));
     }
@@ -133,6 +204,7 @@ pub fn build_platform_review_router(
     Ok(app
         .route("/platform/v1/reviews/inbox", any(handlers::inbox))
         .route("/platform/v1/reviews/outbox", any(handlers::outbox))
+        .route("/platform/v1/reviews/activity", any(handlers::activity))
         .with_state(Arc::new(state))
         .merge(checks)
         .merge(page)

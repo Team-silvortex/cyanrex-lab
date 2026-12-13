@@ -288,6 +288,17 @@ R4b2（0.7.6）将两者与所有者确认页面组合。0.7.7（2026-12-12）�
 只有对应的邀请显示为 `accepted`，另一条仍显示 `approved`，同一版本不能再次接纳。
 撤销其中一份邀请不会连带撤销另一份。
 
+### 会话列表和消息历史
+
+已启用[双向文字消息](review-http.md#双向文字消息)的组合路由从 0026 和 0027 的原表读取个人已读标记、文字消息和回执。
+[会话列表和历史分页](review-http.md#会话列表与历史分页)无需新迁移。每次读取都重新核对当前会话、参与双方和分享权限。
+`conversations` 仅列出有效分享，按 `COALESCE(MAX(sent_at), issued_at) DESC, delegation_id ASC` 排序。
+列表不返回文字正文。活动中心仍按审阅进度排序。
+
+`message-page` 每次最多返回 20 条消息的正文。数据库查询仍核对整段会话（最多 100 条）的序号、
+发言人和消息绑定，页外记录异常也会导致请求失败。已读位置和最早未读来信序号均按整段会话计算，
+仅对本人可见。加载历史或同步新消息不会写入回执。
+
 ## 定向验证
 
 ```bash
@@ -318,6 +329,8 @@ R1b 的合成管理员需能创建角色及独立数据库，以运行函数权�
 默认 Cargo 只编译、忽略真实 SQL 用例；库存／CI 接线不是远端通过结果。
 这些检查覆盖引擎存储和命令。浏览器、制品发布和局域网部署需要单独验证。
 
-HTTP 层的 `bash scripts/test-platform-review-preflight.sh` 选取 20 项 SQL 测试，其中 3 项覆盖名单。
-`bash scripts/test-session-review-http.sh` 另选取 8 项独立路由测试。
+HTTP 层的 `bash scripts/test-platform-review-preflight.sh` 选取 31 项 SQL 测试，
+其中名单、[活动中心](review-http.md#活动中心)、[协作会话](review-http.md#协作会话)和[文字消息](review-http.md#双向文字消息)各 3 项。
+另有 2 项检查会话排序、名单隔离、历史分页和页外消息绑定。
+`bash scripts/test-session-review-http.sh` 单独选取 8 项独立路由测试。
 前置条件和独立的 Chrome 测试夹具见[测试指南](testing-guide.md)。

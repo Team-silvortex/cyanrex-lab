@@ -103,6 +103,100 @@ pub(super) async fn outbox(
     page(&state, request, SessionReviewSide::Outbox).await
 }
 
+pub(super) async fn activity(
+    State(state): State<Arc<ReviewHttpState>>,
+    request: Request,
+) -> Result<Response, HttpError> {
+    if request.uri().query().is_some() {
+        return Err(HttpError::invalid_request());
+    }
+    let state = state.as_ref();
+    let conversations = match request.uri().path() {
+        "/platform/v1/reviews/activity" => None,
+        "/platform/v1/reviews/conversations" => Some(
+            state
+                .threads
+                .filter(|t| t.messages.is_some())
+                .ok_or_else(absent)?,
+        ),
+        _ => return Err(absent()),
+    };
+    admitted(
+        request,
+        &state.origin,
+        &state.admission,
+        |token, bytes| async move {
+            let (side, offset, reviewer_id) = wire::activity(&bytes, state.roster.is_listed())?;
+            if let Some(tables) = conversations {
+                let page = state
+                    .source
+                    .session_review_conversations(
+                        &token,
+                        &state.workspace,
+                        offset,
+                        side,
+                        reviewer_id,
+                        tables,
+                    )
+                    .await?
+                    .ok_or_else(absent)?;
+                return response::conversations(side, offset, page);
+            }
+            let page = state
+                .source
+                .session_review_activity(
+                    &token,
+                    &state.workspace,
+                    offset,
+                    side,
+                    reviewer_id,
+                    state.threads,
+                )
+                .await?
+                .ok_or_else(absent)?;
+            response::activity(side, offset, page)
+        },
+    )
+    .await
+}
+
+pub(super) async fn thread(
+    State(state): State<Arc<ReviewHttpState>>,
+    request: Request,
+) -> Result<Response, HttpError> {
+    if request.uri().query().is_some() {
+        return Err(HttpError::invalid_request());
+    }
+    let tables = state.threads.ok_or_else(absent)?;
+    let parse: fn(&[u8]) -> Result<_, _> = match request.uri().path() {
+        "/platform/v1/reviews/thread" => |bytes| wire::thread(bytes, Mode::Inspect),
+        "/platform/v1/reviews/message-page" if tables.messages.is_some() => wire::message_page,
+        "/platform/v1/reviews/mark-read" => |bytes| wire::thread(bytes, Mode::Confirm),
+        "/platform/v1/reviews/send-message" if tables.messages.is_some() => wire::send_message,
+        "/platform/v1/reviews/mark-messages-read" if tables.messages.is_some() => {
+            wire::mark_messages_read
+        }
+        _ => return Err(absent()),
+    };
+    let state = state.as_ref();
+    admitted(
+        request,
+        &state.origin,
+        &state.admission,
+        |token, bytes| async move {
+            let selection = parse(&bytes)?;
+            let side = selection.side;
+            let item = state
+                .source
+                .session_review_thread(&token, &state.workspace, tables, selection)
+                .await?
+                .ok_or_else(absent)?;
+            response::thread(side, item)
+        },
+    )
+    .await
+}
+
 async fn page(
     state: &ReviewHttpState,
     request: Request,

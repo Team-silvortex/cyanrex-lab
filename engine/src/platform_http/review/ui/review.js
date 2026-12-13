@@ -169,7 +169,7 @@ export function createWorkflow({
 }
 
 export const labels = {
-  openReceipt: ["Inbox, outbox & receipts ↗", "收件箱、发件箱与回执 ↗", "받은편지함, 보낸편지함 및 확인서 ↗", "收件匣、寄件匣與回執 ↗"],
+  openReceipt: ["Activity, mailboxes & receipts ↗", "活动中心、收发件箱与回执 ↗", "활동 센터, 편지함 및 확인서 ↗", "活動中心、收寄件匣與回執 ↗"],
   title: ["Share a task revision · Cyanrex", "分享任务版本 · Cyanrex", "작업 버전 공유 · Cyanrex", "分享任務版本 · Cyanrex"],
   language: ["Language", "语言", "언어", "語言"],
   owner: ["TASK OWNER", "任务所有者", "작업 소유자", "任務擁有者"],

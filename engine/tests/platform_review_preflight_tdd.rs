@@ -38,18 +38,26 @@ mod schema;
 #[path = "platform_storage_connection/support.rs"]
 mod storage_helpers;
 
+#[path = "platform_review_preflight/activity.rs"]
+mod activity;
+#[path = "platform_review_preflight/conversations.rs"]
+mod conversations;
 #[path = "platform_review_preflight/flow.rs"]
 mod flow;
 #[path = "platform_review_preflight/inbox.rs"]
 mod inbox;
 #[path = "platform_review_preflight/mailbox.rs"]
 mod mailbox;
+#[path = "platform_review_preflight/messages.rs"]
+mod messages;
 #[path = "platform_review_preflight/outbox.rs"]
 mod outbox;
 #[path = "platform_review_preflight/roster.rs"]
 mod roster;
 #[path = "platform_review_preflight/support.rs"]
 mod support;
+#[path = "platform_review_preflight/threads.rs"]
+mod threads;
 #[path = "platform_review_preflight/waits.rs"]
 mod waits;
 #[path = "platform_review_preflight/workflow.rs"]

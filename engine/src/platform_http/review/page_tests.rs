@@ -10,7 +10,26 @@ const PAGE: &str = "/platform/reviews";
 const RECEIPT: &str = "/platform/reviews/receipt";
 
 fn page() -> Router {
-    ui::routes(ORIGIN, false).layer(middleware::from_fn(security::response_headers))
+    ui::routes(ORIGIN, false, false, false).layer(middleware::from_fn(security::response_headers))
+}
+
+#[tokio::test]
+async fn thread_capability_is_opt_in_and_independent_of_roster_mode() {
+    for listed in [false, true] {
+        for (threads, messages) in [(false, false), (true, false), (true, true)] {
+            let app = ui::routes(ORIGIN, listed, threads, messages);
+            let reply = app
+                .oneshot(Request::get(RECEIPT).body(Body::empty()).unwrap())
+                .await
+                .unwrap();
+            let page = to_bytes(reply.into_body(), 128 * 1024).await.unwrap();
+            let html = std::str::from_utf8(&page).unwrap();
+            assert_eq!(html.contains(" data-threads"), threads);
+            assert_eq!(html.contains(" data-messages"), messages);
+            assert_eq!(html.contains(" data-live"), messages);
+            assert_eq!(html.contains(" data-reviewers"), listed);
+        }
+    }
 }
 
 #[tokio::test]
@@ -34,6 +53,11 @@ async fn review_page_is_fixed_same_origin_and_contains_no_session_or_runtime_con
         ),
         (
             "/platform/reviews/receipt-flow.js",
+            "text/javascript",
+            "script",
+        ),
+        (
+            "/platform/reviews/receipt-live.js",
             "text/javascript",
             "script",
         ),

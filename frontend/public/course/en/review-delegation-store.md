@@ -342,6 +342,22 @@ If two reviewers approve the same revision, the owner chooses one specific appro
 Only that invitation appears as `accepted`. The other remains `approved` and cannot
 supply a second decision. Revoking one invitation leaves the other grant independent.
 
+### Conversation lists and message history
+
+The combined router with [two-way text](review-http.md#two-way-text-messages) reads
+personal markers, text and receipts from the existing 0026 and 0027 tables.
+[Conversations and history](review-http.md#conversations-and-message-history) require
+no further migration. Each read checks the Session, both participants and access to
+the share. The `conversations` list includes only active shares, ordered by
+`COALESCE(MAX(sent_at), issued_at) DESC, delegation_id ASC`. It omits text bodies.
+Activity keeps its review-based ordering.
+
+Each `message-page` response includes at most 20 message bodies. The store still checks
+sequences, senders and message bindings across the whole conversation of up to 100
+messages. A broken binding outside the page also fails the request. The read position
+and first unread incoming sequence cover the whole conversation and remain private
+to the caller. Fetching older or newer messages writes no receipt.
+
 ## Focused verification
 
 ```bash
@@ -373,7 +389,9 @@ Default Cargo tests compile but ignore real SQL cases; inventory/CI wiring is no
 remote run. These checks cover engine storage and commands. Browser, artifact publication
 and LAN deployment require separate verification.
 
-For HTTP, `bash scripts/test-platform-review-preflight.sh` selects 20 SQL cases
-including three roster cases. `bash scripts/test-session-review-http.sh` selects
+For HTTP, `bash scripts/test-platform-review-preflight.sh` selects 31 SQL cases,
+including three each for rosters, [activity](review-http.md#collaboration-activity), [threads](review-http.md#conversation-threads) and [messages](review-http.md#two-way-text-messages).
+Two more cases in that suite cover conversation order, roster isolation, message paging and off-page bindings.
+`bash scripts/test-session-review-http.sh` selects
 eight standalone cases. See the [testing guide](testing-guide.md) for prerequisites
 and the separate Chrome fixtures.

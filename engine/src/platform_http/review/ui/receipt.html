@@ -20,15 +20,100 @@
   <main>
     <p class="kicker" data-t="kicker">COLLABORATION</p>
     <div class="heading">
-      <h1 data-t="heading">Review a task</h1>
+      <h1 id="page-heading" data-t="heading">Review a task</h1>
       <div class="mail-actions" id="mail-actions" hidden>
-        <button type="button" class="primary" id="inbox" data-t="myInbox">My inbox</button>
+        <button type="button" class="primary" id="conversations" data-t="conversationList" hidden>Conversations</button>
+        <button type="button" class="primary" id="activity" data-t="activityTitle">Activity</button>
+        <button type="button" id="inbox" data-t="myInbox">My inbox</button>
         <button type="button" id="outbox" data-t="myOutbox">My outbox</button>
       </div>
       <button type="button" class="link" id="clear" hidden data-t="clear">Clear and start over</button>
     </div>
     <noscript>Enable JavaScript to open a receipt.</noscript>
     <p id="status" tabindex="-1" role="status" data-state="draft" data-t="draft">Sign in to review a revision, check progress on your shares or paste a private receipt.</p>
+    <section id="activity-choices" class="card" aria-labelledby="activity-title" hidden>
+      <h2 id="activity-title">Activity</h2>
+      <button type="button" class="action" id="activity-inbox">
+        <span data-t="activityInbox">Received</span>
+        <span class="hint" data-t="incomingHelp">See invitations and reviews you submitted.</span>
+      </button>
+      <button type="button" class="action" id="activity-outbox">
+        <span data-t="activityOutbox">Sent</span>
+        <span class="hint" data-t="outgoingHelp">Track shares, opinions, acceptances and revocations.</span>
+      </button>
+    </section>
+    <section id="activity-panel" class="card mailbox" aria-labelledby="activity-heading" hidden>
+      <div class="heading">
+        <h2 id="activity-heading"></h2>
+        <button type="button" id="activity-mailbox" class="link"></button>
+        <button type="button" id="activity-refresh" class="link" data-t="inboxRefresh">Refresh</button>
+      </div>
+      <p id="activity-peer" class="hint" hidden></p>
+      <p id="activity-unread" hidden></p>
+      <p id="activity-empty" class="hint" data-t="activityEmpty" hidden>No visible activity on this page.</p>
+      <ul id="activity-items"></ul>
+      <div class="line">
+        <button type="button" id="activity-prev" data-t="inboxPrev">Previous</button>
+        <span id="activity-page" class="hint"></span>
+        <button type="button" id="activity-next" data-t="inboxNext">Next</button>
+      </div>
+    </section>
+    <section id="conversations-panel" class="card mailbox" aria-labelledby="conversations-heading" hidden>
+      <div class="heading">
+        <h2 id="conversations-heading"></h2>
+        <button type="button" class="link" id="conversations-refresh" data-t="inboxRefresh">Refresh</button>
+      </div>
+      <p class="hint" id="conversation-peer"></p>
+      <p id="conversations-empty" class="hint" data-t="noConversations" hidden>No conversations on this page.</p>
+      <ul id="conversation-items"></ul>
+      <div class="line">
+        <button type="button" id="conversations-prev" data-t="inboxPrev">Previous</button>
+        <span id="conversations-page" class="hint"></span>
+        <button type="button" id="conversations-next" data-t="inboxNext">Next</button>
+      </div>
+    </section>
+    <section id="thread-panel" class="card" aria-labelledby="thread-title" hidden>
+      <div id="thread-heading" class="heading"><h2 id="thread-title"></h2></div>
+      <p id="thread-peer" class="hint"></p>
+      <div class="thread-columns">
+        <section id="message-panel" aria-labelledby="messages-heading" hidden>
+          <div class="heading">
+            <h3 id="messages-heading" data-t="messages">Messages</h3>
+            <button type="button" class="link" id="messages-refresh" data-t="refreshMessages">Refresh messages</button>
+          </div>
+          <p class="hint" id="messages-help" data-t="messagesHelp">Messages are saved in this conversation. They do not change the review.</p>
+          <div class="heading" id="message-window" hidden>
+            <button type="button" class="link" id="messages-older" data-t="earlierMessages" hidden>Load earlier messages</button>
+            <span class="hint" id="messages-range" role="status"></span>
+          </div>
+          <p id="messages-empty" data-t="messagesEmpty" hidden>No messages yet.</p>
+          <ol id="thread-messages" class="thread-list" aria-labelledby="messages-heading" tabindex="0"></ol>
+          <button type="button" id="messages-latest" data-t="jumpLatest" hidden>New messages · Jump to latest</button>
+          <p id="older-unread" class="hint" data-t="olderUnread" hidden>Load earlier unread replies before marking messages as read.</p>
+          <button type="button" id="messages-read" data-t="readMessages" hidden>Mark messages as read</button>
+          <p id="messages-full" class="hint" data-t="messagesFull" hidden>This conversation has reached its 100-message limit.</p>
+          <div id="message-compose">
+            <label for="message-text" data-t="writeMessage">Write a message</label>
+            <textarea id="message-text" rows="3" dir="auto" autocomplete="off" spellcheck="false" disabled
+              aria-describedby="messages-help message-count message-invalid"></textarea>
+            <p id="message-invalid" class="hint" data-t="invalidMessage" hidden>Check the message and keep it within 2,000 UTF-8 bytes.</p>
+            <div class="heading">
+              <span class="hint" id="message-count"></span>
+              <button type="button" id="message-send" class="primary" data-t="sendMessage"
+                aria-describedby="thread-title thread-peer" disabled>Send message</button>
+            </div>
+          </div>
+        </section>
+        <div id="thread-progress">
+          <h3 id="thread-updates" data-t="updates" hidden>Review activity</h3>
+          <ol id="thread-items" class="thread-list"></ol>
+          <div class="buttons">
+            <button type="button" id="thread-back" data-t="returnActivity">Back to activity</button>
+            <button type="button" id="mark-read" class="primary" data-t="markRead" hidden>Mark as read</button>
+          </div>
+        </div>
+      </div>
+    </section>
     <section id="outbox-picker" class="card" aria-labelledby="picker-heading" hidden>
       <h2 id="picker-heading" data-t="myOutbox">My outbox</h2>
       <div id="reviewers"></div>
@@ -37,6 +122,7 @@
     <section id="inbox-panel" class="card mailbox" aria-labelledby="inbox-heading" hidden>
       <div class="heading">
         <h2 id="inbox-heading" data-t="myInbox">My inbox</h2>
+        <button type="button" id="inbox-activity" class="link" data-t="activityTitle">Activity</button>
         <button type="button" id="inbox-refresh" class="link" data-t="inboxRefresh">Refresh</button>
       </div>
       <p id="inbox-owner" class="hint" hidden></p>
@@ -51,6 +137,7 @@
     <section id="outbox-panel" class="card mailbox" aria-labelledby="outbox-heading" hidden>
       <div class="heading">
         <h2 id="outbox-heading" data-t="myOutbox">My outbox</h2>
+        <button type="button" id="outbox-activity" class="link" data-t="activityTitle">Activity</button>
         <button type="button" id="outbox-refresh" class="link" data-t="inboxRefresh">Refresh</button>
       </div>
       <p id="outbox-filter" class="hint" hidden></p>
@@ -85,6 +172,7 @@
     <div class="workspace" id="details" hidden>
       <section class="card" aria-labelledby="subject">
         <h2 id="subject"></h2>
+        <div id="revocation" hidden></div>
         <div id="work" hidden>
           <h3 id="task-title" dir="auto"></h3>
           <dl id="task-meta"></dl>

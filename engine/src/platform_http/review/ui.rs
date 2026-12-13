@@ -74,6 +74,12 @@ const ASSETS: &[(&str, &str, &str, &str)] = &[
         include_str!("ui/receipt-flow.js"),
     ),
     (
+        "/platform/reviews/receipt-live.js",
+        JS,
+        "script",
+        include_str!("ui/receipt-live.js"),
+    ),
+    (
         "/platform/reviews/receipt-labels.js",
         JS,
         "script",
@@ -81,12 +87,12 @@ const ASSETS: &[(&str, &str, &str, &str)] = &[
     ),
 ];
 
-pub(super) fn routes(origin: &str, listed: bool) -> Router {
+pub(super) fn routes(origin: &str, listed: bool, threads: bool, messages: bool) -> Router {
     ASSETS
         .iter()
         .fold(Router::new(), |app, (path, ..)| app.route(path, any(serve)))
         .route_layer(middleware::map_response(page_headers))
-        .with_state((Arc::<str>::from(origin), listed))
+        .with_state((Arc::<str>::from(origin), listed, threads, messages))
 }
 
 async fn page_headers(mut response: Response) -> Response {
@@ -120,7 +126,7 @@ fn optional(headers: &HeaderMap, name: &str, allowed: &[&str]) -> bool {
 }
 
 async fn serve(
-    State((origin, listed)): State<(Arc<str>, bool)>,
+    State((origin, listed, threads, messages)): State<(Arc<str>, bool, bool, bool)>,
     request: Request,
 ) -> Result<Response, HttpError> {
     let &(_, mime, dest, body) = ASSETS
@@ -149,12 +155,15 @@ async fn serve(
     }
     security::request_bytes(request, true).await?;
     // Publish the contract flag only. No participant data enters a static response.
-    let body = if listed && dest == "document" {
-        std::borrow::Cow::Owned(body.replacen(
-            r#"<html lang="en">"#,
-            r#"<html lang="en" data-reviewers>"#,
-            1,
-        ))
+    let body = if dest == "document" && (listed || threads) {
+        let roster = if listed { " data-reviewers" } else { "" };
+        let flags = match (threads, messages) {
+            (true, true) => " data-threads data-messages data-live",
+            (true, false) => " data-threads",
+            _ => "",
+        };
+        let tag = format!(r#"<html lang="en"{roster}{flags}>"#);
+        std::borrow::Cow::Owned(body.replacen(r#"<html lang="en">"#, &tag, 1))
     } else {
         std::borrow::Cow::Borrowed(body)
     };

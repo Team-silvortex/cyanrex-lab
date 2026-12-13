@@ -21,6 +21,39 @@ use serde_json::{json, Value};
 use tower::ServiceExt;
 
 pub(super) const LEDGER: &str = "review_private";
+
+async fn install_optional(f: &Fixture, ddl: &str) {
+    schema::path(f, LEDGER).await;
+    for statement in ddl.split(';').map(str::trim).filter(|s| !s.is_empty()) {
+        f.sql(statement).await;
+    }
+    schema::path(f, &f.source).await;
+}
+
+async fn table_oid(f: &Fixture, table: &str) -> u32 {
+    let row = query("SELECT to_regclass($1)::oid::bigint")
+        .bind(format!("{LEDGER}.{table}"))
+        .fetch_one(f.owner())
+        .await
+        .unwrap();
+    row.get::<i64, _>(0).try_into().unwrap()
+}
+
+pub(super) async fn provision_reads(f: &Fixture) -> u32 {
+    let ddl = include_str!("../../migrations/0026_collaboration_review_thread_reads.sql");
+    install_optional(f, ddl).await;
+    table_oid(f, "collaboration_review_thread_reads").await
+}
+
+pub(super) async fn provision_messages(f: &Fixture) -> (u32, u32) {
+    let ddl = include_str!("../../migrations/0027_collaboration_review_thread_messages.sql");
+    install_optional(f, ddl).await;
+    (
+        table_oid(f, "collaboration_review_thread_messages").await,
+        table_oid(f, "collaboration_review_thread_receipts").await,
+    )
+}
+
 pub(super) const TABLES: [&str; 5] = [
     "collaboration_review_delegation_schema",
     "collaboration_review_delegations",
@@ -327,11 +360,18 @@ impl<'a> Harness<'a> {
     // Separate pooled Session commands, with no additional grant to the preflight role.
     pub(super) fn commands(
         &self,
+        pair: [ReviewParticipantRef; 2],
+        origin: &str,
+    ) -> ReviewHttpState {
+        self.commands_on(self.f.owner().clone(), pair, origin)
+    }
+    pub(super) fn commands_on(
+        &self,
+        pool: PgPool,
         [owner, reviewer]: [ReviewParticipantRef; 2],
         origin: &str,
     ) -> ReviewHttpState {
-        let source =
-            DurableAuthSource::new(self.f.owner().clone(), self.f.config().scope().authority_id);
+        let source = DurableAuthSource::new(pool, self.f.config().scope().authority_id);
         ReviewHttpState::new(source, self.workspace.clone(), owner, reviewer, origin).unwrap()
     }
     pub(super) fn roster_binding(&self, roster: PlatformReviewRoster) -> PlatformReviewBinding {

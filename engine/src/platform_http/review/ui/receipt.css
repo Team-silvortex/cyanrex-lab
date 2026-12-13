@@ -1,14 +1,14 @@
 .heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 #status { margin: 16px 0 22px; scroll-margin: 14px; }
 #status[data-state="draft"] { background: transparent; padding: 0; color: var(--muted); }
-#status[data-state="accepted"], #status[data-state="submitted"] { background: #ddf3e8; color: #055a4f; }
+#status:is([data-state="accepted"], [data-state="submitted"], [data-state="revoked"]) { background: #ddf3e8; color: #055a4f; }
 #status[data-error], #count[data-over] { color: #902f18; }
 #status[data-error] { background: #fff1df; }
 .card { overflow-wrap: anywhere; }
-.mail-actions { display: flex; gap: 8px; }
+.mail-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .mailbox h2 { margin: 0; }
-#inbox-owner, #outbox-reviewer { margin: 0 0 14px; font-size: .9rem; }
-#inbox-empty, #outbox-empty { margin: 20px 0; }
+#inbox-owner, #outbox-reviewer, #activity-peer, #conversation-peer { margin: 0 0 14px; font-size: .9rem; }
+#inbox-empty, #outbox-empty, #activity-empty { margin: 20px 0; }
 .mailbox ul { margin: 0; padding: 0; list-style: none; }
 .mailbox li {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px;
@@ -23,6 +23,9 @@
 .mailbox dd { font-weight: 500; }
 #outbox-items p { margin-top: 8px; color: var(--muted); }
 #outbox-items pre { user-select: all; }
+#outbox-items .revoke-share { margin-top: 6px; }
+#revocation h3 { margin-bottom: 16px; font-size: 1.36rem; }
+#identity:empty { display: none; }
 .review-state { display: inline-block; color: var(--teal); background: #e5f2eb; border-radius: 6px; padding: 2px 8px; margin-right: 12px; font-weight: 650; }
 .review-state[data-state="invited"] { color: #804205; background: #fff1d6; }
 .review-state[data-state="changes_requested"] { color: #992e20; background: #ffebe6; }
@@ -30,12 +33,97 @@
 .review-state:is([data-state="read_only"], [data-state="commented"]) { color: #39516b; background: #edf2f7; }
 .mailbox button:hover { border-color: var(--teal); }
 .mailbox .line { font-variant-numeric: tabular-nums; }
+#activity-items li { position: relative; padding-left: 22px; color: var(--teal); }
+#activity-items li::before {
+  content: ""; position: absolute; left: 2px; top: 23px; width: 8px; height: 8px;
+  border-radius: 50%; background: currentColor; box-shadow: 0 0 0 4px #f3f6f3;
+}
+#activity-items li[data-state="invited"] { color: #804205; }
+#activity-items li:is([data-state="changes_requested"], [data-state="revoked"]) { color: #992e20; }
+#activity-items h3 { color: var(--ink); margin: 6px 0 0; }
+#activity-items small { display: inline-block; margin-inline-start: 12px; color: var(--muted); font-weight: 500; }
+.event-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; font-size: .92rem; font-weight: 650; }
+.event-line time, #activity-items details { color: var(--muted); font-weight: 400; font-size: .88rem; }
+.event-line time { font-variant-numeric: tabular-nums; }
+details .event-line { margin-top: 4px; font-weight: 500; }
+#activity-unread { margin: 0 0 14px; font-size: .9rem; font-weight: 650; color: #295096; }
+.thread-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.open-thread { color: var(--teal); border-color: var(--teal); }
+.open-thread .unread { margin-inline-start: 8px; }
+#conversation-items li { display: block; padding: 4px 0; }
+#conversation-items .open-thread {
+  width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  gap: 4px 14px; padding: 14px 12px; text-align: start; color: var(--ink); border-color: transparent;
+}
+#conversation-items .open-thread:is(:hover, :focus-visible) { background: #eff8f5; border-color: var(--teal); }
+#conversation-items .open-thread > span { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+#conversation-items .unread { margin: 0; }
+#conversation-items small, #conversation-items time { font-weight: 400; color: var(--muted); font-size: .88rem; }
+#conversation-items time { font-variant-numeric: tabular-nums; }
+#conversation-items .open-thread:has(.unread) { background: #f1f6ff; }
+.unread {
+  display: inline-block; padding: 2px 8px; border-radius: 6px;
+  background: #e5efff; color: #234a8a; font-weight: 650; font-size: .82rem;
+}
+#thread-panel { max-width: 820px; margin-inline: auto; }
+#thread-title { flex-wrap: wrap; gap: 4px 12px; margin-bottom: 6px; }
+#thread-title small { font-size: .9rem; font-weight: 500; color: var(--muted); }
+[data-threads][data-messages] #thread-panel { max-width: none; }
+#thread-heading #thread-back { color: var(--teal); font-size: .9rem; }
+[data-threads][data-messages] .thread-columns {
+  display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 24px; margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px;
+}
+#thread-updates { min-height: 46px; display: flex; align-items: center; }
+[data-threads][data-messages] #thread-progress {
+  padding-inline-start: 24px; border-inline-start: 1px solid var(--line);
+}
+.thread-list {
+  padding: 20px 0; margin: 16px 0; list-style: none; border-block: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 18px;
+}
+.thread-list li { max-width: 85%; align-self: flex-start; margin: 0; }
+.thread-list li > div { display: flex; gap: 4px 10px; align-items: center; flex-wrap: wrap; color: var(--muted); }
+.thread-list button { margin-top: 6px; color: var(--teal); }
+.thread-list time { font-variant-numeric: tabular-nums; font-size: .8rem; }
+.thread-list p {
+  margin-top: 6px; width: fit-content; font-size: 1rem; border-radius: 3px 14px 14px;
+  padding: 12px 16px; color: var(--ink); background: #eef2f6;
+}
+.thread-list [data-sender="self"] { align-self: flex-end; }
+.thread-list [data-sender="self"] > div { justify-content: flex-end; }
+.thread-list [data-sender="self"] p { margin-left: auto; border-radius: 14px 3px 14px 14px; background: #ddf3e8; }
+#messages-empty { margin-block: 16px; padding: 16px; text-align: center; background: #f3f6f3; border-radius: 12px; }
+#thread-messages { position: relative; overflow: auto; overflow-anchor: none; max-height: min(52dvh, 32rem); }
+#message-window { margin-top: 10px; }
+#messages-range { margin-inline-start: auto; font-size: .85rem; font-variant-numeric: tabular-nums; }
+#messages-latest { display: block; margin: 0 auto 16px; color: #295096; background: #e5efff; border-radius: 24px; }
+#older-unread { color: #804205; margin-bottom: 10px; }
+#thread-messages .message-body { white-space: pre-wrap; unicode-bidi: plaintext; overflow-wrap: anywhere; tab-size: 4; }
+#thread-messages .message-unread p { background: #e5efff; }
+#messages-read { color: var(--teal); border-color: var(--teal); margin-bottom: 16px; }
+#message-count { font-variant-numeric: tabular-nums; }
+#message-invalid { color: #902f18; margin-bottom: 8px; }
+@media (max-width: 820px) {
+  .thread-actions { flex-direction: column; }
+  [data-threads][data-messages] .thread-columns { grid-template-columns: minmax(0, 1fr); }
+  [data-threads][data-messages] #thread-progress {
+    padding: 6px 0 0; border-inline-start: 0; border-top: 1px solid var(--line);
+  }
+}
 @media (max-width: 540px) {
   .mail-actions { width: 100%; margin-top: 8px; }
   .mail-actions button { flex: 1; padding-inline: 6px; }
+  .mail-actions #activity { flex-basis: 100%; }
+  [data-live] .mail-actions :is(#activity, #conversations) { flex-basis: 42%; }
+  #conversation-items .open-thread { grid-template-columns: minmax(0, 1fr); }
+  .mailbox h2 { width: 100%; }
+  #activity-items small { display: block; margin-inline-start: 0; }
+  .thread-list li { max-width: 94%; }
+  #messages-read, #message-send { width: 100%; }
   .mailbox li { align-items: start; }
   .mailbox li > button { padding-inline: 12px; }
-  #outbox-items li { grid-template-columns: minmax(0, 1fr); gap: 4px; padding-bottom: 16px; }
+  #outbox-items li, #activity-items li { grid-template-columns: minmax(0, 1fr); gap: 4px; padding-bottom: 16px; }
   .mailbox dl { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .mailbox dd + dt { margin-top: 6px; }
   .mailbox .line { gap: 6px; }
