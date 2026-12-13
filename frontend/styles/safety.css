@@ -24,3 +24,12 @@
   .safety-actions .button-secondary { flex: 0 0 auto; min-width: 76px; }
   .safety-details > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
+@media (pointer: coarse) {
+  .safety-actions button, .safety-phrase input { min-height: 48px; }
+  .safety-phrase input { font-size: 16px; }
+}
+@media (max-height: 500px) {
+  /* Keep the focused phrase and the reviewed targets clear of the buttons. */
+  .safety-dialog { padding: 14px; overscroll-behavior: contain; }
+  .safety-actions { position: static; margin-top: 12px; padding: 8px 0 0; }
+}

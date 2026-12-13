@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { decodeEditorBytes, MAX_EDITOR_IMPORT_BYTES, safeEditorFilename } from "../src/features/editor/document.ts";
+import { decodeEditorBytes, editTextareaText, MAX_EDITOR_IMPORT_BYTES, safeEditorFilename } from "../src/features/editor/document.ts";
+
+test("touch edits preserve original line endings outside the changed span", () => {
+  const original = "头\r\n第二行\rthird\n🪶";
+  assert.equal(editTextareaText(original, "头\n第二行\nthird\n🪶"), original);
+  assert.equal(editTextareaText(original, "头\n新\n段落\nthird\n🪶"), "头\r\n新\r\n段落\rthird\n🪶");
+  assert.equal(editTextareaText(original, "头\n第二行\nthird\n😀"), "头\r\n第二行\rthird\n😀");
+  assert.equal(editTextareaText("A\rB", "A\nB\nC"), "A\rB\rC");
+  assert.equal(editTextareaText("A\r\nB", "AB"), "AB");
+  assert.equal(editTextareaText("原文\n", "新文\n"), "新文\n");
+  assert.equal(editTextareaText(original, ""), "");
+});
 
 test("editor imports accept bounded UTF-8 text without changing its source", () => {
   const text = "// 中文\nconst café = '☕';\r\n";

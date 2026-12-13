@@ -188,6 +188,43 @@ test("confirmation stays usable in every language on mobile and navigation disca
   } finally { await f.browser.close(); }
 });
 
+test("Android touch confirmation leaves the phrase reachable in a short viewport and cancel never writes", { timeout: 45000 }, async () => {
+  const f = await setup("admin", true);
+  const { page } = f;
+  try {
+    await page.setViewportSize({ width: 320, height: 780 });
+    await page.goto(`${baseUrl}/ebpf`);
+    const panel = page.locator(".attachments-panel");
+    await panel.getByText("program-a", { exact: true }).waitFor();
+    await panel.getByRole("button", { name: "全部卸载", exact: true }).tap();
+    const modal = dialog(page);
+    const cancel = modal.getByRole("button", { name: "取消", exact: true });
+    const phrase = modal.getByLabel("确认词", { exact: true });
+    await phrase.waitFor();
+    assert.equal(await cancel.evaluate(el => el === document.activeElement), true);
+    await phrase.tap();
+    await page.setViewportSize({ width: 320, height: 240 });
+    await phrase.evaluate(el => el.scrollIntoView({ block: "end" }));
+    assert.equal(await phrase.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return el === document.activeElement && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === el;
+    }), true, "the action bar must not cover the focused confirmation field");
+    assert.ok((await phrase.boundingBox()).height >= 44);
+    const box = await modal.boundingBox();
+    assert.ok(box.y >= 0 && box.y + box.height <= 240);
+    assert.equal(await modal.evaluate(el => el.scrollWidth <= el.clientWidth), true);
+    await page.keyboard.insertText("DETACH");
+    assert.equal(await approve(page).isEnabled(), true);
+    await page.keyboard.press("Enter");
+    await page.touchscreen.tap(2, 2);
+    assert.equal(await modal.isVisible(), true);
+    await cancel.tap();
+    await modal.waitFor({ state: "detached" });
+    assert.deepEqual(f.writes, []);
+    assert.deepEqual(f.errors, []);
+  } finally { await f.browser.close(); }
+});
+
 test("detach-all requires a typed phrase and single detach can never fall back to all", { timeout: 45000 }, async () => {
   const f = await setup();
   try {

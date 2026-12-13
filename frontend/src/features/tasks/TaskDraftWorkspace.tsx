@@ -1,6 +1,8 @@
-import { memo, useMemo, useRef } from "react";
+import { memo, useCallback, useMemo, useRef } from "react";
 import { useI18n } from "../../i18n/context";
+import { TEXT_FILE_ACCEPT } from "../editor/document";
 import TextPayloadEditor from "../editor/EditorWorkspace";
+import { useEditorInput } from "../editor/useEditorInput";
 import { useEditorIntent } from "../editor/useEditorIntent";
 import { MAX_TASK_PAYLOAD_ITEMS } from "./taskDraft";
 import { useTaskDraftController } from "./useTaskDraftController";
@@ -39,15 +41,18 @@ export default function TaskDraftWorkspace() {
   const { draft, generation, selectedId, selected, dirty, notice, busy, dialog,
     readGrantedDraft, changeTitle, addText, changeItem, removeText, reset, importDraft, importFiles, exportDraft, selectItem,
   } = useTaskDraftController(t);
-  const editorIntent = useEditorIntent(!busy && !draft.payload.length);
+  const { nativeInput, onInputModeChange, inputRef, showBody } = useEditorInput();
+  const editorIntent = useEditorIntent(!nativeInput && !busy && !draft.payload.length);
+  const openItem = useCallback((id: string) => { selectItem(id); showBody(); }, [selectItem, showBody]);
   const full = draft.payload.length >= MAX_TASK_PAYLOAD_ITEMS;
   const agentPanel = useMemo(() =>
     <TaskDraftAgent key={generation} busy={busy} full={full}
       controls={{ titleField, addButton, payloadList, readGrantedDraft, changeTitle, addText }} />,
   [generation, busy, full, readGrantedDraft, changeTitle, addText]);
   const activeEditor = useMemo(() => selected ? <TextPayloadEditor key={selected.id} item={selected} disabled={busy}
+    nativeInput={nativeInput} onInputModeChange={onInputModeChange} inputRef={inputRef}
     onChange={(expected, patch) => changeItem(selected.id, generation, expected, patch)} /> : null,
-  [selected, busy, generation, changeItem]);
+  [selected, busy, generation, changeItem, nativeInput, onInputModeChange, inputRef]);
 
   return <div className="task-draft-workspace">
     {dialog}
@@ -77,9 +82,9 @@ export default function TaskDraftWorkspace() {
         </div>
         {draft.payload.length === 0 && <p className="meta">{t("taskDraft.payloadHint")}</p>}
         <button ref={addButton} {...editorIntent} data-testid="task-payload-add" type="button" className="button-secondary"
-          disabled={busy || full} onClick={addText}>{t("taskDraft.addText")}</button>
+          disabled={busy || full} onClick={() => { if (addText()) showBody(); }}>{t("taskDraft.addText")}</button>
         <input data-testid="task-text-import" ref={textFiles} hidden type="file" multiple
-          accept="text/*,.json,.yaml,.yml,.toml,.xml,.rs,.py,.c,.h,.cpp,.hpp,.ts,.js,.md,.sql,.sh"
+          accept={TEXT_FILE_ACCEPT}
           disabled={busy || full}
           onChange={event => {
             // FileList is live: capture it before clearing so this selection can be retried.
@@ -91,7 +96,7 @@ export default function TaskDraftWorkspace() {
           onClick={() => textFiles.current?.click()}>{t("taskDraft.importFiles")}</button>
         <ul ref={payloadList} data-testid="task-payload-list" className="task-payload-list">
           <PayloadRows items={draft.payload.map(({ id, filename }) => ({ id, filename }))}
-            selectedId={selectedId} busy={busy} selectItem={selectItem} />
+            selectedId={selectedId} busy={busy} selectItem={openItem} />
         </ul>
         {draft.payload.length === 0 && <p className="meta">{t("taskDraft.noPayload")}</p>}
         <button data-testid="task-payload-remove" type="button" className="button-danger" disabled={busy || !selected}

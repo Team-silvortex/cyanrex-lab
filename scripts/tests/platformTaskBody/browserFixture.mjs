@@ -85,7 +85,7 @@ export async function setup(browser, options = {}) {
   let context;
   try {
     context = await browser.newContext({ viewport: options.viewport || { width: 1180, height: 1050 },
-      locale: "en-US", hasTouch: Boolean(options.touch), serviceWorkers: "block" });
+      locale: "en-US", hasTouch: Boolean(options.touch), isMobile: Boolean(options.touch), serviceWorkers: "block" });
     if (options.fastTimeout) await context.addInitScript(() => {
       const original = window.setTimeout;
       window.setTimeout = function(callback, delay, ...args) {

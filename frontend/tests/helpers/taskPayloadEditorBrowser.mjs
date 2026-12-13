@@ -11,9 +11,10 @@ export const taskDraft = (payload = [], title = "") => ({ format: "cyanrex.task-
 
 // Real Next routes and Monaco models; only identity and unread-count reads are mocked.
 export async function setupTask(browser, { path = "/tasks/new", viewport = { width: 1440, height: 900 },
-  initialLocale = "zh-CN", uiBaseUrl = baseUrl } = {}) {
+  initialLocale = "zh-CN", uiBaseUrl = baseUrl, touch = false } = {}) {
   const uiOrigin = new URL(uiBaseUrl).origin;
-  const context = await browser.newContext({ viewport, acceptDownloads: true, serviceWorkers: "block" });
+  const context = await browser.newContext({ viewport, acceptDownloads: true, serviceWorkers: "block",
+    hasTouch: touch, isMobile: touch });
   const errors = [], engineRequests = [];
   if (initialLocale) await context.addInitScript(locale => localStorage.setItem("cyanrex_locale", locale), initialLocale);
   const page = await context.newPage();
@@ -85,7 +86,9 @@ export async function setupTask(browser, { path = "/tasks/new", viewport = { wid
       },
       async export() {
         const pending = page.waitForEvent("download");
-        await page.getByTestId("task-draft-export").click();
+        const button = page.getByTestId("task-draft-export");
+        if (touch) await button.tap();
+        else await button.click();
         const download = await pending, chunks = [];
         for await (const chunk of await download.createReadStream()) chunks.push(chunk);
         assert.match(download.suggestedFilename(), /\.json$/i);

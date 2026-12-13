@@ -29,6 +29,7 @@ export const koSharedTranslation = {
     subtitle: "작업 종류와 실행 여부에 관계없이 작업 payload의 텍스트에 언어 도구를 제공합니다.",
     localOnly: "이 초안은 현재 페이지에만 있습니다. 소스는 자동으로 업로드, 실행 또는 저장되지 않습니다. 페이지를 떠나기 전에 다운로드하세요. 기록 이동이나 세션 변경으로 초안이 사라질 수 있습니다.",
     filename: "콘텐츠 파일 이름", language: "언어", import: "파일로 교체", download: "이 콘텐츠 다운로드", reset: "이 콘텐츠 비우기",
+    touchText: "본문", useMonaco: "Monaco로 전환", useTouch: "터치 입력으로 전환",
     completion: "코드 제안", format: "서식 정리", symbols: "문서 개요", unsaved: "작업 초안의 일부 · 서버에 저장되지 않음", empty: "빈 콘텐츠",
     loading: "로컬 편집기를 불러오는 중…",
     loadFailed: "로컬 편집기를 불러올 수 없습니다. 페이지를 새로고침하세요. CDN으로 대체하지 않습니다.",

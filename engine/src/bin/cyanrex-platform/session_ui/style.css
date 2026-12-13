@@ -102,6 +102,12 @@ dialog > p:not(.eyebrow) { color: #627267; font-size: 14px; line-height: 1.75; }
   .session-actions { grid-template-columns: minmax(0, 1fr); }
   dialog { padding: 24px 20px; }
 }
+@media (pointer: coarse) {
+  .brand { min-height: 44px; }
+}
+@media (pointer: coarse) and (max-height: 400px) {
+  #task-edit-text { min-height: 100px; max-height: 70dvh; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }
 }

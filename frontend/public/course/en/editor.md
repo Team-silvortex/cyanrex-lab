@@ -25,6 +25,26 @@ The **2026-10-08 Unreleased follow-up** on source version 0.5.4 accepts portable
 independently of installed editor profiles. This intentionally broadens local draft compatibility;
 it does not change the version-1 format, add content kinds or connect server saving.
 
+## Android phones and tablets
+
+Open `/tasks/new` in the workspace browser. Devices with touch as their primary input use a native text
+field by default. On a phone, adding or selecting text brings the body into view. Tap the field to open
+the keyboard. Rotating the screen or changing the interface language keeps the draft and editing mode.
+
+Choose **Use Monaco** for suggestions, formatting and outlines. **Use touch input** works even while
+Monaco loads. Switching keeps the text, filename, language and revision. Undo history belongs to the
+current editor. The mode lasts for this page visit.
+
+Tap **Add text files**, long-press a file in the system picker, select the others and confirm to append
+them together. **Replace from file** changes only the selected item. Cancel keeps the original. Neither
+action needs camera access. Touch edits preserve line endings outside the changed span.
+
+**Download this content** exports just the selected text. To resume later, tap **Download task draft**
+before leaving or switching apps. Check the browser's downloads to confirm it saved the JSON file.
+Android may discard a tab and lose unsaved changes. To restore, tap **Open task draft** and browse to
+**Downloads** or your chosen folder. The browser may number duplicate filenames. Check the date and
+filename before confirming replacement of the whole draft.
+
 ## Language capabilities
 
 The 14 profiles below reflect the configured providers in

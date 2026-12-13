@@ -28,6 +28,8 @@ export function useEditorSession(
   const [session, setSession] = useState<EditorSession | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
+    // Native input owns no model. Switching surfaces mounts a new document editor.
+    if (!container.current) return;
     let active = true;
     let cleanup: (() => void) | undefined;
     preloadMonacoAssets();

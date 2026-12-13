@@ -328,13 +328,65 @@ identity and pairing actions. For a loopback rehearsal, use the [F2f commands](#
    identity or confirm creation once in an empty directory. Verify the local fingerprint.
 2. Inspect the pairing registry. Initialize it only for a node that has never had one. A read failure
    calls for inspection of the directory. Never replace files to bypass a failed read.
-3. Return to discovery. Each operator starts a timed announcement with the current local fingerprint
-   and a single direct private IPv4 endpoint on the same subnet. Agree on a compatible protocol and
-   use empty `required_capabilities`. Keep TLS paths and all approval material out of both announcements.
+3. Return to discovery. Use each node's private IPv4 address on the same subnet and agree on a protocol.
+   The [0.8.2 desktop form](federation-discovery.md#f1u-linux-desktop-panel) fills in the loaded
+   public fingerprint and both timestamps when you review. Check the fingerprint before starting.
+   With custom JSON, enter the current fingerprint yourself and leave `required_capabilities` empty.
+   Keep TLS paths and all approval material out of both announcements.
+
+### Restore a local identity on startup
+
+Each node saves pairings in its own identity directory. The panel starts with a blank
+directory by default. In **Pairing & keys**, enter
+the original directory, choose **Load identity**, check the local fingerprint and choose **Read registry**.
+Loading only the identity leaves the list at **Registry not loaded**.
+
+- Choose **Remember directory** to open the pairing page at startup. The panel checks the local public
+  fingerprint before reading the latest registry. It uses the identity only after both reads succeed.
+  Startup never restores approvals, starts discovery or connects to a peer.
+- An unavailable directory, failed read or changed fingerprint stops recovery. Check the original directory.
+  Do not initialize the registry again. After an intentional key rotation, load the identity manually,
+  compare the old and new fingerprints, read the registry and choose **Forget directory** before saving again.
+- **Forget directory** clears the startup preference. It keeps the loaded identity, keys and pairing records.
+  Forget the previous directory before remembering a different one.
+
+The panel remembers one directory per user. It stores only the path and local public fingerprint in
+`$XDG_CONFIG_HOME/cyanrex-lab/lan-identity-v1.json`, normally under `~/.config`. The application
+directory uses mode `0700` and the file uses `0600`. Protect your local account. Anyone who can
+write this preference as your user can change the selection.
+
+### Recognize nearby fingerprints
+
+The nearby list shows the local revision used for comparison. It matches the entire advertised fingerprint against that snapshot,
+even if the name or address changes. Reusing a name or address with another key carries no history.
+**Identity unverified** appears on every row and stays visible during manual review and signature exchange.
+A match does not prove who sent the announcement, whether the peer saved a pairing or whether
+either node can access a workspace.
+
+| Local comparison | What to do |
+|---|---|
+| Registry not loaded | Load the identity and read its registry. Read again after saving or after changes outside the panel. |
+| Local identity mismatch | Check the identity used for this run. Stop and correct the local announcement before pairing. |
+| No local match | Verify the fingerprint independently. Choose replacement explicitly if the peer changed its key. |
+| Paired fingerprint | Inspect the record. Only confirm again if the other operator needs to complete a one-sided save. |
+| Local key changed · reapproval required | Both operators must approve a new round. |
+| Old fingerprint replaced or Revoked locally | The old record is read-only for pairing. No replacement is selected automatically. |
+| Incompatible protocol | Compare the advertised and saved versions. An active record requires the same protocol. Reapproval cannot lower it. |
+| Announcement expired | Wait for a current announcement. Expiry leaves the saved pairing intact. |
+| Conflicting fingerprint claims | Multiple announcements claim the same fingerprint, or different fingerprints share both a name and an endpoint. Neither row can be selected. |
+| Conflicting name or endpoint | Different fingerprints share a name or an endpoint. Wait until the conflict clears. |
+| Cannot match this announcement | Check the local identity, clock and route. Self claims and announcements without a single direct route cannot be selected. |
+
+If an announcement expires or conflicts with another while the pairing form is open, the panel replaces
+the form with a read-only explanation. A later announcement cannot restore the old confirmation.
+Select the row again and check the fingerprint independently.
+
+Reading or revoking a local record updates existing rows without restarting discovery. Changing
+directories clears the comparison. The panel never fills the independent fingerprint field from a match.
 
 ### Pair from the live list
 
-1. On each machine, choose **Pair** next to the other node. The candidate remains unverified and must
+1. On each machine, choose **Pair** or **Review** next to the other node. The candidate remains unverified and must
    still be current when you start. Check the addresses and protocol. Enter the full peer fingerprint
    obtained independently from the other operator over a trusted channel.
 2. A accepts and supplies absolute PEM paths for the server certificate chain and matching TLS key.
@@ -354,8 +406,9 @@ again (`--confirm-existing`) without rewriting it. The missing side saves normal
 
 ### Manage keys locally
 
-- **Rotate** only after stopping discovery. Confirm with the full current local fingerprint. Update the
-  declaration before announcing again. Each active peer now requires new approval. When accepting the
+- **Rotate** only after stopping discovery. Confirm with the full current local fingerprint. Review
+  the new fingerprint in the form or update your custom JSON before announcing again.
+  Each active peer now requires new approval. When accepting the
   other node’s new key, explicitly identify its old fingerprint for replacement (`--replace`) and
   verify its new fingerprint independently. Both sides repeat proof and approval.
 - **Revoke** a peer offline by confirming its full fingerprint. Revocation is permanent in this local

@@ -49,3 +49,9 @@
   .task-draft-summary { gap: 8px; }
   .task-payload-list { max-height: 110px; }
 }
+@media (pointer: coarse) {
+  .task-draft-workspace .field-label :is(input, select) { min-height: 48px; font-size: 16px; }
+  .task-draft-agent > button, .task-draft-agent summary { min-height: 48px; }
+  .task-draft-agent summary { padding-block: 12px; }
+  .task-draft-workspace :is(.task-draft-actions, .task-payload-panel, .language-editor-buttons) button { min-height: 48px; }
+}

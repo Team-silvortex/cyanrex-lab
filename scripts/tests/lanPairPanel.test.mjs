@@ -47,6 +47,131 @@ function setup() {
   return {clock, panel, runs, last, discovery, load};
 }
 
+test("startup publishes a remembered identity only after both read-only commands exit cleanly", () => {
+  const {panel, runs, last} = setup();
+  for (const [path, pin] of [[dir, other.slice(1)], [dir, local.toUpperCase()], ["relative",local],
+    ["/tmp/../keys",local], ["/tmp/\ud800",local], [dir,local+"\n"]])
+    assert.equal(panel.restore(path,pin),false);
+  assert.equal(runs.length,0);
+  assert.ok(panel.restore(dir,local));
+  assert.deepEqual(last().args, ["identity-show",...ids,"--directory",dir]);
+  assert.equal(panel.restore(dir,local),false);
+  const first = last();
+  first.emit(identity);
+  first.eof();
+  assert.equal(runs.length,1);
+  first.closed(0);
+  assert.deepEqual(last().args,["show",...base]);
+  assert.equal(panel.pin,null);
+  assert.equal(panel.busy,true);
+  last().emit(registry([record("revoked")],3));
+  last().eof();
+  assert.equal(panel.pin,null);
+  assert.equal(panel.book,null);
+  last().closed(0);
+  assert.equal(panel.state.phase,"restored");
+  assert.equal(panel.pin,local);
+  assert.equal(panel.book.revision,3);
+  assert.equal(panel.recognize(choice).state,"revoked");
+  assert.equal(panel.restore(dir,local),false);
+  assert.equal(runs.length,2);
+});
+
+test("startup stops at a failed identity, changed fingerprint or incomplete registry without initialization", () => {
+  for (const failure of ["changed","identity","registry","owner","timeout"]) {
+    const {panel, runs, last, clock} = setup();
+    assert.ok(panel.restore(dir, failure === "changed" ? other : local));
+    last().finish(identity, failure === "identity" ? 74 : 0);
+    if (failure === "owner") last().finish(registry([],0,other));
+    if (failure === "registry") last().finish(registry(),74);
+    if (failure === "timeout") {
+      clock.now += 10001;
+      panel.tick();
+      last().closed(-1);
+    }
+    assert.equal(panel.state.phase, failure === "changed" ? "restoreChanged" : "restoreFailed");
+    assert.equal(panel.pin,null);
+    assert.equal(panel.book,null);
+    assert.equal(panel.registry(true),false);
+    assert.equal(runs.length,["changed","identity"].includes(failure) ? 1 : 2);
+    assert.ok(panel.open(dir));
+    last().finish(identity);
+    assert.equal(panel.canInitialize,false);
+  }
+});
+
+test("closing while either restore reply drains cannot publish a profile or start another command", () => {
+  for (const second of [false,true]) {
+    const {panel, runs, last} = setup();
+    panel.restore(dir,local);
+    if (second) last().finish(identity);
+    const child = last();
+    child.emit(second ? registry() : identity);
+    child.eof();
+    panel.cancel();
+    child.closed(0);
+    assert.equal(panel.state.phase,"cancelled");
+    assert.equal(runs.length,second ? 2 : 1);
+    assert.equal(panel.pin,null);
+    assert.equal(panel.book,null);
+    assert.equal(panel.busy,false);
+  }
+});
+
+test("recognition requires the local announcement, loaded identity and completed registry read to agree", () => {
+  const {panel, last, load, runs} = setup();
+  assert.equal(panel.recognize(null).state, "unavailable");
+  assert.equal(panel.recognize(choice).state, "unloaded");
+  load([record()]);
+  assert.equal(panel.recognize({...choice, local:other}).state, "mismatch");
+  assert.equal(panel.recognize(choice).state, "active");
+  assert.equal(panel.recognize({...choice, instance:"renamed", endpoint:"10.0.2.6:4444"}).state, "active");
+  assert.equal(panel.recognize({...choice, pin:peer.slice(0,63) + "1"}).state, "unpaired");
+  assert.equal(runs.length, 2);
+  assert.ok(panel.registry());
+  last().emit(registry([record()]));
+  last().eof();
+  assert.equal(panel.recognize(choice).state, "unloaded");
+  last().closed(74);
+  assert.equal(panel.recognize(choice).state, "unloaded");
+  load();
+  assert.equal(panel.recognize(choice).state, "unpaired");
+  panel.reset();
+  assert.equal(panel.recognize(choice).state, "unloaded");
+});
+
+test("recognition distinguishes local approval state and protocol conflicts without granting any action", () => {
+  for (const [state, protocol, conflict] of [
+    ["active",3,false], ["active",2,true], ["active",4,true],
+    ["needs_approval",2,true], ["needs_approval",3,false], ["needs_approval",4,false],
+    ["revoked",2,false], ["rotated",4,false],
+  ]) {
+    const {panel, runs, load} = setup();
+    const peers = state === "rotated" ? [{...record(state), successor:other}, record("active",other)] : [record(state)];
+    load(peers, 2);
+    const match = panel.recognize({...choice, protocol});
+    assert.deepEqual(match, {state, protocol:3, conflict});
+    if (state === "rotated") assert.equal(panel.recognize({...choice, pin:other}).state,"active");
+    assert.equal(runs.length,2);
+    assert.equal(panel.busy,false);
+    assert.equal(panel.pair({...choice},connect),false);
+  }
+});
+
+test("a local revoke retires the match until the complete registry receipt is available", () => {
+  const {panel, load, last} = setup();
+  load([record()]);
+  assert.ok(panel.manage(peer));
+  last().emit(revoke);
+  assert.ok(panel.respond(panel.state,peer));
+  last().emit(registry([record("revoked")],2));
+  assert.equal(panel.recognize(choice).state,"unloaded");
+  last().eof();
+  last().closed(0);
+  assert.equal(panel.recognize(choice).state,"revoked");
+  assert.equal(panel.pair(choice,{...connect,confirm:true}), false);
+});
+
 test("local identity and registry creation are separate from reading, with no implicit repair", () => {
   const {panel, runs, last} = setup();
   for (const path of ["", "/","no","/dir/","/tmp/../another","/a//b","/a\0b","/a\nb"])

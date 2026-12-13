@@ -16,6 +16,23 @@ const workers = new Set();
 const ignore = () => {};
 function check(ok, reason) { if (!ok) throw new Error(reason); }
 
+// Each read runs the desktop window in a new process, with no inherited panel,
+// selection or registry. Only public test identities and expectations cross over.
+const restartViews = ARGV.length === 1 && ARGV[0] === '--restart';
+check(restartViews || !ARGV.length, 'expected no arguments or --restart');
+function coldRead(directory, local, revision, claims, mode = 'manual') {
+    const script = Gio.File.new_for_uri(import.meta.url).get_parent().get_child('pair-restart.mjs');
+    const files = ['bin', 'head'].map(ext => Gio.File.new_for_path(directory + '/node-pairings-v1.' + ext));
+    const before = files.map(file => file.load_bytes(null)[0]);
+    const reader = Gio.Subprocess.new(['/usr/bin/timeout', '-k', '2', '30', '/usr/bin/gjs', '-m',
+        script.get_path(), directory, local, String(revision), JSON.stringify(claims), mode],
+        Gio.SubprocessFlags.STDOUT_PIPE);
+    const [, output] = reader.communicate_utf8(null, null);
+    check(reader.get_successful() && output === 'Desktop cold read passed\n',
+        'desktop ' + mode + ' failed for ' + GLib.path_get_basename(directory) + ' at revision ' + revision);
+    check(files.every((file, i) => before[i].equal(file.load_bytes(null)[0])), 'cold read changed registry');
+}
+
 function identity() {
     const status = new TextDecoder().decode(GLib.file_get_contents('/proc/self/status')[1]);
     const ids = name => status.split('\n').find(line => line.startsWith(name + ':'))
@@ -158,14 +175,33 @@ function exercise(root) {
     const left = node(ids, launch, root, 'left', '10.1.2.3:4433');
     const right = node(ids, launch, root, 'right', '10.1.2.4:4444');
     const a = left.panel, b = right.panel;
-    const previous = b.pin;
+    const leftPin = a.pin, previous = b.pin;
+    function restart(stage, leftRevision, leftClaims, rightRevision, rightState) {
+        if (!restartViews) return;
+        check(!workers.size && !a.busy && !b.busy, 'pairing process still running at restart');
+        coldRead(root + '/left', leftPin, leftRevision, leftClaims);
+        coldRead(root + '/right', b.pin, rightRevision, [[leftPin, rightState]]);
+        print('Desktop cold reads passed on both sides: ' + stage);
+    }
+    // Compare the same public claims with each local snapshot, without opening another watch.
+    const claim = (local, pin) => ({local, pin, protocol:3});
+    const original = claim(a.pin, previous);
+    const reverse = claim(previous, a.pin);
+    function expectRecord(panel, choice, state) {
+        const before = panel.book;
+        check(panel.recognize(choice).state === state, 'expected local record ' + state);
+        check(!panel.busy && panel.book === before, 'recognition changed the local snapshot');
+    }
+    expectRecord(a, original, 'unpaired');
+    expectRecord(b, reverse, 'unpaired');
     function exchange(extra, interrupt = false) {
         const choice = left.select(right);
         const accept = {role:'accept-lan', cert:root + '/server.pem', key:root + '/server.key', ...extra};
         check(!a.pair(choice, {...accept, pin:a.pin}), 'incorrect peer accepted');
         check(a.pair(choice, {...accept, pin:b.pin}), 'accept');
         awaitPhase(a, 'ready', true);
-        check(b.pair(right.select(left), {role:'connect-lan', ca:root + '/ca.pem', pin:a.pin}), 'connect');
+        const incoming = right.select(left);
+        check(b.pair(incoming, {role:'connect-lan', ca:root + '/ca.pem', pin:a.pin}), 'connect');
         const first = awaitPhase(a, 'review', true), second = awaitPhase(b, 'review', true);
         check(first.row.comparison_code === second.row.comparison_code && first.row.peer_node === b.pin
             && second.row.peer_node === a.pin, 'proof mismatch');
@@ -177,6 +213,7 @@ function exercise(root) {
         check(a.respond(one, two.row.signature), 'peer signature rejected');
         const receipt = awaitPhase(a, extra.confirm ? 'confirmed_existing' : 'saved');
         check(receipt.row.remote_saved === null && b.state === two, 'independent local save');
+        expectRecord(a, choice, extra.confirm ? 'active' : 'unloaded');
         if (interrupt) {
             b.cancel();
             awaitPhase(b, 'interrupted');
@@ -184,28 +221,75 @@ function exercise(root) {
             check(b.respond(two, one.row.signature), 'second signature rejected');
             check(awaitPhase(b, 'saved').row.remote_saved === null, 'independent peer save');
         }
+        expectRecord(b, incoming, 'unloaded');
         left.stop();
         right.stop();
         check(!workers.size, 'child not reaped');
     }
     exchange({}, true);
+    restart('one-sided save', 1, [[previous, 'active']], 0, 'unpaired');
     check(left.load().revision === 1 && right.load().peers.length === 0, 'one-sided persistence');
+    expectRecord(a, original, 'active');
+    expectRecord(b, reverse, 'unpaired');
     exchange({confirm:true});
+    restart('confirmed pair', 1, [[previous, 'active']], 1, 'active');
+    if (restartViews) {
+        for (const name of ['left', 'right'])
+            check(GLib.mkdir(root + '/' + name + '-config', 0o700) === 0, 'private configuration setup');
+        coldRead(root + '/left', leftPin, 1, [[previous, 'active']], 'remember');
+        coldRead(root + '/right', previous, 1, [[leftPin, 'active']], 'remember');
+        print('Both desktop windows remembered their own identity directory');
+    }
     check(left.load().revision === 1 && right.load().revision === 1, 'confirmation rewrote active end');
+    expectRecord(a, original, 'active');
+    expectRecord(b, reverse, 'active');
     check(b.manage(), 'rotate');
     check(b.respond(awaitPhase(b, 'confirm_rotation', true), previous), 'rotation confirmation');
     awaitPhase(b, 'rotated');
     check(b.pin !== previous && b.book.peers[0].state === 'needs_approval', 'rotation state');
+    restart('local rotation', 1, [[previous, 'active'], [b.pin, 'unpaired']], 2, 'needs_approval');
+    if (restartViews) {
+        coldRead(root + '/left', leftPin, 1, [[previous, 'active'], [b.pin, 'unpaired']], 'restore');
+        // The right side still remembers its previous fingerprint after the out-of-process rotation.
+        coldRead(root + '/right', previous, 2, [], 'changed');
+        print('Desktop restored the matching identity and declined the changed one');
+    }
+    const replacement = claim(a.pin, b.pin);
+    const rotatedLocal = claim(b.pin, a.pin);
+    expectRecord(b, reverse, 'mismatch');
+    expectRecord(b, rotatedLocal, 'needs_approval');
+    expectRecord(a, original, 'active');
+    expectRecord(a, replacement, 'unpaired');
     exchange({replace:previous});
+    restart('replacement', 2, [[previous, 'rotated', b.pin], [b.pin, 'active']], 3, 'active');
     const history = left.load().peers;
     check(history[0].state === 'rotated' && history[0].successor === b.pin && history[1].state === 'active'
         && history[1].node_fingerprint === b.pin, 'replacement history');
+    expectRecord(a, original, 'rotated');
+    expectRecord(a, replacement, 'active');
     check(a.manage(b.pin), 'revoke');
     const prompt = awaitPhase(a, 'confirm_revoke', true);
     check(!a.respond(prompt, previous) && a.respond(prompt, b.pin), 'revocation target');
     awaitPhase(a, 'revoked');
+    restart('local revocation', 3, [[previous, 'rotated', b.pin], [b.pin, 'revoked']], 3, 'active');
+    expectRecord(a, replacement, 'revoked');
     check(left.load().peers[1].state === 'revoked' && right.load().peers[0].state === 'active',
         'revocation must remain local');
+    expectRecord(a, original, 'rotated');
+    expectRecord(a, replacement, 'revoked');
+    expectRecord(b, rotatedLocal, 'active');
+    if (restartViews) {
+        // Read the current revision, including revocation, rather than replaying the saved snapshot.
+        coldRead(root + '/left', leftPin, 3, [[previous, 'rotated', b.pin], [b.pin, 'revoked']], 'forget');
+        coldRead(root + '/left', leftPin, 3, [], 'forgotten');
+        print('Desktop restored the latest records and started empty after forgetting');
+        // Simulate an unfinished write only after all normal reads of this disposable registry.
+        const pending = Gio.File.new_for_path(root + '/left/node-pairings-v1.pending');
+        pending.create(Gio.FileCreateFlags.PRIVATE, null).close(null);
+        coldRead(root + '/left', leftPin, 'pending', []);
+        check(pending.query_exists(null), 'reader removed an unfinished write');
+        print('Desktop cold read declined an unfinished registry write');
+    }
 }
 
 const root = GLib.dir_make_tmp('cyanrex-pair-loopback-XXXXXX');
@@ -217,6 +301,15 @@ try {
     waitFor(() => !workers.size, 'live test worker');
     for (const name of ['left', 'right']) {
         const dir = root + '/' + name;
+        const config = dir + '-config';
+        if (GLib.file_test(config, GLib.FileTest.IS_DIR)) {
+            const app = config + '/cyanrex-lab';
+            if (GLib.file_test(app, GLib.FileTest.IS_DIR)) {
+                GLib.unlink(app + '/lan-identity-v1.json');
+                check(GLib.rmdir(app) === 0, 'preference cleanup');
+            }
+            check(GLib.rmdir(config) === 0, 'configuration cleanup');
+        }
         if (!GLib.file_test(dir, GLib.FileTest.IS_DIR)) continue;
         for (const file of ['node-identity-v1.pk8', 'node-identity-v1-1.pk8', 'node-identity-v1.pending',
             'node-pairings-v1.bin', 'node-pairings-v1.head', 'node-pairings-v1.pending'])

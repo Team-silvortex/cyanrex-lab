@@ -98,3 +98,7 @@ pre { white-space: pre-wrap; background: #f3f6f3; padding: 10px; border-radius: 
   .brand { gap: 6px; }
   .kicker { margin-top: 24px; }
 }
+@media (pointer: coarse) {
+  .nav { min-height: 44px; }
+  .link { min-width: 44px; }
+}

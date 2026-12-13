@@ -1,6 +1,6 @@
 // Review requests are same-origin observations or one explicitly confirmed write.
 // The server resolves account incarnations and checks the selected version again on each action.
-import { chooseReviewLocale, reviewerPicker } from "./reviewers.js";
+import { chooseReviewLocale, reviewerPicker, revealFocusedField } from "./reviewers.js";
 
 const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 function valid(condition, field) {
@@ -377,6 +377,7 @@ function mount() {
   el("revoke").addEventListener("click", () => flow.askRevoke());
   el("confirm-revoke").addEventListener("click", () => flow.revoke());
   el("reset").addEventListener("click", () => { reset(); el("task-id").focus(); });
+  window.addEventListener("resize", revealFocusedField);
   window.addEventListener("pagehide", reset);
   window.addEventListener("pageshow", event => { if (event.persisted) reset(); });
   language();

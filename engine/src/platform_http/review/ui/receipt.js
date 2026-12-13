@@ -1,7 +1,7 @@
 import { labels } from "./receipt-labels.js";
 import { inputBytes, listedReceipt, listedVerdict, reviewPageSize } from "./receipt-api.js";
 import { receiptFlow } from "./receipt-flow.js";
-import { chooseReviewLocale, reviewerPicker } from "./reviewers.js";
+import { chooseReviewLocale, reviewerPicker, revealFocusedField } from "./reviewers.js";
 
 const el = id => document.getElementById(id);
 const locale = el("locale"), receipt = el("receipt"), verdict = el("verdict"), comment = el("comment");
@@ -296,6 +296,7 @@ el("check-acceptance").addEventListener("click", flow.check);
 el("check-submit").addEventListener("click", flow.check);
 verdict.addEventListener("change", flow.edited);
 comment.addEventListener("input", () => { count(); flow.edited(); });
+window.addEventListener("resize", revealFocusedField);
 window.addEventListener("pagehide", reset);
 window.addEventListener("pageshow", event => { if (event.persisted) reset(); });
 language();

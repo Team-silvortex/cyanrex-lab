@@ -2,7 +2,7 @@ import { interfaceLocales } from "./helpers/interfaceLocales.mjs";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { registerHooks } from "node:module";
-import { setupTask, taskDraft, textItem } from "./helpers/taskPayloadEditorBrowser.mjs";
+import { approve, confirmation, setupTask, taskDraft, textItem } from "./helpers/taskPayloadEditorBrowser.mjs";
 
 const localeRoot = new URL("../src/i18n/", import.meta.url).href;
 const resolver = registerHooks({ resolve(specifier, context, next) {
@@ -64,6 +64,154 @@ async function fitAndHit(page, locator, label) {
   assert.ok(actual.x >= 0 && actual.right <= actual.viewport + 1, `${label} fits horizontally`);
   assert.equal(actual.hit, true, `${label} center is not clipped or covered`);
 }
+
+const phone = { width: 360, height: 760 };
+const touchscreen = { touch: true, viewport: phone };
+async function visibleWithoutScroll(field) {
+  // A scroll from the test itself would mask a field lost behind the landscape IME.
+  await field.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  return field.evaluate(node => {
+    const r = node.getBoundingClientRect(), x = r.left + r.width / 2;
+    return r.height >= 72 && r.top >= 0 && r.bottom <= innerHeight + 1
+      && [r.top + 3, r.bottom - 3].every(y => document.elementFromPoint(x, y) === node);
+  });
+}
+
+layoutTest("tapping add on a phone reveals the editor without opening the keyboard or changing the draft", async f => {
+  const { page } = f;
+  await page.getByTestId("task-payload-add").tap();
+  const body = page.getByTestId("editor-text");
+  assert.equal(await visibleWithoutScroll(body), true);
+  assert.equal(await body.evaluate(node => node === document.activeElement), false);
+  assert.deepEqual((await f.export()).payload, [textItem((await f.ids())[0])]);
+}, touchscreen);
+
+layoutTest("touch drafts use native composition, survive a shorter viewport and load Monaco only on demand", async f => {
+  const { page } = f;
+  const monaco = [];
+  page.on("request", request => { if (new URL(request.url()).pathname.startsWith("/monaco/")) monaco.push(request.url()); });
+  await page.getByTestId("task-payload-add").tap();
+  const body = page.getByTestId("editor-text");
+  await body.waitFor();
+  assert.equal(await body.getAttribute("aria-label"), translated("zh-CN", "editor.touchText"));
+  await body.tap();
+  const ime = await page.context().newCDPSession(page);
+  try {
+    await ime.send("Input.imeSetComposition", { text: "gong", selectionStart: 4, selectionEnd: 4 });
+    await ime.send("Input.insertText", { text: "共创" });
+  } finally { await ime.detach(); }
+  assert.equal(await body.inputValue(), "共创");
+  for (const viewport of [{ width: 360, height: 305 }, { width: 740, height: 240 },
+    { width: 802, height: 121 }, { width: 1024, height: 768 }]) {
+    await page.setViewportSize(viewport);
+    assert.equal(await visibleWithoutScroll(body), true, JSON.stringify(viewport));
+    assert.equal(await body.evaluate(node => document.activeElement === node), true);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  }
+  await page.keyboard.insertText("\n두 번째 줄 📝");
+  const draft = await f.export();
+  assert.equal(draft.payload[0].text, "共创\n두 번째 줄 📝");
+  assert.deepEqual(monaco, []);
+  const toggle = page.getByTestId("editor-switch");
+  await toggle.tap();
+  await f.current(draft.payload[0]);
+  assert.ok(monaco.length > 0);
+  await f.setSource("改过的正文");
+  await toggle.tap();
+  await body.waitFor();
+  assert.equal(await body.inputValue(), "改过的正文");
+  assert.equal(await page.evaluate(() => window.monaco.editor.getModels().length), 0);
+  assert.deepEqual((await f.export()).payload, [{ ...draft.payload[0], text: "改过的正文", revision: draft.payload[0].revision + 1 }]);
+}, touchscreen);
+
+layoutTest("touch input keeps a draft across all six locales and a stalled Monaco startup", async f => {
+  const { page } = f;
+  await page.getByTestId("task-payload-add").tap();
+  const body = page.getByTestId("editor-text"), toggle = page.getByTestId("editor-switch");
+  await body.fill("小组纪要 📝");
+  const initial = await f.export();
+  for (const locale of interfaceLocales) {
+    const menu = page.locator(".menu-toggle");
+    await menu.tap();
+    await page.locator(".sidebar-footer select").selectOption(locale);
+    await page.waitForFunction(value => document.documentElement.lang === value, locale);
+    await menu.tap();
+    assert.equal(await body.getAttribute("aria-label"), translated(locale, "editor.touchText"));
+    assert.equal(await toggle.innerText(), translated(locale, "editor.useMonaco"));
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await fitAndHit(page, toggle, locale);
+  }
+  let release;
+  const stalled = new Promise(resolve => { release = resolve; });
+  await page.route("**/monaco/vs/loader.js", async route => { await stalled; await route.continue(); });
+  try {
+    const loading = page.waitForRequest("**/monaco/vs/loader.js");
+    await toggle.tap();
+    await loading;
+    assert.equal(await toggle.innerText(), translated("zh-CN", "editor.useTouch"));
+    await toggle.tap();
+    assert.equal(await body.inputValue(), initial.payload[0].text);
+    assert.deepEqual(await f.export(), initial);
+    await body.fill("继续输入");
+  } finally { release(); }
+  await page.waitForFunction(() => Boolean(window.monaco?.editor));
+  assert.equal(await page.evaluate(() => window.monaco.editor.getModels().length), 0);
+  assert.equal(await body.inputValue(), "继续输入");
+  assert.equal((await f.export()).payload[0].text, "继续输入");
+}, { touch: true, viewport: { width: 320, height: 800 } });
+
+layoutTest("touch file operations confirm replacement, keep mixed line endings and reject oversized edits", async f => {
+  const { page } = f;
+  const pick = async (button, text, multiple = false) => {
+    const chooser = page.waitForEvent("filechooser");
+    await button.tap();
+    const picker = await chooser;
+    assert.equal(picker.isMultiple(), multiple);
+    // Chrome on Android may request camera access for an unrestricted file picker.
+    const input = picker.element();
+    const accept = await input.getAttribute("accept");
+    assert.ok(accept?.split(",").includes("text/*"), "both actions must request text files");
+    assert.equal(accept, await page.getByTestId("task-text-import").getAttribute("accept"));
+    assert.doesNotMatch(accept, /\*\/\*|(?:image|audio|video)\//i);
+    assert.equal(await input.getAttribute("capture"), null);
+    await picker.setFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from(text) });
+    await confirmation(page).waitFor();
+  };
+  await pick(page.getByTestId("task-text-import-open"), "第一行\r\n第二行\r末尾\n", true);
+  await approve(page).tap();
+  const body = page.getByTestId("editor-text");
+  await body.waitFor();
+  await body.tap();
+  await body.evaluate(node => node.setSelectionRange(4, 7));
+  await page.keyboard.insertText(" новая ");
+  const raw = "第一行\r\n новая \r末尾\n";
+  const accepted = await f.export();
+  assert.equal(accepted.payload[0].text, raw);
+  await body.fill("大".repeat(90000));
+  await page.locator(".editor-notice[role=alert]").waitFor();
+  assert.equal(await body.inputValue(), raw.replace(/\r\n?/g, "\n"));
+  await page.getByTestId("task-payload-add").tap();
+  assert.equal(await body.inputValue(), "");
+  await f.items.first().tap();
+  const replace = page.locator(".language-editor-buttons button").first();
+  await pick(replace, "替换");
+  await confirmation(page).getByRole("button", { name: "取消", exact: true }).tap();
+  assert.deepEqual((await f.export()).payload[0], accepted.payload[0]);
+  const pending = page.waitForEvent("download");
+  await page.getByTestId("editor-download").tap();
+  const download = await pending, chunks = [];
+  for await (const chunk of await download.createReadStream()) chunks.push(chunk);
+  assert.equal(download.suggestedFilename(), "notes.txt");
+  assert.equal(Buffer.concat(chunks).toString("utf8"), raw);
+  await pick(replace, "替换");
+  await approve(page).tap();
+  await confirmation(page).waitFor({ state: "detached" });
+  assert.equal(await body.inputValue(), "替换");
+  await page.getByTestId("editor-reset").tap();
+  await approve(page).tap();
+  await confirmation(page).waitFor({ state: "detached" });
+  assert.equal(await body.inputValue(), "");
+}, touchscreen);
 async function seed(f, overrides = {}, title = "Layout task") {
   const item = textItem("layout_owned_text", { revision: 7, filename: "kept.ts", language: "typescript",
     text: "const count: number = 7;\n", ...overrides });

@@ -56,6 +56,13 @@ for (const locale of ['zh_CN', 'en_US', 'ko_KR', 'es_MX', 'ja_JP', 'zh_HK']) {
     ui.network.text = 'enp3s0';
     ui.instance.text = 'studio';
     ui.host.text = 'studio-host';
+    check(!ui.manualJson.active && ui.endpoint.is_visible() && !ui.advertisement.is_visible(),
+        'start in the local form');
+    click(ui.review);
+    check(!launches && ui.warning.label === next.discovery.loadFirst, 'no implicit identity');
+    ui.manualJson.active = true;
+    check(!ui.warning.visible && !ui.endpoint.is_visible() && ui.advertisement.is_visible(),
+        'JSON remains available without a local identity');
     ui.advertisement.buffer.text = JSON.stringify(ad);
     click(ui.review);
     check(!launches && ui.confirm.is_visible() && ui.summary.label.includes('10.23.0.1:4433'), 'check endpoint first');

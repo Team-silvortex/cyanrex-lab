@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { before, after, test } from "node:test";
 import { setup, published, saved, waitFor, SESSION, LOGOUT, INDEX, TASK, active, invalid, conflict, failed } from "./platformTaskBody/browserFixture.mjs";
 import { id, entry, page, content, copy, hash } from "./platformTasks/data.mjs";
+import { mobileViewport, reachable } from "./platformMobile.mjs";
 
 // Real Chrome and production assets/CSP; ALL API responses are own loopback MOCKS.
 // This does not establish production authorization, persisted bytes or a server COMMIT.
@@ -330,7 +331,10 @@ test("pagehide seals a pending publication and a controlled late success cannot 
 
 test("six locales retain body edits and Cancel-focused confirmations at 360px", { timeout: 25_000 }, () => run({ api: standard,
   viewport: { width: 360, height: 940 }, touch: true }, async f => {
-  await open(f); await edit(f);
+  await open(f);
+  await reachable(f.page.locator(".brand"));
+  await mobileViewport(f.page);
+  await edit(f);
   for (const language of ["en", "zh-CN", "es", "ja", "ko", "zh-Hant"]) {
     const requests = f.api().length; await f.page.locator("#locale").selectOption(language);
     const observed = await f.page.evaluate(async expected => {
@@ -353,5 +357,14 @@ test("six locales retain body edits and Cancel-focused confirmations at 360px", 
     }
     await f.page.locator("#cancel-save-metadata").tap(); await f.state("dirty"); assert.equal(f.api().length, requests);
   }
+  // Model the space left by a landscape keyboard. No device IME runs in this fixture.
+  const editor = f.page.locator("#task-edit-text");
+  await editor.tap();
+  await f.page.setViewportSize({ width: 640, height: 180 });
+  await reachable(editor, { afterResize: true });
+  await review(f);
+  await reachable(f.page.locator("#cancel-save-metadata"));
+  await f.page.locator("#cancel-save-metadata").tap();
+  assert.equal(await editor.inputValue(), changedText);
   assert.equal(f.writes().length, 0);
 }));

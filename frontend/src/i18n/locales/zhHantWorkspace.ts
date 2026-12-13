@@ -26,6 +26,7 @@ export const zhHantWorkspace = {
     subtitle: "為任務中的文字內容提供語言工具，可獨立於任務類型和執行功能使用。",
     localOnly: "草稿僅保留在此頁面，不會自動上傳、執行或儲存。請在離開前下載草稿。使用瀏覽器的上一頁或下一頁，或工作階段變更時，草稿都可能遺失。",
     filename: "檔案名稱",
+    touchText: "內文", useMonaco: "切換至 Monaco", useTouch: "切換至觸控輸入",
     language: "語言",
     import: "以檔案取代",
     download: "下載此項內容",

@@ -147,3 +147,13 @@ export function reviewerPicker(canLoad, changed) {
   clear();
   return { selected, clear, load, language };
 }
+
+// Both review forms may be rotated while the software keyboard is open.
+export function revealFocusedField() {
+  const field = document.activeElement;
+  if (!field?.matches("input, textarea") || !matchMedia("(pointer: coarse)").matches) return;
+  const rect = field.getBoundingClientRect();
+  if (rect.height <= innerHeight && (rect.top < 0 || rect.bottom > innerHeight)) {
+    field.scrollIntoView({ block: "center", inline: "nearest" });
+  }
+}

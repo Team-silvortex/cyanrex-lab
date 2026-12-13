@@ -5,6 +5,12 @@ function requireValue(valid, code) {
   if (!valid) throw new Error(code);
 }
 
+const fingerprint = value => matches(value, /^[0-9a-f]{64}$/);
+const authorityId = value => matches(value, /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/)
+  && value !== "00000000-0000-0000-0000-000000000000";
+const startMargin = 3;
+const reviewWindow = 60;
+
 export function parseIdentity(args) {
   const id = value => matches(value, /^[1-9]\d{0,9}$/) && Number(value) < 4294967295;
   requireValue(args.length === 6 && args[0] === "--uid" && id(args[1])
@@ -24,9 +30,7 @@ function declaration(raw) {
   try { ad = JSON.parse(raw); } catch { throw new Error("declaration"); }
   requireValue(exact(ad, ["schema_version", "node_fingerprint", "authority_id", "protocol",
     "offered_capabilities", "required_capabilities", "issued_at", "expires_at", "hints"])
-    && ad.schema_version === 1 && matches(ad.node_fingerprint, /^[0-9a-f]{64}$/)
-    && matches(ad.authority_id, /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/)
-    && ad.authority_id !== "00000000-0000-0000-0000-000000000000"
+    && ad.schema_version === 1 && fingerprint(ad.node_fingerprint) && authorityId(ad.authority_id)
     && exact(ad.protocol, ["min", "max"]) && positive(ad.protocol.min, 65535)
     && positive(ad.protocol.max, 65535) && ad.protocol.min <= ad.protocol.max
     && distinct(ad.offered_capabilities, 0, 16, capability)
@@ -40,21 +44,45 @@ function declaration(raw) {
   return ad;
 }
 
-export function prepare(identity, input, now) {
-  const {network, host, instance, duration, advertisement} = input;
+// Only the already loaded public fingerprint crosses over from the keys panel.
+// Construct the bytes once on review. Confirmation must use this same lease.
+function pairingDeclaration(profile, pin, duration, now) {
+  requireValue(exact(profile, ["authority", "endpoint", "protocol"]), "declaration");
+  requireValue(fingerprint(pin), "loadFirst");
+  requireValue(authorityId(profile.authority), "badAuthority");
+  requireValue(endpoint(profile.endpoint) && Number(profile.endpoint.split(":")[1]) >= 1024, "badEndpoint");
+  requireValue(matches(profile.protocol, /^[1-9]\d{0,4}$/) && Number(profile.protocol) <= 65535, "badProtocol");
+  const protocol = Number(profile.protocol);
+  const issued = Math.floor(now);
+  const expires = issued + duration + startMargin + reviewWindow;
+  requireValue(positive(issued) && positive(expires), "expired");
+  return JSON.stringify({
+    schema_version: 1, node_fingerprint: pin, authority_id: profile.authority,
+    protocol: {min: protocol, max: protocol}, offered_capabilities: [], required_capabilities: [],
+    issued_at: issued, expires_at: expires, hints: [{kind: "direct", address: profile.endpoint}],
+  });
+}
+
+export function prepare(identity, input, now, pin = null) {
+  const {network, host, instance, duration} = input;
   const label = v => matches(v, /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/);
   requireValue(matches(network, /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,14}$/), "network");
   requireValue(label(host) && label(instance), "labels");
   requireValue(positive(duration, 120) && duration >= 4, "duration");
+  const guided = Object.hasOwn(input, "profile");
+  requireValue(guided !== Object.hasOwn(input, "advertisement"), "declaration");
+  const advertisement = guided ? pairingDeclaration(input.profile, pin, duration, now) : input.advertisement;
   const ad = declaration(advertisement);
-  requireValue(Number.isFinite(now) && now >= ad.issued_at && ad.expires_at - now >= duration + 3, "expired");
+  requireValue(Number.isFinite(now) && now >= ad.issued_at && ad.expires_at - now >= duration + startMargin, "expired");
   const address = ad.hints[0].address;
   const [ip, port] = address.split(":");
   const args = Object.freeze(["watch-lan", ...parseIdentity(identity), "--interface", network,
     "--address", ip, "--timeout-ms", "2000", "--instance", instance, "--host", host,
     "--port", port, "--ttl", String(duration), "--advertisement", advertisement,
     "--duration-seconds", String(duration)]);
-  return Object.freeze({args, endpoint: address, network, instance, host, duration,
+  const {min, max} = ad.protocol;
+  return Object.freeze({args, endpoint: address, network, instance, host, duration, guided,
+    protocol: min === max ? min : min + "–" + max,
     acceptsPairing: ad.required_capabilities.length === 0,
     fingerprint: ad.node_fingerprint, authority: ad.authority_id, expires: ad.expires_at, issued: ad.issued_at});
 }
@@ -65,19 +93,29 @@ export class Panel {
   #notify;
   #unix;
   #ms;
+  #localPin;
   #review = null;
   #run = null;
 
-  constructor(identity, launch, notify, unix, ms) {
+  constructor(identity, launch, notify, unix, ms, localPin = () => null) {
     this.#identity = parseIdentity(identity);
     this.#launch = launch;
     this.#notify = notify;
     this.#unix = unix;
     this.#ms = ms;
+    this.#localPin = localPin;
     this.state = {phase: "idle", candidates: []};
   }
 
   get busy() { return this.#run !== null; }
+  get announcedPin() { return this.#run?.ticket.fingerprint ?? null; }
+  get activeTime() {
+    const run = this.#run;
+    if (!run || this.state.phase !== "active") return null;
+    const now = this.#unix();
+    return Number.isFinite(now) && now >= run.ticket.issued && now < run.expires
+      && this.#ms() < run.deadline ? now : null;
+  }
 
   #show(phase, candidates = []) {
     this.state = {phase, candidates};
@@ -85,9 +123,8 @@ export class Panel {
     this.#notify(this.state);
   }
 
-  // A row is a route proposal, never an approval. A fresh discovery run or any missing,
-  // ambiguous or changed observation retires the selection even if it later reappears.
-  select(peer) {
+  // Looking up a displayed row must never create or replace the operator's selection.
+  proposal(peer) {
     const run = this.#run;
     if (!run || !this.state.candidates.includes(peer) || peer.connection_hints.length !== 1)
       return null;
@@ -95,22 +132,39 @@ export class Panel {
     const endpoint = peer.connection_hints[0];
     if (peer.claimed_node_fingerprint === local || endpoint.split(":")[0] === listen.split(":")[0])
       return null;
-    run.snapshot = JSON.stringify(peer);
-    run.selected = Object.freeze({network, local, listen, acceptsPairing, endpoint,
+    const route = {network, local, listen, acceptsPairing, endpoint,
       pin: peer.claimed_node_fingerprint, protocol: peer.negotiated_protocol, instance: peer.instance,
-      expires: peer.advertisement_expires_at});
-    return this.current(run.selected) ? run.selected : null;
+      expires: peer.advertisement_expires_at};
+    return this.#onlyLiveMatch(route) === peer ? Object.freeze(route) : null;
   }
 
+  #onlyLiveMatch(choice) {
+    const now = this.activeTime;
+    if (now === null || now >= choice.expires) return null;
+    let match = null;
+    for (const peer of this.state.candidates) {
+      if (peer.instance !== choice.instance && peer.claimed_node_fingerprint !== choice.pin
+          && !peer.connection_hints.includes(choice.endpoint)) continue;
+      if (match) return null;
+      match = peer;
+    }
+    return match;
+  }
+
+  select(peer) {
+    const choice = this.proposal(peer);
+    if (!choice) return null;
+    this.#run.snapshot = JSON.stringify(peer);
+    this.#run.selected = choice;
+    return choice;
+  }
+
+  // Any missing, ambiguous or changed observation permanently retires this selection.
   current(choice) {
     const run = this.#run;
     if (!choice || !run || choice !== run.selected) return false;
-    const now = this.#unix();
-    const matches = this.state.candidates.filter(peer => peer.instance === choice.instance
-      || peer.claimed_node_fingerprint === choice.pin || peer.connection_hints.includes(choice.endpoint));
-    if (this.state.phase === "active" && now >= run.ticket.issued
-        && now < Math.min(run.expires, choice.expires) && this.#ms() < run.deadline
-        && matches.length === 1 && JSON.stringify(matches[0]) === run.snapshot) return true;
+    const match = this.#onlyLiveMatch(choice);
+    if (match && JSON.stringify(match) === run.snapshot) return true;
     run.selected = null;
     return false;
   }
@@ -118,18 +172,38 @@ export class Panel {
   review(input) {
     requireValue(!this.busy, "busy");
     this.#review = null;
-    this.#review = prepare(this.#identity, input, this.#unix());
-    return this.#review;
+    const pin = Object.hasOwn(input, "profile") ? this.#localPin() : null;
+    const now = this.#unix();
+    const ticket = prepare(this.#identity, input, now, pin);
+    // The wall clock establishes public validity. A rollback must not buy more review time.
+    const budget = ticket.expires - ticket.duration - startMargin - now;
+    this.#review = {ticket, deadline: ticket.guided ? this.#ms() + budget * 1000 : null};
+    if (["expired", "reviewExpired"].includes(this.state.phase)) this.#show("idle");
+    return ticket;
   }
 
   discard() { this.#review = null; }
 
-  confirm(ticket) {
-    if (!ticket || this.busy || this.#review !== ticket) return false;
-    this.discard();
+  reviewSeconds(ticket) {
+    if (!ticket || this.#review?.ticket !== ticket) return null;
     const now = this.#unix();
-    if (!Number.isFinite(now) || now < ticket.issued || ticket.expires - now < ticket.duration + 3) {
-      this.#show("expired");
+    if (!Number.isFinite(now) || now < ticket.issued) return null;
+    let remaining = ticket.expires - now - ticket.duration - startMargin;
+    if (ticket.guided) {
+      if (ticket.fingerprint !== this.#localPin()) return null;
+      remaining = Math.min(remaining, (this.#review.deadline - this.#ms()) / 1000);
+      if (remaining <= 0) return null;
+    }
+    if (!Number.isFinite(remaining) || remaining < 0) return null;
+    return Math.ceil(remaining);
+  }
+
+  confirm(ticket) {
+    if (!ticket || this.busy || this.#review?.ticket !== ticket) return false;
+    const remaining = this.reviewSeconds(ticket);
+    this.discard();
+    if (remaining === null) {
+      this.#show(ticket.guided ? "reviewExpired" : "expired");
       return false;
     }
     const run = {

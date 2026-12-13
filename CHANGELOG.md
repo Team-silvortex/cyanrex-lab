@@ -4,6 +4,13 @@ All notable changes to Cyanrex Lab are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-13
+
+- Prepare a [desktop pairing announcement](docs/en/federation-discovery.md#f1u-linux-desktop-panel) with the loaded node fingerprint and a short review countdown. Custom JSON remains available. Both paths require confirmation for each run.
+- Compare nearby fingerprints with [local pairing records](docs/en/federation-node-identity.md#recognize-nearby-fingerprints). See which keys need approval, were replaced or revoked, or have incompatible protocols. Optionally [remember one directory](docs/en/federation-node-identity.md#restore-a-local-identity-on-startup) and reload the registry when the local fingerprint still matches. Discovery stays off at startup and announcements remain unverified.
+- Improve [Android task editing](docs/en/editor.md#android-phones-and-tablets) with touch input, a switch to Monaco and layouts that keep fields visible when the keyboard opens. Use the system text picker for single-item replacement and multi-file import without requesting camera access. Check [downloads and draft recovery](docs/en/testing-guide.md#android-file-selection-downloads-and-recovery) after restarting Chrome.
+- Adapt sign-in, confirmation dialogs, private tasks and review pages to narrow screens and touch controls.
+
 ## [0.8.1] - 2026-12-13
 
 - Add [pairing and key management](docs/en/federation-node-identity.md#f2g-desktop-pairing-and-key-management) to the Linux discovery panel. Operators can verify a selected peer, exchange approval signatures, inspect local records, rotate keys and revoke a peer offline. Pairing grants no workspace access. The [desktop language menu](docs/en/localization.md#linux-desktop-panel) adds Traditional Chinese, Spanish and Japanese during pairing. [Traditional Chinese on the web](docs/en/localization.md#traditional-chinese-on-the-web) covers the main interface, private sessions, tasks, sharing and review receipts.
@@ -142,33 +149,11 @@ This minor version collects the staged owned UTC timestamp boundary, compatible 
 
 ### Fixed
 
-- Check the Simplified Chinese homepage version alongside the English one, rejecting a missing or
-  stale version instead of reporting synchronized metadata while translations drift.
-- Decode every selected script SQL row fallibly rather than panicking on malformed timestamps or
-  other columns. `ScriptStore::list_for_user` now returns `Result<Vec<UserScript>, ScriptListError>`
-  (a Rust source API change); row-decoding failure returns fixed HTTP 503
-  `{"error":"script storage unavailable"}` without partial rows, local fallback or a disabled-DB latch.
-  Existing schema/query-error fallback, invalid-username empty results and local read-error behavior
-  remain unchanged. Add scoped local/SQL timestamp regressions; no schema/data migration or
-  blanket SQL/authentication hardening is implied.
-- Select compatible Tokio 1.53.3 for [AsyncFd I/O safety](https://rustsec.org/advisories/RUSTSEC-2026-0386.html)
-  and rustix 1.1.6 for [xattr buffer soundness](https://rustsec.org/advisories/RUSTSEC-2026-0486.html),
-  with [xattr 1.7.0](https://github.com/Stebalien/xattr/releases/tag/v1.7.0) for the corrected query behavior.
-  Replace yanked chacha20 with 0.10.2 for the [SSE2 intrinsic fix](https://github.com/RustCrypto/stream-ciphers/pull/580)
-  and pin-project-lite with [0.2.19](https://github.com/taiki-e/pin-project-lite/releases/tag/v0.2.19) for pinned-drop
-  macro soundness checks. Keep HTTP/3 disabled, audit exceptions unchanged and old artifacts/deployments
-  unpatched until rebuilt/redeployed. Chrono's all-version unmaintained notice remains unresolved;
-  its timestamp-contract migration is tracked in [proposal #5](https://github.com/Team-silvortex/cyanrex-lab/issues/5).
-  Freeze a synthetic compatibility corpus before public time-type replacement; this is not runtime
-  cutover or removal of Chrono. This entry is not a passing audit or gate report.
-- Upgrade locked `url` to 2.5.9 (and its required `form_urlencoded` 1.2.3) for
-  [RUSTSEC-2026-0592](https://rustsec.org/advisories/RUSTSEC-2026-0592.html), preventing nested
-  `blob:` origins from overflowing the stack. Add an offline security floor without audit exceptions;
-  existing artifacts require rebuilding; no existing release tag is moved.
-- Run the existing Task payload suite, including real Lese Wasm lifecycle checks, in frontend CI
-  after the production build. Bound tooling, loopback service and owned-process cleanup without
-  testcase retries or trust changes. Check notification-runner selection directly instead of requiring
-  an unrelated fixed workflow line count.
+- Check the Simplified Chinese homepage version alongside the English one, rejecting a missing or stale version instead of reporting synchronized metadata while translations drift.
+- Decode every selected script SQL row fallibly rather than panicking on malformed timestamps or other columns. `ScriptStore::list_for_user` now returns `Result<Vec<UserScript>, ScriptListError>` (a Rust source API change); row-decoding failure returns fixed HTTP 503 `{"error":"script storage unavailable"}` without partial rows, local fallback or a disabled-DB latch. Existing schema/query-error fallback, invalid-username empty results and local read-error behavior remain unchanged. Add scoped local/SQL timestamp regressions; no schema/data migration or blanket SQL/authentication hardening is implied.
+- Select compatible Tokio 1.53.3 for [AsyncFd I/O safety](https://rustsec.org/advisories/RUSTSEC-2026-0386.html) and rustix 1.1.6 for [xattr buffer soundness](https://rustsec.org/advisories/RUSTSEC-2026-0486.html), with [xattr 1.7.0](https://github.com/Stebalien/xattr/releases/tag/v1.7.0) for the corrected query behavior. Replace yanked chacha20 with 0.10.2 for the [SSE2 intrinsic fix](https://github.com/RustCrypto/stream-ciphers/pull/580) and pin-project-lite with [0.2.19](https://github.com/taiki-e/pin-project-lite/releases/tag/v0.2.19) for pinned-drop macro soundness checks. Keep HTTP/3 disabled, audit exceptions unchanged and old artifacts/deployments unpatched until rebuilt/redeployed. Chrono's all-version unmaintained notice remains unresolved; its timestamp-contract migration is tracked in [proposal #5](https://github.com/Team-silvortex/cyanrex-lab/issues/5). Freeze a synthetic compatibility corpus before public time-type replacement; this is not runtime cutover or removal of Chrono. This entry is not a passing audit or gate report.
+- Upgrade locked `url` to 2.5.9 (and its required `form_urlencoded` 1.2.3) for [RUSTSEC-2026-0592](https://rustsec.org/advisories/RUSTSEC-2026-0592.html), preventing nested `blob:` origins from overflowing the stack. Add an offline security floor without audit exceptions; existing artifacts require rebuilding; no existing release tag is moved.
+- Run the existing Task payload suite, including real Lese Wasm lifecycle checks, in frontend CI after the production build. Bound tooling, loopback service and owned-process cleanup without testcase retries or trust changes. Check notification-runner selection directly instead of requiring an unrelated fixed workflow line count.
 
 ## [0.6.9] - 2026-12-02
 
@@ -1943,7 +1928,8 @@ cross-user collaboration. The frozen public API compatibility baseline remains 0
 The canonical package metadata advanced directly from `0.2.9` to `0.3.1`. Version `0.3.0` identifies
 the frozen API compatibility snapshot only; it was not a package release and must not be tagged.
 
-[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.2...HEAD
+[0.8.2]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.9...v0.8.0
 [0.7.9]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.8...v0.7.9

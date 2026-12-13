@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import { pathToFileURL } from "node:url";
+import { mobileViewport, reachable } from "./platformMobile.mjs";
 
 const root = new URL("../../engine/src/platform_http/review/", import.meta.url);
 const origin = "https://receipt-fixture.invalid";
@@ -38,7 +39,8 @@ before(async () => {
 after(async () => browser?.close());
 
 async function setup(t, replies, locale = "en", width = 390, listed = false) {
-  const context = await browser.newContext({ viewport: { width, height: 812 }, locale, serviceWorkers: "block" });
+  const context = await browser.newContext({ viewport: { width, height: 812 }, locale, serviceWorkers: "block",
+    isMobile: width <= 500, hasTouch: width <= 500 });
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
   const csp = (await readFile(new URL("ui.rs", root), "utf8")).match(/const POLICY: &str = "([^"]+)";/)[1];
@@ -123,7 +125,8 @@ test("mobile inbox pages are manual, translated and text-only until a single rev
   const details = rows.nth(1).locator("details");
   assert.equal(await details.count(), 1);
   assert.ok(await details.locator("dl").isHidden());
-  await details.locator("summary").click();
+  await reachable(details.locator("summary"));
+  await details.locator("summary").tap();
   assert.ok((await details.innerText()).includes(entry.task_id));
   assert.ok((await details.innerText()).includes(entry.delegation_id));
   await fits();
@@ -348,15 +351,22 @@ test("mobile comment preview can be revised; an uncertain submit can only be che
   const { page, calls, state, fits } = await setup(t, {
     open: () => ++opened === 1 ? work : { ...work, review_state: "submitted" }, submit: () => null,
   }, "zh-CN", 360);
-  await page.click("#open");
+  await mobileViewport(page);
+  await page.tap("#open");
   await state("review");
+  await reachable(page.locator("#identifiers summary"));
   await page.click("#preview");
   assert.equal(await page.locator("#verdict").getAttribute("aria-invalid"), "true");
   await page.selectOption("#verdict", "commented");
   assert.equal(await page.locator("#verdict").getAttribute("aria-invalid"), "false");
   await page.click("#preview");
   assert.equal(await page.locator("#comment").getAttribute("aria-invalid"), "true");
-  await page.fill("#comment", "初稿");
+  await page.tap("#comment");
+  await page.setViewportSize({ width: 640, height: 160 });
+  await reachable(page.locator("#comment"), { afterResize: true });
+  await page.keyboard.insertText("初稿");
+  assert.equal(await page.inputValue("#comment"), "初稿");
+  await page.setViewportSize({ width: 360, height: 812 });
   assert.equal(await page.locator("#comment").getAttribute("aria-invalid"), "false");
   await page.selectOption("#locale", "ko");
   assert.equal(await page.locator("#status").getAttribute("data-error"), null);

@@ -982,6 +982,42 @@ Artifact publication or Task replacement is not permission to delete retained co
 
 ## Browser and transport suites
 
+### Android touch and keyboard
+
+Run `npm --prefix frontend run test:layout-browser` and `npm --prefix frontend run test:safety-browser`
+against a production frontend preview using the browser fixture variables below. The touch tests cover
+sign-in controls, task text composition, switching editors, file selection and cancellation. The separate
+`platformTaskBody`, `reviewConfirmation` and `reviewReceipt` browser fixtures check task edits,
+invitations and comments with synthetic replies. Check visibility before automation scrolls the page.
+
+For a device check, use a disposable draft. Tap **Add text**, enter two lines, rotate with the keyboard
+open, type again and rotate back. Check that the insertion point stays visible and the text remains
+intact. An Android 15 WebView test left just 802 × 121 CSS pixels in landscape. Desktop viewport tests
+simulate that space. Check the system keyboard, file picker and download destination separately on Android.
+
+### Android file selection, downloads and recovery
+
+Open `/tasks/new` in Chrome on an isolated test device with a synthetic account. Keep sample files in
+**Documents** and record the initial contents of **Downloads**. Use the system picker and read the
+completed downloads back from device storage.
+
+1. Long-press to select two UTF-8 files, one with mixed CRLF, CR and LF endings. Cancel the append,
+   check the draft is unchanged, then select the same files and confirm. Download one item and compare
+   its bytes with the original. Set a title and download the whole draft.
+2. Open that JSON in a fresh browser with no prior camera permission decision. **Replace from file**
+   should open the picker directly. Choose a file with a Chinese filename, Korean text and emoji.
+   Cancel, reselect and confirm. Download the item and check the filename and bytes.
+3. Download the draft again. If prompted about a duplicate name, cancel and check that no file was
+   added. Then save a separate copy. Verify the original is intact. Check the title, order and item IDs
+   are preserved and only the replaced item's revision increased.
+4. Restart Chrome. From a blank draft, open the new copy in **Downloads** and compare a fresh export
+   byte for byte. If the picker allows a plain text file as a draft, confirm that opening it reports
+   a format error. Export again to verify the current draft is intact.
+
+On 2026-12-13, two Android 15 emulators with Chrome 124.0.6367.219 and the system picker passed these
+checks. Single-item downloads matched the originals and the JSON matched across browser restart.
+Physical devices, vendor file managers and cloud providers remain untested.
+
 ### Optional independent-host Session page
 
 The native host's final `--session-ui` flag serves thirteen fixed assets at `/platform/`, including
@@ -1560,7 +1596,19 @@ gjs -m desktop/lan/tests/pair-transport.mjs
 After building the worker, run `gjs -m desktop/lan/tests/worker.mjs` separately. This starts the
 actual Rust child over the panel's pipes with a mismatched UID and an invalid declaration, and
 checks for rejection with exit code 77 before network access.
-The Node tests cover review, confirmation, stale events, deadlines, candidate validation and final
+The 0.8.2 desktop form and Rust share one offline example in `engine/tests/fixtures/desktop-watch.json`.
+The Node tests check the full argument list produced by a local review. Run
+`cargo test --locked --manifest-path engine/Cargo.toml --test federation_probe_cli_args_tdd`
+to parse that list, encode and decode the announcement and check protocol selection and expiry without a socket.
+The GTK tests check both drafts and approval expiry. They compare synthetic claims with local records,
+including duplicate claims, protocol changes, clock rollback and expiry without a new discovery event.
+In all six languages, the mock window tests check that expiry and conflicts retire open forms,
+that replaced and revoked fingerprints are read-only and that pending approvals still show an
+unverified identity. They also click stale controls and check that the mock receives no action.
+With `--native`, verify the new fingerprint after rotation and each side's independent records after
+a one-sided save, replacement or revocation.
+
+The Node tests also cover confirmation, stale events, deadlines, candidate validation and final
 status. The GJS transport tests use a synthetic child to check pipe closure, truncated or oversized
 rows and process exit. For pairing, check that a candidate alone cannot start proof or approve a peer.
 Confirm that rotation and revocation target the intended fingerprints and that stopping discovery
@@ -1573,7 +1621,19 @@ After building `cyanrex-lan-worker`, `cyanrex-node` and `cyanrex-pair`, run
 This adds disposable identities and certificates in private temporary directories. Real GTK controls
 exercise local creation, reopening and rotation. Two controllers use synthetic discovery rows and a
 test-only loopback adapter with real Rust children for TLS, one-sided recovery, peer replacement
-and offline revocation. The production LAN commands still need separate two-device acceptance.
+and offline revocation.
+
+After a one-sided save, completion on the other side, local rotation, peer replacement and local
+revocation, the test starts a fresh GTK process for each side. It loads the original directory through
+**Pairing & keys** and checks each revision, fingerprint, protocol, successor and available action.
+Synthetic announcements change the name and address, then reuse both with a different fingerprint.
+Only the matching fingerprint gets the recorded state. Every announcement remains unverified.
+The test compares the registry and digest byte for byte before and after each read. A final cold
+start must reject an unfinished write. Separate temporary configuration directories exercise
+[startup recovery](federation-node-identity.md#restore-a-local-identity-on-startup). A rotated key
+must stop the old preference at the fingerprint check. The other side must read the latest revocation
+and start empty after forgetting its directory. This covers application restarts. Physical LAN discovery
+and pairing still need separate acceptance on two Linux devices.
 
 ## Live and release acceptance
 

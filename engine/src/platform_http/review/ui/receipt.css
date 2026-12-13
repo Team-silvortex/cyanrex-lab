@@ -78,3 +78,9 @@ pre { max-height: 22rem; overflow: auto; user-select: text; unicode-bidi: plaint
   .action { padding: 14px 12px; }
   .heading { align-items: start; }
 }
+@media (pointer: coarse) {
+  summary { min-height: 44px; }
+}
+@media (pointer: coarse) and (max-height: 400px) {
+  textarea { max-height: 70dvh; }
+}

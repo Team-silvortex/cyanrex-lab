@@ -1,13 +1,14 @@
-// One foreground operation at a time. Only the native tools read keys or write to disk.
+// One foreground operation at a time. Only the native tools access keys or the registry.
 // Claims and the book shown here are snapshots. The CLI rechecks identity and revisions.
 import {parseIdentity} from "./panel.mjs";
 import {parsePairLine} from "./pair-codec.mjs";
 
-function path(text) {
+export function validLocalPath(text) {
   return typeof text === "string" && text.startsWith("/") && text.length <= 4096
-    && new TextEncoder().encode(text).length <= 4096 && !/[\x00-\x1f\x7f-\x9f\\]/.test(text)
+    && new TextEncoder().encode(text).length <= 4096 && !/[\p{Cc}\p{Cs}\\]/u.test(text)
     && text.slice(1).split("/").every(part => part && part !== "." && part !== "..");
 }
+export const validProfile = (dir, pin) => validLocalPath(dir) && typeof pin === "string" && /^[0-9a-f]{64}$/.test(pin);
 const eligible = entry => ["active", "needs_approval"].includes(entry?.state);
 const activeCount = book => book.peers.filter(p => p.state === "active").length;
 const find = (book, pin) => book.peers.find(p => p.node_fingerprint === pin);
@@ -75,6 +76,7 @@ export class PairPanel {
   }
 
   get busy() { return !!this.#run; }
+  get restoring() { return !!this.#run?.restorePin; }
   get secondsLeft() {
     const r = this.#run;
     return r ? Math.max(0, Math.ceil((r.deadline - this.#clock()) / 1000)) : 0;
@@ -85,7 +87,28 @@ export class PairPanel {
   }
   get pin() { return this.#pin; }
   get book() { return this.#book; }
+  get loadedDirectory() { return !this.busy && this.book ? this.#dir : null; }
   get canInitialize() { return !!this.#pin && !this.#knownRegistry && !this.busy; }
+
+  recordSource(local) {
+    if (this.pin && this.pin !== local) return "mismatch";
+    if (this.busy || !this.pin || !this.book) return "unloaded";
+    return this.book.local_node === local ? "loaded" : "mismatch";
+  }
+
+  // Compare the exact claim against this node's last completed read. Names, addresses and
+  // successor pointers cannot establish continuity. This result never authorizes pairing.
+  recognize(choice) {
+    if (!choice) return {state:"unavailable"};
+    const source = this.recordSource(choice.local);
+    if (source !== "loaded") return {state:source};
+    const record = find(this.book, choice.pin);
+    if (!record) return {state:"unpaired"};
+    const {state, protocol} = record;
+    const conflict = (state === "active" && protocol !== choice.protocol)
+      || (state === "needs_approval" && protocol > choice.protocol);
+    return {state, protocol, conflict};
+  }
 
   #show(phase, row = null) {
     this.state = Object.freeze({phase, row:row && Object.freeze(row)});
@@ -98,8 +121,15 @@ export class PairPanel {
     this.#show("idle");
     return true;
   }
+  // This is a remembered existing registry. Neither step may create or repair it.
+  restore(dir, pin) {
+    if (this.busy || this.state.phase !== "idle" || !validProfile(dir, pin)) return false;
+    this.#dir = dir;
+    this.#knownRegistry = true;
+    return this.#start("identity-show", "identity", [], {restorePin:pin});
+  }
   open(dir, create = false) {
-    if (this.busy || !path(dir) || typeof create !== "boolean") return false;
+    if (this.busy || !validLocalPath(dir) || typeof create !== "boolean") return false;
     if (this.#dir !== dir) this.#knownRegistry = false;
     this.#pin = this.#book = null;
     this.#dir = dir;
@@ -132,8 +162,8 @@ export class PairPanel {
     const accept = role === "accept-lan";
     const port = accept ? localPort : remotePort;
     if (Number(port) < 1024) return false;
-    if (accept ? !choice.acceptsPairing || !path(cert) || !path(key) || cert === key
-      : role !== "connect-lan" || !path(ca)) return false;
+    if (accept ? !choice.acceptsPairing || !validLocalPath(cert) || !validLocalPath(key) || cert === key
+      : role !== "connect-lan" || !validLocalPath(ca)) return false;
     const args = ["--peer-node",pin,"--protocol",String(choice.protocol),"--port",port,
       "--interface",choice.network,"--address",ip,"--peer-address",peer];
     if (accept) args.push("--cert",cert,"--key",key);
@@ -148,7 +178,7 @@ export class PairPanel {
     const run = {mode, expect, local:this.pin, book:this.book, last:now,
       deadline:now + (mode === "connect-lan" ? 42000 : 10000), ...options};
     const argv = [mode,...this.#ids,"--directory",this.#dir];
-    if (this.pin) argv.push("--local-node",this.pin);
+    if (run.local) argv.push("--local-node",run.local);
     this.#run = run;
     try {
       run.child = this.#launch([...argv,...args], {
@@ -159,7 +189,7 @@ export class PairPanel {
       });
     } catch {
       this.#run = null;
-      this.#show("unavailable");
+      this.#show(run.restorePin ? "restoreFailed" : "unavailable");
       return false;
     }
     this.#show(options.write ? "writing" : options.choice ? "connecting" : "reading");
@@ -238,7 +268,7 @@ export class PairPanel {
   }
 
   cancel() {
-    if (this.cancellable) this.#retire(this.#run,"cancelled");
+    if (this.cancellable || this.restoring) this.#retire(this.#run,"cancelled");
   }
   #retire(run, reason) {
     if (this.#run !== run || run.retired) return;
@@ -275,6 +305,10 @@ export class PairPanel {
     this.tick();
     this.#run = null;
     if (run.retired || status !== 0 || !run.final) {
+      if (run.restorePin) {
+        this.#show(run.retired === "cancelled" ? "cancelled" : "restoreFailed");
+        return;
+      }
       const phase = run.retired ?? (run.write ? "unknown" : run.signed ? "interrupted"
         : status === 77 ? "identityError" : run.mode === "show" ? "noBook" : "failed");
       if (phase === "unknown") this.#book = this.#pin = null;
@@ -283,6 +317,13 @@ export class PairPanel {
       return;
     }
     const row = run.final;
+    // A clean identity exit allows only the pinned read. Do not publish a pin
+    // to the announcement form until the registry has also exited cleanly.
+    if (run.restorePin && row.kind === "identity") {
+      if (row.node_fingerprint !== run.restorePin) return this.#show("restoreChanged");
+      this.#start("show", "registry", [], {restorePin:run.restorePin, local:run.restorePin});
+      return;
+    }
     if (row.kind === "identity") this.#pin = row.node_fingerprint;
     if (row.kind === "registry") {
       row.peers.forEach(Object.freeze);
@@ -292,6 +333,7 @@ export class PairPanel {
       this.#pin = row.local_node;
     }
     if (row.kind === "saved") this.#book = null; // Refresh explicitly before any further decision.
-    this.#show(({"rotate-local":"rotated",revoke:"revoked"})[run.mode] ?? row.kind, row);
+    const phase = ({"rotate-local":"rotated",revoke:"revoked"})[run.mode] ?? row.kind;
+    this.#show(run.restorePin ? "restored" : phase, row);
   }
 }

@@ -11,10 +11,10 @@ const lab = { id: "01-first-program", title: "第一个程序", position: 1, tem
 const progress = { lab, status: "in_progress", attempts: 1, latest_feedback: [], latest_stage: "compile" };
 const username = "student-with-a-long-display-name-for-layout-testing";
 
-async function setup(role = "student", viewport = { width: 1440, height: 900 }) {
+async function setup(role = "student", viewport = { width: 1440, height: 900 }, touch = false) {
   const { chromium } = await import(process.env.CYANREX_PLAYWRIGHT_MODULE || "playwright");
   const browser = await chromium.launch({ executablePath: process.env.CYANREX_CHROMIUM_PATH });
-  const context = await browser.newContext({ viewport });
+  const context = await browser.newContext({ viewport, isMobile: touch, hasTouch: touch });
   await context.addInitScript(draft => {
     localStorage.setItem("cyanrex_locale", "zh-CN");
     sessionStorage.setItem("ebpf_code_v1", JSON.stringify(draft));
@@ -70,6 +70,30 @@ async function noOverflow(page) {
 async function screenshot(page, name) {
   if (process.env.CYANREX_UI_SCREENSHOT) await page.screenshot({ path: `${process.env.CYANREX_UI_SCREENSHOT}.${name}.png` });
 }
+
+test("Android sign-in fields fit narrow screens and stay visible across keyboard rotation", { timeout: 30000 }, async () => {
+  const f = await setup("student", { width: 320, height: 740 }, true);
+  const { page } = f;
+  try {
+    await page.goto(`${baseUrl}/login`);
+    const fields = page.locator(".auth-card form input");
+    await fields.first().waitFor();
+    await noOverflow(page);
+    for (const field of await page.locator(".auth-card :is(input, select, button)").all()) {
+      assert.ok((await field.boundingBox()).height >= 44, "controls need room for a fingertip");
+    }
+    const otp = page.locator('input[inputmode="numeric"]');
+    await otp.tap();
+    await page.setViewportSize({ width: 802, height: 121 });
+    await otp.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    assert.ok(await otp.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return document.activeElement === el && r.top >= 0 && r.bottom <= innerHeight;
+    }));
+    assert.deepEqual(f.errors, []);
+    assert.deepEqual(f.writes, []);
+  } finally { await f.browser.close(); }
+});
 
 test("desktop workspace prioritizes source, keeps run actions nearby, and preserves the editor when inspecting resources", { timeout: 45000 }, async () => {
   const f = await setup();
@@ -153,6 +177,60 @@ test("compact navigation supports keyboard dismissal, closes on navigation, and 
     await f.page.evaluate(() => scrollTo(0, 0));
     await screenshot(f.page, "editor-mobile");
     assert.equal(f.writes.length, 0);
+    assert.deepEqual(f.errors, []);
+  } finally { await f.browser.close(); }
+});
+
+test("Android touch navigation keeps controls reachable when the keyboard shortens the workspace", { timeout: 45000 }, async () => {
+  const f = await setup("student", { width: 360, height: 780 }, true);
+  const { page } = f;
+  try {
+    await page.goto(`${baseUrl}/learn`);
+    const menu = page.locator(".menu-toggle");
+    await menu.waitFor();
+    const viewport = page.locator('meta[name="viewport"]');
+    assert.equal(await viewport.count(), 1);
+    const content = await viewport.getAttribute("content");
+    assert.match(content, /interactive-widget=resizes-content/);
+    assert.doesNotMatch(content, /user-scalable=no|maximum-scale=1/);
+    const history = page.locator('.section-nav a[href="#learning-history"]');
+    assert.ok((await history.boundingBox()).height >= 44);
+    await history.tap();
+    await page.waitForURL("**/learn#learning-history");
+    await menu.tap();
+    await page.locator('nav a[href="/ebpf"]').tap();
+    await page.locator(".monaco-editor").waitFor();
+    assert.equal(await menu.getAttribute("aria-expanded"), "false");
+    const title = page.getByLabel("脚本标题", { exact: true });
+    await title.tap();
+    await title.selectText();
+    await page.keyboard.insertText("手机草稿");
+    // Resize models the space left by a keyboard, without assuming a real IME in CI.
+    await page.setViewportSize({ width: 360, height: 300 });
+    assert.equal(await title.evaluate(el => el === document.activeElement), true);
+    const settingsLink = page.locator('.workspace-links a[href="#runtime-settings"]');
+    for (const locator of [title, page.locator(".editor-actions .button-primary"), settingsLink]) {
+      assert.ok((await locator.boundingBox()).height >= 44);
+    }
+    await settingsLink.evaluate(el => el.scrollIntoView({ block: "center" }));
+    assert.equal(await settingsLink.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    }), true, "the pinned actions must not cover the link");
+    await settingsLink.tap();
+    await page.waitForURL("**/ebpf#runtime-settings");
+    const top = (await page.locator("#runtime-settings").boundingBox()).y;
+    const header = await page.locator(".sidebar").boundingBox();
+    assert.ok(top >= header.y + header.height && top < 150, `runtime settings should use the short viewport (${top})`);
+    assert.equal(await title.inputValue(), "手机草稿");
+    await noOverflow(page);
+    await menu.tap();
+    await page.locator(".sidebar-footer select").scrollIntoViewIfNeeded();
+    await page.locator('nav a[href="/learn"]').tap();
+    await page.waitForURL("**/learn");
+    assert.equal(await menu.getAttribute("aria-expanded"), "false");
+    assert.deepEqual(f.writes, []);
+    assert.deepEqual(f.saves, []);
     assert.deepEqual(f.errors, []);
   } finally { await f.browser.close(); }
 });

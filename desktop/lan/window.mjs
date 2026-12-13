@@ -5,6 +5,7 @@ import Pango from 'gi://Pango';
 import {languages, resolveLanguage} from './labels.mjs';
 import {Panel} from './panel.mjs';
 import {createKeys} from './pair-view.mjs';
+import {recordBadge, describeRecord, rejectionReason} from './record-view.mjs';
 import {box, icon, textGroup} from './widgets.mjs';
 
 const css = `
@@ -28,6 +29,11 @@ const css = `
 .lan dropdown button { color: #145a52; background: #ebf5f4; border: none; }
 .lan .count { color: #146656; background: #e6f5f1; padding: 3px 9px; border-radius: 15px; }
 .lan .badge { color: #81521b; background: #fff1d8; border-radius: 6px; font-size: 12px; padding: 4px 9px; }
+.lan .record { border-radius: 6px; font-size: 13px; font-weight: 600; padding: 4px 9px; }
+.lan .record.known { color: #23567b; background: #e6f2fc; }
+.lan .record.pending { color: #805017; background: #fff1d8; }
+.lan .record.blocked { color: #933420; background: #ffede7; }
+.lan .record.neutral { color: #475f68; background: #eef3f5; }
 .lan .circle { background: #e9f6f4; color: #278579; border-radius: 48px; padding: 22px; }
 .lan .caption { font-size: 16px; font-weight: 600; color: #214945; }
 .lan entry, .lan spinbutton, .lan .editor { background: #f8fafb; color: #19353e;
@@ -60,7 +66,7 @@ function installStyle() {
     styled = true;
 }
 
-function showPeer(peer, protocol, pick, choose, {label, button}) {
+function showPeer(peer, protocol, unverified, choose, {label, button}) {
     const row = box(14, true);
     row.append(icon('computer-symbolic', 22, 'count'));
     const body = box(5);
@@ -78,17 +84,23 @@ function showPeer(peer, protocol, pick, choose, {label, button}) {
         selectable: true, css_classes: ['mono', 'note'], ellipsize: Pango.EllipsizeMode.MIDDLE,
         max_width_chars: 24, tooltip_text: peer.claimed_node_fingerprint,
     }));
+    const badge = recordBadge();
+    const comparison = box(6, true);
+    comparison.append(badge);
+    comparison.append(label(unverified, 'badge', {wrap: true, valign: Gtk.Align.CENTER, max_width_chars: 18}));
+    body.append(comparison);
     body.hexpand = true;
     row.append(body);
-    const pair = button(pick, 'secondary');
+    const pair = button('', 'secondary');
     pair.hexpand = false;
     pair.valign = Gtk.Align.CENTER;
-    pair.connect('clicked', () => choose(peer));
+    pair.connect('clicked', () => { if (pair.sensitive) choose(peer); });
     row.append(pair);
-    return row;
+    return {row, peer, badge, pair};
 }
 
-export function createWindow(identity, launch, locale, onExit, launchPair) {
+export function createWindow(identity, launch, locale, onExit, launchPair, unix = () => Date.now() / 1000,
+    preference = null) {
     installStyle();
     const initial = resolveLanguage(locale);
     let {discovery: t, pairing: k} = initial;
@@ -142,11 +154,17 @@ export function createWindow(identity, launch, locale, onExit, launchPair) {
     left.hexpand = false;
     left.add_css_class('card');
     content.append(left);
-    const title = label(t.local, 'title');
-    left.append(title);
-    const fields = box(12);
-    fields.vexpand = true;
-    left.append(fields);
+    const localHeading = box(10, true);
+    const title = label(t.local, 'title', {hexpand: true, wrap: true});
+    const previewClock = label('', 'count', {visible: false, valign: Gtk.Align.CENTER});
+    localHeading.append(title);
+    localHeading.append(previewClock);
+    left.append(localHeading);
+    const fields = box(10);
+    const form = new Gtk.ScrolledWindow({
+        child: fields, vexpand: true, min_content_height: 200, hscrollbar_policy: Gtk.PolicyType.NEVER,
+    });
+    left.append(form);
     const top = box(12, true);
     top.homogeneous = true;
     fields.append(top);
@@ -159,6 +177,23 @@ export function createWindow(identity, launch, locale, onExit, launchPair) {
     fields.append(pair);
     const instance = entry(pair, () => t.instance, 'studio');
     const host = entry(pair, () => t.host, 'studio-host');
+    const manualJson = captions.bind(new Gtk.CheckButton(), () => t.manualJson);
+    fields.append(manualJson);
+    const guided = box(10);
+    fields.append(guided);
+    const authorityId = entry(guided, () => t.authority + ' · UUID', 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx');
+    const route = box(12, true);
+    const endpoint = entry(route, () => t.endpoint, '10.23.0.1:4433', {width_chars: 20});
+    const protocol = entry(route, () => t.protocol, '3', {
+        text: '3', hexpand: false, width_chars: 6, input_purpose: Gtk.InputPurpose.DIGITS,
+    });
+    guided.append(route);
+    const identityHint = note('');
+    guided.append(identityHint);
+    const manual = box(10);
+    manual.visible = false;
+    manual.vexpand = true;
+    fields.append(manual);
     const advertisement = new Gtk.TextView({
         wrap_mode: Gtk.WrapMode.CHAR, monospace: true, top_margin: 8, bottom_margin: 8,
         left_margin: 9, right_margin: 9, accepts_tab: false,
@@ -167,8 +202,8 @@ export function createWindow(identity, launch, locale, onExit, launchPair) {
         vexpand: true, min_content_height: 90, child: advertisement, css_classes: ['editor'],
         hscrollbar_policy: Gtk.PolicyType.NEVER,
     });
-    field(fields, () => t.ad, editor);
-    fields.append(note(() => t.hint));
+    field(manual, () => t.ad, editor);
+    manual.append(note(() => t.hint));
 
     const detail = box(12);
     detail.vexpand = true;
@@ -221,8 +256,11 @@ export function createWindow(identity, launch, locale, onExit, launchPair) {
     line.append(label(() => t.peers, 'title'));
     const count = label('0', 'count');
     line.append(count);
-    line.append(label(() => t.unverified, 'badge', {hexpand: true, halign: Gtk.Align.END}));
+    const unverified = label(() => t.unverified, 'badge', {hexpand: true, halign: Gtk.Align.END});
+    line.append(unverified);
     right.append(line);
+    const recordSource = note('');
+    right.append(recordSource);
     const empty = box(12);
     empty.valign = Gtk.Align.CENTER;
     empty.vexpand = true;
@@ -250,10 +288,39 @@ export function createWindow(identity, launch, locale, onExit, launchPair) {
         warningText = text;
         warning.label = text ? text() : '';
         warning.visible = !!text;
+        identityHint.visible = !text || !!keys?.controller.pin;
     }
     const clock = () => GLib.get_monotonic_time() / 1000;
-    const panel = new Panel(identity, launch, render, () => Date.now() / 1000, clock);
     let keys, viewingKeys = false;
+    const panel = new Panel(identity, launch, render, unix, clock, () => keys.controller.pin);
+    const displayed = [];
+    let nextExpiry = Infinity, lastCheck = null;
+
+    // A registry read or local write can complete between two discovery events.
+    // Update only the labels and buttons so a pending form keeps its input and focus.
+    function refreshRecords() {
+        nextExpiry = Infinity;
+        recordSource.visible = displayed.length > 0;
+        if (!displayed.length) return;
+        const controller = keys.controller;
+        const source = controller.recordSource(panel.announcedPin);
+        recordSource.label = source === 'loaded' ? t.recordSource.replace('{revision}', String(controller.book.revision))
+            : source === 'mismatch' ? k.mismatch : t.readRecords;
+        lastCheck = panel.activeTime;
+        for (const {peer, badge, pair} of displayed) {
+            const route = panel.proposal(peer);
+            const expires = peer.advertisement_expires_at;
+            if (lastCheck !== null && expires > lastCheck) nextExpiry = Math.min(nextExpiry, expires);
+            const match = route ? controller.recognize(route) : {state: rejectionReason(panel, {
+                pin: peer.claimed_node_fingerprint, instance: peer.instance, expires,
+                endpoint: peer.connection_hints.length === 1 ? peer.connection_hints[0] : null,
+            })};
+            describeRecord(badge, match, t);
+            const inspect = ['active', 'needs_approval', 'rotated', 'revoked', 'mismatch'].includes(match.state);
+            pair.sensitive = !!route && (inspect || ['unloaded', 'unpaired'].includes(match.state));
+            pair.label = inspect ? t.inspect : k.pick;
+        }
+    }
     let closingWrite = false;
     function navigation() {
         if (closingWrite && !keys.controller.busy) {
@@ -264,15 +331,18 @@ export function createWindow(identity, launch, locale, onExit, launchPair) {
             }
         }
         keysButton.label = viewingKeys ? k.back : k.keys;
+        identityHint.label = keys?.controller.pin ? t.localHint : t.loadFirst;
         keysButton.sensitive = !closing && !keys?.controller.busy;
         headline.label = viewingKeys ? k.keys : t.title;
         status.label = (viewingKeys && panel.state.phase !== 'active' ? k.discovery + ' · ' : '') + statusText;
         stopFromKeys.visible = viewingKeys && panel.busy;
         stopFromKeys.sensitive = stop.sensitive && !closing;
+        refreshRecords();
         if (closing && !panel.busy && !keys?.controller.busy && !disposed) window.close();
     }
     let statusText = t.idle;
-    keys = createKeys({identity, launch: launchPair, discovery: panel, language: initial, clock, changed: navigation});
+    keys = createKeys({identity, launch: launchPair, discovery: panel, language: initial, clock,
+        changed: navigation, preference});
     pages.add_named(keys.page, 'keys');
     function navigate(selected = null) {
         if (closing || keys.controller.busy) return;
@@ -280,6 +350,7 @@ export function createWindow(identity, launch, locale, onExit, launchPair) {
             if (!keys.leave()) return;
         } else {
             abandon();
+            warn(null);
             keys.enter(selected);
         }
         viewingKeys = !viewingKeys;
@@ -297,7 +368,7 @@ export function createWindow(identity, launch, locale, onExit, launchPair) {
         }
     }
     function describeStatus(phase) {
-        const error = ['failed', 'conflict', 'expired', 'invalid', 'identity', 'unavailable'].includes(phase);
+        const error = ['failed', 'conflict', 'expired', 'reviewExpired', 'invalid', 'identity', 'unavailable'].includes(phase);
         title.label = ticket ? t.checking : t.local;
         statusText = error && !['failed', 'conflict'].includes(phase) ? t.blocked : t[phase];
         status.css_classes = error ? ['status', 'alert'] : panel.busy ? ['status', 'live'] : ['status'];
@@ -305,14 +376,15 @@ export function createWindow(identity, launch, locale, onExit, launchPair) {
         message.label = ({
             idle: t.offline, withdrawn: t.sent, active: t.passive, conflict: t.busyName,
             failed: t.unknown, invalid: t.invalid, unavailable: t.unavailable, identity: t.identity,
-            expired: t.expired, probing: t.passive, starting: t.passive,
+            expired: t.expired, reviewExpired: t.reviewExpired, probing: t.passive, starting: t.passive,
         })[phase] ?? t.wait;
         navigation();
     }
     function render({phase, candidates}) {
         const busy = panel.busy;
         fields.sensitive = !busy;
-        fields.visible = !ticket && !busy;
+        form.visible = !ticket && !busy;
+        if (!ticket) previewClock.visible = false;
         review.visible = !ticket && !busy;
         stop.visible = busy;
         stop.sensitive = ['starting', 'probing', 'active'].includes(phase);
@@ -321,10 +393,13 @@ export function createWindow(identity, launch, locale, onExit, launchPair) {
         detail.visible = !!ticket || busy;
         if (!detail.visible) describeRun = null;
         rows.clear();
+        displayed.length = 0;
         while (list.get_first_child()) list.remove(list.get_first_child());
         for (const peer of candidates) {
             const protocol = () => t.protocol + ' ' + peer.negotiated_protocol;
-            list.append(showPeer(peer, protocol, () => k.pick, choose, rows));
+            const view = showPeer(peer, protocol, () => t.unverified, choose, rows);
+            displayed.push(view);
+            list.append(view.row);
         }
         count.label = String(candidates.length);
         scroll.visible = candidates.length > 0;
@@ -339,7 +414,25 @@ export function createWindow(identity, launch, locale, onExit, launchPair) {
         panel.discard();
         render(panel.state);
     }
-    for (const input of [network, instance, host, duration, advertisement.buffer]) {
+    function updatePreview() {
+        if (!ticket?.guided) return;
+        const seconds = panel.reviewSeconds(ticket);
+        if (seconds === null) {
+            abandon();
+            warn(() => t.reviewExpired);
+            return;
+        }
+        const text = k.countdown.replace('{seconds}', String(seconds));
+        if (previewClock.label !== text) previewClock.label = text;
+        previewClock.visible = true;
+    }
+    manualJson.connect('toggled', () => {
+        abandon();
+        warn(null);
+        manual.visible = manualJson.active;
+        guided.visible = !manualJson.active;
+    });
+    for (const input of [network, instance, host, duration, authorityId, endpoint, protocol, advertisement.buffer]) {
         input.connect('changed', () => {
             abandon();
             warn(null);
@@ -349,9 +442,11 @@ export function createWindow(identity, launch, locale, onExit, launchPair) {
         if (ticket || panel.busy || closing || viewingKeys) return;
         duration.update();
         try {
+            const declaration = manualJson.active ? {advertisement: advertisement.buffer.text}
+                : {profile: {authority: authorityId.text, endpoint: endpoint.text, protocol: protocol.text}};
             ticket = panel.review({
                 network: network.text, instance: instance.text, host: host.text, duration: duration.value,
-                advertisement: advertisement.buffer.text,
+                ...declaration,
             });
         } catch (error) {
             const key = error.message === 'network' ? 'badNetwork' : error.message;
@@ -360,16 +455,18 @@ export function createWindow(identity, launch, locale, onExit, launchPair) {
         }
         warn(null);
         summary.label = ticket.endpoint;
-        const {network: iface, duration: seconds, instance: nodeName, host: hostname} = ticket;
+        const {network: iface, duration: seconds, instance: nodeName, host: hostname, protocol: version} = ticket;
         describeRun = () => {
             source.label = iface + '   ·   ' + t.seconds + '   ' + seconds;
-            names.label = t.instance + '   ' + nodeName + '\n' + t.host + '   ' + hostname;
+            names.label = t.instance + '   ' + nodeName + '\n' + t.host + '   ' + hostname
+                + '\n' + t.protocol + '   ' + version;
         };
         describeRun();
         authority.label = ticket.authority;
         fingerprint.label = ticket.fingerprint;
         render(panel.state);
-        back.grab_focus();
+        updatePreview();
+        if (ticket) back.grab_focus();
     });
     back.connect('clicked', abandon);
     confirm.connect('clicked', () => {
@@ -389,12 +486,21 @@ export function createWindow(identity, launch, locale, onExit, launchPair) {
         captions.refresh();
         rows.refresh();
         describeRun?.();
+        updatePreview();
         if (warningText) warn(warningText);
         keys.translate(next);
         describeStatus(panel.state.phase);
     });
     const timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
         panel.tick();
+        if (displayed.length) {
+            const now = panel.activeTime;
+            if (now === null || lastCheck === null) {
+                if (now !== lastCheck) refreshRecords();
+            } else if (now >= nextExpiry || now < lastCheck) refreshRecords();
+            lastCheck = now;
+        }
+        updatePreview();
         keys.controller.tick();
         keys.sync();
         return GLib.SOURCE_CONTINUE;
@@ -417,6 +523,9 @@ export function createWindow(identity, launch, locale, onExit, launchPair) {
         return false;
     });
     render(panel.state);
+    // Install navigation, timers and close handling before starting either local read.
+    keys.startup(navigate);
     return {window, network, instance, host, advertisement, review, allow, confirm, back, warning, summary, stop, list,
-        keysButton, keys, stopFromKeys, language};
+        recordSource, unverified,
+        manualJson, authorityId, endpoint, protocol, fingerprint, previewClock, status, keysButton, keys, stopFromKeys, language};
 }

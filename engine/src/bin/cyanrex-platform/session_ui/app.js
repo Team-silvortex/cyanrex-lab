@@ -144,6 +144,15 @@ locale.addEventListener("change", () => {
   language = locale.value;
   translate();
 });
+// The keyboard may leave the focused control outside the viewport after rotation.
+window.addEventListener("resize", () => {
+  const field = document.activeElement;
+  if (!field?.matches("input, textarea") || !matchMedia("(pointer: coarse)").matches) return;
+  const rect = field.getBoundingClientRect();
+  if (rect.height <= innerHeight && (rect.top < 0 || rect.bottom > innerHeight)) {
+    field.scrollIntoView({ block: "center", inline: "nearest" });
+  }
+});
 window.addEventListener("pagehide", () => {
   mounted = false;
   generation++;

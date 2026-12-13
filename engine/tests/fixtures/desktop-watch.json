@@ -1,0 +1,7 @@
+[
+  "watch-lan", "--uid", "1000", "--gid", "1000", "--groups", "27,1000",
+  "--interface", "enp3s0", "--address", "10.23.0.1", "--timeout-ms", "2000",
+  "--instance", "desk", "--host", "desk-one", "--port", "4433", "--ttl", "60",
+  "--advertisement", "{\"schema_version\":1,\"node_fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"authority_id\":\"8b075b0b-8118-4c37-9224-337ba22f40c6\",\"protocol\":{\"min\":3,\"max\":3},\"offered_capabilities\":[],\"required_capabilities\":[],\"issued_at\":1000,\"expires_at\":1123,\"hints\":[{\"kind\":\"direct\",\"address\":\"10.23.0.1:4433\"}]}",
+  "--duration-seconds", "60"
+]

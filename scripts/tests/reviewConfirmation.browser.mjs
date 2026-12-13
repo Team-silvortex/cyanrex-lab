@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
+import { mobileViewport, reachable } from "./platformMobile.mjs";
 
 const root = new URL("../../engine/src/platform_http/review/", import.meta.url);
 const origin = "https://review-fixture.invalid";
@@ -24,7 +25,8 @@ before(async () => {
 after(async () => browser?.close());
 
 async function setup(t, { width, locale, drop = "", reviewers }) {
-  const context = await browser.newContext({ viewport: { width, height: 812 }, locale, serviceWorkers: "block" });
+  const context = await browser.newContext({ viewport: { width, height: 812 }, locale, serviceWorkers: "block",
+    isMobile: width <= 500, hasTouch: width <= 500 });
   t.after(() => context.close());
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
@@ -138,7 +140,14 @@ test("listed recipients require selection and invalidate preflight on change or 
 
 test("mobile Chinese invitation previews the exact input, invalidates edits and confirms revocation once", async t => {
   const { page, calls, unexpected, state } = await setup(t, { width: 360, locale: "zh-CN" });
-  await page.click("#add-target");
+  await reachable(page.locator(".nav"));
+  await mobileViewport(page);
+  await page.tap("#add-target");
+  await reachable(page.locator(".remove"));
+  await page.tap(".artifact-id");
+  await page.setViewportSize({ width: 802, height: 121 });
+  await reachable(page.locator(".artifact-id"), { afterResize: true });
+  await page.setViewportSize({ width: 360, height: 812 });
   await page.fill(".artifact-id", id(3));
   await page.fill(".revision-id", id(4));
   await page.fill(".sha256", "a".repeat(64));

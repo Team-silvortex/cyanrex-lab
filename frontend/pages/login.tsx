@@ -68,6 +68,8 @@ export default function LoginPage() {
             <input
               type="text"
               autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder={t("auth.usernamePlaceholder")}
@@ -87,6 +89,7 @@ export default function LoginPage() {
               type="text"
               inputMode="numeric"
               pattern="[0-9]{6}"
+              aria-label={t("auth.otp6")}
               value={otp}
               onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
               placeholder={t("auth.otp6")}

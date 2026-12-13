@@ -1,9 +1,9 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type * as Monaco from "monaco-editor";
 import { useI18n } from "../../i18n/context";
 import { useConfirmedAction } from "../../components/useConfirmedAction";
 import { BUILTIN_LANGUAGES, detectEditorLanguage, getEditorLanguage, resolveEditorLanguage } from "./languages";
-import { decodeEditorBytes, MAX_EDITOR_IMPORT_BYTES, safeEditorFilename } from "./document";
+import { decodeEditorBytes, editTextareaText, MAX_EDITOR_IMPORT_BYTES, safeEditorFilename, TEXT_FILE_ACCEPT } from "./document";
 import { useEditorSession, type EditorSession } from "./useEditorSession";
 
 export type TextEditorDocument = {
@@ -14,6 +14,9 @@ type Props = {
   item: TextEditorDocument;
   onChange: (expectedRevision: number, patch: TextEditorPatch) => void;
   disabled?: boolean;
+  nativeInput: boolean;
+  inputRef: RefObject<HTMLTextAreaElement | null>;
+  onInputModeChange?: (native: boolean) => void;
 };
 
 // Body edits advance the revision but do not change the filename or language selector.
@@ -43,7 +46,12 @@ const DocumentFields = memo(function DocumentFields({ filename, language, busy, 
 });
 
 /** A content editor, not a content store. The parent owns the document and accepts each revision. */
-export default function EditorWorkspace({ item, onChange, disabled = false }: Props) {
+export default function EditorWorkspace(props: Props) {
+  // An explicit mode change disposes the previous editor, never the parent's accepted draft.
+  return <DocumentEditor key={props.nativeInput ? "native" : "monaco"} {...props} />;
+}
+
+function DocumentEditor({ item, onChange, disabled = false, nativeInput, inputRef, onInputModeChange }: Props) {
   const { t } = useI18n();
   const container = useRef<HTMLDivElement>(null);
   const upload = useRef<HTMLInputElement>(null);
@@ -85,7 +93,8 @@ export default function EditorWorkspace({ item, onChange, disabled = false }: Pr
     setProblems(previous => !previous.length && !markers.length ? previous : markers);
   }, disabled || safety.busy);
   editorSession.current = session;
-  const busy = disabled || safety.busy || working || !session;
+  const locked = disabled || safety.busy || working;
+  const busy = locked || (!nativeInput && !session);
   const { filename, language } = item;
   const profile = resolveEditorLanguage(language);
   const unsupportedHint = !getEditorLanguage(language);
@@ -101,10 +110,10 @@ export default function EditorWorkspace({ item, onChange, disabled = false }: Pr
   }, [busy]);
 
   const importFile = (file: File | undefined) => {
-    if (!file || !session || disabled || safety.isBusy() || working) return;
+    if (!file || busy || safety.isBusy()) return;
     if (file.size > MAX_EDITOR_IMPORT_BYTES) { setNotice("editor.tooLarge"); return; }
     const expected = live.current.item.revision;
-    const model = session.editor.getModel();
+    const model = session?.editor.getModel();
     safety.request({ action: t("editor.import"), description: t("editor.replaceConfirm"),
       targets: [filename, safeEditorFilename(file.name)],
       details: [{ label: t("editor.fileSize"), value: `${file.size} B` }],
@@ -113,14 +122,14 @@ export default function EditorWorkspace({ item, onChange, disabled = false }: Pr
       try { source = decodeEditorBytes(new Uint8Array(await file.arrayBuffer())); }
       catch (error) { throw new Error(t(error instanceof Error && error.message.startsWith("editor.") ? error.message : "editor.importFailed")); }
       if (signal.aborted || !mounted.current) return;
-      if (live.current.item.revision !== expected || session.editor.getModel() !== model) throw new Error(t("editor.draftChanged"));
+      if (live.current.item.revision !== expected || session?.editor.getModel() !== model) throw new Error(t("editor.draftChanged"));
       const next = detectEditorLanguage(file.name);
       try { commit({ language: next.id, text: source, filename: safeEditorFilename(file.name) }, expected); }
       catch (error) { throw new Error(t(error instanceof Error ? error.message : "taskDraft.invalid")); }
     });
   };
   const reset = () => {
-    if (!session || disabled || safety.isBusy() || working) return;
+    if (busy || safety.isBusy()) return;
     const expected = live.current.item.revision;
     safety.request({ action: t("editor.reset"), description: t("editor.resetConfirm"), targets: [filename] }, () => {
       try { commit({ text: "" }, expected); }
@@ -128,8 +137,7 @@ export default function EditorWorkspace({ item, onChange, disabled = false }: Pr
     });
   };
   const download = () => {
-    const model = session?.editor.getModel();
-    if (!model || busy) return;
+    if (busy || safety.isBusy() || (!nativeInput && !session?.editor.getModel())) return;
     const url = URL.createObjectURL(new Blob([live.current.item.text], { type: "text/plain;charset=utf-8" }));
     const anchor = document.createElement("a");
     anchor.href = url; anchor.download = safeEditorFilename(filename); anchor.hidden = true;
@@ -149,8 +157,8 @@ export default function EditorWorkspace({ item, onChange, disabled = false }: Pr
     finally { if (mounted.current) setWorking(false); }
   };
 
-  // The model paints its own text. Keep reconciling accepted revisions above, but reuse
-  // the surrounding controls until their display changes. Events use the latest committed handlers.
+  // Only the native surface needs React to paint its value. Monaco paints its own model.
+  const nativeSource = nativeInput ? item.text : undefined;
   const actions = useRef({ importFile, download, reset, runAction });
   useLayoutEffect(() => { actions.current = { importFile, download, reset, runAction }; });
   const { dialog } = safety;
@@ -160,7 +168,7 @@ export default function EditorWorkspace({ item, onChange, disabled = false }: Pr
       <div className="language-editor-toolbar">
         <DocumentFields filename={filename} language={language} busy={busy} update={update} />
         <div className="language-editor-buttons" role="group" aria-label={t("editor.title")}>
-          <input data-testid="editor-import" ref={upload} type="file" hidden onChange={event => {
+          <input data-testid="editor-import" ref={upload} type="file" accept={TEXT_FILE_ACCEPT} hidden onChange={event => {
             const file = event.target.files?.[0]; event.target.value = ""; actions.current.importFile(file);
           }} />
           <button className="button-secondary" disabled={busy} onClick={() => upload.current?.click()}>{t("editor.import")}</button>
@@ -168,37 +176,53 @@ export default function EditorWorkspace({ item, onChange, disabled = false }: Pr
           <button data-testid="editor-reset" className="button-danger" disabled={busy} onClick={() => actions.current.reset()}>{t("editor.reset")}</button>
         </div>
       </div>
-      <div className="language-editor-tools">
+      {onInputModeChange && <div className="editor-mode">
+        <strong>{nativeInput ? t("editor.touchText") : "Monaco"}</strong>
+        <button type="button" className="button-secondary" data-testid="editor-switch" disabled={locked}
+          onClick={() => { if (!safety.isBusy()) onInputModeChange(!nativeInput); }}>
+          {t(nativeInput ? "editor.useMonaco" : "editor.useTouch")}
+        </button>
+      </div>}
+      {!nativeInput && <div className="language-editor-tools">
         <button data-testid="editor-completion" className="button-secondary" disabled={busy || !profile.capabilities.includes("completion")}
           onClick={() => void actions.current.runAction("editor.action.triggerSuggest")}>{t("editor.completion")}</button>
         <button data-testid="editor-format" className="button-secondary" disabled={busy || !profile.capabilities.includes("format")}
           onClick={() => void actions.current.runAction("editor.action.formatDocument")}>{t("editor.format")}</button>
         <button data-testid="editor-symbols" className="button-secondary" disabled={busy || !profile.capabilities.includes("symbols")}
           onClick={() => void actions.current.runAction("editor.action.quickOutline")}>{t("editor.symbols")}</button>
-      </div>
+      </div>}
       {unsupportedHint && <p data-testid="editor-unsupported-hint" className="meta" role="status">
         {t("editor.unsupportedHint", { language })}
       </p>}
-      {!session && <p role={failed ? "alert" : "status"}>{t(failed ? "editor.loadFailed" : "editor.loading")}</p>}
-      <div ref={container} className="language-editor-surface" />
+      {!nativeInput && !session && <p role={failed ? "alert" : "status"}>{t(failed ? "editor.loadFailed" : "editor.loading")}</p>}
+      {nativeSource !== undefined
+        ? <textarea ref={inputRef} className="editor-text" data-testid="editor-text" aria-label={t("editor.touchText")}
+            value={nativeSource.replace(/\r\n?/g, "\n")} readOnly={busy} autoCapitalize="off" autoCorrect="off" spellCheck={false}
+            onChange={event => update({ text: editTextareaText(live.current.item.text, event.currentTarget.value) })} />
+        : <div ref={container} className="language-editor-surface" />}
       {notice && <p role={notice === "editor.downloadStarted" ? "status" : "alert"} className="editor-notice">{t(notice)}</p>}
       <div data-testid="editor-capabilities" className="editor-capabilities">
-        <strong>{t(`editor.tier.${profile.tier}`)}</strong>
-        <span>{profile.capabilities.map(capability => t(`editor.capability.${capability}`)).join(" · ") || t("editor.noService")}</span>
+        {!nativeInput && <>
+          <strong>{t(`editor.tier.${profile.tier}`)}</strong>
+          <span>{profile.capabilities.map(capability => t(`editor.capability.${capability}`)).join(" · ") || t("editor.noService")}</span>
+        </>}
         <span>{t("editor.unsaved")}</span>
       </div>
     </section>
-    <section className="panel editor-problems" data-testid="editor-problems" aria-label={t("editor.problems")}>
-      <h3>{t("editor.problems")} {profile.capabilities.includes("diagnostics") && `(${problems.length})`}</h3>
-      {!profile.capabilities.includes("diagnostics") ? <p className="meta">{t("editor.noDiagnostics")}</p>
-        : problems.length === 0 ? <p className="meta">{t("editor.noProblems")}</p>
-          : <ul>{problems.map((marker, index) => <li key={`${marker.startLineNumber}:${marker.startColumn}:${index}`}>
-            <button type="button" className="button-secondary" disabled={busy} onClick={() => {
-              session?.editor.setPosition({ lineNumber: marker.startLineNumber, column: marker.startColumn });
-              session?.editor.revealLineInCenter(marker.startLineNumber); session?.editor.focus();
-            }}>{marker.startLineNumber}:{marker.startColumn} · {marker.message}</button>
-          </li>)}</ul>}
-    </section>
-    <p className="meta">{t("editor.serviceLimits")}</p>
-  </div>, [busy, dialog, failed, filename, language, notice, problems, profile, session, t, unsupportedHint, update]);
+    {!nativeInput && <>
+      <section className="panel editor-problems" data-testid="editor-problems" aria-label={t("editor.problems")}>
+        <h3>{t("editor.problems")} {profile.capabilities.includes("diagnostics") && `(${problems.length})`}</h3>
+        {!profile.capabilities.includes("diagnostics") ? <p className="meta">{t("editor.noDiagnostics")}</p>
+          : problems.length === 0 ? <p className="meta">{t("editor.noProblems")}</p>
+            : <ul>{problems.map((marker, index) => <li key={`${marker.startLineNumber}:${marker.startColumn}:${index}`}>
+              <button type="button" className="button-secondary" disabled={busy} onClick={() => {
+                session?.editor.setPosition({ lineNumber: marker.startLineNumber, column: marker.startColumn });
+                session?.editor.revealLineInCenter(marker.startLineNumber); session?.editor.focus();
+              }}>{marker.startLineNumber}:{marker.startColumn} · {marker.message}</button>
+            </li>)}</ul>}
+      </section>
+      <p className="meta">{t("editor.serviceLimits")}</p>
+    </>}
+  </div>, [busy, dialog, failed, filename, inputRef, language, locked, nativeInput, nativeSource, notice, onInputModeChange,
+    problems, profile, safety.isBusy, session, t, unsupportedHint, update]);
 }

@@ -4,46 +4,7 @@ import Gtk from 'gi://Gtk?version=4.0';
 import {createWindow} from '../window.mjs';
 import {languages, resolveLanguage} from '../labels.mjs';
 import {launchPair} from '../pair-transport.mjs';
-
-function check(ok, why) {
-    if (!ok) throw new Error(why);
-}
-
-// The test borrows only the current process identity. It never looks up an account
-// or changes groups to satisfy a worker. The real panel requires explicit arguments.
-function processIdentity() {
-    const [ok, bytes] = GLib.file_get_contents('/proc/self/status');
-    check(ok, 'missing process identity');
-    const lines = new TextDecoder().decode(bytes).split('\n');
-    function ids(label) {
-        const line = lines.find(s => s.startsWith(label + ':'));
-        check(line, 'missing process identity field');
-        return line.slice(label.length + 1).trim().split(/\s+/).filter(Boolean).map(Number);
-    }
-    const uid = ids('Uid'), gid = ids('Gid'), groups = ids('Groups').sort((a, b) => a - b);
-    for (const values of [uid, gid])
-        check(values.length === 4 && values.every(v => v > 0 && v === values[0]), 'non-root user required');
-    check(new Set(groups).size === groups.length, 'requires unmodified Linux group IDs');
-    return ['--uid', String(uid[0]), '--gid', String(gid[0]), '--groups', groups.join(',') || 'none'];
-}
-
-function waitFor(done, why) {
-    if (done()) return;
-    const loop = new GLib.MainLoop(null, false);
-    const limit = GLib.get_monotonic_time() + 15000000;
-    GLib.timeout_add(GLib.PRIORITY_DEFAULT, 10, () => {
-        if (!done() && GLib.get_monotonic_time() < limit) return GLib.SOURCE_CONTINUE;
-        loop.quit();
-        return GLib.SOURCE_REMOVE;
-    });
-    loop.run();
-    check(done(), why);
-}
-
-function click(button, name) {
-    check(button?.is_visible() && button.is_sensitive(), name + ' unavailable');
-    button.emit('clicked');
-}
+import {check, click, processIdentity, waitFor} from './pair-gtk.mjs';
 
 function run(identity, directory) {
     let exits = 0, unexpected = false;
@@ -99,6 +60,17 @@ function run(identity, directory) {
         check(typeof first === 'string' && /^[0-9a-f]{64}$/.test(first), 'missing identity');
         complete(keys.load, 'read new identity');
         check(keys.controller.pin === first, 'identity changed on read');
+        click(ui.keysButton, 'return before registry initialization');
+        ui.network.text = 'enp3s0';
+        ui.instance.text = 'studio';
+        ui.host.text = 'studio-one';
+        ui.authorityId.text = '8b075b0b-8118-4c37-9224-337ba22f40c6';
+        ui.endpoint.text = '10.23.0.1:4433';
+        click(ui.review, 'preview first identity');
+        check(ui.fingerprint.is_visible() && ui.fingerprint.label === first, 'preview needs only the public pin');
+        ui.allow.active = true;
+        click(ui.keysButton, 'leave preview for registry setup');
+        check(!ui.allow.active, 'approval retained on navigation');
         initialize(keys.init, 'initialize registry');
         check(keys.controller.book?.local_node === first && keys.controller.book.revision === 0,
             'missing registry initialization receipt');
@@ -127,6 +99,11 @@ function run(identity, directory) {
             && typeof second === 'string' && /^[0-9a-f]{64}$/.test(second) && second !== first,
             'rotation failed to publish a new identity');
         check(keys.message.label === resolveLanguage('zh_TW').pairing.rotationDone, 'wrong receipt language');
+        click(ui.keysButton, 'return after rotation');
+        click(ui.review, 'preview rotated identity');
+        check(ui.fingerprint.is_visible() && ui.fingerprint.label === second && !ui.allow.active,
+            'fresh preview must use the rotated public pin without approval');
+        click(ui.keysButton, 'return to registry');
         reopen(second, 1);
     } finally {
         ui.window.close();

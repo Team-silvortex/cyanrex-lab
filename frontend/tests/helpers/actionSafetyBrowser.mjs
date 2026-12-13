@@ -3,10 +3,10 @@ export const engineUrl = process.env.CYANREX_UI_ENGINE_URL || "http://localhost:
 export const draft = "// Unsaved safety draft\nint keep_draft(void) { return 1; }";
 export const target = "/sys/fs/bpf/safety-fixture/program-a";
 
-export async function setup(role = "admin") {
+export async function setup(role = "admin", touch = false) {
   const { chromium } = await import(process.env.CYANREX_PLAYWRIGHT_MODULE || "playwright");
   const browser = await chromium.launch({ executablePath: process.env.CYANREX_CHROMIUM_PATH });
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, isMobile: touch, hasTouch: touch });
   await context.addInitScript(({ draft, engineUrl }) => {
     localStorage.setItem("cyanrex_locale", "zh-CN");
     sessionStorage.setItem("ebpf_code_v1", JSON.stringify(draft));

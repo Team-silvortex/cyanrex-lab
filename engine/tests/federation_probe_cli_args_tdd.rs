@@ -1,11 +1,13 @@
 #![cfg(target_os = "linux")]
-//! Pure explicit probe arguments and frozen F0 preparation; no interface or socket work.
+//! Pure probe and watch arguments and frozen F0 preparation; no interface or socket work.
 
+#[path = "../src/bin/cyanrex-discovery/duration.rs"]
+mod duration;
 #[path = "../src/bin/cyanrex-discovery/probe_arguments.rs"]
 mod probe_arguments;
 
 use cyanrex_engine::services::{
-    federation_discovery::PeerAdvertisement,
+    federation_discovery::{DiscoveryPolicy, PeerAdvertisement, ProtocolRange},
     federation_mdns::{parse_response, MdnsEvent},
 };
 use probe_arguments::parse;
@@ -69,6 +71,53 @@ fn exact_shape_and_pure_prepare_do_not_inspect_the_absent_interface() {
     assert_eq!(options.config.timeout(), Duration::from_secs(2));
     assert!(options.prepare_at(1000).is_ok());
     assert_eq!(valid().len(), 23);
+}
+
+#[test]
+fn desktop_watch_argv_round_trips_a_frozen_pairing_announcement_offline() {
+    let args: Vec<String> =
+        serde_json::from_str(include_str!("fixtures/desktop-watch.json")).unwrap();
+    let (options, duration) = duration::parse_watch(args.iter().map(OsString::from)).unwrap();
+    assert_eq!(duration, Duration::from_secs(60));
+    assert_eq!(options.config.interface_name(), "enp3s0");
+    assert_eq!(options.config.timeout(), Duration::from_secs(2));
+    assert!(options.prepare_at(999).is_err());
+    assert!(options.prepare_at(1123).is_err());
+
+    let prepared = options.prepare_at(1000).unwrap();
+    let packet = prepared.encode_at(1000).unwrap();
+    let events = parse_response(&packet).unwrap();
+    let [MdnsEvent::Resolved {
+        instance,
+        advertisement,
+        addresses,
+        port,
+        ttl,
+    }] = events.as_slice()
+    else {
+        panic!("expected one resolved desktop announcement");
+    };
+    assert_eq!(instance, "desk");
+    assert_eq!(addresses.as_slice(), &[options.config.local_address()]);
+    assert_eq!(*port, 4433);
+    assert_eq!(*ttl, 60);
+    assert_eq!(advertisement.as_slice(), args[22].as_bytes());
+
+    // The pairing client looks up one selected protocol without offering any capabilities.
+    let policy = DiscoveryPolicy::new(
+        "b".repeat(64).parse().unwrap(),
+        ProtocolRange::new(3, 3).unwrap(),
+        vec![],
+        vec![],
+    )
+    .unwrap();
+    let claim = PeerAdvertisement::parse(advertisement).unwrap();
+    let peer = claim.select(&policy, 1000).unwrap();
+    assert_eq!(peer.protocol(), 3);
+    assert_eq!(peer.claimed_node().as_str(), "a".repeat(64));
+    assert_eq!(peer.expires_at(), 1123);
+    assert!(prepared.encode_at(1123).is_err());
+    assert!(claim.select(&policy, 1123).is_err());
 }
 
 #[test]
