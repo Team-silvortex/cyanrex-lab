@@ -10,8 +10,9 @@ import { executeChromeProbe } from "./chrome-probe-child.mjs";
 export const browserFiles = ["tests/taskPayloadEditor.browser.mjs", "tests/editorFilenameImport.browser.mjs",
   "tests/taskNavigation.browser.mjs", "tests/taskTextFiles.browser.mjs", "tests/leseTaskHost.browser.mjs"];
 const baseUrl = "http://127.0.0.1:3217";
-const failureCodes = new Set(["build-missing", "chrome-unavailable", "chrome-lookup-timeout", "chrome-lookup-failed",
-  "chrome-version-timeout", "chrome-version-failed", "chrome-version-invalid", "chrome-version-too-old",
+const failureCodes = new Set(["build-missing", "chrome-unavailable",
+  "chrome-lookup-timeout", "chrome-lookup-pipe-timeout", "chrome-lookup-failed",
+  "chrome-version-timeout", "chrome-version-pipe-timeout", "chrome-version-failed", "chrome-version-invalid", "chrome-version-too-old",
   "playwright-install-failed", "playwright-unavailable",
   "port-unavailable", "server-readiness-failed", "server-exited", "test-failed", "test-timeout", "cleanup-failed",
   "child-failed", "child-timeout", "child-start-failed", "canceled", "platform-unsupported", "unexpected"]);
@@ -36,9 +37,12 @@ export function createOwnedStarter(owned, isCanceled, spawnChild = startOwned) {
 // A fixed stage/reason identifies a failed probe without exposing the command,
 // executable path, raw output or exception text. These remain single attempts.
 export async function probeChrome(environment, ensureActive, executeChild = executeChromeProbe, signal) {
-  const classify = (phase, error) => failure(`chrome-${phase}-${
-    error?.killed === true && error?.signal === "SIGTERM" && error?.code !== "ERR_CHILD_PROCESS_STDIO_MAXBUFFER"
-      ? "timeout" : "failed"}`);
+  const classify = (phase, error) => {
+    if (error?.killed !== true || error?.signal !== "SIGTERM" || error?.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") {
+      return failure(`chrome-${phase}-failed`);
+    }
+    return failure(`chrome-${phase}-${error.waitingForPipes === true ? "pipe-timeout" : "timeout"}`);
+  };
   const active = () => { ensureActive(); if (signal?.aborted) throw failure("canceled"); };
   const failedProbe = (phase, error) => {
     if (error?.message === "cleanup-failed") throw failure("cleanup-failed");
@@ -54,7 +58,8 @@ export async function probeChrome(environment, ensureActive, executeChild = exec
   active();
   if (!path.isAbsolute(chrome)) throw failure("chrome-lookup-failed");
   let stdout;
-  try { ({ stdout } = await executeChild(chrome, ["--version"], { timeout: 3_000, env: environment, signal })); }
+  // Starting Chrome on a cold runner can take longer than locating the launcher.
+  try { ({ stdout } = await executeChild(chrome, ["--version"], { timeout: 10_000, env: environment, signal })); }
   catch (error) { failedProbe("version", error); }
   active();
   const major = stdout.match(/(?:Chrome(?: for Testing)?|Chromium)\s+(\d+)\./)?.[1];

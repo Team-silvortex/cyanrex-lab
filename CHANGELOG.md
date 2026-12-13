@@ -4,6 +4,8 @@ All notable changes to Cyanrex Lab are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+- Give the [frontend CI Chrome check](docs/en/testing-guide.md) up to ten seconds for one version query on a cold runner. Keep lookup and post-exit pipe waits bounded to three seconds each, with no retries.
+
 ## [0.8.2] - 2026-12-13
 
 - Prepare a [desktop pairing announcement](docs/en/federation-discovery.md#f1u-linux-desktop-panel) with the loaded node fingerprint and a short review countdown. Custom JSON remains available. Both paths require confirmation for each run.

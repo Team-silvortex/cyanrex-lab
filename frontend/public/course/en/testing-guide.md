@@ -1301,12 +1301,16 @@ The frontend CI job runs the complete Task payload browser suite after its produ
 pins official Playwright 1.62.1 in an exclusive temporary directory and starts only its own loopback
 Next server. It never retries a testcase or changes account trust. Local runs may explicitly reuse
 `CYANREX_PLAYWRIGHT_MODULE` (version 1.62.1) and `CYANREX_CHROMIUM_PATH` instead of installing tooling.
-The lookup and version probes retain separate three-second deadlines and own their launcher process
-groups, including descendants, through success, failure and cancellation. `chromeProbeChild.test.mjs`
-exercises real child lifecycles, pipe holders, bounded output and unrelated-group isolation; a successful
-parent exit alone is not completed output. These regressions do not establish why an earlier remote
-Chrome version probe timed out. The version checker also keeps stderr empty under GNU awk and mawk;
-do not suppress warnings or relax the metadata mismatch checks to accommodate an AWK difference.
+The frontend runner allows three seconds to locate Chrome and ten seconds for a single `--version`
+call, including cold startup. Once the process exits, both output streams must close within three
+seconds or by the original deadline, whichever comes first. The runner cleans up only its own process
+groups on success, failure or cancellation. A `chrome-version-pipe-timeout` means the process exited
+with output still pending at the deadline. Earlier `chrome-version-timeout` reports could not distinguish
+that case from slow startup. `frontendTaskBrowserCi.test.mjs` covers slow startup and
+`chromeProbeChild.test.mjs` covers inherited pipes, output limits and process cleanup.
+
+The project version checker also keeps stderr empty under GNU awk and mawk.
+Keep warnings visible and metadata mismatch checks strict across AWK versions.
 The Lese cases also hold actual effects across revocation, same-generation manual changes and whole-draft
 replacement, checking that old effects cannot mutate the current draft. These fixtures are not server-save
 or authentication acceptance.

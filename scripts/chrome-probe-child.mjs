@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 
 const outputLimit = 64 * 1024;
+const pipeDrainLimitMs = 3_000;
 const failure = (message, properties = {}) => Object.assign(Error(message), properties);
 
 function signalGroup(pid, signal) {
@@ -73,7 +74,19 @@ export async function executeChromeProbe(command, args, { timeout = 3_000, env, 
   });
   const abort = () => fail(failure("canceled"));
   signal?.addEventListener("abort", abort, { once: true });
-  const timer = setTimeout(() => fail(failure("child-timeout", { killed: true, signal: "SIGTERM" })), timeout);
+  const timedOut = () => fail(failure("child-timeout", {
+    killed: true, signal: "SIGTERM",
+    waitingForPipes: (child.exitCode !== null || child.signalCode !== null) && (!stdoutEnded || !stderrEnded),
+  }));
+  const timer = setTimeout(timedOut, timeout);
+  // A launcher helper may inherit a pipe. Bound the wait after exit without
+  // restarting or extending the overall deadline. Only close can signal success.
+  let drainTimer;
+  child.once("exit", () => {
+    if (!settled && timeout > pipeDrainLimitMs && (!stdoutEnded || !stderrEnded)) {
+      drainTimer = setTimeout(timedOut, pipeDrainLimitMs);
+    }
+  });
   if (signal?.aborted) abort();
 
   let error;
@@ -81,6 +94,7 @@ export async function executeChromeProbe(command, args, { timeout = 3_000, env, 
   catch (observed) { error = observed; }
   finally {
     clearTimeout(timer);
+    clearTimeout(drainTimer);
     try { await stopGroup(child); }
     finally {
       signal?.removeEventListener("abort", abort);

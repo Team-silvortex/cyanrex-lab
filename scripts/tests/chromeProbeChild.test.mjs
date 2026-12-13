@@ -79,6 +79,7 @@ test("a live probe deadline fails once and reaps its own direct child and descen
     `${ownGrandchild()}setInterval(()=>{},1000);`), options), error => {
     assert.equal(error.killed, true);
     assert.equal(error.signal, "SIGTERM");
+    assert.equal(error.waitingForPipes, false);
     return safeError(error);
   });
   const pids = await f.pids();
@@ -86,18 +87,21 @@ test("a live probe deadline fails once and reaps its own direct child and descen
   assert.equal(running(pids.grandchild), false);
 });
 
-test("successful parent exit cannot turn a descendant-held output deadline into success", { timeout: 8_000 }, async t => {
-  const f = await fixture(t);
-  await assert.rejects(executeChromeProbe(process.execPath, script(f.file,
-    `${ownGrandchild()}process.stdout.write("Google Chrome 155.0.0.0\\n");process.exit(0);`), options), error => {
-    assert.equal(error.killed, true);
-    assert.equal(error.signal, "SIGTERM");
-    return safeError(error);
+for (const timeout of [options.timeout, 10_000]) {
+  test(`a successful parent with inherited pipes still fails at the earlier deadline (${timeout} ms probe)`, { timeout: 8_000 }, async t => {
+    const f = await fixture(t);
+    await assert.rejects(executeChromeProbe(process.execPath, script(f.file,
+      `${ownGrandchild()}process.stdout.write("Google Chrome 155.0.0.0\\n");process.exit(0);`), { ...options, timeout }), error => {
+      assert.equal(error.killed, true);
+      assert.equal(error.signal, "SIGTERM");
+      assert.equal(error.waitingForPipes, true);
+      return safeError(error);
+    });
+    const pids = await f.pids();
+    assert.equal(groupRunning(pids.parent), false);
+    assert.equal(running(pids.grandchild), false);
   });
-  const pids = await f.pids();
-  assert.equal(groupRunning(pids.parent), false);
-  assert.equal(running(pids.grandchild), false);
-});
+}
 
 test("normal output completion still cleans a silent surviving descendant", { timeout: 8_000 }, async t => {
   const f = await fixture(t);

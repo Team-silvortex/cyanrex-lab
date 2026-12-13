@@ -141,11 +141,13 @@ test("diagnostics expose only finite safe failure codes, never exception content
     { code: "test-failed", message: "private exception" }]) assert.equal(safeFailureCode(input), "unexpected");
 });
 
-test("Chrome lookup and version failures have exact safe stage codes without widening timeouts", async () => {
+test("Chrome lookup and version failures have exact safe stage codes and separate deadlines", async () => {
   const { probeChrome, safeFailureCode } = await import(runner);
   const failure = (killed, signal) => Object.assign(Error("private command/header/response"), { killed, signal });
   for (const phase of ["lookup", "version"]) {
     for (const [error, reason] of [[failure(true, "SIGTERM"), "timeout"], [failure(false, null), "failed"],
+      [Object.assign(failure(true, "SIGTERM"), { waitingForPipes: true }), "pipe-timeout"],
+      [Object.assign(failure(true, "SIGTERM"), { waitingForPipes: "private-marker" }), "timeout"],
       [Object.assign(failure(true, "SIGTERM"), { code: "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" }), "failed"],
       [failure(true, "private-signal"), "failed"]]) {
       const calls = [];
@@ -157,7 +159,7 @@ test("Chrome lookup and version failures have exact safe stage codes without wid
         return true;
       });
       assert.equal(calls.length, 1, "a failed probe is never retried or replaced");
-      assert.equal(calls[0].options.timeout, 3_000);
+      assert.equal(calls[0].options.timeout, phase === "lookup" ? 3_000 : 10_000);
       assert.deepEqual(calls[0].args, phase === "lookup" ? ["google-chrome"] : ["--version"]);
     }
   }
@@ -177,7 +179,19 @@ test("Chrome probe distinguishes malformed versions and the unchanged minimum ve
   });
   assert.deepEqual(found, { chrome: "/installed/chrome", major: "146" });
   assert.equal(calls.length, 2);
-  assert.deepEqual(calls.map(call => call.options.timeout), [3_000, 3_000]);
+  assert.deepEqual(calls.map(call => call.options.timeout), [3_000, 10_000]);
+});
+
+test("a cold Chrome can complete its single version check after three seconds", { timeout: 15_000 }, async () => {
+  const { probeChrome } = await import(runner);
+  const { executeChromeProbe } = await import("../chrome-probe-child.mjs");
+  const calls = [];
+  const found = await probeChrome({ CYANREX_CHROMIUM_PATH: process.execPath }, () => {}, (command, args, options) => {
+    calls.push([command, args]);
+    return executeChromeProbe(command, ["-e", 'setTimeout(() => console.log("Google Chrome 158.0.0.0"), 3200)'], options);
+  });
+  assert.deepEqual(calls, [[process.execPath, ["--version"]]]);
+  assert.deepEqual(found, { chrome: process.execPath, major: "158" });
 });
 
 test("Chrome cancellation between discovery and version does not execute a later probe", async () => {
@@ -192,7 +206,7 @@ test("Chrome cancellation between discovery and version does not execute a later
   assert.equal(calls, 1);
 });
 
-test("Chrome lookup and version forward the same cancellation signal without changing their deadlines", async () => {
+test("Chrome lookup and version forward the same cancellation signal with their own deadlines", async () => {
   const { probeChrome } = await import(runner);
   const controller = new AbortController(), calls = [];
   const environment = { HOME: "/existing-home" };
@@ -202,9 +216,9 @@ test("Chrome lookup and version forward the same cancellation signal without cha
   }, controller.signal);
   assert.deepEqual(result, { chrome: "/installed/chrome", major: "155" });
   assert.equal(calls.length, 2);
+  assert.deepEqual(calls.map(call => call.options.timeout), [3_000, 10_000]);
   for (const call of calls) {
     assert.equal(call.options.signal, controller.signal);
-    assert.equal(call.options.timeout, 3_000);
     assert.equal(call.options.env, environment);
   }
 });

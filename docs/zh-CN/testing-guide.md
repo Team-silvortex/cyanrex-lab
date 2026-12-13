@@ -1105,10 +1105,13 @@ npm --prefix frontend run test:editor-intelligence-browser
 浏览器套件。包装器要求已有支持 JSPI 的 Chrome，在独占临时目录固定安装官方 Playwright 1.62.1，
 只启动并清理自己的回环 Next 服务，不重试测试，也不改变账号信任。本地可显式提供
 `CYANREX_PLAYWRIGHT_MODULE`（版本 1.62.1）与 `CYANREX_CHROMIUM_PATH` 复用工具。
-查找与版本探针仍各限三秒，在成功、失败及取消时只收尾自己的进程组（含启动器子进程）。
-`chromeProbeChild.test.mjs` 通过真实子进程验证持管道后代、输出限长、取消和无关进程组隔离；
-仅父进程成功退出不等于输出完整。这些回归不证明先前远端 Chrome 版本探针超时的唯一原因。
-版本检查器在 GNU awk 与 mawk 下仍须 stderr 为空；不能靠抑制警告或放宽版本不匹配断言修复兼容性。
+前端脚本查找 Chrome 限时 3 秒，单次 `--version` 检查含冷启动共限时 10 秒。进程退出后，
+两个输出流须在 3 秒内关闭，且不能超过原定截止时间。无论成功、失败或取消，脚本只清理自己的进程组。
+`chrome-version-pipe-timeout` 表示截止时进程已退出、输出流仍未关闭。旧版的
+`chrome-version-timeout` 无法区分这种情况和启动缓慢。`frontendTaskBrowserCi.test.mjs` 验证慢启动，
+`chromeProbeChild.test.mjs` 验证子进程占用管道、输出限长及进程清理。
+
+项目版本检查器在 GNU awk 与 mawk 下仍须保持标准错误输出为空。保留警告和严格的版本匹配检查。
 Lese 用例还会悬挂真实 Effect，分别撤销授权、进行同代人工修改和整稿替换，确认旧操作不能改写当前草稿。
 这些夹具不代表服务端保存或认证验收。
 
