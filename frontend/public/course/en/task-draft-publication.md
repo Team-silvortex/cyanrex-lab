@@ -7,6 +7,79 @@ It performs no file, database or network I/O, publishes nothing and does not cal
 The normal Next.js editor remains local-only; the separate opt-in host flow is described below.
 A plan or matching supplied content is not a saved Task.
 
+## Built-in payload adapters
+
+In **Task draft**, download your current draft if you want to keep it. Choose the action that
+matches your file. Both work locally.
+
+| File | Action |
+|---|---|
+| [Raw minutes](../../engine/tests/fixtures/meeting-minutes.json) or a [raw report](../../engine/tests/fixtures/gewyvern/release-gate.json) | Open **Plugin catalog**. On the **Meeting minutes** or **Gewyvern release report** card, click **Choose file to preview**. Select one JSON file up to 256 KiB. Review the title and each text item before confirming **Replace draft**. |
+| [Meeting minutes draft](../../examples/meeting-minutes.json) or [Gewyvern review draft](../../examples/gewyvern-review.json) | **Open task draft** → select the converted file and confirm. Recipients can reopen downloaded drafts without the original tool. |
+
+Search by name, description, format identifier or output filename. For example, searching for
+`actions.txt` finds the meeting minutes plugin. The **Optional** label means the plugin produces
+that file only when the source includes follow-up items. Browsing and searching never read files.
+
+Canceling the preview preserves the current draft and its assistant grant. Confirming replaces the
+entire draft and clears the old grant. A failed conversion leaves the draft untouched. If you edit
+while the file is being read, select the file again to preview it against your updated draft.
+
+The [browser converters](../../frontend/src/features/tasks/taskPayloadAdapters.ts) work without a
+server request. To convert with Rust instead, run the example from the repository root.
+Choose a new output filename.
+
+```bash
+cargo run --locked --manifest-path engine/Cargo.toml --example task_payload -- --list
+cargo run --locked --manifest-path engine/Cargo.toml --example task_payload -- --list-json
+cargo run --locked --manifest-path engine/Cargo.toml --example task_payload -- cyanrex.meeting-minutes 1 \
+  < engine/tests/fixtures/meeting-minutes.json > meeting-draft.json
+```
+
+| Input format | Conversion |
+|---|---|
+| `cyanrex.meeting-minutes` version 1 | The [source document](../../engine/tests/fixtures/meeting-minutes.json) requires nonblank `title` and `minutes` strings. A nonblank optional `actions` string becomes a second editable text item. Follow-ups remain plain text. |
+| `gewyvern.release-gate` version 1 | Keep only fixed status fields and a stage count from the [release report](review-http.md#review-a-gewyvern-report) for human review. |
+
+The [plugin manifest](../../engine/src/domain_packs/task-payload-catalog.json) defines input formats,
+versions, byte limits, translation keys and ordered output files. The [Rust host](../../engine/src/domain_packs/payload_catalog.rs)
+checks each entry against a built-in converter. After changing the manifest, use the validated output of
+`--list-json` to refresh the [standalone frontend copy](../../frontend/src/features/tasks/task-payload-catalog.json).
+The common tests compare them byte for byte. The Rust CLI lists only built-in converters.
+It never loads browser plugins or their permissions.
+
+`TaskPayloadAdapter::select` requires exactly one match for the input name and version.
+Filenames, language labels and document contents cannot select a plugin. Adapters supply a title and
+ordered text items. The platform sets the initial local revision, encodes `cyanrex.task-draft` v1 and
+checks those exact bytes with the strict importer below. Use `PreparedTaskDraft::as_bytes()` for a
+download or `into_publication_plan()` for the [Session publication workflow](session-task-draft-publication.md).
+The draft carries no plugin binding, grant or verdict. Conversion cannot create a task, invite anyone or start a run.
+
+## Third-party text mappings
+
+The editor processes [JSON field mappings](../../frontend/src/features/tasks/taskTextPlugin.ts) offline.
+It does not verify the source. Plugins cannot run code, use the network or storage, or gain server access.
+
+1. In **Plugin catalog**, click **Add plugin** and select [worklog-plugin.json](../../examples/worklog-plugin.json).
+   Review the name, version, fields and requested permissions. Confirm to add the manifest (up to 16 KiB).
+   The plugin starts disabled.
+2. Confirm **Allow preview** (`selected-json.preview`), then **Choose file to preview** and select
+   [worklog-input.json](../../examples/worklog-input.json). Only the JSON file you choose (up to 256 KiB)
+   supplies data. Check the title *Weekly update*, `summary.txt` and optional `next.txt`.
+   This read-only preview maps strings to plain text without reading or changing your current draft.
+3. **Allow replacement requests** appears only after you grant preview access and only if the manifest
+   requests `draft.replace`. Grant it separately, select the file again and review the output.
+   **Replace draft** overwrites the whole draft and requires your confirmation each time.
+   Download the original first to keep it.
+
+To adapt the example, map `titleField` to the title and `outputs` to one to eight distinct `.txt`
+files. Require at least one output. Input files may contain only the declared top-level string fields.
+
+**Revoke access** immediately cancels pending reads. **Remove plugin** requires confirmation.
+Neither changes the draft text. Remove the old entry before adding and authorizing the same name again,
+even for a different version. Up to eight third-party plugins and their grants live in memory for this
+draft only. Replacing or clearing the draft or leaving the page removes them all.
+
 ## Import contract and compatibility
 
 The input uses the local draft envelope

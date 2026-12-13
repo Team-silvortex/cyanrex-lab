@@ -68,6 +68,8 @@ pub(crate) use thread_messages::{
     valid_thread_text, MessagePage, MessageWindow, ThreadMessage, ThreadMessageAction,
     ThreadMessageTables, MAX_THREAD_MESSAGES,
 };
+#[cfg(target_os = "linux")]
+pub(crate) use thread_messages::{MAX_BYTES as MAX_TEXT_BYTES, PAGE_SIZE as MESSAGE_PAGE_SIZE};
 
 pub const MAX_REVIEW_DELEGATIONS: u32 = 256;
 #[cfg(unix)]

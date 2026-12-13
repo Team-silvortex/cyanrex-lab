@@ -2,9 +2,13 @@
 //! share the work authorization transaction but never issue a formal opinion.
 use super::{review_delegation_read::ReviewWorkUse, *};
 use crate::models::collaboration::{ReviewDelegationId, ReviewParticipantRef, RevisionNumber};
+#[cfg(target_os = "linux")]
+use crate::models::collaboration::{TaskRef, TaskReviewDelegationIntent};
+#[cfg(target_os = "linux")]
+use crate::services::review_delegation_store::MAX_THREAD_MESSAGES;
 use crate::services::review_delegation_store::{
-    MessagePage, MessageWindow, ReviewDelegationStoreError as StoreError, ThreadMessage,
-    ThreadMessageAction, ThreadMessageTables,
+    MessagePage, MessageWindow, ReviewDelegationStoreError as StoreError, StoredReviewDelegation,
+    ThreadMessage, ThreadMessageAction, ThreadMessageTables,
 };
 use SessionReviewActivityItem::Active;
 use SessionReviewReadError as Error;
@@ -35,6 +39,54 @@ pub(crate) struct ReviewThreadRequest {
     pub action: ReviewThreadAction,
 }
 
+/// Additional restrictions from a local sync binding. These never confer access.
+#[cfg(target_os = "linux")]
+#[derive(Clone, Copy)]
+pub(crate) struct ReviewSyncPins {
+    pub owner: ReviewParticipantRef,
+    pub reviewer: ReviewParticipantRef,
+    pub task: TaskRef,
+    pub task_revision: RevisionNumber,
+}
+
+#[cfg(target_os = "linux")]
+impl ReviewSyncPins {
+    fn matches(self, intent: &TaskReviewDelegationIntent) -> bool {
+        self.owner == intent.owner()
+            && self.reviewer == intent.reviewer()
+            && self.task == intent.task()
+            && self.task_revision == intent.task_revision()
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl ReviewThreadAction {
+    fn is_sync_page(&self) -> bool {
+        matches!(
+            self,
+            Self::Page(MessageWindow::After(0..=MAX_THREAD_MESSAGES))
+        )
+    }
+}
+
+enum ThreadScope {
+    Local,
+    #[cfg(target_os = "linux")]
+    Sync(ReviewSyncPins),
+}
+
+impl ThreadScope {
+    fn accepts(&self, grant: &StoredReviewDelegation, revision: RevisionNumber) -> bool {
+        grant.revision() == revision
+            && grant.revoked_at().is_none()
+            && match self {
+                Self::Local => true,
+                #[cfg(target_os = "linux")]
+                Self::Sync(pins) => pins.matches(grant.intent()),
+            }
+    }
+}
+
 pub(crate) enum ReviewThreadReply {
     Ready {
         item: Box<SessionReviewActivityItem>,
@@ -54,6 +106,44 @@ impl DurableAuthSource {
         workspace: &SessionReviewDelegationIssueWorkspace,
         tables: ReviewThreadTables,
         request: ReviewThreadRequest,
+    ) -> std::result::Result<Option<ReviewThreadReply>, Error> {
+        self.review_thread_in_scope(token, workspace, tables, request, ThreadScope::Local)
+            .await
+    }
+
+    /// Read one forward window under the same Session and grant checks as the local
+    /// thread. The caller must keep this participant's private read markers local.
+    #[cfg(target_os = "linux")]
+    pub(crate) async fn session_review_sync_page(
+        &self,
+        token: &str,
+        workspace: &SessionReviewDelegationIssueWorkspace,
+        tables: ReviewThreadTables,
+        request: ReviewThreadRequest,
+        pins: ReviewSyncPins,
+    ) -> std::result::Result<Option<MessagePage>, Error> {
+        if tables.messages.is_none() || !request.action.is_sync_page() {
+            return Err(Error::Unavailable);
+        }
+        match self
+            .review_thread_in_scope(token, workspace, tables, request, ThreadScope::Sync(pins))
+            .await?
+        {
+            Some(ReviewThreadReply::Page { page, .. }) => Ok(Some(page)),
+            None => Ok(None),
+            Some(ReviewThreadReply::Conflict | ReviewThreadReply::Ready { .. }) => {
+                Err(Error::Unavailable)
+            }
+        }
+    }
+
+    async fn review_thread_in_scope(
+        &self,
+        token: &str,
+        workspace: &SessionReviewDelegationIssueWorkspace,
+        tables: ReviewThreadTables,
+        request: ReviewThreadRequest,
+        scope: ThreadScope,
     ) -> std::result::Result<Option<ReviewThreadReply>, Error> {
         let metadata = workspace.metadata();
         self.check_review_metadata_request(token, metadata)?;
@@ -103,10 +193,7 @@ impl DurableAuthSource {
             context
                 .recheck_selected_for(self.authority_id, &mut tx)
                 .await?;
-            let Some(grant) = pending
-                .record()
-                .filter(|r| r.revision() == revision && r.revoked_at().is_none())
-            else {
+            let Some(grant) = pending.record().filter(|r| scope.accepts(r, revision)) else {
                 context.finish(self, &mut tx).await?;
                 return Ok(None);
             };
@@ -246,5 +333,103 @@ impl DurableAuthSource {
         })
         .await
         .map_err(|_| Error::Unavailable)?
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod sync_tests {
+    use super::*;
+    use crate::models::collaboration::{
+        PrincipalRef, ReviewDelegationValidity, VersionedName, WorkspaceRef,
+    };
+
+    #[test]
+    fn sync_only_permits_bounded_forward_reads() {
+        use ReviewThreadAction::*;
+        for after in [0, 1, MAX_THREAD_MESSAGES] {
+            assert!(Page(MessageWindow::After(after)).is_sync_page());
+        }
+        for action in [
+            Inspect,
+            Page(MessageWindow::Latest),
+            Page(MessageWindow::Before(2)),
+            Page(MessageWindow::After(MAX_THREAD_MESSAGES + 1)),
+            MarkSystemRead,
+            MarkTextsRead { through: 1 },
+            Send {
+                message_id: Uuid::new_v4(),
+                text: "hello".into(),
+            },
+        ] {
+            assert!(!action.is_sync_page());
+        }
+    }
+
+    #[test]
+    fn sync_requires_the_exact_pair_and_workspace_task_revision() {
+        let task = TaskRef {
+            workspace: WorkspaceRef {
+                authority_id: Uuid::new_v4().try_into().unwrap(),
+                workspace_id: Uuid::new_v4().try_into().unwrap(),
+            },
+            task_id: Uuid::new_v4().try_into().unwrap(),
+        };
+        let person = || {
+            ReviewParticipantRef::new(
+                PrincipalRef {
+                    authority_id: task.workspace.authority_id,
+                    principal_id: Uuid::new_v4().try_into().unwrap(),
+                },
+                Uuid::new_v4().try_into().unwrap(),
+            )
+        };
+        let (owner, reviewer) = (person(), person());
+        let task_revision = 4.try_into().unwrap();
+        let intent = TaskReviewDelegationIntent::new(
+            task,
+            task_revision,
+            owner,
+            reviewer,
+            vec![],
+            VersionedName {
+                name: "test.review".parse().unwrap(),
+                version: 1.try_into().unwrap(),
+            },
+            ReviewDelegationValidity::new(100, 200).unwrap(),
+        )
+        .unwrap();
+        let pins = ReviewSyncPins {
+            owner,
+            reviewer,
+            task,
+            task_revision,
+        };
+        assert!(pins.matches(&intent));
+        for actor in [owner, reviewer] {
+            for changed in [
+                ReviewParticipantRef::new(actor.principal(), person().account_id()),
+                ReviewParticipantRef::new(person().principal(), actor.account_id()),
+            ] {
+                let mut wrong = pins;
+                if actor == owner {
+                    wrong.owner = changed;
+                } else {
+                    wrong.reviewer = changed;
+                }
+                assert!(!wrong.matches(&intent));
+            }
+        }
+        let mut wrong = pins;
+        std::mem::swap(&mut wrong.owner, &mut wrong.reviewer);
+        assert!(!wrong.matches(&intent));
+        wrong = pins;
+        wrong.task.workspace.workspace_id = Uuid::new_v4().try_into().unwrap();
+        assert!(!wrong.matches(&intent));
+        wrong = pins;
+        wrong.task.task_id = Uuid::new_v4().try_into().unwrap();
+        assert!(!wrong.matches(&intent));
+        wrong = pins;
+        wrong.task_revision = 5.try_into().unwrap();
+        assert!(!wrong.matches(&intent));
     }
 }

@@ -1,16 +1,17 @@
-use super::{PlannedTextPublication, TaskDraftPublicationPlan, MAX_TASK_DRAFT_BYTES};
+use super::{DraftContent, PlannedTextPublication, TaskDraftPublicationPlan, MAX_TASK_DRAFT_BYTES};
 use crate::models::collaboration::{
     validate_task_content_title, validate_text_payload_metadata, ContractError, RevisionNumber,
     MAX_TASK_CONTENT_ITEMS, MAX_TEXT_PAYLOAD_BYTES,
 };
 use serde::{
     de::{value::MapAccessDeserializer, MapAccess, Visitor},
-    Deserialize, Deserializer,
+    Deserialize, Deserializer, Serialize,
 };
 use std::{collections::HashSet, fmt, marker::PhantomData};
 
 // Forward maps directly to strict field deserializers; never erase duplicates through Value.
-struct MapOnly<T>(T);
+#[derive(Serialize)]
+pub(crate) struct MapOnly<T>(pub(crate) T);
 
 impl<'de, T: Deserialize<'de>> Deserialize<'de> for MapOnly<T> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -28,24 +29,61 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for MapOnly<T> {
     }
 }
 
-#[derive(Deserialize)]
+// Keep the existing adapter's byte order on export. Import accepts any object field order.
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct RawDraft {
     format: String,
-    version: u8,
-    title: String,
     payload: Vec<MapOnly<RawText>>,
+    title: String,
+    version: u8,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct RawText {
-    id: String,
-    revision: u64,
-    kind: String,
     filename: String,
+    id: String,
+    kind: String,
     language: String,
+    revision: u64,
     text: String,
+}
+
+const FORMAT: &str = "cyanrex.task-draft";
+const VERSION: u8 = 1;
+
+pub(super) fn encode(content: DraftContent) -> Result<Vec<u8>, ContractError> {
+    validate_task_content_title(&content.title)?;
+    if content.items.len() > MAX_TASK_CONTENT_ITEMS
+        || content
+            .items
+            .iter()
+            .any(|item| item.text.len() > MAX_TEXT_PAYLOAD_BYTES)
+    {
+        return Err(ContractError("task payload exceeds draft limits"));
+    }
+    let payload = content
+        .items
+        .into_iter()
+        .map(|item| {
+            MapOnly(RawText {
+                filename: item.filename.to_owned(),
+                id: item.id.to_owned(),
+                kind: "text".to_owned(),
+                language: item.language.to_owned(),
+                revision: 1,
+                text: item.text,
+            })
+        })
+        .collect();
+    serde_json::to_vec(&RawDraft {
+        format: FORMAT.to_owned(),
+        payload,
+        title: content.title,
+        version: VERSION,
+    })
+    .map_err(|_| ContractError("cannot encode portable task draft"))
 }
 
 pub(super) fn parse(bytes: &[u8]) -> Result<TaskDraftPublicationPlan, ContractError> {
@@ -54,7 +92,7 @@ pub(super) fn parse(bytes: &[u8]) -> Result<TaskDraftPublicationPlan, ContractEr
     }
     let MapOnly(raw): MapOnly<RawDraft> =
         serde_json::from_slice(bytes).map_err(|_| ContractError("invalid portable task draft"))?;
-    if raw.format != "cyanrex.task-draft" || raw.version != 1 {
+    if raw.format != FORMAT || raw.version != VERSION {
         return Err(ContractError("unsupported portable task draft format"));
     }
     validate_task_content_title(&raw.title)?;

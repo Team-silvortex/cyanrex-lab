@@ -1,0 +1,33 @@
+{
+  "format": "cyanrex.task-payload-catalog",
+  "version": 1,
+  "input": "application/json",
+  "output": "cyanrex.task-draft",
+  "outputVersion": 1,
+  "language": "plaintext",
+  "plugins": [
+    {
+      "id": "minutes",
+      "name": "cyanrex.meeting-minutes",
+      "version": 1,
+      "maxInputBytes": 262144,
+      "titleKey": "taskDraft.payloadMinutes",
+      "hintKey": "taskDraft.payloadMinutesHint",
+      "outputs": [
+        { "id": "minutes", "filename": "minutes.txt", "optional": false },
+        { "id": "actions", "filename": "actions.txt", "optional": true }
+      ]
+    },
+    {
+      "id": "gewyvern",
+      "name": "gewyvern.release-gate",
+      "version": 1,
+      "maxInputBytes": 262144,
+      "titleKey": "taskDraft.payloadGewyvern",
+      "hintKey": "taskDraft.payloadGewyvernHint",
+      "outputs": [
+        { "id": "release-gate", "filename": "gewyvern-release-gate.txt", "optional": false }
+      ]
+    }
+  ]
+}

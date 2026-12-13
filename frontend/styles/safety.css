@@ -12,6 +12,8 @@
 .safety-details dt { color: var(--muted); }
 .safety-details dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .safety-dialog pre { max-height: 220px; overflow: auto; }
+.safety-text-preview { overflow-wrap: anywhere; font-size: 14px; }
+.safety-text-preview pre { margin: 6px 0 14px; padding: 12px; white-space: pre-wrap; line-height: 1.55; border: 1px solid var(--line); border-radius: 8px; background: #081323; }
 .safety-dialog summary { cursor: pointer; }
 .safety-phrase { margin-top: 20px; }
 .safety-actions { position: sticky; bottom: -24px; background: #0e1b30; display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 20px; padding: 12px 0; }

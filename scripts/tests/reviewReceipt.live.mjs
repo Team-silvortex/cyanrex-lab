@@ -132,6 +132,8 @@ async function run(browser, config) {
   await share.goto(origin + root);
   await state(share, "draft");
   assert.equal(await share.locator("html[data-reviewers]").count(), Number(listed));
+  assert.equal(await share.isVisible("#center-link"), messages);
+  assert.equal(await share.getAttribute("#center-link", "href"), root + "/messages");
   for (const [id, value] of Object.entries({
     "task-id": intent.task_id, "task-revision": intent.task_revision,
     "policy-name": intent.policy.name, "policy-version": intent.policy.version,
@@ -168,6 +170,7 @@ async function run(browser, config) {
   assert.equal(await review.locator("html[data-threads]").count(), Number(threads));
   assert.equal(await review.locator("html[data-messages]").count(), Number(messages));
   assert.equal(await review.locator("html[data-live]").count(), Number(messages));
+  assert.equal(await review.isVisible("#center-link"), messages);
   async function acknowledge(page, senders) {
     assert.equal(await page.locator("#activity-items .unread").count(), 1);
     await page.click(".open-thread");
@@ -236,9 +239,16 @@ async function run(browser, config) {
     await activity(chat, "#activity-outbox", "invited", 1);
     assert.equal(await chat.locator("#activity-items .unread").count(), 1);
     await chat.click("#clear");
-    await chat.click("#conversations");
-    await chat.click("#activity-outbox");
+    const beforeCenter = calls.length;
+    await Promise.all([chat.waitForURL(origin + root + "/messages"), chat.click("#center-link")]);
+    await chat.locator("#center-outbox").waitFor();
+    assert.ok(await chat.isHidden("#start") && await chat.isHidden("#mail-actions"));
+    assert.equal(calls.length, beforeCenter);
+    await chat.click("#center-outbox");
     await state(chat, "conversations");
+    await chat.click("#center-unread");
+    assert.equal(await chat.getAttribute("#center-unread", "aria-pressed"), "true");
+    assert.match(await chat.innerText("#center-count"), /\b1\b/);
     assert.equal(await chat.locator("#conversation-items .unread").count(), 1);
     const summary = await chat.innerText("#conversation-items");
     assert.ok(summary.includes("Meeting") && !summary.includes(question) && !summary.includes(intent.task_id));

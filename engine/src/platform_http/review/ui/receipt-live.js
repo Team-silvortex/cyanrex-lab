@@ -63,7 +63,7 @@ export function conversationPanel({ el, t, node, flow, locale, show, displayPage
     };
   }
   el("conversations").onclick = flow.showConversations;
-  return (page, reviewer) => {
+  return (page, reviewer, center) => {
     const focused = list.contains(document.activeElement) ? document.activeElement.dataset.share : undefined;
     list.replaceChildren();
     el("conversation-peer").replaceChildren();
@@ -71,7 +71,7 @@ export function conversationPanel({ el, t, node, flow, locale, show, displayPage
     displayPager("conversations", page);
     if (!page) return;
     const sent = page.box === "outbox";
-    el("conversations-heading").textContent = t(sent ? "activityOutbox" : "activityInbox");
+    el("conversations-heading").textContent = t(center ? "conversationList" : sent ? "activityOutbox" : "activityInbox");
     const peer = page.items[0]?.entry[sent ? "reviewer_id" : "owner_id"] ?? flow.state.reviewer_id;
     if (peer) {
       const label = sent && peer === reviewer?.reviewer_id ? reviewer.label : t(sent ? "reviewerName" : "author");
@@ -79,6 +79,7 @@ export function conversationPanel({ el, t, node, flow, locale, show, displayPage
     }
     const format = new Intl.DateTimeFormat(locale.value, { dateStyle: "medium", timeStyle: "short" });
     for (const item of page.items) {
+      if (center?.onlyUnread && !item.text_unread && !item.unread) continue;
       const { entry, last_message_at: last } = item;
       const row = node("li"), open = node("button"), summary = node("span");
       open.type = "button";
@@ -86,7 +87,11 @@ export function conversationPanel({ el, t, node, flow, locale, show, displayPage
       open.dataset.share = entry.delegation_id;
       open.onclick = () => flow.openThread(item);
       summary.append(node("bdi", entry.title), node("small", t("revision") + " " + entry.task_revision));
-      if (item.text_unread || item.unread) summary.append(unreadBadge());
+      if (item.text_unread || item.unread) {
+        const badge = unreadBadge();
+        if (center) badge.textContent = t(!item.text_unread ? "unreadUpdate" : item.unread ? "unreadBoth" : "unreadText");
+        summary.append(badge);
+      }
       open.append(summary, timestamp(last ?? item.issued_at, format));
       if (!last) open.append(node("small", t("startChat")));
       row.append(open);

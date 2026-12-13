@@ -35,26 +35,38 @@ export function receiptFlow({ send = request, update = () => {}, listed = false,
     const { messages: history, firstUnread, readThrough, total } = state;
     return { messages, live, history, firstUnread, readThrough, total };
   }
-  async function run(action, data, pending, success, failure, work, context = { messages, live }) {
+  async function runActive(pending, failure, operation) {
     pauseSync();
     const current = new AbortController();
     active = current;
     const timer = setTimeout(() => current.abort(), 30000);
+    // Leave the loading state even if a pending read ignores cancellation.
+    let retire;
+    const retired = new Promise(resolve => { retire = resolve; });
+    current.signal.addEventListener("abort", retire, { once: true });
     set(pending);
     let result;
     try {
-      const reply = await send(action, data, current.signal, work, listed, threads, context);
       current.signal.throwIfAborted();
-      result = success(reply);
+      result = await Promise.race([operation(current.signal), retired]);
+      current.signal.throwIfAborted();
     } catch {
       result = failure;
     } finally {
       clearTimeout(timer);
+      current.signal.removeEventListener("abort", retire);
     }
     if (active === current) {
       active = undefined;
       set(result);
     }
+  }
+  function run(action, data, pending, success, failure, work, context = { messages, live }) {
+    return runActive(pending, failure, async signal => {
+      const reply = await send(action, data, signal, work, listed, threads, context);
+      signal.throwIfAborted();
+      return success(reply);
+    });
   }
   function currentPage() {
     return { box: state.phase, side: state.page.box, offset: state.page.offset, reviewer_id: state.reviewer_id };
@@ -92,7 +104,10 @@ export function receiptFlow({ send = request, update = () => {}, listed = false,
       if (reading !== current) return;
       if (page) {
         const fresh = checkedConversations(reply, data, listed);
-        if (JSON.stringify(fresh) !== JSON.stringify(page)) next = { ...state, page: fresh };
+        if (JSON.stringify(fresh) !== JSON.stringify(page)) {
+          const { foundUnread, ...list } = state;
+          next = { ...list, page: fresh };
+        }
       } else if (reply.messages.length || reply.total !== state.total || reply.read_through !== state.readThrough
           || reply.first_unread !== state.firstUnread || JSON.stringify(reply.item) !== JSON.stringify(thread)) {
         next = pageState(reply, data, thread, context);
@@ -106,6 +121,34 @@ export function receiptFlow({ send = request, update = () => {}, listed = false,
         if (next) set(next, false);
       }
     }
+  }
+  function findUnread() {
+    if (!live || active || state.phase !== "conversations" || state.page.next_offset === null) return;
+    const { page, reviewer_id } = state;
+    const { box } = page;
+    const scope = reviewer_id ? { reviewer_id } : {};
+    const peerKey = box === "outbox" ? "reviewer_id" : "owner_id";
+    let peer = reviewer_id ?? page.items[0]?.entry[peerKey];
+    let offset = page.next_offset;
+    const pending = { phase: "loading", fromList: true, finding: true };
+    return runActive(pending, { phase: "error", notice: "conversationsFailed" }, async signal => {
+      // One deadline covers all three reads. Never fetch a thread or acknowledge it here.
+      let next, foundUnread;
+      for (let count = 0; count < 3; count++) {
+        const data = { schema_version: 1, box, offset, ...scope };
+        const reply = await send("conversations", { ...data }, signal, undefined, listed, threads, { messages, live });
+        signal.throwIfAborted();
+        next = checkedConversations(reply, data, listed);
+        // A sparse page may have no peer to compare until a later page.
+        const participant = next.items[0]?.entry[peerKey];
+        peer ??= participant;
+        if (participant && peer !== participant) throw new Error("Conversation participant changed");
+        foundUnread = next.items.some(row => row.unread || row.text_unread);
+        if (foundUnread || next.next_offset === null) break;
+        offset = next.next_offset;
+      }
+      return { phase: "conversations", page: next, ...scope, foundUnread };
+    });
   }
   function threadRequest(action, item, extra = {}) {
     const box = position.side;
@@ -163,7 +206,13 @@ export function receiptFlow({ send = request, update = () => {}, listed = false,
     const action = conversations ? "conversations" : activity ? "activity" : box;
     let offset;
     const scoped = listed && box === "outbox";
-    if (direction === "first") {
+    if (direction === "center" && conversations) {
+      if (!["draft", "error", "chooseReviewer", "conversations"].includes(phase)) return;
+      pauseSync();
+      position = undefined;
+      if (scoped) return set({ phase: "chooseReviewer", activity });
+      offset = 0;
+    } else if (direction === "first") {
       const fromStart = activity ? phase === "chooseActivity" && conversations === !!state.conversations : ["draft", "error"].includes(phase);
       // Switching views keeps the selected pair but starts over in the new sort order.
       const samePair = activity ? phase === box : phase === "activity" && page.box === box;
@@ -211,6 +260,7 @@ export function receiptFlow({ send = request, update = () => {}, listed = false,
       if (live && ["draft", "error"].includes(state.phase)) set({ phase: "chooseActivity", conversations: true });
     },
     conversations: (box, direction) => loadPage(box, direction, undefined, "conversations"),
+    findUnread,
     pauseSync,
     sync: () => sync(),
     olderMessages(item) {

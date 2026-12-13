@@ -7,6 +7,42 @@ Task. For example, the owner of meeting minutes can invite a colleague, read the
 accept the approved version. This also works with an empty attachment list. Neither account
 needs a teaching role, a code payload or a Run.
 
+## Review a Gewyvern report
+
+The offline [Gewyvern adapter](../../engine/src/domain_packs/gewyvern.rs) reads an existing
+[validation harness v1 release report](https://github.com/Team-silvortex/gewyvern/blob/105899b937ea233e060ff563c468c9f4bc3b728e/docs/machine-contract.md#stable-core-validation-harness-json).
+Try the [sample draft](../../examples/gewyvern-review.json) in **Task draft → Open task draft**.
+Save your current draft first. In this example the check finished successfully (`ok = true`),
+but coverage is incomplete and the report still calls for review (`needs_review`).
+
+To convert a report locally, run the example from the repository root. Use a new output filename.
+
+```bash
+cargo run --locked --manifest-path engine/Cargo.toml --example gewyvern_review \
+  < engine/tests/fixtures/gewyvern/release-gate.json > review-draft.json
+```
+
+Supply only a `release-gate` report up to 256 KiB. The converter retains the reported `ok` value,
+an allowed `gate_posture` and `ship_signal` pair, and the number of the six documented stages
+reported as run. It discards paths, host details, check names and follow-up instructions.
+It never launches Gewyvern. The draft contains one editable text item. Different inputs can produce
+the same summary. Verify the original separately before making a decision.
+
+The editor keeps the draft local. A Unix integration can use
+`ReleaseGateReview::parse_json(bytes)?.publication_plan()?` with the existing
+[Session publication workflow](session-task-draft-publication.md). The host supplies the workspace
+and current Session independently. Stop on an unconfirmed write and reconcile it before proceeding.
+
+| Action | Who decides |
+| --- | --- |
+| Publish privately | The owner confirms the text. The host checks the Session separately when writing the text and the task. |
+| Invite | The owner selects one reviewer and confirms the stored task revision and its exact text. Pairing a device grants no access. |
+| Submit an opinion | Only the invited reviewer can submit once. A report marked `ready` carries no approval. |
+| Accept or revoke | Only the owner can accept an approved revision. Revoking the invitation blocks further access and acceptance through that share. |
+
+Acceptance records a decision about this summary. It cannot trigger a release, a capture or a command on another machine.
+The [integration test](../../engine/tests/platform_review_preflight/gewyvern.rs) exercises these boundaries.
+
 ## Integration boundary
 
 A trusted caller supplies an initialized durable source, its original
@@ -121,8 +157,9 @@ response contains `schema_version` and a `reviewers` array, possibly empty. Each
 entry contains only `reviewer_id` and `label`. The host filters its configured order
 to currently available participants. Other authenticated users get 404.
 When the request format and host policy match, preflight, sharing and invitation
-return 401 for a lost Session whether the recipient is listed or not. The two HTML pages carry only the `data-reviewers` mode flag. They embed no roster, labels
-or account instances and do not fetch the list on page load.
+return 401 for a lost Session whether the recipient is listed or not. The HTML pages
+indicate roster mode with `data-reviewers`. They embed no roster, labels or account
+instances and do not fetch the list on page load.
 
 **Revoke shares you want to end before removing a reviewer.** Once removed, neither
 participant can use the old receipt through this host. The grant remains in the
@@ -241,7 +278,8 @@ delegation determine the pair. Marking a future opinion is refused.
 
 ### Two-way text messages
 
-Open a share from [Conversations](#conversations-and-message-history) or **Activity → View messages**.
+Open a share from the [Message center](#message-center), [Conversations](#conversations-and-message-history)
+or **Activity → View messages**.
 The sender and recipient can both write a question
 or reply and choose **Send message**. They can discuss a read-only share without
 changing editing, review or acceptance rights. The conversation updates while visible.
@@ -283,9 +321,29 @@ selector and `box` as `thread` plus the fields below.
 | `send-message` | `confirm: true`, a nonzero lowercase hyphenated UUID `message_id` and `text`. Repeating the same ID and text as the same sender on this share returns current history. A different sender or payload using the same key gets 409. |
 | `mark-messages-read` | `confirm: true` and the last displayed incoming sequence in `through`. Older confirmations never move progress back. A future sequence or an outgoing message conflicts. |
 
+### Message center
+
+Choose **Message center** on the sharing or receipt page to open `/platform/reviews/messages`.
+Only the combined router with `with_thread_messages` enabled serves this page. Other
+configurations return 404. Opening the page loads no personal data. Choose **Received**
+or **Sent** to start. In roster mode, select one reviewer before viewing sent shares.
+
+**Unread on this page** filters the current list page. A conversation counts once
+even if both review activity and text are unread. Returning from a conversation
+keeps the filter on that page. Switching between Received and Sent, choosing a
+different reviewer or clearing the page resets it.
+
+Choose **Find next unread** to check up to three more pages, starting with the next
+page in the same list. The search requests only `conversations` summaries and stops
+on the first page with unread review activity or text. It never opens a conversation
+or marks it as read. You can cancel while it runs.
+If nothing matches, the result applies only to the pages just checked. You stay on
+the last page checked and can search again if more pages remain. Automatic refresh
+only updates the current view. Each list request uses the existing share permissions.
+
 ### Conversations and message history
 
-On `/platform/reviews/receipt`, choose **Conversations**, then **Received** or **Sent**.
+You can also choose **Conversations** on `/platform/reviews/receipt`, then **Received** or **Sent**.
 In roster mode, choose one reviewer for sent conversations. Each active share has one
 conversation. The list sorts by the most recent text message, newest first, using
 the issue time for shares without messages. Ties use ascending delegation ID.
@@ -329,6 +387,36 @@ is at most 100. The caller's `read_through` is the last acknowledged incoming se
 or 0. The earliest unread incoming sequence is `first_unread`, or null. Both this
 field and `item.text_unread` cover the whole conversation, even when the current page
 contains no unread messages.
+
+### Read-only message sync between paired devices
+
+Linux hosts can opt into the native `platform_http::review_message_sync` library. A participant's
+second device can pull both sides of one shared conversation in one direction. The Message center
+has no cross-node controls. The library starts no listener or background service and grants no
+access to accounts in another authority.
+
+1. Each device must have its own active [pairing record](federation-node-identity.md).
+   Under [proposal #4](https://github.com/Team-silvortex/cyanrex-lab/issues/4), pairing identifies
+   nodes. Hosts separately authorize local users. Call `Source::bind` with the original storage
+   configuration, messaging enabled and a trusted local `Grant` fixing both devices, protocol,
+   validity, participants, viewer role, task revision and delegation revision.
+2. Pass `Source::subscription()` to `Replica::open` over a trusted out-of-band channel. It selects
+   only this binding. For each page the host supplies a fresh, certificate-verified TLS 1.3 stream
+   with a full handshake and dedicated ALPN `cyanrex-review-sync/1`. The host handles endpoint
+   selection and connection and handshake timeouts. Each call to `Source::serve` or `Replica::pull`
+   has a shared 15-second budget for async work. It excludes the handshake and cannot preempt
+   synchronous disk reads or signing.
+3. Both devices verify key possession for this connection and subscription. For every page the
+   source uses the selected participant's live local Session to recheck both accounts, the share
+   and the exact revision. Credentials, task content and personal read markers stay at the source.
+   Each page carries up to 20 texts, with 100 per share. The replica advances `Replica::through()`
+   only after verifying a complete page, consecutive sequences, unique message IDs and a clean close.
+
+Disconnects, timeouts and cancellation leave the cursor unchanged. Reconnect explicitly with the same
+`Replica` to resume. Reopening starts at zero. The library neither retries nor persists a copy.
+A successful send confirms neither remote storage nor reading. Share revocation, expiry or a change
+in the pairing registry blocks further sync. Hosts must clear the display when access ends.
+Already delivered text cannot be recalled.
 
 ## Reviewer inbox
 
@@ -486,14 +574,18 @@ Three activity cases check participant-specific timelines, revocation and paging
 Three more check the read markers after reconnection, account isolation and table replacement.
 Three message cases cover concurrent sends, private progress, isolation and storage failures.
 Two cases check conversation order, roster isolation, history paging and invalid off-page records.
-This runner selects 31 SQL cases in addition to the eight standalone cases above.
+One [device sync case](testing-guide.md) checks the source and, on Linux, incremental reads
+and revocation over in-memory TLS. One case covers [Gewyvern report review](#review-a-gewyvern-report).
+This runner selects 33 SQL cases in addition to the
+eight standalone cases above.
 
 Run the page and receipt checks with
 `node --test scripts/tests/reviewConfirmationPage.test.mjs scripts/tests/reviewReceipt*.test.mjs scripts/tests/reviewActivityFlow.test.mjs scripts/tests/reviewThread*.test.mjs scripts/tests/reviewLiveFlow.test.mjs`.
 For Chrome, set `CYANREX_PLAYWRIGHT_MODULE` and `CYANREX_CHROMIUM_PATH`, then run
-`node --test scripts/tests/reviewConfirmation.browser.mjs scripts/tests/reviewReceipt.browser.mjs scripts/tests/reviewActivity.browser.mjs scripts/tests/reviewThread.browser.mjs scripts/tests/reviewSync.browser.mjs`.
-All five suites load the actual pages and content security policy with simulated API responses.
-They include checks for foreground updates, reading position and draft preservation.
+`node --test scripts/tests/reviewConfirmation.browser.mjs scripts/tests/reviewReceipt.browser.mjs scripts/tests/reviewActivity.browser.mjs scripts/tests/reviewThread.browser.mjs scripts/tests/reviewSync.browser.mjs scripts/tests/reviewCenter.browser.mjs`.
+The six suites load the actual pages and content security policy with simulated API responses.
+They cover foreground updates, reading position and draft preservation. The Message center
+suite checks the unread filter and the limits on searching subsequent pages.
 
 To exercise the whole workflow, keep the Chrome settings, set `CYANREX_TEST_DATABASE_URL`
 to an isolated PostgreSQL instance with role and database creation privileges, and run
@@ -502,7 +594,8 @@ revoke on the original sharing page with a fixed pair and a two-person roster.
 The third closes that page and revokes from a fresh outbox tab in roster mode.
 The fourth enables threads for a fixed pair and confirms both personal markers in SQL.
 The first four check both activity views after revocation. In the fifth, the reviewer
-opens a share from Activity and asks a question. The owner replies from Conversations.
+opens a share from Activity and asks a question. The owner follows the **Message center**
+link on the receipt page, opens the same conversation and replies.
 This checks automatic updates with a draft in progress, both text acknowledgements,
 reload and denial after revocation. The number of read-only polls varies with timing.
 Each scenario

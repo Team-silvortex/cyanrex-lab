@@ -8,8 +8,8 @@ This is dictionary completeness, not a claim that every external diagnostic or t
 
 Select **繁體中文** (`zh-Hant`) on the login page or in the sidebar. The browser remembers
 the selection on this site. A fresh session without a saved preference starts in English.
-The six main interface dictionaries had 885 entries each in 0.8.1. With the new touch editor
-labels, each now contains **888 entries**.
+The six main interface dictionaries had 885 entries each in 0.8.1. With the touch editor, file conversion,
+plugin catalog and third-party plugin permissions, each now contains **931 entries**.
 The Traditional Chinese dictionaries are in `frontend/src/i18n/locales/zhHant*.ts`.
 Switching languages preserves task titles, file names, drafts, comments and code as entered.
 

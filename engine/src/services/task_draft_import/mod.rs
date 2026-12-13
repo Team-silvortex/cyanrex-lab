@@ -11,6 +11,11 @@ use crate::models::collaboration::{
 };
 
 mod parser;
+mod payload;
+
+pub(crate) use parser::MapOnly;
+pub(crate) use payload::{DraftContent, DraftText};
+pub use payload::{PreparedTaskDraft, TaskPayloadAdapter};
 
 pub const MAX_TASK_DRAFT_BYTES: usize = 8 * 1024 * 1024;
 

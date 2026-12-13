@@ -16,6 +16,7 @@ use sha2::{Digest, Sha256};
 use std::{path::Path, time::Duration};
 use zeroize::Zeroizing;
 
+pub(crate) mod message_tls;
 #[path = "proof_tls.rs"]
 pub mod tls;
 

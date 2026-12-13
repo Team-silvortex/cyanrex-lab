@@ -26,9 +26,10 @@ const work = { ...task, title: "Meeting", definition: null, owner_id: id(5), rev
   manifest: null, inputs: [pin(6, markup), pin(8, Buffer.from([0, 255]))] };
 const assets = new Map([
   ["receipt", ["receipt.html", "text/html"]],
+  ["messages", ["receipt.html", "text/html"]],
   ...["receipt.js", "receipt-flow.js", "receipt-labels.js", "receipt-api.js", "receipt-live.js",
-    "reviewers.js"].map(k => [k, [k, "text/javascript"]]),
-  ...["review.css", "receipt.css"].map(k => [k, [k, "text/css"]]),
+    "receipt-center.js", "reviewers.js"].map(k => [k, [k, "text/javascript"]]),
+  ...["review.css", "receipt.css", "receipt-center.css"].map(k => [k, [k, "text/css"]]),
 ]);
 
 let browser;
@@ -56,12 +57,18 @@ async function setup(t, replies, locale = "en", width = 390, listed = false, thr
     const invalid = () => { errors.push("unexpected request"); return route.abort(); };
     if (url.origin !== origin || url.search || url.hash) return invalid();
     if (req.method() === "GET" && url.pathname.startsWith(base)) {
-      const file = assets.get(url.pathname.slice(base.length));
-      if (!file) return invalid();
-      const body = await readFile(new URL("ui/" + file[0], root), "utf8");
+      const name = url.pathname.slice(base.length), file = assets.get(name);
+      const center = name === "messages";
+      if (!file || (center && !(threads && messages && live))) return invalid();
+      let body = await readFile(new URL("ui/" + file[0], root), "utf8");
+      if (flags && file[0] === "receipt.html") {
+        body = body.replace('<html lang="en">', '<html lang="en"' + flags + (center ? " data-center" : "") + '>');
+      }
+      if (center) body = body.replace("<!--center-assets-->",
+        '<link rel="stylesheet" href="/platform/reviews/receipt-center.css">');
       return route.fulfill({ status: 200, contentType: file[1] + "; charset=utf-8",
         headers: { "content-security-policy": csp, "cache-control": "no-store", "x-content-type-options": "nosniff" },
-        body: flags && file[0] === "receipt.html" ? body.replace('<html lang="en">', '<html lang="en"' + flags + '>') : body });
+        body });
     }
     const headers = await req.allHeaders();
     const action = url.pathname.slice(api.length);
@@ -70,6 +77,9 @@ async function setup(t, replies, locale = "en", width = 390, listed = false, thr
     const data = req.postDataJSON();
     calls.push({ action, data });
     const result = await replies[action](data);
+    if (result instanceof Response) {
+      return route.fulfill({ status: result.status, contentType: "application/json", body: await result.text() });
+    }
     return result ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(result) })
       : route.abort("failed");
   });

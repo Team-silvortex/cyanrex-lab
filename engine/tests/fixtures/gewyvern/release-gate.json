@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "command": "release-gate",
+  "name": "release gate",
+  "ok": true,
+  "checks": ["private-check-label"],
+  "evidence_dir": "private-evidence-directory",
+  "extra": {
+    "gate_posture": "incomplete",
+    "ship_signal": "needs_review",
+    "stages": {
+      "build_packages": false,
+      "release_container_check": false,
+      "three_module_stack_smoke": false,
+      "debugger_cross_validation": false,
+      "pathological_container_validation": false,
+      "remote_linux_host_validation": false,
+      "private_new_stage": false
+    },
+    "remote": null,
+    "next_step": "private-follow-up"
+  }
+}

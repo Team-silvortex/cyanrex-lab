@@ -16,6 +16,14 @@ The **2026-10-08 Unreleased follow-up**, on source version 0.5.4, separates froz
 from executable assessment. Metadata-only Task construction and Session catalogue configuration no
 longer require a provider; the typed evaluator and existing authorization boundaries remain unchanged.
 
+## Payloads and assessment
+
+**Unreleased.** A domain pack can contribute a [content adapter](task-draft-publication.md#built-in-payload-adapters)
+independently of a task template or evaluator. The host pins the input format when converting a document.
+This pin is separate from the portable draft version and from any stored task definition. Meeting minutes
+and Gewyvern reviews need only editable text. Under the existing teaching pack, assessing a lab still
+requires typed evidence and the exact assessment policy. Importing text grants neither capability.
+
 ## Ownership and composition
 
 | Location | Responsibility |

@@ -18,8 +18,11 @@ function page(first, last, total = last, seen = 0) {
     })) };
 }
 function setup(...replies) {
+  return configured({}, ...replies);
+}
+function configured(options, ...replies) {
   const calls = [];
-  const flow = receiptFlow({ live: true, threads: true, messages: true, send: async (action, data, signal) => {
+  const flow = receiptFlow({ live: true, threads: true, messages: true, ...options, send: async (action, data, signal) => {
     calls.push({ action, data, signal });
     if (!replies.length) throw new Error("unexpected request");
     return replies.shift();
@@ -85,6 +88,32 @@ test("a user send retires an in-flight read, and lost confirmation cannot start 
   assert.deepEqual(calls.map(c => c.action), ["conversations", "message-page", "message-page", "send-message"]);
 });
 
+test("center navigation cannot interrupt a send or restore a late reply after its deadline", async t => {
+  const waiting = Promise.withResolvers();
+  const { flow, calls } = setup(listing(), page(1, 1), waiting.promise, listing());
+  await open(flow);
+  const opened = flow.state;
+  await flow.conversations("outbox", "center");
+  assert.equal(flow.state, opened);
+  let expire;
+  const timer = t.mock.method(globalThis, "setTimeout", callback => { expire = callback; });
+  const sending = flow.sendMessage(opened.thread, "Send once");
+  await flow.conversations(box, "center");
+  await flow.findUnread();
+  assert.equal(flow.state.phase, "sendingMessage");
+  assert.equal(calls[2].signal.aborted, false);
+  assert.equal(timer.mock.callCount(), 1);
+  expire();
+  await sending;
+  assert.equal(calls[2].signal.aborted, true);
+  assert.deepEqual(flow.state, { phase: "error", notice: "messageUnknown" });
+  await flow.conversations(box, "center");
+  waiting.resolve(page(1, 2));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(flow.state, { phase: "conversations", page: listing() });
+  assert.deepEqual(calls.map(c => c.action), ["conversations", "message-page", "send-message", "conversations"]);
+});
+
 test("hiding retires a poll, while an active denied read clears private data and stops sync", async () => {
   const deferred = Promise.withResolvers();
   const { flow, calls } = setup(listing(), page(1, 1), deferred.promise, null);
@@ -101,4 +130,181 @@ test("hiding retires a poll, while an active denied read clears private data and
   assert.equal(flow.state.messages, undefined);
   await flow.sync();
   assert.equal(calls.length, 4);
+});
+
+const empty = offset => ({ ...listing(offset), items: [], next_offset: offset + 4 });
+function summary(offset, changes = {}) {
+  return { ...empty(offset), items: [{ ...item, entry: { ...entry, delegation_id: id(offset + 10) },
+    last_message_at: stamp, unread: false, text_unread: false, ...changes }] };
+}
+const reviewer = id(30);
+function sentSummary(offset, reviewer_id = reviewer, text_unread = false) {
+  const { owner_id, ...sent } = entry;
+  return { ...summary(offset, { entry: { ...sent, delegation_id: id(offset + 10), reviewer_id }, text_unread }), box: "outbox" };
+}
+async function viewList(flow, side = box) {
+  flow.showConversations();
+  await flow.conversations(side);
+  if (flow.state.phase === "chooseReviewer") await flow.openOutbox(reviewer);
+  assert.equal(flow.state.phase, "conversations");
+}
+
+test("unread search starts on the next page, skips empty pages and stops on either kind of unread", async () => {
+  for (const field of ["unread", "text_unread"]) {
+    const match = summary(8, { [field]: true });
+    const { flow, calls } = setup(listing(), empty(4), match, match, summary(8));
+    await viewList(flow);
+    const pending = flow.findUnread();
+    assert.deepEqual(flow.state, { phase: "loading", fromList: true, finding: true });
+    await pending;
+    assert.deepEqual(flow.state, { phase: "conversations", page: match, foundUnread: true });
+    assert.deepEqual(calls.map(({ action, data }) => [action, data]), [0, 4, 8].map(offset => [
+      "conversations", { schema_version: 1, offset, box },
+    ]));
+    await flow.sync();
+    assert.equal(flow.state.foundUnread, true);
+    await flow.sync();
+    assert.equal(flow.state.foundUnread, undefined);
+    assert.deepEqual(calls.map(c => c.data.offset), [0, 4, 8, 8, 8]);
+  }
+});
+
+test("each explicit search checks at most three pages and can resume from the last verified one", async () => {
+  const last = { ...empty(20), next_offset: null };
+  const { flow, calls } = setup(summary(0), summary(4), empty(8), summary(12), summary(16), last);
+  await viewList(flow);
+  await flow.findUnread();
+  assert.equal(flow.state.foundUnread, false);
+  assert.equal(flow.state.page.offset, 12);
+  assert.equal(calls.length, 4);
+  await flow.findUnread();
+  assert.deepEqual(flow.state, { phase: "conversations", page: last, foundUnread: false });
+  await flow.findUnread();
+  assert.deepEqual(calls.map(c => c.data.offset), [0, 4, 8, 12, 16, 20]);
+});
+
+test("a roster search pins the selected reviewer through an empty page", async () => {
+  const match = sentSummary(8, reviewer, true);
+  const { flow, calls } = configured({ listed: true }, sentSummary(0), { ...empty(4), box: "outbox" }, match);
+  await viewList(flow, "outbox");
+  await flow.findUnread();
+  assert.deepEqual(flow.state, { phase: "conversations", page: match, reviewer_id: reviewer, foundUnread: true });
+  assert.deepEqual(calls.map(c => c.data), [0, 4, 8].map(offset => ({
+    schema_version: 1, box: "outbox", reviewer_id: reviewer, offset,
+  })));
+});
+
+test("wrong peers, extra fields, wrong offsets and invalid continuation stop a search without showing a partial page", async () => {
+  for (const [initial, invalid, listed] of [
+    [sentSummary(0), sentSummary(4, id(31), true), true],
+    [sentSummary(0), sentSummary(4, id(31), true), false],
+    [summary(0), summary(4, { entry: { ...entry, owner_id: id(99) }, unread: true })],
+    [summary(0), summary(4, { text: "private" })],
+    [summary(0), { ...empty(4), next_offset: 12 }],
+    [summary(0), { ...empty(4), next_offset: 256 }],
+    [summary(0), empty(8)],
+    [summary(0), sentSummary(4)],
+    [summary(0), null],
+  ]) {
+    const { flow, calls } = configured({ listed }, initial, invalid, listing(8));
+    await viewList(flow, initial.box);
+    await flow.findUnread();
+    await flow.sync();
+    assert.deepEqual(flow.state, { phase: "error", notice: "conversationsFailed" });
+    assert.equal(calls.length, 2);
+  }
+});
+
+test("no search is possible off the live list, on a disabled host, or without a next page", async () => {
+  const single = { ...listing(), next_offset: null };
+  const { flow, calls } = setup(single, page(1, 1));
+  await flow.findUnread();
+  await viewList(flow);
+  await flow.findUnread();
+  assert.deepEqual(flow.state, { phase: "conversations", page: single });
+  await flow.openThread(single.items[0]);
+  await flow.findUnread();
+  assert.equal(flow.state.phase, "thread");
+  assert.equal(calls.length, 2);
+  const disabled = configured({ live: false }, listing());
+  disabled.flow.showActivity();
+  await disabled.flow.activity(box);
+  await disabled.flow.findUnread();
+  assert.equal(disabled.flow.state.phase, "activity");
+  assert.equal(disabled.calls.length, 1);
+});
+
+test("search retires a poll, ignores duplicate starts and cannot continue after clearing and reopening", async () => {
+  const poll = Promise.withResolvers(), scan = Promise.withResolvers();
+  const { flow, calls } = setup(summary(0), poll.promise, scan.promise, listing());
+  await viewList(flow);
+  const polling = flow.sync();
+  const pending = flow.findUnread();
+  assert.equal(calls[1].signal.aborted, true);
+  await flow.findUnread();
+  await flow.conversations(box, "next");
+  await flow.sync();
+  poll.resolve(listing());
+  await polling;
+  assert.equal(flow.state.finding, true);
+  assert.equal(calls.length, 3);
+  flow.clear();
+  assert.equal(calls[2].signal.aborted, true);
+  await viewList(flow);
+  scan.resolve(empty(4));
+  await pending;
+  assert.deepEqual(flow.state, { phase: "conversations", page: listing() });
+  assert.deepEqual(calls.map(c => c.data.offset), [0, 0, 4, 0]);
+});
+
+test("a single search deadline stops a stalled read even if the transport ignores cancellation", async t => {
+  const waiting = Promise.withResolvers(), started = Promise.withResolvers();
+  const calls = [];
+  const flow = receiptFlow({ live: true, messages: true, threads: true, send: async (action, data, signal) => {
+    calls.push({ action, data, signal });
+    if (data.offset === 0) return listing();
+    if (data.offset === 4) return empty(4);
+    started.resolve();
+    return waiting.promise;
+  } });
+  await viewList(flow);
+  let expire;
+  const timer = t.mock.method(globalThis, "setTimeout", callback => { expire = callback; });
+  const pending = flow.findUnread();
+  await started.promise;
+  assert.equal(timer.mock.callCount(), 1);
+  expire();
+  await pending;
+  assert.equal(calls[2].signal.aborted, true);
+  assert.deepEqual(flow.state, { phase: "error", notice: "conversationsFailed" });
+  waiting.resolve(empty(8));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(calls.length, 3);
+  assert.equal(flow.state.phase, "error");
+});
+
+test("the last legal page can be searched but its continuation cannot exceed the offset limit", async () => {
+  const pages = Array.from({ length: 63 }, (_, i) => empty(i * 4));
+  for (const next_offset of [null, 256]) {
+    const last = { ...summary(252, { unread: true }), next_offset };
+    const { flow, calls } = setup(...pages, last);
+    await viewList(flow);
+    for (let i = 0; i < 62; i++) await flow.conversations(box, "next");
+    await flow.findUnread();
+    assert.equal(calls.at(-1).data.offset, 252);
+    assert.equal(calls.length, 64);
+    if (next_offset === null) assert.deepEqual(flow.state, { phase: "conversations", page: last, foundUnread: true });
+    else assert.deepEqual(flow.state, { phase: "error", notice: "conversationsFailed" });
+  }
+});
+
+test("a pending search validates against the original request even if the transport changes its copy", async () => {
+  const flow = receiptFlow({ live: true, messages: true, threads: true, send: async (action, data) => {
+    if (data.offset === 0) return listing();
+    data.offset = 8;
+    return listing(8);
+  } });
+  await viewList(flow);
+  await flow.findUnread();
+  assert.deepEqual(flow.state, { phase: "error", notice: "conversationsFailed" });
 });

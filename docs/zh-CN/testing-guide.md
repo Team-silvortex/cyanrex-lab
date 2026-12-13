@@ -65,15 +65,44 @@ R4b6（0.7.7）为组合路由增加三项名单测试，覆盖 1 至 8 名审�
 三项[协作会话](review-http.md#协作会话)测试检查已读标记在断开并重连后仍然生效、重复确认、参与人隔离和表替换。
 三项[文字消息](review-http.md#双向文字消息)测试覆盖独立连接并发发言、重复提交、新回复到达时的已读进度、会话隔离和存储异常。
 两项[会话列表与历史分页](review-http.md#会话列表与历史分页)测试检查名单隔离、会话排序、前后翻页、
-未读位置和页外消息绑定异常。该脚本共选取 **31 项 SQL 测试**（7 + 4 + 6 + 3 + 3 + 3 + 3 + 2），另有上述 **8 项独立 HTTP 测试**。
+未读位置和页外消息绑定异常。加上下面的设备同步与报告审阅用例，该脚本共选取 **33 项 SQL 测试**
+（7 + 4 + 6 + 3 + 3 + 3 + 3 + 2 + 1 + 1），另有上述 **8 项独立 HTTP 测试**。
+
+`gewyvern::postgres_platform_review_gewyvern_report` 通过所有者会话发布一份[离线摘要](review-http.md#审阅-gewyvern-报告)，
+核对精确正文、拒绝代审，验证接纳前撤销的效果。无需数据库即可单独运行
+`cargo test --manifest-path engine/Cargo.toml --locked --test gewyvern_review_tdd --test task_payload_adapter_tdd`
+检查格式与版本选择、输入上限、输出脱敏和两份[示例草稿](task-draft-publication.md#内置负载适配器)。
+`cargo test --manifest-path engine/Cargo.toml --locked --lib domain_packs::payload_catalog`
+检查清单重排、重复条目、错误版本和不兼容的输出声明。前端 `test:editor-languages` 使用相同的输入和预期草稿，
+并逐项核对目录文案和输出文件。`test:task-payload-browser` 使用模拟账号，检查窄屏目录搜索、选择文件、
+取消预览、读取时改稿、重置助手授权、触屏操作、导出和重开。
+针对[第三方文本映射](task-draft-publication.md#第三方文本映射)，`test:editor-languages` 检查清单和输入上限。
+[浏览器用例](../../frontend/tests/taskPayloadImport.browser.mjs)覆盖初始停用、仅预览、同名拒绝、读取中撤权、
+移除与替换确认，以及替换整份草稿后清除授权。
+
+`sync::postgres_platform_review_replica_source` 检查 21 条双向文字的来源及撤销后拒绝读取。
+Linux 下的[设备同步](review-http.md#已配对设备间的只读消息同步)使用两个临时身份目录，各自保存配对，
+每页通过内存管道建立独立 TLS 连接。首批取 20 条，断开后续取 1 条，再取为空，已读回执数仍为零。
+协议、订阅、会话或任务版本不匹配，以及分享或配对撤销时，游标均不得前进。该用例不验证真实网络或双机部署。
+
+运行 `cargo test --manifest-path engine/Cargo.toml --locked --lib platform_http::review::page_tests`
+检查静态页面。未启用文字消息时，[消息中心](review-http.md#消息中心)及专用资源应返回 404。
+启用后，核对页面标记、携带和未携带会话 Cookie 时的 HTML 一致性、同源限制，
+以及页面入口对查询参数和 POST 请求的拒绝。
 
 运行 `node --test scripts/tests/reviewConfirmationPage.test.mjs scripts/tests/reviewReceipt*.test.mjs scripts/tests/reviewActivityFlow.test.mjs scripts/tests/reviewThread*.test.mjs scripts/tests/reviewLiveFlow.test.mjs`
-检查所有者确认、R4b3 回执页、选择审阅者、收发件箱、活动中心、消息分页和同步时的迟到响应。配置 `CYANREX_PLAYWRIGHT_MODULE` 和
+检查所有者确认、R4b3 回执页、选择审阅者、收发件箱、活动中心、消息分页、取消未读查找和同步时的迟到响应。配置 `CYANREX_PLAYWRIGHT_MODULE` 和
 `CYANREX_CHROMIUM_PATH` 后，运行
-`node --test scripts/tests/reviewConfirmation.browser.mjs scripts/tests/reviewReceipt.browser.mjs scripts/tests/reviewActivity.browser.mjs scripts/tests/reviewThread.browser.mjs scripts/tests/reviewSync.browser.mjs`
-检查模拟响应下的 Chrome 页面行为。重点核对改选或重新加载名单使原确认失效，
+`node --test scripts/tests/reviewConfirmation.browser.mjs scripts/tests/reviewReceipt.browser.mjs scripts/tests/reviewActivity.browser.mjs scripts/tests/reviewThread.browser.mjs scripts/tests/reviewSync.browser.mjs scripts/tests/reviewCenter.browser.mjs`
+执行六组模拟接口响应的 Chrome 测试。重点核对改选或重新加载名单使原确认失效，
 以及返回发件箱时仍限定原先选中的审阅者。在窄屏触控模式下核对四种语言、本地时间和收发件箱与活动中心的双向切换。
 核对隐藏页面时暂停同步、重新显示后更新、加载更早消息时保持阅读位置、来信不覆盖草稿，以及同步失败后清空会话并停止读取。
+
+进入消息中心时应无个人数据请求。选择**我收到的**或**我发出的**，名单模式查看发出的分享还需先选一名审阅者。
+核对**本页未读**只统计当前页，同一会话两类消息都未读时只计一次。返回原页应保留筛选，
+切换方向、改选审阅者或清空页面后应复位。点击**查找后续未读**应只请求列表摘要，
+遇到首个含未读会话的页面即停止，每次最多检查后续三页。检查能否中途取消，
+以及无匹配时能否从最后检查的一页继续。无匹配提示应只涵盖此次检查的页面。
 
 保留浏览器配置，将 `CYANREX_TEST_DATABASE_URL` 指向上述独占测试库，再运行
 `bash scripts/test-platform-review-browser.sh`。同一项 Rust 测试驱动五个独立的真实 Chrome 场景，
@@ -82,9 +111,9 @@ R4b6（0.7.7）为组合路由增加三项名单测试，覆盖 1 至 8 名审�
 第三个场景关闭原分享页，从新打开的名单模式发件箱撤销，共 32 次 POST。
 第四个场景在固定双人模式启用会话，共 35 次 POST，包含双方各一次打开会话、标为已读、重新读取活动页。
 夹具直接核对 PostgreSQL 中有两位不同的已读者。前四个场景都核对邀请消息和撤销后双方的动态。
-第五个场景中，审阅者从活动中心打开会话并提问，所有者从会话列表打开同一分享并回复。
+第五个场景中，审阅者从活动中心打开会话并提问。所有者从回执页进入**消息中心**，打开同一分享并回复。
 回复自动出现时，审阅者的草稿应保持原样。双方各自标记文字已读。审阅者重新加载后，所有者撤销，
-下一次自动读取被拒绝，消息和草稿随即清空。额外的只读轮询次数随时序变化。
+下一次自动读取应被拒绝，消息和草稿应随即清空。额外的只读轮询次数随时序变化。
 数据库中应有两条文字和两条个人已读记录，审阅进度仍未读，也没有正式意见。
 每个场景分别隔离所有者和审阅者的浏览器会话，
 私有管道最多交互 64 次，包含 GET、POST 和结束消息。测试适配器将请求交给组合 Axum 路由，

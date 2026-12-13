@@ -4,6 +4,12 @@ All notable changes to Cyanrex Lab are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+- Add [third-party JSON text mappings](docs/en/task-draft-publication.md#third-party-text-mappings) to the local plugin catalog. Grant preview and replacement requests separately. Each replacement needs confirmation.
+- Search the **Plugin catalog** in the task editor to preview [meeting minutes or a Gewyvern report](docs/en/task-draft-publication.md#built-in-payload-adapters) locally. Review the proposed content before replacing a draft. Minutes and follow-ups remain independently editable. The Rust example exposes the shared manifest with `--list-json`.
+- Convert an existing Gewyvern release check into a [private review draft](docs/en/review-http.md#review-a-gewyvern-report). The converter keeps only fixed status fields and a stage count. A separate human review governs acceptance.
+- Open the [message center](docs/en/review-http.md#message-center) from the sharing or receipt page on hosts with messaging enabled. Filter unread conversations on the current page or check up to three more pages at a time without opening a thread or sending read receipts.
+- Add optional [read-only message sync between paired devices](docs/en/review-http.md#read-only-message-sync-between-paired-devices) to the native Linux library. A participant's second device can pull one conversation in pages of 20 without changing read status. Hosts provide a fresh TLS connection per page.
+
 ## [0.8.3] - 2026-12-13
 
 - Browse [conversations](docs/en/review-http.md#conversations-and-message-history) by the latest message or share time and load older messages 20 at a time. Visible conversations check for replies automatically while preserving the draft and reading position. The list omits message previews.

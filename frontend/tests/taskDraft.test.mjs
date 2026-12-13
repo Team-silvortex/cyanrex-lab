@@ -344,6 +344,34 @@ test("shared native-import fixtures are ordinary byte-exact local exports with n
   assert.ok(items.some(item => item.text.includes("\t中文 👩‍💻 e\u0301")), "composition, tabs and supplementary Unicode stay exact");
 });
 
+test("meeting minutes and follow-ups reopen in order and can be edited independently", async () => {
+  const input = JSON.parse(await readFile(new URL("../../engine/tests/fixtures/meeting-minutes.json", import.meta.url), "utf8"));
+  const opened = parseTaskDraft(await readFile(new URL("../../examples/meeting-minutes.json", import.meta.url)));
+  const minutes = item({ id: "minutes", filename: "minutes.txt", text: input.minutes });
+  const actions = item({ id: "actions", filename: "actions.txt", text: input.actions });
+  assert.deepEqual(opened, draft([minutes, actions], { title: input.title }));
+  const updated = updatePayloadItem(opened, actions.id, 1, { text: "Check the room layout." });
+  const reopened = parseTaskDraft(encoder.encode(serializeTaskDraft(updated)));
+  assert.deepEqual(reopened.payload, [minutes, { ...actions, revision: 2, text: "Check the room layout." }]);
+  assert.deepEqual(opened.payload[1], actions);
+  frozen(reopened);
+});
+
+test("Gewyvern review reopens as a plain text draft without plugin or authorization fields", async () => {
+  const bytes = await readFile(new URL("../../examples/gewyvern-review.json", import.meta.url));
+  const value = parseTaskDraft(bytes);
+  const text = JSON.parse(bytes.toString("utf8")).payload[0].text;
+  assert.match(text, /Unverified report for human review\./);
+  const expected = draft([item({ id: "release-gate", filename: "gewyvern-release-gate.txt", text })],
+    { title: "Gewyvern release review" });
+  assert.deepEqual(value, expected);
+  const serialized = serializeTaskDraft(value);
+  assert.equal(serialized, JSON.stringify(expected));
+  assert.deepEqual(parseTaskDraft(encoder.encode(serialized)), expected);
+  fails(() => parse({ ...value, authorization: "approved" }));
+  fails(() => parse({ ...value, payload: [{ ...value.payload[0], plugin: "gewyvern" }] }));
+});
+
 test("shared future language fixture round trips as inert metadata without gaining a capability", async () => {
   const bytes = await readFile(new URL("../../engine/tests/fixtures/task-draft-publication/future-language.json", import.meta.url));
   const value = parseTaskDraft(bytes);

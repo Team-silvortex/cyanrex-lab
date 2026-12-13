@@ -5,8 +5,8 @@ use sha2::{Digest, Sha256};
 use ReviewDelegationStoreError::{Conflict, InvalidInput, QuotaExceeded, UnsupportedSchema};
 
 pub(crate) const MAX_THREAD_MESSAGES: u32 = 100;
-const PAGE_SIZE: u32 = 20;
-const MAX_BYTES: usize = 2000;
+pub(crate) const PAGE_SIZE: u32 = 20;
+pub(crate) const MAX_BYTES: usize = 2000;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ThreadMessageTables {

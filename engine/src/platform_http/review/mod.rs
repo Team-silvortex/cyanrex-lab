@@ -22,6 +22,8 @@ mod errors;
 mod handlers;
 mod preflight;
 mod response;
+#[cfg(target_os = "linux")]
+pub mod sync;
 mod ui;
 mod wire;
 
@@ -154,6 +156,19 @@ pub fn build_review_router(state: ReviewHttpState) -> Router {
         .layer(middleware::from_fn(security::response_headers))
 }
 
+fn retain_binding(
+    storage: PlatformStorageConnector,
+    binding: PlatformReviewBinding,
+    state: &mut ReviewHttpState,
+) -> Result<PlatformReviewPreflightConnector, PlatformStorageConnectionError> {
+    let connector = PlatformReviewPreflightConnector::new(storage, binding)?;
+    if connector.origin() != state.origin || connector.roster() != &state.roster {
+        return Err(PlatformStorageConnectionError::InvalidConfig);
+    }
+    connector.bind_commands(&mut state.workspace)?;
+    Ok(connector)
+}
+
 /// Explicit same-origin composition for previously provisioned pairs. No new connection,
 /// installation or listener. The read-only preflight and the independent Session commands
 /// share admission slots, never an authorization decision or database credentials.
@@ -162,11 +177,7 @@ pub fn build_platform_review_router(
     binding: PlatformReviewBinding,
     mut state: ReviewHttpState,
 ) -> Result<Router, PlatformStorageConnectionError> {
-    let connector = PlatformReviewPreflightConnector::new(storage, binding)?;
-    if connector.origin() != state.origin || connector.roster() != &state.roster {
-        return Err(PlatformStorageConnectionError::InvalidConfig);
-    }
-    connector.bind_commands(&mut state.workspace)?;
+    let connector = retain_binding(storage, binding, &mut state)?;
     let messages = state
         .threads
         .is_some_and(|tables| tables.messages.is_some());

@@ -30,6 +30,15 @@ function flatten(dict, prefix = "", result = {}) {
 const dictionaries = Object.fromEntries(Object.entries(translations).map(([locale, dict]) => [locale, flatten(dict)]));
 const placeholders = text => [...text.matchAll(/\{(\w+)\}/g)].map(match => match[1]).sort();
 
+test("plugin titles and descriptions resolve directly in every catalog locale", () => {
+  const catalog = JSON.parse(readFileSync(new URL("../src/features/tasks/task-payload-catalog.json", import.meta.url), "utf8"));
+  for (const { titleKey, hintKey } of catalog.plugins) {
+    for (const [locale, dict] of Object.entries(dictionaries)) {
+      for (const key of [titleKey, hintKey]) assert.ok(dict[key]?.trim(), `${locale}.${key}`);
+    }
+  }
+});
+
 test("Traditional Chinese is a distinct selectable locale with localized account and workspace controls", () => {
   assert.deepEqual(SUPPORTED_LOCALES.filter(item => item.code === "zh-Hant"), [{ code: "zh-Hant", label: "繁體中文" }]);
   const hant = dictionaries["zh-Hant"];

@@ -41,5 +41,7 @@ review_preflight_tests=(
   messages::postgres_platform_review_messages_wire
   conversations::postgres_platform_review_conversations_history
   conversations::postgres_platform_review_conversations_roster
+  sync::postgres_platform_review_replica_source
+  gewyvern::postgres_platform_review_gewyvern_report
 )
 run_review_sql_tests platform_review_preflight_tdd "${review_preflight_tests[@]}"

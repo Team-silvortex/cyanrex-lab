@@ -1,0 +1,13 @@
+{
+  "format": "cyanrex.text-plugin",
+  "version": 1,
+  "name": "example.worklog",
+  "pluginVersion": 1,
+  "title": "Work log",
+  "permissions": ["selected-json.preview", "draft.replace"],
+  "titleField": "subject",
+  "outputs": [
+    { "field": "summary", "filename": "summary.txt", "optional": false },
+    { "field": "next", "filename": "next.txt", "optional": true }
+  ]
+}

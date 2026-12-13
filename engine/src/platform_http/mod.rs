@@ -56,6 +56,8 @@ pub use file_distribution::{
 pub use file_download_manifest::{
     build_file_download_manifest_router, FileDownloadManifestHttpState,
 };
+#[cfg(target_os = "linux")]
+pub use review::sync as review_message_sync;
 #[cfg(unix)]
 pub use review::{
     build_platform_review_preflight_router, build_platform_review_router, build_review_router,

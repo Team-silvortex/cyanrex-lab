@@ -6,6 +6,39 @@
 查看对方的意见，再决定是否接纳这个版本。没有附件的任务也能走通。双方均无需教学角色、
 代码载荷或运行记录。
 
+## 审阅 Gewyvern 报告
+
+[离线适配器](../../engine/src/domain_packs/gewyvern.rs)读取 Gewyvern 已有的
+[v1 发布检查报告](https://github.com/Team-silvortex/gewyvern/blob/105899b937ea233e060ff563c468c9f4bc3b728e/docs/machine-contract.md#stable-core-validation-harness-json)。
+先备份当前草稿，再从**任务草稿 → 打开任务草稿**导入[示例草稿](../../examples/gewyvern-review.json)。
+示例中检查程序成功结束（`ok = true`），但检查覆盖仍不完整，报告标记为待审阅（`needs_review`）。
+
+在仓库根目录运行下面的例子可以本地转换报告。输出请选择尚未使用的文件名。
+
+```bash
+cargo run --locked --manifest-path engine/Cargo.toml --example gewyvern_review \
+  < engine/tests/fixtures/gewyvern/release-gate.json > review-draft.json
+```
+
+仅接收不超过 256 KiB 的 `release-gate` 报告。转换器保留报告自述的 `ok`、限定组合的
+`gate_posture` 和 `ship_signal`，以及六个约定阶段中报告已运行的数量。
+路径、主机详情、检查项名称及后续操作建议均不写入草稿。转换器不会启动 Gewyvern。
+草稿仅含一项可编辑的纯文本。不同输入可能生成相同摘要，做决定前请单独核对原始证据。
+
+编辑器里的草稿留在本机。Unix 宿主可通过 `ReleaseGateReview::parse_json(bytes)?.publication_plan()?`
+接入已有的[会话授权发布流程](session-task-draft-publication.md)，由宿主独立提供工作区和当前会话。
+如果某一步写入结果不明确，应停下来对账。
+
+| 操作 | 谁能决定 |
+| --- | --- |
+| 私人发布 | 所有者确认文本，宿主在写入正文和创建任务时分别核对会话。 |
+| 发出邀请 | 所有者选定一名审阅者，确认已保存的任务版本与对应正文。设备配对不授予访问权。 |
+| 提交意见 | 只有受邀者可以提交一次。即使报告标为 `ready`，也需要人工给出意见。 |
+| 接纳或撤销 | 只有所有者能接纳已通过审阅的版本。撤销后，无法再通过这次分享读取或接纳。 |
+
+接纳只记录对该版摘要的决定，不触发发版、采集或远程主机命令。
+[集成用例](../../engine/tests/platform_review_preflight/gewyvern.rs)验证了这条权限链。
+
 ## 接入范围
 
 在 Unix 上，可信调用方提供已初始化的持久化认证来源、原有的
@@ -95,7 +128,7 @@
 `schema_version` 和可为空的 `reviewers` 数组。每项只含 `reviewer_id` 和 `label`，
 按宿主配置的顺序保留当前可用的成员。其他已登录用户查询返回 404。
 请求格式与宿主策略均匹配时，预检、分享和邀请均会先核对会话。会话失效时返回 401，与收件人是否在名单内无关。
-两个 HTML 页面只带 `data-reviewers` 模式标记，不嵌入名单、名称或账户实例，也不会在加载页面时自动查询名单。
+HTML 页面用 `data-reviewers` 标识名单模式，不嵌入名单、名称或账户实例，也不会在加载页面时自动查询名单。
 
 **移出名单前，先撤销需要终止的分享。** 移出后，这个宿主上的双方都无法再用旧回执操作，
 原有授权也不会随名单变更自动撤销。重新加入同一账户时，尚未撤销且仍在有效期内的分享可能重新可用。
@@ -188,7 +221,7 @@
 
 ### 双向文字消息
 
-从[会话列表](#会话列表与历史分页)或**活动中心 → 查看消息**打开分享后，双方都可以写下问题或回复，点击**发送消息**。
+从[消息中心](#消息中心)、[会话列表](#会话列表与历史分页)或**活动中心 → 查看消息**打开分享后，双方都可以写下问题或回复，点击**发送消息**。
 即使分享的是只读版本，也可以讨论，原有的编辑、审阅和接纳权限保持不变。
 会话在页面可见时自动更新，也可以点击**刷新消息**。若发送结果未确认，先重新打开核对，
 页面不会自动重发。草稿仅保留在当前页面，离开前请先处理。
@@ -219,9 +252,23 @@
 | `send-message` | `confirm: true`、小写带连字符的非零 UUID `message_id` 和 `text`。同一分享中同一人用相同 ID 重交相同文字只返回当前记录。不同发言人或内容复用该 ID 返回 409。 |
 | `mark-messages-read` | `confirm: true` 和最后一条可见来信的 `through` 序号。重复确认不会倒退，指向本人发言或尚未出现的序号会冲突。 |
 
+### 消息中心
+
+从分享页或回执页点击**消息中心**，打开 `/platform/reviews/messages`。
+只有显式启用 `with_thread_messages` 的组合路由提供此页，其他配置返回 404。
+进入页面时不读取个人信息。先选**我收到的**或**我发出的**，名单模式下查看发出的分享还需选择一名审阅者。
+
+**本页未读**只筛选当前列表页。即使审阅进度和文字消息都未读，同一会话也只计一次。
+从会话返回原页时保留筛选。切换收发方向、改选审阅者或清空页面后，筛选复位。
+
+点击**查找后续未读**，从同一列表的下一页起最多检查三页，遇到首个有未读审阅进度或未读文字的页面就停止。
+查找只向 `conversations` 请求列表摘要，不读取正文，也不标记已读。查找过程中可以取消。
+若未找到，只表示此次检查的页面没有未读会话。列表停在最后检查的一页，若还有下一页，可再次点击继续查找。
+自动刷新只更新当前视图。每次读取列表时仍按原有分享权限核验。
+
 ### 会话列表与历史分页
 
-在 `/platform/reviews/receipt` 选择**会话列表**，再选**我收到的**或**我发出的**。
+也可在 `/platform/reviews/receipt` 选择**会话列表**，再选**我收到的**或**我发出的**。
 名单模式下，查看发出的会话前先选择一名审阅者。每条有效分享对应一段会话。
 列表按最近一次文字发言时间降序排列，尚未发言时取分享时间。时间相同则按委托 ID 升序排列。
 列表显示标题、版本、时间和未读提示，隐藏消息正文。撤销后，该分享会从双方的会话列表中消失。
@@ -249,6 +296,26 @@
 `total` 是整段会话的消息数，最多 100 条。`read_through` 是本人已确认的最后一条来信序号，尚未确认时为 0。
 `first_unread` 是最早的未读来信序号，没有时为 null。它和 `item.text_unread` 均涵盖整段会话，
 因此即使本页没有未读消息，仍可能需要加载更早的来信。
+
+### 已配对设备间的只读消息同步
+
+Linux 宿主可显式接入原生库 `platform_http::review_message_sync`，供原参与者在自己的另一台设备上
+单向拉取一条分享中双方的文字。消息中心没有跨节点按钮。库不监听端口、不常驻，也不授予其他权威下的账户访问权。
+
+1. 两端须各自保存有效的[节点配对](federation-node-identity.md)。按[提案 #4](https://github.com/Team-silvortex/cyanrex-lab/issues/4)
+   的分工，配对只确认节点。宿主另行核准本机使用者。来源端用启用文字消息的原存储配置和可信的本地
+   `Grant` 调用 `Source::bind`，固定双方设备、协议、有效期、参与者及其角色、任务版本与委托版本。
+2. 通过可信带外渠道将 `Source::subscription()` 交给接收端的 `Replica::open`。订阅仅对应本次绑定。
+   每页由宿主提供一条全新、已校验证书的 TLS 1.3 完整握手连接，使用专用 ALPN `cyanrex-review-sync/1`。
+   宿主负责选址及连接、握手超时。两端分别调用 `Source::serve` 和 `Replica::pull`，每次调用的异步操作
+   共用 15 秒预算，不含握手，也不能抢占同步读盘和签名。
+3. 双方核验与本次连接及订阅绑定的持钥证明。来源端每页用指定参与者在本地的有效会话复核双方账户、
+   分享和精确版本。凭据、任务内容和个人已读状态留在来源端。每页最多 20 条，每条分享最多 100 条。
+   接收端核对完整页面、连续序号、唯一消息 ID 和正常关闭后才推进 `Replica::through()`。
+
+断线、超时或取消时游标不前进。保留同一 `Replica` 可显式重连续拉，重新打开则从零开始。库不自动重试，
+也不持久化副本。发送成功不证明对端已保存或已读。撤销分享、授权到期或配对记录变化会阻止后续同步。
+宿主应在失去访问权时清除显示内容，已交付的文字无法收回。
 
 ## 审阅者收件箱
 
@@ -377,18 +444,21 @@
 三项活动中心测试检查双方可见的时间线、撤销和分页。另有三项验证重连后的已读状态、账户隔离和表替换。
 三项文字消息测试验证并发发言、个人已读进度、会话隔离和存储异常。
 另有两项验证会话列表排序、名单隔离、消息分页和页外记录异常。
-该脚本共选取 31 项 SQL 测试，上述独立路由另有 8 项。
+一项[设备同步测试](testing-guide.md)核对权威来源，Linux 下另用内存 TLS 验证增量读取与撤销。
+一项验证 [Gewyvern 报告审阅](#审阅-gewyvern-报告)。该脚本共选取 33 项 SQL 测试，上述独立路由另有 8 项。
 
 运行 `node --test scripts/tests/reviewConfirmationPage.test.mjs scripts/tests/reviewReceipt*.test.mjs scripts/tests/reviewActivityFlow.test.mjs scripts/tests/reviewThread*.test.mjs scripts/tests/reviewLiveFlow.test.mjs`
 检查页面行为和回执处理。配置好 `CYANREX_PLAYWRIGHT_MODULE` 和 `CYANREX_CHROMIUM_PATH` 后，运行
-`node --test scripts/tests/reviewConfirmation.browser.mjs scripts/tests/reviewReceipt.browser.mjs scripts/tests/reviewActivity.browser.mjs scripts/tests/reviewThread.browser.mjs scripts/tests/reviewSync.browser.mjs`。
-这五组 Chrome 测试均使用实际页面和内容安全策略，模拟接口响应，包含前台同步、阅读位置和草稿保留检查。
+`node --test scripts/tests/reviewConfirmation.browser.mjs scripts/tests/reviewReceipt.browser.mjs scripts/tests/reviewActivity.browser.mjs scripts/tests/reviewThread.browser.mjs scripts/tests/reviewSync.browser.mjs scripts/tests/reviewCenter.browser.mjs`。
+这六组 Chrome 测试均使用实际页面和内容安全策略，模拟接口响应，包含前台同步、阅读位置和草稿保留检查。
+消息中心用例检查本页未读筛选和后续页面的查找范围。
 
 验证实际页面流程时，保留上述 Chrome 配置，将 `CYANREX_TEST_DATABASE_URL` 指向允许创建角色和数据库的
 独占 PostgreSQL 测试实例，再执行 `bash scripts/test-platform-review-browser.sh`。
 真实 Chrome 的前两个场景分别以固定双人和两人名单模式在原分享页撤销。第三个场景关闭原分享页，
 在新标签页打开名单模式的发件箱并撤销。第四个场景在双人模式启用协作会话，并直接核对数据库中两条个人已读标记。
-前四个场景都核对撤销后双方可见的动态。第五个场景中，审阅者从活动中心提问，所有者从会话列表回复。
+前四个场景都核对撤销后双方可见的动态。第五个场景中，审阅者从活动中心打开分享并提问，
+所有者从回执页进入**消息中心**，打开同一会话并回复。
 该场景验证自动同步时保留草稿、各自标记文字已读、重新加载和撤销后拒绝访问。只读轮询次数随时序变化。
 每个场景使用新的 PostgreSQL 夹具和相互隔离的所有者、审阅者浏览器会话，通过私有管道将请求交给组合 Axum 路由。
 每个场景限 64 次管道交互，包含 GET、POST 和结束消息。

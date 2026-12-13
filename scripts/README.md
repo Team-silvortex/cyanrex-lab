@@ -289,6 +289,11 @@ fixtures or build-cache cleanup targets. The script catalogue below retains indi
   Four additional cases exercise the combined router, including two-person review with an
   attachment, read-only sharing, rejection after preflight, binding mismatches and shared
   request capacity. Session commands use a separate source from the read-only preflight.
+  The Gewyvern case publishes one synthetic release summary under the owner's Session and
+  checks that only the invited reviewer may respond. It never launches the external tool.
+  The replica case checks authorized history before and after revocation. On Linux it also
+  uses two disposable paired identities and fresh TLS connections over in-memory streams.
+  No ports are opened and no operator identity directory is read.
 - `test-session-task-storage.sh`: runs all seventeen Session-authorized private manual Task cases,
   including ownership, retirement/recreation, logout/expiry ordering, transaction faults and namespace
   restoration. Requires an explicit disposable `CYANREX_TEST_DATABASE_URL`; CI verifies and executes

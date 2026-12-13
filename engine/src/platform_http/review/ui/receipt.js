@@ -15,7 +15,7 @@ const live = messaging && document.documentElement.hasAttribute("data-live");
 el("conversations").hidden = !live;
 if (live) el("activity").classList.remove("primary");
 if (messaging) el("thread-heading").append(el("thread-back"));
-const flow = receiptFlow({ update: render, listed, threads, messages: messaging, live });
+const flow = receiptFlow({ update: onStateChange, listed, threads, messages: messaging, live });
 // Keep only the chosen display name and ID while following that one outbox.
 let chosenReviewer;
 const picker = listed && reviewerPicker(() => flow.state.phase === "chooseReviewer", () => {
@@ -26,6 +26,10 @@ const show = (id, visible) => { el(id).hidden = !visible; };
 const schedule = live && watchConversations(flow);
 if (live) enableJump(el("thread-messages"), el("messages-latest"));
 const displayConversations = live && conversationPanel({ el, t, node, flow, locale, show, displayPager, unreadBadge, timestamp });
+const center = live && document.documentElement.hasAttribute("data-center")
+  ? (await import("./receipt-center.js")).messageCenter({ el, t, show, flow, picker, refresh: () => render(flow.state, false) })
+  : null;
+show("receipt-link", center);
 const pin = value => value.name + " · v" + value.version;
 function node(tag, value) {
   const element = document.createElement(tag);
@@ -439,6 +443,11 @@ function displayDecision(state) {
   else if (phase === "unknown" || phase === "checking") result.append(hint("submissionUnknown"));
 }
 
+// A local filter or language change must not postpone a pending sync.
+function onStateChange(state, focus) {
+  if (live) schedule();
+  render(state, focus);
+}
 function render(state, focus = true) {
   const { phase, work, opinion, selector, notice, revocation } = state;
   const start = !selector && !revocation;
@@ -448,10 +457,7 @@ function render(state, focus = true) {
   const invalid = notice === "invalidComment";
   for (const box of mailboxes) displayPage(box, phase === box ? state.page : undefined);
   displayActivity(phase === "activity" ? state.page : undefined);
-  if (live) {
-    schedule();
-    displayConversations(phase === "conversations" ? state.page : undefined, chosenReviewer);
-  }
+  if (live) displayConversations(phase === "conversations" ? state.page : undefined, chosenReviewer, center);
   displayThread(state);
   show("activity-choices", phase === "chooseActivity");
   el("activity-title").textContent = t(browsing ? "conversationList" : "activityTitle");
@@ -468,19 +474,21 @@ function render(state, focus = true) {
     picker.clear();
     el("open-outbox").disabled = true;
   }
-  show("mail-actions", phase === "draft" || phase === "error");
+  show("mail-actions", !center && (phase === "draft" || phase === "error"));
+  show("center-link", !center && live && (phase === "draft" || phase === "error"));
   show("return-list", !conversation && flow.returnBox);
   const returns = { conversations: "returnConversations", activity: "returnActivity", outbox: "returnOutbox", inbox: "returnInbox" };
   el("thread-back").textContent = t(flow.returnBox === "conversations" ? "returnConversations" : "returnActivity");
   el("return-list").textContent = flow.returnBox ? t(returns[flow.returnBox]) : "";
-  show("start", start && !choosing && !conversation && phase !== "chooseActivity" && !state.page && !state.fromList);
-  el("start").disabled = phase === "loading";
+  show("start", !center && start && !choosing && !conversation && phase !== "chooseActivity" && !state.page && !state.fromList);
+  el("start").disabled = !!center || phase === "loading";
   show("clear", phase !== "draft" && !busy);
   el("clear").textContent = t(phase === "loading" ? "stop" : "clear");
   status.dataset.state = phase;
   status.toggleAttribute("data-error", Boolean(notice) || phase === "revokeUnknown");
   status.textContent = t(notice || (state.conversations ? "chooseConversations" : state.sentMessage ? "messageSent" : state.fromList ? "inboxLoading"
     : work && opinion ? "sent" : phase));
+  center?.render(state);
   receipt.setAttribute("aria-invalid", String(notice === "invalidReceipt"));
   verdict.setAttribute("aria-invalid", String(invalid && !verdict.value));
   comment.setAttribute("aria-invalid", String(invalid && !!verdict.value));
@@ -567,7 +575,7 @@ for (const action of ["open", "opinion"]) {
   el(action).addEventListener("click", () => flow.read(action, receipt.value));
 }
 receipt.addEventListener("input", () => { if (flow.state.phase === "error") flow.clear(); });
-el("clear").addEventListener("click", () => { reset(); receipt.focus(); });
+el("clear").addEventListener("click", () => { reset(); (center ? el("center-inbox") : receipt).focus(); });
 el("preview").addEventListener("click", () => flow.preview(verdict.value, comment.value));
 el("back").addEventListener("click", () => {
   flow.back();

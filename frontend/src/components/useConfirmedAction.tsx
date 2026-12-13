@@ -9,10 +9,13 @@ type Confirmation = {
   details?: { label: string; value: string }[];
   phrase?: string;
   preview?: string;
+  textPreviews?: readonly { label: string; text: string }[];
+  lifetime?: AbortSignal;
   dangerous?: boolean;
 };
+type Execute = (signal: AbortSignal) => void | Promise<void>;
 type PendingAction = Confirmation & {
-  execute: (signal: AbortSignal) => void | Promise<void>;
+  execute: Execute | null;
   controller: AbortController;
   trigger: HTMLElement | null;
 };
@@ -33,16 +36,18 @@ export function useConfirmedAction() {
     mounted.current = true;
     return () => { mounted.current = false; current.current?.controller.abort(); current.current = null; };
   }, []);
-  const request = (options: Confirmation, execute: PendingAction["execute"]) => {
-    if (!mounted.current || current.current) return;
+  const open = (options: Confirmation, execute: Execute | null) => {
+    if (!mounted.current || current.current || options.lifetime?.aborted) return;
     const action = { ...options, execute, controller: new AbortController(),
       trigger: document.activeElement instanceof HTMLElement ? document.activeElement : null };
     current.current = action;
+    options.lifetime?.addEventListener("abort", close, { signal: action.controller.signal, once: true });
     setPending(action);
   };
   const isBusy = useCallback(() => current.current !== null, []);
   return {
-    request,
+    request: (options: Confirmation, execute: Execute) => open(options, execute),
+    inspect: (options: Confirmation) => open(options, null),
     busy: pending !== null,
     isBusy,
     dialog: pending ? <ConfirmationDialog action={pending} onClose={close} /> : null,
@@ -75,7 +80,7 @@ function ConfirmationDialog({ action, onClose }: { action: PendingAction; onClos
   }, [action, onClose]);
 
   const execute = async () => {
-    if (executing.current || action.controller.signal.aborted || phase !== "confirm" || (action.phrase && phrase !== action.phrase)) return;
+    if (!action.execute || executing.current || action.controller.signal.aborted || phase !== "confirm" || (action.phrase && phrase !== action.phrase)) return;
     executing.current = true;
     setPhase("running");
     try {
@@ -95,8 +100,8 @@ function ConfirmationDialog({ action, onClose }: { action: PendingAction; onClos
       event.preventDefault();
       if (!executing.current || phase === "failed") onClose();
     }}>
-    <p className="brand-kicker">{action.action}</p>
-    <h2 id="safety-dialog-title">{t("safety.title")}</h2>
+    {action.execute && <p className="brand-kicker">{action.action}</p>}
+    <h2 id="safety-dialog-title">{action.execute ? t("safety.title") : action.action}</h2>
     <p id="safety-dialog-description">{action.description}</p>
     {action.targets && <div className="safety-targets">
       <strong>{t("safety.targets", { count: action.targets.length })}</strong>
@@ -106,7 +111,11 @@ function ConfirmationDialog({ action, onClose }: { action: PendingAction; onClos
       <dt>{detail.label}</dt><dd>{detail.value}</dd>
     </div>)}</dl>}
     {action.preview !== undefined && <details><summary>{t("ebpf.source")}</summary><pre>{action.preview}</pre></details>}
-    {action.phrase && phase === "confirm" && <label className="field-label safety-phrase">
+    {action.textPreviews?.map(({ label, text }, index) => <div className="safety-text-preview" key={index}>
+      <strong>{label}</strong>
+      <pre tabIndex={0} aria-label={label} dir="auto">{text}</pre>
+    </div>)}
+    {action.execute && action.phrase && phase === "confirm" && <label className="field-label safety-phrase">
       <span>{t("safety.typePhrase", { phrase: action.phrase })}</span>
       <input aria-label={t("safety.phrase")} autoComplete="off" spellCheck={false} value={phrase}
         onChange={event => setPhrase(event.target.value)} />
@@ -115,9 +124,9 @@ function ConfirmationDialog({ action, onClose }: { action: PendingAction; onClos
     {phase === "failed" && <div className="error" role="alert"><p>{t("safety.failed")}</p><p>{error}</p></div>}
     <div className="safety-actions">
       <button ref={cancel} type="button" className="button-secondary" disabled={phase === "running"} onClick={onClose}>
-        {phase === "failed" ? t("safety.close") : t("safety.cancel")}
+        {!action.execute || phase === "failed" ? t("safety.close") : t("safety.cancel")}
       </button>
-      {phase !== "failed" && <button type="button" className={action.dangerous === false ? "button-primary" : "button-danger"}
+      {action.execute && phase !== "failed" && <button type="button" className={action.dangerous === false ? "button-primary" : "button-danger"}
         disabled={phase === "running" || Boolean(action.phrase && phrase !== action.phrase)} onClick={() => void execute()}>
         {t("safety.confirm", { action: action.action })}
       </button>}

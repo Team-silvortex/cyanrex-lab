@@ -5,6 +5,68 @@
 构造既有的[任务内容清单](task-content-manifest.md)。它不进行文件、数据库或网络 I/O，不发布内容，
 不调用 C2-M，也不挂载 HTTP。正常 Next.js 编辑器仍仅在本地工作，计划或匹配的给定内容不等于 Task 已保存。
 
+## 内置负载适配器
+
+进入**任务草稿**。要保留现有草稿，请先下载。根据手里的文件选择入口，两种操作都在本机完成。
+
+| 文件 | 操作 |
+|---|---|
+| [原始纪要](../../engine/tests/fixtures/meeting-minutes.json)或[原始报告](../../engine/tests/fixtures/gewyvern/release-gate.json) | 打开**插件目录**，在**会议纪要**或 **Gewyvern 发布报告**卡片上点**选择文件预览**。选择一个不超过 256 KiB 的 JSON 文件，核对新标题和每一项正文后，确认**替换草稿**。 |
+| [会议纪要草稿](../../examples/meeting-minutes.json)或 [Gewyvern 审阅草稿](../../examples/gewyvern-review.json) | **打开任务草稿** → 选择已转换的文件并确认。收件人重开下载的草稿时无需安装原工具。 |
+
+可以按名称、说明、格式标识或输出文件名搜索。比如搜索 `actions.txt` 会找到会议纪要插件。
+卡片中的“可选”表示只有原文含有待办时才会生成这个文件。浏览目录和搜索都不会读取文件。
+
+取消预览会保留当前草稿和助手授权。确认替换会覆盖整份草稿并清除原先的助手授权。
+转换失败时原稿不变。读取文件期间如果又编辑了草稿，请重新选择文件，核对最新预览。
+
+[网页转换器](../../frontend/src/features/tasks/taskPayloadAdapters.ts)在浏览器内处理文件，无需请求服务端。
+也可以在仓库根目录运行 Rust 示例，列出内置格式，再用明确的格式名和版本转换。输出请使用新文件名。
+
+```bash
+cargo run --locked --manifest-path engine/Cargo.toml --example task_payload -- --list
+cargo run --locked --manifest-path engine/Cargo.toml --example task_payload -- --list-json
+cargo run --locked --manifest-path engine/Cargo.toml --example task_payload -- cyanrex.meeting-minutes 1 \
+  < engine/tests/fixtures/meeting-minutes.json > meeting-draft.json
+```
+
+| 输入格式 | 转换规则 |
+|---|---|
+| `cyanrex.meeting-minutes` 版本 1 | [原始纪要](../../engine/tests/fixtures/meeting-minutes.json)必须包含非空的 `title` 和 `minutes` 字符串。可选的 `actions` 有内容时成为第二项文本。待办只供阅读和编辑。 |
+| `gewyvern.release-gate` 版本 1 | [发布检查报告](review-http.md#审阅-gewyvern-报告)只保留规定的状态字段与阶段计数，供人工核对。 |
+
+[插件描述清单](../../engine/src/domain_packs/task-payload-catalog.json)统一定义输入格式、版本、字节上限、
+界面文案键和有序输出文件。[Rust 宿主](../../engine/src/domain_packs/payload_catalog.rs)校验清单与内置转换器的对应关系。
+`--list-json` 只列出校验后的内置转换器。前端独立构建使用[同一清单的副本](../../frontend/src/features/tasks/task-payload-catalog.json)，
+变更后用该命令的输出更新副本。通用测试逐字节比对两份文件。Rust 命令行不会加载浏览器中的插件或授权。
+
+`TaskPayloadAdapter::select` 按输入格式和版本精确匹配，缺失或重名时停止。文件名、语言标签和正文都不能选择插件。
+适配器只提供标题和有序文本。平台生成本地标签对应的初始修订号，编码为 `cyanrex.task-draft` v1，
+再用下方的严格导入器校验实际输出。由此得到的 `PreparedTaskDraft` 可通过 `as_bytes()` 下载，
+或通过 `into_publication_plan()` 交给[会话发布流程](session-task-draft-publication.md)。
+草稿不携带插件绑定、授权或审阅结论。转换不会创建任务、发出邀请或启动执行器。
+
+## 第三方文本映射
+
+编辑器在本机离线处理 [JSON 字段映射](../../frontend/src/features/tasks/taskTextPlugin.ts)，不验证插件来源。
+插件不能执行代码、访问网络或存储，也不会获得服务端权限。
+
+1. 打开**插件目录**，点**添加插件**，选择 [worklog-plugin.json](../../examples/worklog-plugin.json)。
+   清单上限为 16 KiB。核对名称、版本、字段映射和申请的权限，确认添加。插件初始停用。
+2. 确认**允许预览**（`selected-json.preview`），再点**选择文件预览**，选择
+   [worklog-input.json](../../examples/worklog-input.json)。只使用你选定的 JSON 文件（最多 256 KiB），
+   将字符串映射为纯文本。核对标题 *Weekly update*、`summary.txt` 和可选的 `next.txt`。
+   只读预览无法读取或修改现有草稿。
+3. 授权预览后，只有清单申请了 `draft.replace`，才会出现**允许确认替换**。
+   单独授权后重新选文件，核对内容。每次**替换草稿**都需你确认，且会覆盖整份草稿。要保留原稿，请先下载。
+
+自定义映射时，用 `titleField` 指定标题字段，用 `outputs` 定义 1 到 8 个不同名的 `.txt` 文件，
+至少一项必填。输入文件只能包含清单声明的顶层字符串字段。
+
+**撤销授权**会立即中止未完成的读取。**移除插件**需要确认。两者都不会改变草稿正文。
+同名插件即使版本不同，也要先移除旧版，再添加并重新授权。每份草稿最多添加 8 个第三方插件。
+插件和授权只保留在当前草稿的内存中，替换或清空草稿、离开页面时一并清除。
+
 ## 导入契约与兼容范围
 
 输入沿用本地草稿外形：`{ format: "cyanrex.task-draft", version: 1, title, payload }`。

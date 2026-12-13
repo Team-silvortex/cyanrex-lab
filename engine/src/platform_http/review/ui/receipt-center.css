@@ -1,0 +1,54 @@
+/* Only the opt-in message center requests this stylesheet. */
+#mail-actions, #start { display: none; }
+#center-nav, #center-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#center-nav { margin: 0 0 18px; }
+#center-nav button {
+  display: flex; align-items: center; gap: 10px; color: var(--teal); min-width: 0; overflow-wrap: anywhere;
+}
+#center-nav svg {
+  width: 21px; height: 21px; fill: none; flex: none; stroke: currentColor;
+  stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+}
+#center-nav button[aria-pressed=true] {
+  color: white; background: var(--teal); border-color: var(--teal); opacity: 1;
+}
+#center-nav:not(.choose-box) small { display: none; }
+#center-nav.choose-box {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: stretch;
+}
+#center-nav.choose-box button {
+  border: 1px solid var(--line); border-radius: 18px; padding: clamp(20px, 3vw, 32px);
+  flex-direction: column; align-items: flex-start; font-size: 1.25rem; text-align: start; position: relative;
+}
+#center-nav.choose-box button:hover { border-color: var(--teal); }
+#center-nav.choose-box button::after { content: "→"; position: absolute; right: 24px; top: 24px; }
+#center-nav.choose-box svg { width: 44px; height: 44px; padding: 10px; background: #e1f1ea; border-radius: 12px; }
+#center-nav.choose-box small { font-size: .96rem; font-weight: 400; color: var(--muted); }
+#center-switch { margin-inline-start: auto; }
+#center-tools { margin-bottom: 16px; gap: 0 16px; }
+#center-unread {
+  display: inline-flex; align-items: center; gap: 8px;
+  color: #254c8d; border-radius: 24px; border-color: #b9cdea; font-size: .94rem;
+}
+#center-unread[aria-pressed=true] { background: #254c8d; color: white; border-color: #254c8d; }
+#center-count {
+  display: grid; place-items: center; min-width: 1.5rem; min-height: 1.5rem; border-radius: 1em;
+  color: #254c8d; background: #e5efff; font-size: .85rem; font-variant-numeric: tabular-nums;
+}
+#center-find { margin-inline-start: auto; }
+#center-find-help { flex-basis: 100%; text-align: end; }
+#center-empty, #conversations-empty { text-align: center; padding: 32px 0; }
+#conversations-panel .heading { align-items: center; }
+#conversations-panel h2 { width: auto; }
+#conversation-items bdi { min-width: 0; overflow-wrap: anywhere; }
+#conversation-items .open-thread { padding-block: 17px; }
+#conversation-items .open-thread:has(.unread) { border-inline-start: 4px solid #4974b6; }
+@media (max-width: 660px) {
+  #center-nav.choose-box { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  #center-nav:not(.choose-box) button { padding-inline: 8px; justify-content: center; flex: 1; font-size: .93rem; }
+  #center-nav:not(.choose-box) #center-switch { flex-basis: 100%; }
+  #center-nav:not(.choose-box) svg { width: 18px; height: 18px; }
+  #center-tools { gap: 4px 12px; }
+  #center-find { padding: 4px 0; }
+  #center-find-help { text-align: start; }
+}

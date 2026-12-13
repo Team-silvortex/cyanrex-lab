@@ -1,170 +1,119 @@
-# cyanrex-lab
+# <img src=".github/media/cyanrex.svg" alt="" width="38" height="38" align="top"> Cyanrex Lab
 
-[简体中文](README.zh-CN.md)
+**Share one version of a task. Talk it through. Record what you agreed on.**
+
+Cyanrex is a self-hosted collaboration and teaching platform. A task can be a field trip plan,
+meeting notes or a programming exercise. Code and execution are optional.
+
+**[Try the sample draft](#try-the-sample-draft)** · [Review together](#review-together) · [Documentation](docs/en/README.md) · [简体中文](README.zh-CN.md)
+
+<picture>
+  <source media="(max-width: 600px) and (prefers-reduced-motion: no-preference)" srcset=".github/media/mobile-en.webp">
+  <source media="(max-width: 600px)" srcset=".github/media/mobile-en.png">
+  <source media="(prefers-reduced-motion: no-preference)" srcset=".github/media/stargazing-en.webp">
+  <img width="100%" src=".github/media/stargazing-en.png" alt="Stargazing night, revision 4. A reviewer asks which gate to meet at. You reply “North gate at 7:30 pm” and offer to bring the telescope. The reviewer offers to bring star charts. Marking the reply as read leaves the review open.">
+</picture>
+
+[Replay 13s](.github/media/stargazing-en.webp) · [Still image](.github/media/stargazing-en.png) · [Sample JSON](examples/stargazing-en.json)
 
 Version: `0.8.3`
 
-Cyanrex is a self-hosted collaboration and teaching platform. A Task owns its goal and optional
-content payload; code and execution are not required. eBPF teaching is the first supported domain,
-not the definition of every task.
+The demo uses the review UI with sample data offline. **Conversations require a host with messaging enabled.**
+The default Docker setup gives you the local draft editor and the teaching app.
 
-The current teaching application, local task authoring and independent platform host have different
-entry points and persistence boundaries. Start with the path that matches your work below.
+## Try the sample draft
 
-[Documentation](docs/en/README.md) · [Current status](docs/en/project-status.md) ·
-[Architecture map](docs/en/architecture-map.md) · [Reference index](docs/en/reference-index.md) ·
-[Changelog](CHANGELOG.md)
+Already signed in? Open **Task draft** (`/tasks/new`) and jump to [the exercise](#change-the-meeting-time).
+If your teacher sent you a [classroom link](docs/en/classroom-connection.md), use your own account there.
 
-## Start here
-
-- **Learn:** follow the [student guide](docs/en/student-guide.md) and five introductory labs.
-- **Teach:** use the [teacher guide](docs/en/teacher-guide.md) for classroom and deployment authority.
-- **Deploy or maintain:** choose the [Docker guide](docker/README.md) or
-  [installed-package operations](docker/README-DEPLOY.md); use the [runtime reference](docs/en/runtime-reference.md)
-  for complete commands and API details.
-- **Develop the platform:** read the [architecture map](docs/en/architecture-map.md),
-  [capability map](docs/en/platform-network.md) and [contributing guide](CONTRIBUTING.md).
-- **Integrate an API:** start with the [JavaScript SDK](sdk-js/README.md), not a preparatory platform route.
-
-The [documentation index](docs/en/README.md) provides role-based reading paths. The
-[reference index](docs/en/reference-index.md) groups detailed contracts, implementation guides and history.
-
-## Current Capabilities
-
-| Area | Available path | Important boundary |
-|---|---|---|
-| Teaching | Authenticated browser workflow, eBPF checks/runs, learning history and teacher feedback | Shared-kernel execution is not student isolation |
-| Task authoring | Local drafts, optional text payloads, 14 editor language profiles, reviewed imports and downloads | No generic browser server saving, autosave or Run dispatch |
-| Platform host | Explicit Linux loopback HTTP/native TLS host with bounded Sessions, private Tasks and opt-in fixed-slot body saving | Separate startup/storage; no normal-app/SDK saving or LAN deployment |
-| Collaboration | [Share activity, individual revocation and conversations](docs/en/review-http.md#collaboration-activity) with personal unread markers and paged history | Hosts opt into messaging for existing shares. Visible pages check for updates. |
-| Large-file transfer | Authorized publication, grants, verified chunks and explicit delivery components | Not mounted in the normal application UI; no restart recovery |
-| SDK and AI adaptation | Typed Engine client, host profiles and explicit agent tool-format adapters | No autonomous AI orchestration or provider transport |
-| Federation | Linux LAN discovery and [`cyanrex-pair`](docs/en/federation-node-identity.md#f2f-pair-two-nodes) for mutually approved pairing, key rotation and offline revocation | Discovery results are unverified. Pairing grants no workspace access. Traversal and relay transport remain open. |
-
-The main web app, platform Session and Task panel, and Linux desktop panel support English,
-Simplified Chinese, **繁體中文** (`zh-Hant`), Spanish, Japanese and Korean. Course texts are available in English and Simplified Chinese.
-When a Traditional Chinese text is missing, the app tries Simplified Chinese first, then English,
-and identifies the language shown. See [translation coverage](docs/en/localization.md).
-
-See [project status](docs/en/project-status.md) for current gaps and next steps, and
-[capability maturity](docs/en/capability-maturity.md) for implementation and evidence detail.
-Released changes and post-tag security fixes are recorded separately in [CHANGELOG.md](CHANGELOG.md).
-
-## Quick Start
-
-Run the existing teaching application on a trusted Linux/WSL2 host or a disposable Docker environment.
-Read the [security guide](docs/en/security.md) before granting kernel privileges.
+For a personal instance, use a trusted Linux or WSL2 machine with Docker Compose.
+Read the [security guide](docs/en/security.md) first. The teaching Engine has privileged access
+to the Linux kernel. Keep it off untrusted networks and give untrusted learners separate environments.
 
 ```bash
+git clone https://github.com/Team-silvortex/cyanrex-lab.git
+cd cyanrex-lab
 ./start.sh start --mode docker
 ./start.sh status
-./start.sh diagnose
-./start.sh logs
-./start.sh stop
 ```
 
-Use `--mode wsl` for the WSL2 Linux kernel or `--mode native` for native Linux.
-eBPF always targets a Linux kernel; Docker Desktop observes its VM kernel, not the desktop OS.
+Open [localhost:3000](http://localhost:3000). The first launch generates the `admin` password and
+TOTP secret in `docker/.env`. Keep this file private and add the secret to your authenticator.
+On a personal instance you are the teacher. Registration starts closed.
 
-Default local endpoints:
+### Change the meeting time
 
-- Frontend: `http://localhost:3000`
-- Engine health: `http://localhost:8080/health`
-- PostgreSQL: `127.0.0.1:15432`, not exposed to the LAN
+1. Open **Task draft**. Download any work you want to keep first. Opening a file replaces the entire draft.
+2. Choose **Open task draft** and select [stargazing-en.json](examples/stargazing-en.json)
+   from `examples/` in the checkout. Confirm to load the plan and equipment checklist.
+3. In `plan.md`, change **19:30** to **19:15**. Choose **Download task draft** and check that your browser saved the JSON file.
+4. Reopen the downloaded copy. You should see **19:15** and the original checklist.
 
-The seeded `admin` account has the `teacher` role and manages both teaching and deployment.
-Single-person use makes you the teacher. Initial password and TOTP material are generated in the
-private, Git-ignored `docker/.env`; do not publish that file. Registration is disabled by default.
+Drafts live in page memory until you download a copy. Editing here never uploads or runs your content.
+See the [editor guide](docs/en/editor.md) for text imports, Android and 14 language profiles.
 
-Use `/ebpf` and `/learn` for teaching. `/tasks/new` (`/editor` is a compatibility entry) owns a
-local task draft; a downloaded draft is not a server-saved Task.
-The [editor guide](docs/en/editor.md) explains persistence and navigation limits.
+Stop your personal instance with `./start.sh stop`. If startup fails, try `./start.sh diagnose` and the
+[troubleshooting guide](docs/en/troubleshooting.md). For an extracted offline package, follow
+`README-DEPLOY.md` inside the package or the [deployment guide](docker/README-DEPLOY.md).
 
-For the **independent platform host**, follow its [explicit startup guide](docs/en/platform-loopback-host.md).
-Starting the teaching application does not initialize or migrate collaboration storage.
-The default host retains eight routes/seven response lanes. Explicit `--task-text-publication` enables
-the ninth route/eighth lane; that POST publishes against an owned Draft baseline without updating the Task.
-In 0.6.6, the thirteen-asset `--session-ui` page saves fixed text slots only with both flags, then separately confirms its manifest PUT.
-Full launcher options, account settings and runtime endpoints are in the
-[runtime reference](docs/en/runtime-reference.md).
+## Review together
 
-## Next-generation Architecture
+| Local draft · teaching app | Shared revision · optional review host |
+| --- | --- |
+| [![The Markdown plan and equipment checklist in the task editor](.github/media/draft-en.webp)](.github/media/draft-en.webp) | [![Revision 4 with the conversation and review activity side by side](.github/media/thread-en.png)](.github/media/thread-en.png) |
+| Edit your own copy and download it as JSON. | Discuss an existing server task with one reviewer. |
 
-Task, Artifact, Run and Review have separate responsibilities: task intent and lifecycle, immutable
-content revisions, an execution attempt, and version-bound judgment. Identity and Workspace scope
-ownership; a current Session authorizes commands within their storage transaction.
+These are separate workflows. The draft file stays on your device. For the conversation above,
+a developer must [configure the review router](docs/en/review-http.md) and
+[enable messaging](docs/en/review-http.md#two-way-text-messages) on a host with two accounts and a stored task.
+Neither the teaching app nor the default platform host mounts these pages.
 
-The [architecture map](docs/en/architecture-map.md) describes current wiring.
-The [detailed architecture](docs/en/architecture.md) records implementation boundaries; the
-[next-generation design](docs/en/next-architecture.md) describes the target, not completed AI,
-generic Run, cross-user collaboration or live-migration capabilities.
+1. **Invite a reviewer.** As the owner, open `/platform/reviews`, switch from read-only sharing to a review invitation,
+   check the recipient and revision, then confirm.
+2. **Talk through the details.** Sign in separately. On `/platform/reviews/receipt`, open **Conversations**,
+   then **Sent** or **Received**. Open the share and choose **Send message** to reply.
+   The visible conversation checks for replies and loads older messages 20 at a time.
+3. **Decide on that revision.** The reviewer can approve, request changes or comment.
+   The owner can accept an approval for that version. A chat reply or a read marker leaves the decision unchanged.
 
-## Repository Layout
+Each share has its own conversation. Only you see your unread markers. The owner can
+[revoke one share](docs/en/review-http.md#owner-outbox) without closing the others.
 
-```text
-frontend/
-engine/
-sdk-js/
-modules/
-docker/
-scripts/
-docs/
-reports/
-```
+**In development** · The [message center](docs/en/review-http.md#message-center) finds unread conversations.
+The Linux [paired-device library](docs/en/review-http.md#read-only-message-sync-between-paired-devices)
+lets a participant pull a read-only copy of one conversation onto a second authorized device.
+This needs a native integration and has no browser controls yet.
+You can also [prepare a Gewyvern report for review](docs/en/review-http.md#review-a-gewyvern-report) from an existing release check.
 
-`frontend/public/course/` is generated from `docs/`; edit the sources and then synchronize.
-Detailed document responsibilities and the complete topic inventory are in the
-[reference index](docs/en/reference-index.md).
+## Explore Cyanrex
 
-## Deployment and updates
+| I want to… | Where to start |
+| --- | --- |
+| Learn or teach | Open `/learn` for five introductory labs and `/ebpf` for Linux exercises. See the [student guide](docs/en/student-guide.md) or [teacher guide](docs/en/teacher-guide.md). |
+| Run my own server | Choose the [Docker setup](docker/README.md) for teaching or the separate [low-privilege Linux host](docs/en/platform-loopback-host.md) for private tasks on loopback. |
+| Pair two computers | The [Linux desktop panel](docs/en/federation-discovery.md) shows nearby nodes. [Confirm both identities](docs/en/federation-node-identity.md#f2f-pair-two-nodes) before pairing. Workspace access requires a separate grant. |
+| Integrate an app or agent | Use the Engine’s [OpenAPI contract](engine/openapi/openapi.json) and [JavaScript SDK](sdk-js/README.md). You choose which tools to expose and how to call the provider. |
+| Distribute large files | Developers can integrate [publication, grants and verified downloads](docs/en/large-file-distribution.md). The default app has no file delivery screen. |
 
-A source checkout and an extracted offline package use different operational commands.
-Use the [deployment guide](docker/README-DEPLOY.md) for package verification, routine health
-observations and safe updates, and the [runtime reference](docs/en/runtime-reference.md#25-build-a-distribution-package)
-for packaging and verified extraction.
+The main web app, Session and Task pages, and Linux desktop panel support English, 简体中文, 繁體中文,
+Español, 日本語 and 한국어. Review pages support English, both Chinese scripts and Korean.
+Course material is available in English and Simplified Chinese. See [language coverage](docs/en/localization.md).
 
-Installation smoke and live-kernel acceptance belong on disposable hosts, not an installed classroom
-instance. A dependency or lockfile change does not patch running binaries or containers; rebuild and
-redeploy. Do not expose the privileged Engine directly to untrusted networks.
+## Build and contribute
 
-## API Contract
+[Project status](docs/en/project-status.md) · [Architecture map](docs/en/architecture-map.md) ·
+[Capability map](docs/en/current-capability-network.md) · [Reference index](docs/en/reference-index.md) · [Changelog](CHANGELOG.md)
 
-The existing Engine serves its generated [OpenAPI 3.1 contract](engine/openapi/openapi.json) at
-`GET /openapi.json`. The [Engine reference](engine/README.md) and
-[JavaScript SDK guide](sdk-js/README.md) cover runtime access and integration.
-The independent platform host is not automatically part of that public Engine/SDK contract.
+Start with the [contributing guide](CONTRIBUTING.md) and [test workflow](TDD.md).
+Run `./scripts/quality-gate.sh --security` at the repository root with `cargo-audit` installed.
+The [testing guide](docs/en/testing-guide.md) covers database, browser and live-kernel checks.
 
-Full authentication, eBPF, Runner, script, learning and persistence details are in the
-[runtime API reference](docs/en/runtime-reference.md#auth-api-implemented).
+[Report a bug](https://github.com/Team-silvortex/cyanrex-lab/issues/new?template=bug_report.yml) ·
+[Propose a feature](https://github.com/Team-silvortex/cyanrex-lab/issues/new?template=feature_request.yml) ·
+[Report a security issue privately](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Apache 2.0](LICENSE)
 
-## Engineering Rule
+---
 
-Follow [CONTRIBUTING.md](CONTRIBUTING.md) and [TDD.md](TDD.md). Run checks from the repository root:
-
-```bash
-./scripts/quality-gate.sh --security
-```
-
-The security option requires `cargo-audit`; install it with `cargo install cargo-audit --locked`.
-The [testing guide](docs/en/testing-guide.md) separates default checks, explicit database/browser
-fixtures and privileged acceptance. Passing a mocked browser fixture does not prove live authorization
-or server saving.
-
-### CI Gate (`ci-gate`)
-
-The `CI gate` aggregates the required audit, formatting, Rust, frontend, SDK, permissions and distribution
-jobs. See the [runtime CI reference](docs/en/runtime-reference.md#ci-gate-ci-gate) for details.
-
-### Tag candidate acceptance
-
-New annotated version tags trigger immutable metadata and offline-package acceptance checks;
-they do not publish a GitHub Release or deploy services. Follow the
-[release workflow](CONTRIBUTING.md#release-workflow), and keep dated outcomes in
-[release reports](reports/releases/0.6.9/README.md) rather than the homepage.
-
-## Contributing
-
-Cyanrex is free and open source under [Apache License 2.0](LICENSE). Contributions to collaboration,
-teaching domains, payload tools, translations and operations are welcome.
-Follow the [code of conduct](CODE_OF_CONDUCT.md) and report vulnerabilities through the
-[private security process](SECURITY.md).
+**Why a cyan dragon?** It’s our nod to IDA, Ghidra and the red dragons of the security world.
+In Chinese, even a T. rex (暴龙) has a dragon (龙) in its name.
+Meet Cyanrex, our cyan T. rex, at the north gate at 7:30 pm. Look for the yellow scarf.

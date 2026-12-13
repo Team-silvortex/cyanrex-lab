@@ -329,8 +329,9 @@ R1b 的合成管理员需能创建角色及独立数据库，以运行函数权�
 默认 Cargo 只编译、忽略真实 SQL 用例；库存／CI 接线不是远端通过结果。
 这些检查覆盖引擎存储和命令。浏览器、制品发布和局域网部署需要单独验证。
 
-HTTP 层的 `bash scripts/test-platform-review-preflight.sh` 选取 31 项 SQL 测试，
+HTTP 层的 `bash scripts/test-platform-review-preflight.sh` 选取 32 项 SQL 测试，
 其中名单、[活动中心](review-http.md#活动中心)、[协作会话](review-http.md#协作会话)和[文字消息](review-http.md#双向文字消息)各 3 项。
 另有 2 项检查会话排序、名单隔离、历史分页和页外消息绑定。
+还有 1 项检查消息来源，在 Linux 下通过内存 TLS 验证两台已配对设备间的增量读取。
 `bash scripts/test-session-review-http.sh` 单独选取 8 项独立路由测试。
 前置条件和独立的 Chrome 测试夹具见[测试指南](testing-guide.md)。

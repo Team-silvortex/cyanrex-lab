@@ -5,6 +5,7 @@ import TextPayloadEditor from "../editor/EditorWorkspace";
 import { useEditorInput } from "../editor/useEditorInput";
 import { useEditorIntent } from "../editor/useEditorIntent";
 import { MAX_TASK_PAYLOAD_ITEMS } from "./taskDraft";
+import TaskDraftActions from "./TaskDraftActions";
 import { useTaskDraftController } from "./useTaskDraftController";
 import TaskDraftAgent from "./TaskDraftAgent";
 
@@ -38,8 +39,8 @@ export default function TaskDraftWorkspace() {
   const titleField = useRef<HTMLInputElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const payloadList = useRef<HTMLUListElement>(null);
-  const { draft, generation, selectedId, selected, dirty, notice, busy, dialog,
-    readGrantedDraft, changeTitle, addText, changeItem, removeText, reset, importDraft, importFiles, exportDraft, selectItem,
+  const { draft, generation, selectedId, selected, dirty, notice, plugins, busy, dialog,
+    readGrantedDraft, changeTitle, addText, changeItem, removeText, reset, importDraft, importFiles, importPayload, exportDraft, selectItem,
   } = useTaskDraftController(t);
   const { nativeInput, onInputModeChange, inputRef, showBody } = useEditorInput();
   const editorIntent = useEditorIntent(!nativeInput && !busy && !draft.payload.length);
@@ -65,15 +66,16 @@ export default function TaskDraftWorkspace() {
         <input ref={titleField} data-testid="task-title" value={draft.title} maxLength={256} disabled={busy}
           placeholder={t("taskDraft.titlePlaceholder")} onChange={event => changeTitle(event.target.value)} />
       </label>
-      <div className="task-draft-actions" role="group" aria-label={t("taskDraft.title")}>
+      <TaskDraftActions key={generation} busy={busy} plugins={plugins} importPayload={importPayload}>
         <input data-testid="task-draft-import" ref={upload} hidden type="file" accept=".json,application/json" disabled={busy}
           onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; importDraft(file); }} />
         <button type="button" className="button-secondary" disabled={busy} onClick={() => upload.current?.click()}>{t("taskDraft.import")}</button>
         <button data-testid="task-draft-export" type="button" className="button-primary" disabled={busy} onClick={exportDraft}>{t("taskDraft.export")}</button>
         <button data-testid="task-draft-reset" type="button" className="button-danger" disabled={busy} onClick={reset}>{t("taskDraft.reset")}</button>
-      </div>
+      </TaskDraftActions>
       <p data-testid="task-draft-status" className="meta task-draft-status">{t(dirty ? "taskDraft.unsaved" : "taskDraft.emptyStatus")}</p>
-      {notice && <p className="task-draft-notice" role={notice === "taskDraft.downloadStarted" || notice === "taskDraft.filesAdded" ? "status" : "alert"}>{t(notice)}</p>}
+      {notice && <p className="task-draft-notice" role={notice === "taskDraft.downloadStarted" || notice === "taskDraft.filesAdded" ? "status" : "alert"}>
+        {typeof notice === "string" ? t(notice) : t(notice.key, { max: notice.max })}</p>}
     </section>
     <div className="task-draft-layout">
       <aside className="panel task-payload-panel" aria-label={t("taskDraft.payload")}>

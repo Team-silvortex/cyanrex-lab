@@ -193,6 +193,18 @@ In 0.8.3, owners can revoke an individual share from the [outbox](review-http.md
 Hosts that enable [two-way text](review-http.md#two-way-text-messages) also provide [Conversations](review-http.md#conversations-and-message-history) for active received and sent shares.
 The current list page or conversation updates while visible and still supports manual refresh. History loads 20 messages at a time, up to 100 per share. Server push and default host integration remain open.
 
+On the combined router, `with_thread_messages` also enables the [Message center](review-http.md#message-center)
+at `/platform/reviews/messages`. The sharing and receipt pages link to it. Opening it loads no
+personal data. Choose Received or Sent and, for sent shares in roster mode, select one reviewer.
+The unread filter counts each unread conversation on the current page once. A manual
+search reads summaries on up to three more pages, stopping at the first page with
+unread activity. The result covers only the pages checked. Share permissions stay the same.
+
+The native Linux library separately supports [read-only sync between paired devices](review-http.md#read-only-message-sync-between-paired-devices).
+A participant's second device can pull both sides of one conversation. The source checks the local
+Session and share on every page. There is no browser integration or cross-authority account grant.
+The in-memory TLS fixture does not cover a physical network. Snapshot scores stay unchanged.
+
 In 0.7.8, a separate [event outbox](review-delegation-store.md#delegation-events) lets owners pull committed issue and revoke events. The snapshot scores stay unchanged.
 
 At the time of the snapshot, the [job model](../../engine/src/models/runner_job.rs),

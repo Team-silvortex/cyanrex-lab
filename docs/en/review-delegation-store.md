@@ -389,9 +389,10 @@ Default Cargo tests compile but ignore real SQL cases; inventory/CI wiring is no
 remote run. These checks cover engine storage and commands. Browser, artifact publication
 and LAN deployment require separate verification.
 
-For HTTP, `bash scripts/test-platform-review-preflight.sh` selects 31 SQL cases,
+For HTTP, `bash scripts/test-platform-review-preflight.sh` selects 32 SQL cases,
 including three each for rosters, [activity](review-http.md#collaboration-activity), [threads](review-http.md#conversation-threads) and [messages](review-http.md#two-way-text-messages).
 Two more cases in that suite cover conversation order, roster isolation, message paging and off-page bindings.
+One checks the message source and, on Linux, incremental reads between two paired devices over in-memory TLS.
 `bash scripts/test-session-review-http.sh` selects
 eight standalone cases. See the [testing guide](testing-guide.md) for prerequisites
 and the separate Chrome fixtures.

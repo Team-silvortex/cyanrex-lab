@@ -42,6 +42,7 @@ node --test scripts/tests/reviewReceipt.browser.mjs
 node --test scripts/tests/reviewActivity.browser.mjs
 node --test scripts/tests/reviewThread.browser.mjs
 node --test scripts/tests/reviewSync.browser.mjs
+node --test scripts/tests/reviewCenter.browser.mjs
 bash scripts/test-platform-review-browser.sh
 bash scripts/test-platform-session-ui-browser.sh
 bash scripts/test-platform-task-reader-browser.sh

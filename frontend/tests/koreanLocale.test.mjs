@@ -27,7 +27,7 @@ test("Korean is an explicit selectable locale with a complete independent dictio
   assert.ok(translations.ko, "persisted Korean preferences must resolve their own dictionary");
   assert.notEqual(translations.ko, translations.en);
   const korean = flatten(translations.ko);
-  assert.equal(Object.keys(english).length, 888);
+  assert.equal(Object.keys(english).length, 931);
   assert.deepEqual(Object.keys(korean).sort(), Object.keys(english).sort());
   for (const [key, value] of Object.entries(korean)) {
     assert.ok(value.trim(), key);
@@ -44,6 +44,10 @@ test("Korean translates critical identity safety editor and local-only notices r
     "editor.localOnly", "editor.touchText", "editor.useTouch", "editor.useMonaco",
     "editorIntelligence.ariaLabel", "editorIntelligence.plainText", "editorIntelligence.snippets.rust.fn",
     "taskDraft.importFilesConfirm", "taskDraft.filesAdded", "draftAgent.scope", "draftAgent.revoke", "draftAgent.verified",
+    "taskDraft.payloadImport", "taskDraft.payloadHintImport", "taskDraft.payloadSearch", "taskDraft.payloadNoResults",
+    "taskDraft.payloadClearSearch", "taskDraft.payloadOptional", "taskDraft.payloadChoose", "taskDraft.payloadOutputs", "taskDraft.payloadLocal",
+    "taskDraft.pluginThirdParty", "taskDraft.pluginImportNote", "taskDraft.pluginBlocked", "taskDraft.pluginPreviewNote",
+    "taskDraft.pluginReplaceNote", "taskDraft.pluginRevoke", "taskDraft.pluginRemoveNote", "taskDraft.pluginExpired",
     "settings.verifyBeforeSave", "learn.documentFallback",
     "aiAgents.endpointHint", "aiAgents.credentialRef", "runtimeText.missingGpl", "runtimeText.cHoverPass",
     "helper.explicitCheckHint", "helper.checkFailed", "settings.runnerSourceCheckout",

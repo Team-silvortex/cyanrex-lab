@@ -169,6 +169,7 @@ export function createWorkflow({
 }
 
 export const labels = {
+  centerLink: ["Message center ↗", "消息中心 ↗", "메시지 센터 ↗", "訊息中心 ↗"],
   openReceipt: ["Activity, mailboxes & receipts ↗", "活动中心、收发件箱与回执 ↗", "활동 센터, 편지함 및 확인서 ↗", "活動中心、收寄件匣與回執 ↗"],
   title: ["Share a task revision · Cyanrex", "分享任务版本 · Cyanrex", "작업 버전 공유 · Cyanrex", "分享任務版本 · Cyanrex"],
   language: ["Language", "语言", "언어", "語言"],
@@ -242,6 +243,7 @@ function mount() {
   const status = el("status");
   const flow = createWorkflow({ update: render });
   const listed = document.documentElement.hasAttribute("data-reviewers");
+  el("center-link").hidden = !document.documentElement.matches("[data-threads][data-messages][data-live]");
   const picker = listed && reviewerPicker(() => ["draft", "error", "ready"].includes(flow.state.phase), () => {
     flow.cancel();
     render(flow.state, false);

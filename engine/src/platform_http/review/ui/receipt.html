@@ -7,12 +7,15 @@
   <title data-t="title">Review a task · Cyanrex</title>
   <link rel="stylesheet" href="/platform/reviews/review.css">
   <link rel="stylesheet" href="/platform/reviews/receipt.css">
+  <!--center-assets-->
   <script type="module" src="/platform/reviews/receipt.js"></script>
 </head>
 <body>
   <header>
     <div class="brand"><span aria-hidden="true">C</span> CYANREX</div>
     <a class="nav" href="/platform/reviews" data-t="share">Share a revision</a>
+    <a class="center-link" id="center-link" href="/platform/reviews/messages" data-t="centerTitle" hidden>Message center</a>
+    <a class="center-link" id="receipt-link" href="/platform/reviews/receipt" data-t="centerReturn" hidden>Activity &amp; receipts</a>
     <label class="locale"><span data-t="language">Language</span>
       <select id="locale"><option value="en">English</option><option value="zh-CN">简体中文</option><option value="ko">한국어</option><option value="zh-Hant">繁體中文</option></select>
     </label>
@@ -31,6 +34,19 @@
     </div>
     <noscript>Enable JavaScript to open a receipt.</noscript>
     <p id="status" tabindex="-1" role="status" data-state="draft" data-t="draft">Sign in to review a revision, check progress on your shares or paste a private receipt.</p>
+    <div id="center-nav" role="group" aria-labelledby="page-heading" hidden>
+      <button type="button" id="center-inbox">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h5l1.6 3h4.8l1.6-3h5M6 5H5L3 13v6a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-6l-2-8h-1M12 3v9m-4-4 4 4 4-4"/></svg>
+        <span data-t="activityInbox">Received</span>
+        <small data-t="incomingChats">Conversations about revisions shared with you.</small>
+      </button>
+      <button type="button" id="center-outbox">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 18-7-7 18-3-8zM11 13 21 3"/></svg>
+        <span data-t="activityOutbox">Sent</span>
+        <small data-t="outgoingChats">Conversations about revisions you shared.</small>
+      </button>
+      <button type="button" class="link" id="center-switch" data-t="switchReviewer" hidden>Change reviewer</button>
+    </div>
     <section id="activity-choices" class="card" aria-labelledby="activity-title" hidden>
       <h2 id="activity-title">Activity</h2>
       <button type="button" class="action" id="activity-inbox">
@@ -64,6 +80,14 @@
         <button type="button" class="link" id="conversations-refresh" data-t="inboxRefresh">Refresh</button>
       </div>
       <p class="hint" id="conversation-peer"></p>
+      <div id="center-tools" hidden>
+        <button type="button" id="center-unread" aria-pressed="false">
+          <span data-t="unreadOnly">Unread on this page</span> <span id="center-count" aria-live="polite"></span>
+        </button>
+        <button type="button" id="center-find" class="link" data-t="findUnread" aria-describedby="center-find-help">Find next unread</button>
+        <p id="center-find-help" class="hint" data-t="findHelp">Check up to three more pages without opening any conversation.</p>
+      </div>
+      <p id="center-empty" class="hint" hidden data-t="noUnread">No unread conversations on this page.</p>
       <p id="conversations-empty" class="hint" data-t="noConversations" hidden>No conversations on this page.</p>
       <ul id="conversation-items"></ul>
       <div class="line">
@@ -150,7 +174,7 @@
         <button type="button" id="outbox-next" data-t="inboxNext">Next</button>
       </div>
     </section>
-    <fieldset id="start" class="workspace" disabled>
+    <fieldset id="start" class="workspace" hidden disabled>
       <section class="card">
         <h2><span class="step">1</span><label for="receipt" data-t="receipt">Paste the receipt</label></h2>
         <textarea rows="6" id="receipt" spellcheck="false" autocomplete="off" autocapitalize="none" aria-describedby="help" required></textarea>

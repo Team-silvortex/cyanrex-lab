@@ -9,7 +9,7 @@ use std::{net::IpAddr, sync::Arc};
 #[path = "../../src/bin/cyanrex-platform/serve_loopback/tls/tests/material.rs"]
 mod material;
 
-fn configs(
+pub(super) fn configs(
     version: &'static SupportedProtocolVersion,
     alpn: Option<&[u8]>,
 ) -> (Arc<ClientConfig>, Arc<ServerConfig>) {

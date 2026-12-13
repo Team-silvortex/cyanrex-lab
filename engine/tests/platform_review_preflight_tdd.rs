@@ -44,6 +44,8 @@ mod activity;
 mod conversations;
 #[path = "platform_review_preflight/flow.rs"]
 mod flow;
+#[path = "platform_review_preflight/gewyvern.rs"]
+mod gewyvern;
 #[path = "platform_review_preflight/inbox.rs"]
 mod inbox;
 #[path = "platform_review_preflight/mailbox.rs"]
@@ -56,6 +58,8 @@ mod outbox;
 mod roster;
 #[path = "platform_review_preflight/support.rs"]
 mod support;
+#[path = "platform_review_preflight/sync.rs"]
+mod sync;
 #[path = "platform_review_preflight/threads.rs"]
 mod threads;
 #[path = "platform_review_preflight/waits.rs"]

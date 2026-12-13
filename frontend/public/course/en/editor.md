@@ -88,6 +88,13 @@ There is no rust-analyzer, Pyright, clangd or LSP transport. JSX/TSX profiles ar
 5. **Open task draft** replaces the whole draft from its supported JSON format after confirmation.
    **Remove selected content** and **Clear task draft** also require confirmation and cannot be undone.
    They affect only the in-memory task, not stored files or server records.
+6. For a [raw meeting document or Gewyvern report](task-draft-publication.md#built-in-payload-adapters),
+   open **Plugin catalog**. Find the plugin by name, format or output filename and click
+   **Choose file to preview**. Review the proposed text. Confirming replaces
+   your current draft and clears its Lese grant. Download the draft first to keep a copy.
+7. To preview your own JSON format, choose **Plugin catalog** → **Add plugin** and follow the
+   [work log example](task-draft-publication.md#third-party-text-mappings). Grant preview separately.
+   You can revoke access immediately. Each whole-draft replacement needs your confirmation.
 
 Each text item is limited to 256 KiB of UTF-8, including typed/pasted edits, and the task accepts up to
 32 items. Invalid Unicode and binary control characters are rejected while preserving accepted content;

@@ -3,6 +3,11 @@ import { useConfirmedAction } from "../../components/useConfirmedAction";
 import { safeEditorFilename } from "../editor/document";
 import { useDraftWarning } from "../editor/useDraftWarning";
 import { importTextFiles, preflightTextFiles } from "./textFileImport";
+import { prepareTaskPayload, TASK_PAYLOAD_ADAPTERS } from "./taskPayloadAdapters";
+import { prepareTextPluginDraft } from "./taskTextPlugin";
+import type { PayloadSource } from "./taskPluginAccess";
+import { useTaskPlugins } from "./useTaskPlugins";
+import { readPayloadFile } from "./readPayloadFile";
 import {
   addPayloadItem, createTaskDraft, createTextPayloadItem, MAX_TASK_DRAFT_BYTES, MAX_TASK_PAYLOAD_ITEMS,
   parseTaskDraft, removePayloadItem, serializeTaskDraft, updatePayloadItem, updateTaskTitle,
@@ -25,9 +30,10 @@ export function useTaskDraftController(t: (key: string, vars?: Record<string, st
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selectedRef = useRef<string | null>(null);
   const [dirty, setDirty] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<string | { key: "taskDraft.payloadTooLarge"; max: number }>("");
   const mounted = useRef(true);
   const safety = useConfirmedAction();
+  const { controls: plugins, permit, reset: resetPlugins } = useTaskPlugins(safety, t);
   const selected = draft.payload.find(item => item.id === selectedId);
   useDraftWarning(dirty, t("taskDraft.leaveConfirm"));
   useEffect(() => {
@@ -42,11 +48,12 @@ export function useTaskDraftController(t: (key: string, vars?: Record<string, st
     revision.current++;
     if (replace) {
       generationRef.current++;
+      resetPlugins();
       setGeneration(generationRef.current);
       choose(next.payload[0]?.id ?? null);
     }
     setDraft(next); setDirty(!empty); setNotice("");
-  }, [choose]);
+  }, [choose, resetPlugins]);
   const checkReviewed = (expected: number, signal: AbortSignal) => {
     if (!mounted.current || signal.aborted || revision.current !== expected) throw new Error(t("taskDraft.stale"));
   };
@@ -168,13 +175,64 @@ export function useTaskDraftController(t: (key: string, vars?: Record<string, st
       setNotice("taskDraft.downloadStarted");
     } catch (error) { setNotice(errorKey(error)); }
   };
+  const importPayload = async (source: PayloadSource, file: File, reading: AbortSignal) => {
+    if (!mounted.current || generation !== generationRef.current || safety.isBusy() || reading.aborted) return;
+    const entry = "plugin" in source ? source : undefined;
+    const grant = entry && permit(entry);
+    if (entry && !grant) { setNotice("taskDraft.pluginExpired"); return; }
+    if (!("plugin" in source) && !TASK_PAYLOAD_ADAPTERS.includes(source)) return;
+    const adapter = "plugin" in source ? source.plugin : source;
+    if (file.size > adapter.maxInputBytes) {
+      setNotice({ key: "taskDraft.payloadTooLarge", max: adapter.maxInputBytes / 1024 });
+      return;
+    }
+    const expected = revision.current;
+    setNotice("");
+    // Reading for preview leaves the editor usable. A later edit invalidates this selection.
+    let bytes: Uint8Array;
+    try { bytes = await readPayloadFile(file, adapter.maxInputBytes, reading, grant); }
+    catch {
+      if (mounted.current && !reading.aborted && !grant?.aborted && !safety.isBusy() && revision.current === expected) {
+        setNotice("taskDraft.readFailed");
+      }
+      return;
+    }
+    if (!mounted.current || safety.isBusy() || reading.aborted || grant?.aborted) return;
+    if (revision.current !== expected) { setNotice("taskDraft.stale"); return; }
+    let next: TaskDraft;
+    try {
+      next = entry ? prepareTextPluginDraft(entry.plugin, bytes) : prepareTaskPayload(adapter.name, adapter.version, bytes);
+    }
+    catch { setNotice("taskDraft.payloadInvalid"); return; }
+    const format = { label: t(entry ? "taskDraft.pluginThirdParty" : "taskDraft.payloadFormat"),
+      value: `${adapter.name} v${adapter.version}` };
+    const after = { label: t("taskDraft.payloadAfter"), value: next.title };
+    const textPreviews = next.payload.map(item => ({ label: item.filename, text: item.text }));
+    if (entry && !permit(entry, "replace")) {
+      safety.inspect({
+        lifetime: grant, action: t("taskDraft.pluginReview"), description: t("taskDraft.pluginPreviewNote"),
+        details: [format, after], textPreviews,
+      });
+      return;
+    }
+    safety.request({
+      lifetime: grant,
+      action: t("taskDraft.payloadReplace"), description: t("taskDraft.payloadConfirm"),
+      details: [format, { label: t("taskDraft.payloadBefore"), value: draftRef.current.title || t("taskDraft.untitled") }, after],
+      textPreviews,
+    }, signal => {
+      checkReviewed(expected, signal);
+      if (entry && (!grant || grant.aborted || permit(entry, "replace") !== grant)) throw new Error(t("taskDraft.pluginExpired"));
+      commit(next, true);
+    });
+  };
   const selectItem = (id: string | null) => {
     if (mounted.current && !safety.isBusy()) choose(id);
   };
   const selectPayload = useCallback(selectItem, [choose, safety.isBusy]);
 
   return {
-    draft, generation, selectedId, selected, dirty, notice, busy: safety.busy, dialog: safety.dialog,
-    readGrantedDraft, changeTitle, addText, changeItem, removeText, reset, importDraft, importFiles, exportDraft, selectItem: selectPayload,
+    draft, generation, selectedId, selected, dirty, notice, plugins, busy: safety.busy, dialog: safety.dialog,
+    readGrantedDraft, changeTitle, addText, changeItem, removeText, reset, importDraft, importFiles, importPayload, exportDraft, selectItem: selectPayload,
   };
 }

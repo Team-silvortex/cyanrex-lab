@@ -77,21 +77,60 @@ check durable read markers across a new connection, repeated confirmation, recip
 Three [messaging](review-http.md#two-way-text-messages) cases check concurrent sends on separate connections, duplicate submissions, read progress during new replies, isolation and unavailable storage.
 Two [conversation and history](review-http.md#conversations-and-message-history) cases check roster isolation, list ordering,
 both cursor directions, unread positions and broken bindings outside the requested page.
-The runner selects **31 SQL cases** (7 + 4 + 6 + 3 + 3 + 3 + 3 + 2) in addition to
-the **8 standalone HTTP cases** above.
+Including device sync and report review, the runner selects **33 SQL cases**
+(7 + 4 + 6 + 3 + 3 + 3 + 3 + 2 + 1 + 1) in addition to the **8 standalone HTTP cases** above.
+
+`gewyvern::postgres_platform_review_gewyvern_report` publishes one [offline summary](review-http.md#review-a-gewyvern-report)
+with the owner's Session, checks the exact text, rejects substitute reviewers and verifies revocation before acceptance.
+Run `cargo test --manifest-path engine/Cargo.toml --locked --test gewyvern_review_tdd --test task_payload_adapter_tdd`
+without a database to check exact input format selection, byte limits, report minimization and both
+[sample drafts](task-draft-publication.md#built-in-payload-adapters).
+Run `cargo test --manifest-path engine/Cargo.toml --locked --lib domain_packs::payload_catalog`
+to check reordered entries, duplicates, wrong versions and incompatible outputs.
+The frontend checks catalog translations, output files and the same fixtures in `test:editor-languages`.
+`test:task-payload-browser` covers narrow-screen catalog search, file selection, preview cancellation, changes during reads,
+assistant grant reset, touch input, export and reopening with a simulated account.
+For [third-party mappings](task-draft-publication.md#third-party-text-mappings), `test:editor-languages`
+checks manifest and input limits. The [browser cases](../../frontend/tests/taskPayloadImport.browser.mjs)
+cover disabled defaults, preview-only access, duplicate names, revocation during a read, confirmed
+removal and replacement, and clearing permissions after a whole-draft replacement.
+
+`sync::postgres_platform_review_replica_source` checks a source with 21 messages from both
+participants and denial after revocation. On Linux the [device sync](review-http.md#read-only-message-sync-between-paired-devices)
+fixture stores each pairing in a separate temporary identity directory and uses a fresh TLS
+connection over in-memory pipes per page. Expect 20 messages, a disconnect, one more message
+and then an empty page, with zero read receipts. A wrong protocol, subscription, Session or
+task revision and revocation of either the share or pairing must leave the cursor unchanged.
+This does not test a physical network or a two-machine deployment.
+
+Run `cargo test --manifest-path engine/Cargo.toml --locked --lib platform_http::review::page_tests`
+to check the static pages. The [Message center](review-http.md#message-center) and its
+assets should return 404 without text messaging. With messaging enabled, check the
+page flags, identical HTML with and without a Session cookie, same-origin restrictions
+and rejection of query parameters and POST requests to the page.
 
 Run `node --test scripts/tests/reviewConfirmationPage.test.mjs scripts/tests/reviewReceipt*.test.mjs scripts/tests/reviewActivityFlow.test.mjs scripts/tests/reviewThread*.test.mjs scripts/tests/reviewLiveFlow.test.mjs`
 for owner confirmation, the R4b3 receipt page, reviewer selection, both mailboxes,
-activity, message paging and late replies during synchronization.
+activity, message paging, cancellation of an unread search and late replies during synchronization.
 With `CYANREX_PLAYWRIGHT_MODULE` and `CYANREX_CHROMIUM_PATH` configured, run
-`node --test scripts/tests/reviewConfirmation.browser.mjs scripts/tests/reviewReceipt.browser.mjs scripts/tests/reviewActivity.browser.mjs scripts/tests/reviewThread.browser.mjs scripts/tests/reviewSync.browser.mjs`
-for Chrome checks with simulated responses. Check that changing the selection or
+`node --test scripts/tests/reviewConfirmation.browser.mjs scripts/tests/reviewReceipt.browser.mjs scripts/tests/reviewActivity.browser.mjs scripts/tests/reviewThread.browser.mjs scripts/tests/reviewSync.browser.mjs scripts/tests/reviewCenter.browser.mjs`
+for six Chrome suites with simulated responses. Check that changing the selection or
 reloading the roster cancels an earlier confirmation and that returning to the
 outbox preserves the selected reviewer. Check all four languages, local times and
 switching between activity and a mailbox on a narrow touch screen.
 Verify that hiding the page pauses updates and showing it resumes them. Loading older
 messages should preserve reading position and incoming replies should preserve drafts.
 A failed update should clear the conversation and stop automatic reads.
+
+In the Message center, check that entering the page sends no requests for personal
+data. Choose Received or Sent and, for a roster outbox, select one reviewer.
+**Unread on this page** should count a conversation with both types of unread
+activity once. Returning to the same page should preserve the filter. Changing
+direction or reviewer, or clearing the page, should reset it.
+**Find next unread** should request only list summaries, stop on the first page
+with a match and check at most three subsequent pages per click. Check cancellation
+and continuation after a search with no matches. The result must refer only to the
+pages checked.
 
 With the same browser settings and the isolated `CYANREX_TEST_DATABASE_URL`
 above, run `bash scripts/test-platform-review-browser.sh`. One Rust test runs
@@ -104,9 +143,10 @@ in 32 POSTs. The fourth enables threads for one pair. Its 35 POSTs include openi
 thread, marking a message and reloading the activity page for each participant.
 The fixture verifies two distinct readers in PostgreSQL. These four scenarios check both participants' views after revocation.
 In the fifth, the reviewer opens a share from Activity and asks a question. The owner
-opens it from Conversations and replies. The reply appears automatically without
-disturbing the reviewer's draft. Both acknowledge their incoming text. The reviewer
-reloads and the owner revokes. The next automatic read is denied, clearing the messages and draft.
+follows **Message center** from the receipt page, opens the same share and replies.
+The reply should appear automatically without disturbing the reviewer's draft.
+Both acknowledge their incoming text. The reviewer reloads and the owner revokes.
+The next automatic read should be denied, clearing the messages and draft.
 The number of extra read-only polls varies with timing.
 SQL checks two messages, two separate receipts, no system acknowledgement and no verdict.
 Each scenario uses isolated owner and reviewer contexts. Its private pipe permits

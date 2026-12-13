@@ -467,6 +467,9 @@ test("receipt UI is local, translated and explicitly selected for CI", async () 
   const read = name => readFile(new URL("../../engine/src/platform_http/review/ui/" + name, import.meta.url), "utf8");
   const html = await read("receipt.html");
   assert.match(await read("index.html"), /href="\/platform\/reviews\/receipt"/);
+  for (const entry of [html, await read("index.html")]) {
+    assert.match(entry, /id="center-link"[^>]*href="\/platform\/reviews\/messages"[^>]*hidden/);
+  }
   assert.doesNotMatch(html, /<form|https?:\/\/|on(?:click|input|submit)=/);
   for (const [, key] of html.matchAll(/data-t="(\w+)"/g)) assert.ok(labels[key], key);
   assert.deepEqual([...html.matchAll(/<option value="(en|zh-CN|ko|zh-Hant)">/g)].map(m => m[1]),
@@ -475,13 +478,14 @@ test("receipt UI is local, translated and explicitly selected for CI", async () 
     assert.equal(row.length, 4);
     assert.ok(row.every(s => s.trim()));
   }
-  for (const name of ["receipt.js", "receipt-api.js", "receipt-flow.js", "receipt-live.js"]) {
+  for (const name of ["receipt.js", "receipt-api.js", "receipt-flow.js", "receipt-live.js", "receipt-center.js"]) {
     assert.doesNotMatch(await read(name), /innerHTML|insertAdjacentHTML|document\.cookie|localStorage|sessionStorage|indexedDB|console\.|sendBeacon|XMLHttpRequest/);
   }
   const ci = await readFile(new URL("../test-platform-browser-ci.sh", import.meta.url), "utf8");
   assert.match(ci, /^node --test scripts\/tests\/reviewReceipt\.browser\.mjs$/m);
   assert.match(ci, /^node --test scripts\/tests\/reviewActivity\.browser\.mjs$/m);
   assert.match(ci, /^node --test scripts\/tests\/reviewSync\.browser\.mjs$/m);
+  assert.match(ci, /^node --test scripts\/tests\/reviewCenter\.browser\.mjs$/m);
   assert.match(ci, /^bash scripts\/test-platform-review-browser\.sh$/m);
   const runner = await readFile(new URL("../test-platform-review-browser.sh", import.meta.url), "utf8");
   assert.match(runner, /^run_review_sql_tests platform_review_browser_tdd browser::postgres_platform_review_browser_two_sessions$/m);

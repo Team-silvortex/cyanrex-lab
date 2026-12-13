@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { executeChromeProbe } from "./chrome-probe-child.mjs";
 
 export const browserFiles = ["tests/taskPayloadEditor.browser.mjs", "tests/editorFilenameImport.browser.mjs",
-  "tests/taskNavigation.browser.mjs", "tests/taskTextFiles.browser.mjs", "tests/leseTaskHost.browser.mjs"];
+  "tests/taskNavigation.browser.mjs", "tests/taskTextFiles.browser.mjs", "tests/taskPayloadImport.browser.mjs", "tests/leseTaskHost.browser.mjs"];
 const baseUrl = "http://127.0.0.1:3217";
 const failureCodes = new Set(["build-missing", "chrome-unavailable",
   "chrome-lookup-timeout", "chrome-lookup-pipe-timeout", "chrome-lookup-failed",

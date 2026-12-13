@@ -174,6 +174,8 @@ pub(crate) use review_pages::{
     SessionReviewActivityItem, SessionReviewActivityPage, SessionReviewPage, SessionReviewPageItem,
     SessionReviewProgress, SessionReviewSide, SessionReviewSummary, REVIEW_PAGE_SIZE,
 };
+#[cfg(target_os = "linux")]
+pub(crate) use review_threads::ReviewSyncPins;
 #[cfg(unix)]
 pub(crate) use review_threads::{
     ReviewThreadAction, ReviewThreadReply, ReviewThreadRequest, ReviewThreadTables,
