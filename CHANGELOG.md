@@ -4,6 +4,10 @@ All notable changes to Cyanrex Lab are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-13
+
+- Add [node key proofs](docs/en/federation-node-identity.md#f2b-one-round-key-proof) and the Linux [`cyanrex-pair` command](docs/en/federation-node-identity.md#f2f-pair-two-nodes). After a [dedicated TLS 1.3 proof](docs/en/federation-node-identity.md#f2c-dedicated-tls-proof) over loopback or a selected private LAN, both operators can [approve the same round](docs/en/federation-node-identity.md#f2d-mutual-approval) and independently [save pairings, rotate keys and revoke peers](docs/en/federation-node-identity.md#f2e-local-pairing-records). Pairing grants no workspace access.
+
 ## [0.7.9] - 2026-12-13
 
 - Add three opt-in Linux commands for LAN discovery. [`announce-lan`](docs/en/federation-discovery.md#f1r-short-lan-announcement) publishes a short announcement, [`presence-lan`](docs/en/federation-discovery.md#f1s-combined-presence-and-discovery) returns a final peer list and [`watch-lan`](docs/en/federation-discovery.md#f1t-live-candidate-list) streams changes. Candidates remain unverified.
@@ -240,9 +244,7 @@ See [local release validation](reports/releases/0.6.8/README.md); remote and dep
 
 ## [0.6.7] - 2026-11-13
 
-This patch source release includes F1c–F1i: an explicit Linux discovery CLI, frozen wire preparation,
-exclusive unicast reception, bounded probing, finite conflict cooldown and receive-only retained
-quiet review. Discovered claims and quiet observations grant no trust or publication authority.
+This patch source release includes F1c–F1i: an explicit Linux discovery CLI, frozen wire preparation, exclusive unicast reception, bounded probing, finite conflict cooldown and receive-only retained quiet review. Discovered claims and quiet observations grant no trust or publication authority.
 There is no announcement service, application startup discovery, verified pairing, traversal,
 relay transport or cross-authority access. Existing teaching and loopback-host boundaries stay unchanged.
 See [local release validation](reports/releases/0.6.7/README.md): the full local gate and 55 isolated
@@ -250,11 +252,7 @@ network cases passed; default ignored cases, remote CI and deployed acceptance r
 
 ### Added
 
-- Add separate F1i retained quiet probing: move the original two sockets, queues, lease/deadline and
-  ingress accounting into an opaque receive-only handle, with a fixed 250 ms review window that
-  cannot renew any original bound. Late conflicts, malformed input, cancellation and interface or
-  time failures close permanently. Close/Drop sends nothing; old F1g/F1h returns still release all
-  sockets. No announcement, controller handoff, automatic retry, startup or permission is added.
+- Add separate F1i retained quiet probing: move the original two sockets, queues, lease/deadline and ingress accounting into an opaque receive-only handle, with a fixed 250 ms review window that cannot renew any original bound. Late conflicts, malformed input, cancellation and interface or time failures close permanently. Close/Drop sends nothing; old F1g/F1h returns still release all sockets. No announcement, controller handoff, automatic retry, startup or permission is added.
 - Add the explicit F1h `MdnsProbeController`: freeze configuration, claim expiry and the original
   interface across at most four admitted attempts within thirty seconds of first use. Conflict
   completion starts a five-second cooldown; early calls perform no interface/entropy/socket work.
@@ -1949,7 +1947,9 @@ cross-user collaboration. The frozen public API compatibility baseline remains 0
 The canonical package metadata advanced directly from `0.2.9` to `0.3.1`. Version `0.3.0` identifies
 the frozen API compatibility snapshot only; it was not a package release and must not be tagged.
 
-[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.8...HEAD
+[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.9...v0.8.0
+[0.7.9]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.8...v0.7.9
 [0.7.8]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.7...v0.7.8
 [0.7.7]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.6...v0.7.7
 [0.7.6]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.7.5...v0.7.6

@@ -174,3 +174,42 @@ fn shared_directory_locks_coexist_without_allowing_an_initializer_to_reserve() {
     assert_eq!(create(&fixture.0), Err(Error::Occupied));
     assert!(!present(&fixture.0, PENDING));
 }
+
+#[test]
+fn changing_the_visible_key_during_use_discards_the_result_under_the_shared_lock() {
+    let fixture = Fixture::new();
+    let identity = create(&fixture.0).unwrap();
+    let key = fixture.0.join(KEY.to_str().unwrap());
+    let replacement = fixture.0.join("replacement");
+    fs::copy(&key, &replacement).unwrap();
+    fs::set_permissions(&replacement, Permissions::from_mode(0o400)).unwrap();
+
+    let result = with_stored_key(&fixture.0, |pair| {
+        assert_eq!(public_identity(pair)?, identity);
+        let directory = open_directory(&fixture.0).unwrap();
+        assert_eq!(
+            lock(&directory, true).unwrap_err().kind(),
+            io::ErrorKind::WouldBlock
+        );
+        fs::rename(&replacement, &key).unwrap();
+        Ok(())
+    });
+    assert_eq!(result, Err(Error::StorageRejected));
+    // Even identical public metadata on a new inode must invalidate the previous operation.
+    assert_eq!(read(&fixture.0).unwrap(), identity);
+}
+
+#[test]
+fn pending_before_or_during_key_use_blocks_output_and_retains_evidence() {
+    let fixture = Fixture::new();
+    create(&fixture.0).unwrap();
+    let result = with_stored_key(&fixture.0, |_| {
+        fs::write(fixture.0.join(PENDING.to_str().unwrap()), b"pending").unwrap();
+        Ok(())
+    });
+    assert_eq!(result, Err(Error::StorageRejected));
+    let second: Result<()> = with_stored_key(&fixture.0, |_| panic!("unexpected key use"));
+    assert_eq!(second, Err(Error::StorageRejected));
+    assert!(present(&fixture.0, PENDING));
+    assert!(present(&fixture.0, KEY));
+}

@@ -26,7 +26,7 @@
 - [详细系统架构](architecture.md)
 - [目标平台架构](next-architecture.md)
 - [联合节点、发现与穿透阶段](federation-discovery.md)
-- [本机节点身份、密钥存储及显式 CLI](federation-node-identity.md)
+- [节点身份与配对命令 `cyanrex-node` 和 `cyanrex-pair`](federation-node-identity.md)介绍密钥存储、离线与 TLS 绑定的持钥证明、双方批准、持久配对、换钥与撤销。
 - [当前功能与模块网络](platform-network.md)
 - [当前功能网络与张量语境](current-capability-network.md)
 - [能力张量与分日期成熟度证据](capability-maturity.md)

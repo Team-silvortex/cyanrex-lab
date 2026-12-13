@@ -1353,6 +1353,25 @@ LAN browser/teacher/student workflow, TLS deployment or VM isolation.
 units. These exercise disposable local files and real subprocesses, not network/SQL/handshake authority.
 CLI success fixtures require an ordinary non-root process; remapped owners must fail closed.
 
+In 0.8.0, F2b adds `federation_node_proof_tdd`, private time and input tests, and compile-fail checks
+for reuse of consumed states. Two temporary nodes and a separately encoded peer exercise signature
+direction, protocol and fingerprint mismatches, stale responses and local key drift. Run on Linux
+with `cargo test --locked --manifest-path engine/Cargo.toml --test federation_node_proof_tdd`.
+The same suite exercises F2c with temporary OpenSSL certificates and real rustls handshakes in memory.
+It checks fragmented and coalesced records, closure, wrong role and connection, and rejects resumption,
+TLS 1.2 and incorrect ALPN. F2d adds approval tests with an independently encoded peer, including
+replayed signatures, reflections back to the signer and local key changes. Separate unit tests check
+the 120-second window from local proof completion.
+For F2e, `federation_node_proof_tdd` and unit tests use disposable local directories to check reopening
+pairings, local and peer key rotation, renewed approval and offline revocation. Retired and revoked
+fingerprints must stay unusable. These tests use no LAN peer, database or desktop panel.
+
+F2f adds `federation_pair_cli_tdd` to the default Linux Cargo suite. It runs two
+`cyanrex-pair` processes on `127.0.0.1` with temporary TLS certificates. It exercises approval
+and checks each saved record separately, including recovery after only one side saved. Run it with
+`cargo test --locked --manifest-path engine/Cargo.toml --test federation_pair_cli_tdd`.
+This loopback test does not establish physical LAN interoperability or desktop integration.
+
 F1b first shipped in 0.6.6; F1c–F1i in 0.6.7; F1j–F1o are included in **0.6.8**. Older `Unreleased` labels below
 preserve implementation stages and dated evidence, not pending source inclusion or deployment acceptance.
 

@@ -1,6 +1,6 @@
 # Project status
 
-Reviewed **2026-12-13**. Source version is **0.7.9**. The API compatibility baseline remains **0.3.0**. Fixed-slot Session-page saving requires both default-off publication/UI flags.
+Reviewed **2026-12-13**. Source version is **0.8.0**. The API compatibility baseline remains **0.3.0**. Fixed-slot Session-page saving requires both default-off publication/UI flags.
 Scoped plain/prefix/isolated-TLS results and the [previous 0.6.9 report](../../reports/releases/0.6.9/README.md) are not late-ACK/BFCache or deployed acceptance; earlier artifacts and dated evidence retain their scope.
 0.7.7 adds review receipts, an inbox, an outbox and an optional host roster of up to eight reviewers. Version 0.7.6 added an optional owner page for confirming shares, inviting a reviewer and revoking access. Version 0.7.5 added [two-person review](review-http.md) for one configured pair and a separate sharing preflight on retained host storage. The default hosts remain unchanged. Version 0.7.4 added [owner preflight for exact-version review](review-delegation-intent.md) and moved Chrono and its SQLx codec to test dependencies. The Runner clocks and [schema 2 capability network](current-capability-network.md) shipped in 0.7.3 retain their original behavior and 0.7.2 review context respectively.
 Version inclusion does not reclassify historical runs or source-only network scores as new CI, published-artifact or deployed acceptance evidence.
@@ -16,7 +16,7 @@ editor without requiring execution, automatic assessment or a Run. eBPF teaching
 
 The mainline has an explicit low-privilege private Task host; the normal browser still edits local drafts.
 The [federated direction](federation-discovery.md) includes F0/F1a–F1o in 0.6.8 and F1p/F1q in 0.7.8. Version 0.7.9 adds three opt-in Linux commands. Use `announce-lan` to announce, `presence-lan` for a final list of peers or `watch-lan` for live updates. The [F1u Linux desktop panel](federation-discovery.md#f1u-linux-desktop-panel) stays open between timed runs. Each run requires confirmation. Candidates remain unverified.
-Source 0.7.0 includes [F2a](federation-node-identity.md) local key create/read only; pairing, shared collaboration, traversal/relay transport, generic execution and deployed-LAN acceptance remain later work.
+[Node identity](federation-node-identity.md) includes F2a local keys since 0.7.0. Source 0.8.0 includes F2b–F2f. F2b/F2c verify possession offline or on one dedicated TLS 1.3 connection. F2d lets both operators approve the same F2c round. F2e lets each side save its pairing, rotate keys and revoke peers offline. The F2f Linux command `cyanrex-pair` supports loopback rehearsal and one pairing on a selected private LAN. Operators exchange approval signatures manually. The pairing UI, federated collaboration, traversal/relay transport, generic execution and deployed-LAN acceptance remain open.
 
 ## Current operating boundaries
 

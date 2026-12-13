@@ -30,7 +30,7 @@ fn positive(value: &str) -> Result<u32, ()> {
     value.parse().map_err(|_| ())
 }
 
-fn directory(value: &str) -> Result<PathBuf, ()> {
+pub(super) fn directory(value: &str) -> Result<PathBuf, ()> {
     if !value.starts_with('/')
         || value == "/"
         || value
@@ -69,28 +69,36 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Options, ()> {
         "identity-show" => Mode::Show,
         _ => return Err(()),
     };
+    let (identity, directory) = process_directory(&text[1..])?;
+    Ok(Options {
+        mode,
+        identity,
+        directory,
+    })
+}
+
+pub(super) fn process_directory(text: &[&str]) -> Result<(PlatformProcessIdentity, PathBuf), ()> {
+    if text.len() != 8 {
+        return Err(());
+    }
     for (index, flag) in ["--uid", "--gid", "--groups", "--directory"]
         .iter()
         .enumerate()
     {
-        if text[index * 2 + 1] != *flag {
+        if text[index * 2] != *flag {
             return Err(());
         }
     }
-    let groups = if text[6] == "none" {
+    let groups = if text[5] == "none" {
         Vec::new()
     } else {
-        text[6]
+        text[5]
             .split(',')
             .take(129)
             .map(positive)
             .collect::<Result<Vec<_>, _>>()?
     };
-    let identity = PlatformProcessIdentity::new(positive(text[2])?, positive(text[4])?, &groups)
+    let identity = PlatformProcessIdentity::new(positive(text[1])?, positive(text[3])?, &groups)
         .map_err(|_| ())?;
-    Ok(Options {
-        mode,
-        identity,
-        directory: directory(text[8])?,
-    })
+    Ok((identity, directory(text[7])?))
 }

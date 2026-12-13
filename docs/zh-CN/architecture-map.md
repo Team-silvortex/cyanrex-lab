@@ -46,7 +46,7 @@ Cyanrex 有教学应用、本地 payload 编辑器及显式组合的后端，源
 | 显式协作后端 | 可信宿主 → 原绑定当前 Session 命令 → 私人资源存储 | 不构造教学 AppState；回环 Session／Task／文本能力显式组合 |
 | 本地payload编辑 | `/tasks/new`及兼容`/editor` → TaskDraftWorkspace 组合 useTaskDraftController → 受控文本编辑器 → 本地JSON | 本地ID与语言提示不是服务端引用或执行权限 |
 | 显式文件交付 | 当前准确文件grant → Source清单／分块核验 → 所给router → 受控客户端 → 所选保存 | 已有真实Source／HTTPS联验，正常应用／UI／SDK仍未接通 |
-| 联合准备 | 给定公告／时间／策略 → 严格兼容筛选；显式 Linux 查询／单播／probe／有限重试／保留复核及[本机身份](federation-node-identity.md) | 无自动启动监听、名称发布许可、节点证明、配对、穿透或跨权威授权 |
+| 联合准备 | 编解码、缓存与线格式处理，显式启用 Linux 局域网发现、有界探测与保留复核。0.8.0 的独立[节点身份](federation-node-identity.md)库支持离线与 TLS 绑定的持钥验证（F2b／F2c）。F2d 仅在 F2c 完成后接受双方批准。F2e 在本机保存配对记录，支持密钥轮换和撤销。F2f 新增 `cyanrex-pair`，支持单次回环演练或选定私网内的配对 | 面板不发起证明、批准或配对，无自动启动监听、穿透或跨权威授权。配对不授予工作区权限 |
 
 教师管理现用教学与部署，单人模式同样如此；这不转化为读取他人私人Task、Artifact、Review
 或获接收授权字节的通用权限。在线AuthService与 `engine/src/services/auth_service/durable_source/` 的 `DurableAuthSource`／原绑定助手

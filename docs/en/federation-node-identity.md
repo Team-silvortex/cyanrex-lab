@@ -1,14 +1,17 @@
-# Local federation node identity
+# Federation node identity and key possession
 
 [简体中文](../zh-CN/federation-node-identity.md)
 
-**F2a, included in source 0.7.0; introduced on source 0.6.9, 2026-12-03.** This is the first local identity slice under
-[proposal #4](https://github.com/Team-silvortex/cyanrex-lab/issues/4), separate from
-[untrusted discovery](federation-discovery.md). It is not an encrypted connection or a paired-node registry.
+[Proposal #4](https://github.com/Team-silvortex/cyanrex-lab/issues/4) separates [discovery](federation-discovery.md),
+key possession and operator approval. **F2a** shipped in source 0.7.0 and provides Linux key storage and inspection.
+Source **0.8.0** includes F2b through F2f. **F2b** verifies keys offline and **F2c** binds that proof to a dedicated TLS connection.
+**F2d** lets both operators approve that round. **F2e** saves pairings locally and supports key
+rotation and revocation. **[F2f](#f2f-pair-two-nodes)** adds a standalone Linux command for both operators.
+The desktop panel still shows unverified candidates and has no approval controls.
 
 ## Explicit local operation
 
-The Linux-only `services::federation_identity` API has two separate synchronous operations:
+The Linux-only `services::federation_identity` API provides two basic identity operations:
 
 - `create_node_identity(&Path)` creates one new signing identity in an already prepared directory.
 - `read_node_identity(&Path)` reads its public description without creating or repairing anything.
@@ -37,6 +40,8 @@ Successful stdout is one bounded JSON line, at most 512 bytes, with exactly `sch
 `local_only: true` and `paired: false`. Errors are fixed and input-free: usage exits 64, process-policy
 refusal 77, storage/output failure 74; unsupported platforms exit 69. A public fingerprint is linkable
 metadata, not a secret or evidence of a remote peer's key possession.
+`paired: false` means the command itself performed no pairing. To inspect peer records use
+`Pairings::read` or `cyanrex-pair show`. The identity command shows the current public key, including after rotation.
 
 ## Key and fingerprint format
 
@@ -91,12 +96,223 @@ After a reservation is attempted, storage failures are conservatively unconfirme
 entry is occupied). Partial/published files remain in place. Output or the final process check can fail
 even after durable creation: retain the directory and inspect separately; do not retry initialization
 or infer rollback. A later successful `identity-show` is a current observation, not delivery of the
-earlier receipt. There is no cleanup, recovery, replacement, rotation, backup import or key deletion API.
+earlier receipt. The initializer never replaces a key. There is no cleanup, recovery, backup import or key deletion API.
 
 **The private key is not encrypted at rest.** `0400` is access control, not disk encryption or protection
 from the same UID/root. Copying it clones the identity; losing it loses that identity. Owned byte buffers
 use `Zeroizing`, but library/OS copies, swap and core dumps are not guaranteed erased. Synchronous file
 operations have no wall-clock deadline or general power-loss/distributed-filesystem transaction guarantee.
+
+## F2b one-round key proof
+
+Both sides independently select a local public identity, the expected peer fingerprint and an exact
+nonzero protocol version. A fingerprint copied from discovery is still a claim. The caller must
+recheck the candidate lease and local policy separately. F2f requires the F2c connection proof and never pairs with an offline proof.
+
+1. Each side calls `ProofChallenge::begin` in `services::federation_identity::proof` and exchanges
+   only `as_bytes()`. The challenge includes a fresh 32-byte OS-random nonce.
+2. Each calls `respond(directory, peer_challenge)` once. It checks the other key, both targets and
+   protocol before opening storage. The F2a read checks stay in force during signing. A different
+   local key, unsafe file or pending reservation blocks output. Exchange only the 64-byte response.
+3. Each calls `PendingVerification::verify(peer_response)` once. A successful `PeerKeyProof` reports
+   both public identities, protocol and the same full public `comparison_code()` on both sides.
+   Compare through an independent trusted channel. The code is public and carries no permission.
+
+Each side has one 30-second window starting before nonce generation. Linux
+[`CLOCK_BOOTTIME`](https://man7.org/linux/man-pages/man3/clock_gettime.3.html) counts suspension.
+Clock failure, rollback or reaching the deadline discards the result. Synchronous I/O may return late.
+Both calls consume their state even on failure. Drop the state to cancel. A replayed challenge may
+appear in another explicitly started round, but an old signature cannot complete that fresh round.
+There is no persistent replay database.
+
+### Experimental byte format
+
+| Bytes | Contents |
+|---|---|
+| 0–4 | ASCII `CXNP` and one format byte `01` |
+| 5–6 | Selected protocol, unsigned 16-bit big endian |
+| 7–38 | Sender's raw Ed25519 public key |
+| 39–70 | Expected recipient's F2a fingerprint as 32 raw bytes |
+| 71–102 | Sender nonce, nonzero and different from the other nonce |
+
+Only exact lengths are accepted. The Linux dependency `curve25519-dalek 5.1.0` checks the peer
+point with `decompress_nist_full` before signing. [`ring`](https://docs.rs/ring/0.17.14/ring/signature/index.html)
+signs and verifies Ed25519 over `cyanrex.federation.node-proof.v1\0ed25519\0` followed by the
+signer's entire challenge then the recipient's. Each `\0` denotes one zero byte. The comparison code
+is the lowercase hex SHA-256 of `cyanrex.federation.node-comparison.v1\0` and the two challenges in
+ascending byte order. Its order is symmetric while signatures are directional.
+
+## F2c dedicated TLS proof
+
+Use `services::federation_identity::proof::tls` when the proof must match a specific connection.
+Each side takes ownership of a fresh `rustls::Connection`. The host must validate the endpoint
+and certificate policy, finish the handshake and reserve this connection for one proof. Hand off at
+a TLS record boundary with handshake output drained. Keep any subsequent ciphertext outside rustls
+and pass it to `receive`, including any partial first record read ahead with the handshake.
+The library cannot reconstruct earlier use of a caller-supplied connection.
+
+1. Negotiate a full TLS 1.3 handshake with ALPN `cyanrex-node-proof/2`. Restarting from a ticket,
+   using the platform HTTP protocol or leaving application data queued fails the entry checks.
+2. Call `TlsProof::begin` with the connection, key directory, local public identity, selected peer
+   fingerprint and negotiated version. Send its ciphertext. Supply received ciphertext to `receive`
+   in order. Partial and coalesced TLS records work. With `Progress::More`, send any output and
+   continue reading even if our side has already sent its TLS close notification.
+3. Send all returned records **even on `Progress::Complete`**. A valid challenge prompts one signed
+   reply and a TLS `close_notify`. Completion requires the peer's valid reply and `close_notify`.
+   The returned `TlsPeerProof` describes this round only. Delivery of our last bytes can still fail.
+4. Close the underlying transport on completion, error or cancellation. Never retry on the connection
+   or fall back to F2b. Empty input signals premature EOF. Each side accepts and sends at most 8 KiB
+   of ciphertext in each direction after handoff. Each direction carries exactly 103 challenge bytes
+   and 64 signature bytes as application data. Fragments share the original 30-second proof window.
+   The host must time out silent peers and bound the handshake and transport I/O separately.
+
+The challenge format byte is `02`. [RFC 9266 §2](https://www.rfc-editor.org/rfc/rfc9266.html#section-2)
+defines the 32-byte `tls-exporter` binding. The library obtains it directly from the connection using
+`EXPORTER-Channel-Binding` and an empty context. The signature covers
+`cyanrex.federation.node-proof.v2\0ed25519\0`, the signer's single ASCII role byte (`C` or `S`),
+the binding, then the signer's and recipient's complete challenges. The comparison code is the
+lowercase SHA-256 hex digest of `cyanrex.federation.node-comparison.v2\0`, the binding and both
+challenges in client-then-server order. The binding is never sent as an application field.
+This proof protocol is experimental. Only the exporter binding follows RFC 9266.
+
+## F2d mutual approval
+
+After sending the final F2c output and closing the proof connection, each host can present the
+verified peer fingerprint, protocol and full 64-character comparison code. Use a separate trusted
+channel to compare both ends. The host must collect an explicit local decision. Copying fields from
+the proof directly into `approve` cannot establish that a person checked them.
+
+1. To decline, call `TlsPeerProof::decline`. This consumes the proof without opening a key or
+   sending a message. To cancel, drop the local state. Silence leaves the peer's decision unknown.
+2. To approve, call `TlsPeerProof::approve` with the key directory, selected peer fingerprint,
+   protocol and independently compared code. All three values must match exactly before signing.
+   A successful call returns `PendingApproval` and one 64-byte Ed25519 signature. An offline
+   `PeerKeyProof` cannot enter this step.
+3. Exchange the two signatures separately. The library supplies no delivery service. Each side calls
+   `PendingApproval::verify` once, checks the peer signature and rechecks its own stored identity.
+   Only success returns `MutualApproval`. This records what that side observed for one round.
+
+The 120-second local deadline starts at the final successful F2c verification clock sample.
+Time spent displaying the prompt, signing and waiting for the peer counts towards that same limit.
+Clock errors, rollback and reaching the deadline discard results. A wrong confirmation or failed
+verification consumes the attempt. Begin a fresh proof if another attempt is needed. Cancelling
+after sending a signature cannot retract it, and a local timeout says nothing about remote receipt.
+
+The signed message concatenates `cyanrex.federation.pairing-approval.v1\0ed25519\0`, the protocol
+as two big-endian bytes, the signer's and recipient's raw 32-byte keys in that order, and the
+64 lowercase ASCII hex characters of the F2c comparison code. The verifier reconstructs these fields
+locally. The signature does not encode a wall-clock timestamp or carry a separate identity claim.
+
+## F2e local pairing records
+
+Each node decides whether to save a pairing. If A rotates its key and only A saves the change,
+B still has the old record. Both operators must check the old and new fingerprints and the new
+comparison code over an independent trusted channel. The library cannot establish that the same
+person controls both keys. If in doubt, revoke the old fingerprint locally first.
+
+| Operation | Linux Rust API in `services::federation_identity::pairing` |
+| --- | --- |
+| Enable | Call `Pairings::initialize(directory, expected_local)` for an existing identity with its selected local fingerprint. Use `Pairings::read` thereafter. A failed read never creates an empty registry. |
+| Save | Each side calls `book.pair(directory, approval)` with its own single-use `MutualApproval` within the original 120-second window. Success returns a new snapshot with an `Active` record. |
+| Check | `Pairings::verify_peer(directory, proof)` consumes a new `TlsPeerProof` less than 30 seconds after local verification. It checks both current keys, the exact protocol and `Active` state. Success describes this check only. |
+| A rotates locally | `book.rotate_local_key(directory)` generates a new key in the same directory. Active peers become `NeedsApproval` until A completes a fresh proof and mutual approval with each and calls `pair` again. |
+| B accepts A's new key | `book.rotate_peer_key(directory, old_pin, approval)` requires an explicit old fingerprint and mutual approval with a previously unused new key. The protocol cannot decrease. The same update marks the old key `Rotated` and links `successor()` to the replacement. |
+| Revoke offline | `book.revoke(directory, pin)` changes `Active` or `NeedsApproval` to `Revoked` without contacting the peer. `Rotated` and `Revoked` are terminal. Neither held nor fresh approvals can reinstate those pins. |
+
+Inspect the snapshot with `peers()`, `find()` and `retired_local_keys()`. Each change compares the
+whole snapshot under the exclusive directory lock, including the random registry ID and revision.
+On `Stale`, read the changes and decide again. Each directory supports up to 256 peer fingerprints
+including history and 32 local rotations. Revocation remains available at capacity. History is never
+evicted. Discovery does not consult the registry. No change notifies other nodes, ends remote
+sessions or alters workspace permissions.
+
+### Storage and interruption
+
+- The current key signs `node-pairings-v1.bin` (`0400`). It contains the registry ID, revision,
+  local public key history, peer public keys, protocols, states and successor links. It excludes
+  private keys, addresses, comparison codes and operator data.
+- `node-pairings-v1.head` (`0600`) receives one 32-byte SHA-256 digest per revision. Readers check
+  its length and last digest to detect a snapshot restored in isolation. This provides neither a
+  complete audit trail nor protection from a whole-directory rollback.
+- Operations use directory-relative descriptors and nonblocking locks. Writers exclusively reserve
+  `node-pairings-v1.pending`, sync new files and the digest, publish the snapshot with
+  [renameat2](https://man7.org/linux/man-pages/man2/rename.2.html),
+  [sync the directory](https://man7.org/linux/man-pages/man2/fsync.2.html) and read back the result.
+  Multiple files have no joint crash atomicity. Pending state, missing companion files, an invalid
+  signature or an inconsistent current key block registry and key use. On `UnconfirmedWrite`,
+  retain the directory intact. Do not retry, delete files manually or revert to an older copy.
+- Rotation creates `node-identity-v1-N.pk8` (`0400`) exclusively. Previous private files remain on
+  disk. This implementation selects only the latest generation. Older software, copies or processes
+  with the same UID or root access could still use old keys. Avoid mixing versions or restoring
+  individual files. Each peer must independently retire the old fingerprint.
+
+## F2f pair two nodes
+
+`cyanrex-pair` runs one operation at a time. Rehearse with two directories on one Linux machine or pair two machines on the same private subnet. **Verify both fingerprints and the protocol version over an independent trusted channel first.** Discovery supplies unverified hints. Pairing records node identities and grants no workspace access.
+
+### Prepare each end
+
+Build from the repository root. Keep the argument order in these Bash examples. Substitute your actual UID, GID, supplementary groups and absolute path. Use a separate owner-only `0700` directory for each node. Run `identity-init` once if you have no identity, then inspect it.
+
+```bash
+cargo build --locked --manifest-path engine/Cargo.toml --bin cyanrex-node --bin cyanrex-pair --bin cyanrex-discovery
+bin=engine/target/debug
+id_args=(--uid 1000 --gid 1000 --groups 27,1000 --directory /home/alex/node-a)
+"$bin/cyanrex-node" identity-show "${id_args[@]}"
+```
+
+Set `LOCAL_PIN` to your `node_fingerprint` and `PEER_PIN` to the verified peer fingerprint. Each has 64 lowercase hex digits. Only run `init` for a new pairing registry. For an existing registry run `show` alone. The `registry` row includes the local fingerprint, `revision` and peers.
+
+```bash
+pair="$bin/cyanrex-pair"
+local_args=("${id_args[@]}" --local-node "$LOCAL_PIN")
+"$pair" init "${local_args[@]}"
+"$pair" show "${local_args[@]}"
+```
+
+The accepting end A needs a TLS server certificate chain `CERT` and matching private key `KEY` separate from the node signing key. The IP SAN must cover the listening address. The connecting end B checks the server certificate and its validity against the issuer it trusts via `CA`. Set each variable to an absolute path to a local PEM file. Each file must be owned by the operator, have one hard link, use mode `0400` or `0600` and fit in 16 KiB. Use a parent directory owned by that user with mode `0700` and no symlinks along the path.
+
+### Choose one connection mode
+
+Start A and wait for `ready` before connecting B. Run only the corresponding line in each terminal. Protocol 3 and port 4433 are examples. Loopback uses only `127.0.0.1` and needs no announcement. For `accept-local` you can also specify port 0 and give B the port from `ready`.
+
+```bash
+# A
+"$pair" accept-local "${local_args[@]}" --peer-node "$PEER_PIN" --protocol 3 --port 4433 --cert "$CERT" --key "$KEY"
+# B
+"$pair" connect-local "${local_args[@]}" --peer-node "$PEER_PIN" --protocol 3 --port 4433 --ca "$CA"
+```
+
+For LAN pairing, separately announce A during the accept window using [`watch-lan`](federation-discovery.md#f1t-live-candidate-list) or the desktop panel. Here A announces instance `node-one`, its current fingerprint, `192.168.1.10:4433`, a protocol range including 3 and empty `required_capabilities`. Wait for the announcement to become active before connecting B. Substitute the actual interfaces and addresses on each machine.
+
+```bash
+# A
+"$pair" accept-lan "${local_args[@]}" --peer-node "$PEER_PIN" --protocol 3 --port 4433 \
+  --interface enp3s0 --address 192.168.1.10 --peer-address 192.168.1.11 --cert "$CERT" --key "$KEY"
+# B
+"$pair" connect-lan "${local_args[@]}" --peer-node "$PEER_PIN" --protocol 3 --port 4433 \
+  --interface enp3s0 --address 192.168.1.11 --peer-address 192.168.1.10 --instance node-one --ca "$CA"
+```
+
+B browses again for two seconds and checks for a unique, live match before and after connecting. Both ends bind to the selected interface and check addresses. Failure to bind stops the operation. A waits up to 60 seconds for one connection and stops on a wrong source. B allows five seconds to connect. The TLS 1.3 handshake and mutual node proof share a 30-second limit. The connection closes before operator review. There is no automatic retry or alternative endpoint.
+
+### Review and save independently
+
+1. Check both fingerprints and protocol in each `review`. Compare the entire 64-digit `comparison_code` over the independent trusted channel. Enter `decline` if uncertain. To proceed, enter `approve OTHER_CODE` with the full code supplied by the other operator.
+2. Exchange the `signature` from each `approval` over that channel. Each operator enters `peer OTHER_SIGNATURE` with the other end's 128 lowercase hex digits. Submit one line per prompt. A disclosed signature cannot be recalled. Review, signing and storage share the original 120-second limit.
+3. `saved` confirms only the local write. `remote_saved` is `null`. Check `show` on both ends. If output stops, inspect `identity-show` and `show` before proceeding. For `UnconfirmedWrite`, preserve the directory as described above and avoid automatic retries.
+
+**If only one side saved**, first verify that the other side has no record. Start a fresh proof on both sides. The operator with an `active` record appends `--confirm-existing REVISION` to the command, enters `confirm-existing OTHER_CODE` and exchanges signatures as usual. That end reports `confirmed_existing` without changing its record or revision. The missing side saves normally. Stale revisions, revoked records and mismatched protocols are rejected.
+
+### Rotate or revoke
+
+Read the current local revision with `show` first. Confirm each operation separately or enter `decline` to cancel.
+
+| Action | Command and confirmation |
+| --- | --- |
+| Rotate locally | `"$pair" rotate-local "${local_args[@]}" --revision "$REVISION"` then `rotate LOCAL_PIN`. Update `LOCAL_PIN`, `local_args` and the announced fingerprint. Previously active peers become `needs_approval`. |
+| Accept a peer's replacement key | Verify the new fingerprint together and start a new pairing round. The operator accepting that key updates `PEER_PIN`, appends `--replace OLD_PEER_PIN` to the accept or connect command, enters `replace OLD_PEER_PIN OTHER_CODE` and exchanges signatures. The old fingerprint becomes `rotated`. This option excludes `--confirm-existing`. |
+| Revoke offline | `"$pair" revoke "${local_args[@]}" --revision "$REVISION" --peer-node "$PEER_PIN"` then `revoke PEER_PIN`. The local record becomes permanently `revoked`. The peer receives no notification. |
 
 ## Verification and next boundary
 
@@ -108,6 +324,15 @@ bounded non-echoing arguments and broken output pipes.
 Subprocess success fixtures require an ordinary non-root process environment; do not weaken ownership
 checks for a sandbox that remaps filesystem owners.
 
-No socket, SQL, certificate trust, handshake, replay protection or deployed federation is exercised.
-F0/F1 still produce only `UnverifiedPeerCandidate`. Fresh mutual proof/approval, rotation/revocation,
-identity-bound encrypted direct/relay transport and separately scoped `WorkspaceGrant` remain required.
+`federation_node_proof_tdd` exchanges frames in memory between disposable identities and uses an
+independent encoder with a [public test vector](https://www.rfc-editor.org/rfc/rfc8032.html#section-7.1).
+F2c tests use real TLS handshakes in memory and an independent peer. A signature over identical
+challenges with a different connection's binding fails. F0/F1 still produce only `UnverifiedPeerCandidate`.
+F2d tests cover independent encoding, refusal, mismatched confirmations, reflected or replayed
+signatures, expiry and changes to local storage. No proof authenticates an operator, advertised
+address or capability. F2e tests reopen records in a fresh process, exercise concurrent changes,
+replacement, offline revocation and interrupted writes. Independent protocol review, host integration,
+delivery and separate `WorkspaceGrant` decisions remain open. F2f's `federation_pair_cli_tdd` uses two
+real processes, disposable identities and loopback TCP to exercise independent saves, one-sided
+recovery, rotation and revocation. LAN selection and subnet checks use synthetic inputs. These tests
+use no application database and do not qualify a two-machine LAN deployment.

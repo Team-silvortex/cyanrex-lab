@@ -107,44 +107,75 @@ pub(super) fn open_directory(path: &Path) -> io::Result<File> {
 }
 
 #[derive(PartialEq, Eq)]
-pub(super) struct Snapshot(u64, u64, u32, u32, u32, u64, u64, i64, i64, i64, i64);
+pub(super) struct Snapshot {
+    device: u64,
+    inode: u64,
+    owner: u32,
+    group: u32,
+    mode: u32,
+    links: u64,
+    length: u64,
+    modified: (i64, i64),
+    changed: (i64, i64),
+}
 impl Snapshot {
     pub(super) fn private(meta: &Metadata) -> io::Result<Self> {
+        Self::bounded(meta, 0o400, super::MAX_KEY_BYTES as u64)
+    }
+    pub(super) fn bounded(meta: &Metadata, mode: u32, limit: u64) -> io::Result<Self> {
         if !meta.is_file()
             || meta.uid() != uid()
             || meta.nlink() != 1
-            || meta.mode() & 0o7777 != 0o400
+            || meta.mode() & 0o7777 != mode
             || meta.len() == 0
-            || meta.len() > super::MAX_KEY_BYTES as u64
+            || meta.len() > limit
         {
             return Err(rejected());
         }
-        Ok(Self(
-            meta.dev(),
-            meta.ino(),
-            meta.uid(),
-            meta.gid(),
-            meta.mode(),
-            meta.nlink(),
-            meta.len(),
-            meta.mtime(),
-            meta.mtime_nsec(),
-            meta.ctime(),
-            meta.ctime_nsec(),
-        ))
+        Ok(Self {
+            device: meta.dev(),
+            inode: meta.ino(),
+            owner: meta.uid(),
+            group: meta.gid(),
+            mode: meta.mode(),
+            links: meta.nlink(),
+            length: meta.len(),
+            modified: (meta.mtime(), meta.mtime_nsec()),
+            changed: (meta.ctime(), meta.ctime_nsec()),
+        })
+    }
+    pub(super) fn matches(&self, meta: &Metadata) -> io::Result<bool> {
+        Ok(self == &Self::bounded(meta, self.mode & 0o7777, self.length)?)
     }
 }
 
 pub(super) fn publish(directory: &File) -> io::Result<()> {
-    // SAFETY: both names are static C strings relative to the same held live directory.
+    publish_entry(directory, PENDING, KEY, libc::RENAME_NOREPLACE)
+}
+
+pub(super) fn publish_registry(directory: &File, initial: bool) -> io::Result<()> {
+    publish_entry(
+        directory,
+        REGISTRY_PENDING,
+        REGISTRY,
+        if initial { libc::RENAME_NOREPLACE } else { 0 },
+    )
+}
+
+pub(super) const REGISTRY: &CStr = c"node-pairings-v1.bin";
+pub(super) const REGISTRY_PENDING: &CStr = c"node-pairings-v1.pending";
+pub(super) const HEAD: &CStr = c"node-pairings-v1.head";
+
+fn publish_entry(directory: &File, from: &CStr, to: &CStr, flags: u32) -> io::Result<()> {
+    // SAFETY: both names are bounded C strings relative to the same held live directory.
     // No plain rename fallback: a filesystem without NOREPLACE must fail closed.
     let result = unsafe {
         libc::renameat2(
             directory.as_raw_fd(),
-            PENDING.as_ptr(),
+            from.as_ptr(),
             directory.as_raw_fd(),
-            KEY.as_ptr(),
-            libc::RENAME_NOREPLACE,
+            to.as_ptr(),
+            flags,
         )
     };
     if result != 0 {
@@ -168,5 +199,13 @@ pub(super) fn lock(directory: &File, exclusive: bool) -> io::Result<()> {
         Ok(())
     } else {
         Err(io::Error::last_os_error())
+    }
+}
+
+pub(super) fn unlock(directory: &File) {
+    // SAFETY: paired with flock above on the same live open file description.
+    // The directory handle is closed by Drop even if the filesystem rejects LOCK_UN.
+    unsafe {
+        libc::flock(directory.as_raw_fd(), libc::LOCK_UN);
     }
 }

@@ -6,11 +6,30 @@ its 0.5.4 tensor counts below are historical, not the current network's totals.
 
 **Source 0.6.8 includes F1j–o, reviewed 2026-11-13:** [federation discovery](federation-discovery.md) adds explicit diagnostics, TXT/cache/wire, original-bound review, pure announcement/query analysis and response-byte preparation:
 supplied bounded announcement + local policy/time → compatible `UnverifiedPeerCandidate`.
-It is unmounted; node proof → explicit pairing → scoped workspace grant and direct/traversal/relay
-transport remain missing edges. Existing classroom, Runner, Source and loopback paths stay unchanged.
+The 0.7.9 Linux panel still displays unverified candidates. Existing classroom, Runner, Source and loopback paths stay unchanged.
 
-Unreleased [F2a local identity](federation-node-identity.md): explicit private key create/read → public
-key/fingerprint only; no remote proof, pairing, encrypted channel or workspace authorization edge.
+[Node identity](federation-node-identity.md) combines F2a local keys with a selected peer fingerprint.
+Source 0.8.0 includes F2b–F2f. F2b verifies an offline exchange. F2c binds the proof to one dedicated TLS 1.3 connection that closes after the exchange.
+Only a completed F2c `TlsPeerProof` can enter F2d. Each operator checks the peer fingerprint, protocol
+and full 64-character comparison code. Approval produces a signature for this round. Declining produces
+none. The signatures travel separately after the proof connection closes. Each side has
+120 seconds from local proof completion to approve, verify the peer's signature and save the record.
+
+In F2e each node explicitly initializes `federation_identity::pairing::Pairings` and consumes a fresh
+`MutualApproval` to save its local record. Neither side's write confirms the other side's write.
+Rotating the local key in its directory stops use of the old key and moves active peers to `NeedsApproval`.
+Both operators must approve again. To replace a peer key, select the old fingerprint and obtain fresh
+mutual approval for the new key. Retired and locally revoked fingerprints cannot be reused.
+Revocation works offline. Rotation and revocation do not propagate automatically. Discovery never starts
+pairing, and the library supplies neither approval transport nor workspace access.
+
+F2f adds the separate Linux command `cyanrex-pair`. Each operator uses `init` to initialize
+the local registry and `show` to inspect it. Rehearse on `127.0.0.1` with `accept-local` and `connect-local`.
+For `accept-lan` and `connect-lan`, select the interface, addresses on the same private subnet, node
+fingerprints and protocol explicitly. `connect-lan` makes a fresh mDNS query for the selected peer.
+After the proof connection closes, both operators compare the full code through an independent trusted
+channel, exchange their approval signatures manually and save separately. Each receipt confirms only
+the local write. The desktop discovery panel has no pairing controls.
 
 Source **0.6.6** includes loopback/TLS hosting, limited Sessions, private Task commands, retained text
 publication and an opt-in save shell. Fixed-slot body saving added in 0.6.6 requires both

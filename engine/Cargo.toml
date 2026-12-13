@@ -1,6 +1,6 @@
 [package]
 name = "cyanrex-engine"
-version = "0.7.9"
+version = "0.8.0"
 edition = "2021"
 
 # Keep local builds and tests small while retaining file/line backtraces.
@@ -49,3 +49,7 @@ tokio-tungstenite = { version = "0.29", default-features = false, features = ["c
 
 [target.'cfg(target_os = "linux")'.dependencies]
 aya = "0.13"
+# Full validation of untrusted Ed25519 public points before a node proof.
+curve25519-dalek = { version = "=5.1.0", default-features = false }
+# Bind the one-shot pairing transport to the selected LAN interface and source address.
+socket2 = { version = "=0.6.5", features = ["all"] }

@@ -1,11 +1,13 @@
-//! F2a: explicit local signing-key persistence, not pairing or an encrypted transport.
-//! No secret handles, signing oracle, authority conversion, network or automatic initialization.
+//! Local keys, offline and TLS proofs, bilateral approval and opt-in local pairing records.
+//! No secret handles, arbitrary signing, authority conversion, network or automatic initialization.
 use super::federation_discovery::NodeFingerprint;
 use ring::signature::{Ed25519KeyPair, KeyPair};
 use sha2::{Digest, Sha256};
 use std::path::Path;
 
 mod filesystem;
+pub mod pairing;
+pub mod proof;
 mod storage;
 #[cfg(test)]
 mod tests;
@@ -30,7 +32,7 @@ pub enum NodeIdentityError {
 
 type Result<T> = std::result::Result<T, NodeIdentityError>;
 
-/// Locally derived public metadata. Not a peer-possession proof, pairing or resource permission.
+/// Public metadata alone conveys no possession proof, pairing or resource permission.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NodePublicIdentity {
     public_key: [u8; 32],
@@ -52,6 +54,10 @@ fn public_identity(key: &Ed25519KeyPair) -> Result<NodePublicIdentity> {
         .as_ref()
         .try_into()
         .map_err(|_| NodeIdentityError::InvalidKey)?;
+    describe(public_key)
+}
+
+fn describe(public_key: [u8; 32]) -> Result<NodePublicIdentity> {
     let mut hash = Sha256::new();
     hash.update(FINGERPRINT_DOMAIN);
     hash.update(public_key);
@@ -66,6 +72,10 @@ fn public_identity(key: &Ed25519KeyPair) -> Result<NodePublicIdentity> {
 }
 
 fn decode(bytes: &[u8]) -> Result<NodePublicIdentity> {
+    public_identity(&decode_key(bytes)?)
+}
+
+fn decode_key(bytes: &[u8]) -> Result<Ed25519KeyPair> {
     if bytes.len() > MAX_KEY_BYTES {
         return Err(NodeIdentityError::InvalidKey);
     }
@@ -74,13 +84,12 @@ fn decode(bytes: &[u8]) -> Result<NodePublicIdentity> {
         .ok_or(NodeIdentityError::InvalidKey)?;
     // Checked PKCS#8 v2 parsing verifies that its private and included public key agree.
     // ring also accepts its documented legacy v2 tag; this is not a canonical DER claim.
-    let key = Ed25519KeyPair::from_pkcs8(der).map_err(|_| NodeIdentityError::InvalidKey)?;
-    public_identity(&key)
+    Ed25519KeyPair::from_pkcs8(der).map_err(|_| NodeIdentityError::InvalidKey)
 }
 
 /// Creates only in an explicitly prepared, owned 0700 directory. Never load-or-create/overwrite.
 /// After reservation, any failure is uncertain and retains files for operator inspection.
-/// Synchronous filesystem work has no deadline, automatic cleanup, rotation or recovery path.
+/// Synchronous filesystem work has no deadline, automatic cleanup or recovery path.
 pub fn create_node_identity(directory: &Path) -> Result<NodePublicIdentity> {
     storage::create(directory)
 }

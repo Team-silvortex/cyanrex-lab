@@ -10,8 +10,8 @@ stays local to its teaching domain, not a global owner of peers or their private
 **F0 and F1a in 0.6.6 are pure Rust preparation modules**, not a running federation service.
 F1a adds compact TXT data handling and a bounded local candidate cache.
 The separate F1b adapter adds an explicitly called Linux IPv4 single-query browser;
-it is not mounted in either application. Device pairing, traversal, relay transport and cross-authority
-workspace access are subsequent slices.
+it is not mounted in either application. The discovery panel has no pairing controls. Traversal, relay
+transport and cross-authority workspace access remain open.
 Included in source 0.6.7, F1c adds a separate explicit `cyanrex-discovery` command, not startup integration.
 F1d adds pure announcement/goodbye wire preparation, not a running announcer.
 F1e adds pure probe bytes and conservative per-packet claim observation, not name availability.
@@ -27,7 +27,8 @@ Included in source 0.6.8, F1n adds pure direct-query selection and single-packet
 Included in source 0.6.8, F1o prepares bounded multicast response bytes from fresh private query analysis, without sending them.
 **Version 0.7.8** includes F1p and [F1q announcement and withdrawal](#f1q-announcement-and-withdrawal). The isolated tests exercise a UDP round trip.
 **Version 0.7.9** adds [short announcements](#f1r-short-lan-announcement), [combined presence and discovery](#f1s-combined-presence-and-discovery), a [live candidate list](#f1t-live-candidate-list) and a [Linux desktop panel](#f1u-linux-desktop-panel). Neither application starts them automatically.
-Older `Unreleased` labels below preserve implementation stages and dated evidence, not pending source inclusion.
+**Source 0.8.0** includes [F2b–F2f node proofs, mutual approval and local pairing](federation-node-identity.md).
+Older F1 `Unreleased` labels below preserve implementation stages and dated evidence.
 
 ## Trust and responsibility
 
@@ -39,9 +40,10 @@ Untrusted discovery hint → protocol/capability selection → node-key proof + 
 ```
 
 Discovery can report a compatible candidate without making it trustworthy. A fingerprint in a message
-is a claim, not proof that the sender possesses the key. Pairing must eventually prove that identity
-and record approval and revocation. An independently reviewed `WorkspaceGrant` must still authorize
-each permitted resource operation; neither a connection nor a paired node implies membership.
+is a claim, not proof that the sender possesses the key. The separate Linux pairing library requires
+a TLS-bound proof and both operators' approval before each side can save its local record.
+An independently reviewed `WorkspaceGrant` must still authorize each permitted resource operation.
+Neither a connection nor a paired node implies membership.
 
 `AuthorityId` identifies an existing resource namespace, not a certificate, network endpoint or node
 key. A foreign claimed authority in F0 never bypasses the current Source's same-authority checks.
@@ -83,8 +85,14 @@ Parsing and selection reject invalid values, self announcements and incompatible
 input-free errors. Freshness is rechecked on selection. A short unsigned lease is not replay protection,
 authenticated liveness or a durable registration lease.
 
-[F2a local identity](federation-node-identity.md) now defines public-key encoding and fingerprint
-derivation, but does not promote remote claims; F0 neither generates keys nor verifies possession.
+[F2a local identity, F2b/F2c key proofs, F2d approval and F2e pairing records](federation-node-identity.md)
+use a separate Linux library API. F0 neither generates keys nor verifies possession. None of these steps extends an advertisement lease.
+
+F2f adds the separate `cyanrex-pair` command. For a single LAN pairing, operators select the addresses
+on the same private subnet, fingerprints and protocol. `connect-lan` makes a fresh mDNS query to match
+that selection before connecting to `accept-lan`. The panel never initiates the connection. After TLS
+closes, operators compare the complete code independently and exchange approval signatures manually.
+Each side saves and confirms its own record. Physical LAN interoperability remains unverified.
 
 `DiscoveryPolicy::new` permits only private direct hints by default. `with_public_direct` explicitly
 allows public-address candidates; `with_relays` explicitly allows bounded operator-selected names.
@@ -873,7 +881,7 @@ The panel confirms a local withdrawal only after a matching final row, complete 
 |---|---|---|
 | F0 | Bounded announcements, compatibility and policy-filtered unverified hints | Pure preparation module; not mounted |
 | F1 | Opt-in LAN mDNS/DNS-SD adapter, bounded candidate cache, expiry and interface controls | F1a–F1o shipped in 0.6.8 and F1p/F1q in 0.7.8. Version 0.7.9 includes F1r–F1u with timed announcements, discovery, live updates and a Linux desktop panel. Physical LAN interoperability and persistent background service management remain open |
-| F2 | Persistent node key, challenge proof, explicit invitation/approval, revocation and replay defense | F2a in 0.7.0 adds explicit local key create/read and `cyanrex-node`; mutual proof, pairing registry, rotation/revocation and replay defense remain absent |
+| F2 | Persistent node key, challenge proof, explicit invitation/approval, revocation and replay defense | F2a in 0.7.0 adds local keys and `cyanrex-node`. In 0.8.0, F2b rejects replayed responses, F2c binds proofs to one TLS 1.3 connection and F2d verifies both approvals for that round. F2e saves local pairings, requires renewed approval after key rotation and supports offline revocation. F2f adds `cyanrex-pair` for loopback and LAN use. Rotation and revocation do not propagate automatically. |
 | F3 | Native direct connection and traversal, explicitly configured self-hosted encrypted relay fallback | Planned; no transport dependency selected |
 | F4 | Narrow cross-authority workspace grants and separately verified resource commands | Planned; current same-authority rejection remains |
 | F5 | Multiple-node/offline/relay failure acceptance, Android/browser bridging and operational controls | Planned; no decentralized deployment acceptance |

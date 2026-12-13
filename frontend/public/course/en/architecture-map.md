@@ -112,7 +112,7 @@ boundaries; no global HTTP budget, public configuration API or runtime mounting 
 | Signed Runner Agent services | Authenticated compute protocol, inventory, execution and jobs; not AI identity |
 | Event telemetry | Live EventBus and its private persistence/filter/policy helpers |
 | Prepared identity and SQL support | Explicit registry, offline legacy preview and private storage mechanics |
-| Prepared federation | Pure codec/cache/wire plus explicit Linux browse/unicast/probe/bounded retries/retained review and [local identity](federation-node-identity.md); no pairing/business connection |
+| Prepared federation | Pure codec, cache and wire handling with opt-in Linux LAN discovery, bounded probes and retained review. In 0.8.0 the separate [node identity](federation-node-identity.md) library supports offline and TLS-bound proofs (F2b/F2c). F2d accepts mutual approval only after F2c. F2e stores local pairings and handles key rotation and revocation. F2f adds `cyanrex-pair` for a single pairing over loopback or a selected private LAN. The discovery panel initiates none of these steps. Pairing grants no workspace access. |
 | Prepared Task and content | Pure catalogue/content planning plus explicit Task/Artifact/Review/journal stores and standalone reviewer-delegation metadata ledger |
 | Prepared file distribution | Stream/descriptor verification, upload/publication/grant ledgers, receiver and client |
 

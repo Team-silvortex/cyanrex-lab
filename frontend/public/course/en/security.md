@@ -32,6 +32,13 @@ so keep credentials, invitations and private content out of it. Each confirmatio
 worker with dedicated pipes. Stopping clears the display immediately. A missing final row or a
 failed process exit leaves withdrawal unconfirmed. The panel provides no external control API.
 
+The separate [`cyanrex-pair` command](federation-node-identity.md#f2f-pair-two-nodes) in 0.8.0
+requires both operators to check the node fingerprints, protocol and full comparison code over
+an independent trusted channel. Use that channel to exchange the approval signatures. Keep the
+TLS key separate from the node signing key. A successful save confirms only the local record.
+After rotation, verify the new fingerprint with each peer. Revocation stays local and does not
+end remote sessions or change workspace grants.
+
 F1c requires the existing non-root process gate and reports only unverified, non-reusable snapshots.
 It does not read private configuration, modify accounts, advertise services or open business connections.
 Unreleased F1d only prepares bounded announcement/goodbye bytes; cache-flush is not verified name

@@ -1150,6 +1150,20 @@ Monaco 实例，阻止外网请求，不求值模板表达式，也不验证 Nex
 只使用临时本机文件和真实子进程，不验证网络／SQL／握手权限；CLI 成功用例要求正常非 root
 进程环境，所有者重映射必须拒绝，不能放宽安全检查。
 
+0.8.0 的 F2b 增加 `federation_node_proof_tdd`、时间及输入单测，以及禁止重复使用已消费状态的编译失败测试。
+两个临时节点和独立编码的对端覆盖签名方向、协议及指纹不符、旧回复和本机密钥变化。
+在 Linux 运行 `cargo test --locked --manifest-path engine/Cargo.toml --test federation_node_proof_tdd`。
+同一套测试用 OpenSSL 临时证书和真实的内存 rustls 握手覆盖 F2c。检查分片、合并、关闭、角色及连接错配，
+并拒绝恢复会话、TLS 1.2 和不匹配的 ALPN。F2d 覆盖独立编码的对端批准签名、跨轮重放、将本端签名
+反射回本端及本机密钥变化。另有单测检查从本端证明完成起算的 120 秒期限。
+F2e 的 `federation_node_proof_tdd` 和单测用临时目录验证配对记录重开、本机和对端换钥、重新批准与
+离线撤销，检查退役及撤销的指纹不能复用。这些测试不涉及局域网对端、数据库或桌面面板。
+
+F2f 将 `federation_pair_cli_tdd` 加入 Linux 默认 Cargo 测试。它用临时 TLS 证书让两个
+`cyanrex-pair` 进程在 `127.0.0.1` 上完成批准，分别检查两端保存的记录，并验证单端保存成功后的补存。可单独运行
+`cargo test --locked --manifest-path engine/Cargo.toml --test federation_pair_cli_tdd`。
+回环测试不覆盖物理局域网互通或桌面集成。
+
 F1b 首次收录于 0.6.6，F1c–F1i 收录于 0.6.7，F1j–F1o 收录于 **0.6.8**；下文旧标签保留
 实施阶段和分日期证据，不表示仍待源码收录或已经部署验收。
 
