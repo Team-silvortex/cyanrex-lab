@@ -10,6 +10,13 @@ before(async () => {
 after(async () => { await browser?.close(); });
 
 const state = (page, value) => page.locator(`[data-testid="lese-status"][data-state="${value}"]`).waitFor();
+async function consentTarget(page, action, locale) {
+  const button = page.getByTestId(`lese-${action}`);
+  const box = await button.boundingBox();
+  assert.ok(box && box.width >= 96 && box.height >= 48, `${locale} ${action}: ${box?.width} × ${box?.height}`);
+  assert.ok(box.x >= 0 && box.x + box.width <= page.viewportSize().width, `${locale} ${action} outside viewport`);
+  return button;
+}
 async function grant(page) {
   await page.getByTestId("lese-grant").click();
   await state(page, "ready");
@@ -128,8 +135,7 @@ test("the local task guide is available before consent in every locale without o
           .some(entry => new URL(entry.name).pathname === "/lese/registered.wasm")), false);
         await state(page, "locked");
         assert.equal(await page.getByTestId("lese-run").isDisabled(), true);
-        const grantBox = await page.getByTestId("lese-grant").boundingBox();
-        assert.ok(grantBox.width >= 96 && grantBox.height >= 48, initialLocale);
+        await consentTarget(page, "grant", initialLocale);
         assert.equal(await page.getByTestId("task-title").inputValue(), "private draft");
         assert.deepEqual(await f.ids(), []);
         await f.assertLocalOnly();
@@ -137,6 +143,28 @@ test("the local task guide is available before consent in every locale without o
     }
     assert.equal(labels.size, 6);
   });
+
+test("touch consent keeps the shorter revoke action reachable without changing the draft", { timeout: 60000 }, async () => {
+  const initialLocale = "zh-CN";
+  const f = await setupTask(browser, { initialLocale, viewport: { width: 320, height: 790 }, touch: true });
+  try {
+    const { page } = f;
+    await state(page, "locked");
+    await page.getByTestId("lese-title").fill("Proposed title");
+    const allow = await consentTarget(page, "grant", initialLocale);
+    await allow.tap();
+    await state(page, "ready");
+    assert.equal(await page.getByTestId("lese-run").isEnabled(), true);
+    const revoke = await consentTarget(page, "revoke", initialLocale);
+    await revoke.tap();
+    await state(page, "locked");
+    await consentTarget(page, "grant", initialLocale);
+    assert.equal(await page.getByTestId("lese-run").isDisabled(), true);
+    assert.equal(await page.getByTestId("task-title").inputValue(), "");
+    assert.deepEqual(await f.ids(), []);
+    await f.assertLocalOnly();
+  } finally { await f.close(); }
+});
 
 test("a different module or unavailable JSPI never enables the local task", { timeout: 60000 }, async () => {
   for (const failure of ["integrity", "jspi"]) {
@@ -297,6 +325,8 @@ test("leaving after the title write fences the old Wasm add even after a new own
       page.once("dialog", dialog => { void dialog.accept(); });
       await page.locator('nav a[href="/account"]').click();
       await page.waitForURL(`${baseUrl}/account`);
+      // Next.js updates history before React commits the destination view.
+      await page.locator('nav a[href="/account"][aria-current="page"]').waitFor();
       assert.equal(await owner.evaluate(el => el.isConnected), false);
       await owner.dispose();
       await page.locator('nav a[href="/tasks/new"]').click();
