@@ -1,4 +1,4 @@
-# <img src=".github/media/cyanrex.svg" alt="" width="38" height="38" align="top"> Cyanrex Lab
+# <img src="frontend/public/cyanrex.svg" alt="" width="38" height="38" align="top"> Cyanrex Lab
 
 **Share one version of a task. Talk it through. Record what you agreed on.**
 
@@ -17,7 +17,7 @@ Code and execution are optional. Plugin compatibility depends on where the opera
 
 [Replay 13s](.github/media/stargazing-en.webp) · [Still image](.github/media/stargazing-en.png) · [Sample JSON](examples/stargazing-en.json)
 
-Version: `0.8.4`
+Version: `0.8.5`
 
 The demo uses the review UI with sample data offline. **Conversations require a host with messaging enabled.**
 The default Docker setup gives you the local draft editor and the teaching app.
@@ -25,6 +25,7 @@ The default Docker setup gives you the local draft editor and the teaching app.
 ## Try the sample draft
 
 Already signed in? Open **Task draft** (`/tasks/new`) and jump to [the exercise](#change-the-meeting-time).
+You can also [preview the Lese plan](docs/en/editor.md#use-lese-on-the-current-draft) from the workspace. Starting it requires separate approval. Taking over keeps edits already made.
 If your teacher sent you a [classroom link](docs/en/classroom-connection.md), use your own account there.
 
 The teaching app below runs on a trusted Linux or WSL2 host with Docker Compose.
@@ -52,6 +53,7 @@ On a personal instance you are the teacher. Registration starts closed.
 4. Reopen the downloaded copy. You should see **19:15** and the original checklist.
 
 Drafts live in page memory until you download a copy. Editing here never uploads or runs your content.
+To start from scratch, open the [Lese draft assistant](docs/en/editor.md#use-lese-on-the-current-draft) in the workspace. Review the steps and grant access to set the title and add a blank item. You can take over during the run.
 Check the [plugin catalog](docs/en/task-draft-publication.md#plugin-os-compatibility) for OS compatibility.
 You can also [use your own model](docs/en/ai-agent-integration.md#use-your-own-model-for-text) to process one selected text item and review the result before appending it.
 See the [editor guide](docs/en/editor.md) for text imports, Android and 14 language profiles.
@@ -83,7 +85,7 @@ Neither the teaching app nor the default platform host mounts these pages.
 Each share has its own conversation. Only you see your unread markers. The owner can
 [revoke one share](docs/en/review-http.md#owner-outbox) without closing the others.
 
-**New in 0.8.4** · The [message center](docs/en/review-http.md#message-center) finds unread conversations.
+The [message center](docs/en/review-http.md#message-center) finds unread conversations.
 The Linux [paired-device library](docs/en/review-http.md#read-only-message-sync-between-paired-devices)
 lets a participant pull a read-only copy of one conversation onto a second authorized device.
 This needs a native integration and has no browser controls yet.

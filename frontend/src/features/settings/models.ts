@@ -17,6 +17,7 @@ export type PerformanceMetrics = {
 export type HotspotSeverity = "safe" | "warning" | "critical";
 
 export type OperationHotspot = {
+  operation: keyof PerformanceMetrics;
   name: string;
   severity: HotspotSeverity;
   cacheHitRate: number;

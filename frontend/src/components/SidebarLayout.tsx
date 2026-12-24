@@ -18,6 +18,8 @@ import { logoutSession } from "../utils/authSession";
 import { useUnreadEvents } from "../features/events/useUnreadEvents";
 import { navItems } from "../config/workspaceNavigation";
 import LanguageSwitcher from "./LanguageSwitcher";
+import Brand from "./Brand";
+import WorkspaceIcon from "./WorkspaceIcon";
 
 type SidebarLayoutProps = PropsWithChildren<{
   title: string;
@@ -166,10 +168,7 @@ export default function SidebarLayout({ title, children }: SidebarLayoutProps) {
         </Head>
         <div className="app-shell">
           <aside className="sidebar">
-            <div className="brand">
-              <p className="brand-kicker">CYANREX</p>
-              <h1>{t("layout.controlPlane")}</h1>
-            </div>
+            <h1><Brand /></h1>
           </aside>
           <main className="content">
             <section className="panel">
@@ -194,15 +193,12 @@ export default function SidebarLayout({ title, children }: SidebarLayoutProps) {
             menuButton.current?.focus();
           }
         }}>
-          <div className="brand">
-            <p className="brand-kicker">CYANREX</p>
-            <h1>{t("layout.controlPlane")}</h1>
-          </div>
+          <h1><Brand /></h1>
           <span className="mobile-page-title">{title}</span>
           <button type="button" className="menu-toggle button-secondary" ref={menuButton}
             aria-label={t("layout.menu")} aria-expanded={menuOpen} aria-controls="workspace-navigation"
             onClick={() => setMenuOpen(open => !open)}>
-            <span aria-hidden="true">{menuOpen ? "×" : "☰"}</span>
+            <WorkspaceIcon name={menuOpen ? "close" : "menu"} />
             {t("layout.menu")}
           </button>
           <div className="sidebar-body" id="workspace-navigation">
@@ -216,10 +212,11 @@ export default function SidebarLayout({ title, children }: SidebarLayoutProps) {
                     key={item.href}
                     href={item.href}
                     className={active ? "nav-link active" : "nav-link"}
+                    data-divider={item.divider || undefined}
                     aria-current={active ? "page" : undefined}
                     onClick={() => setMenuOpen(false)}
                   >
-                    <span>{t(item.key)}</span>
+                    <WorkspaceIcon name={item.icon} /><span>{t(item.key)}</span>
                     {item.href === "/events" && (unread.count > 0 || unread.unavailable) && (
                       <span className="nav-badge" title={unread.unavailable ? t("events.unreadUnavailable") : undefined}
                         aria-label={unread.unavailable ? t("events.unreadUnavailable") : undefined}>
@@ -236,6 +233,7 @@ export default function SidebarLayout({ title, children }: SidebarLayoutProps) {
               </p>
               <LanguageSwitcher />
               <button type="button" className="button-secondary" onClick={onLogout} disabled={loggingOut}>
+                <WorkspaceIcon name="logout" size={16} />
                 {t(loggingOut ? "layout.loggingOut" : "layout.logout")}
               </button>
               {logoutFailed && <p className="error" role="alert">{t("layout.logoutFailed")}</p>}

@@ -218,7 +218,7 @@ export default function TerminalPage() {
           </button>
         </div>
         {history.length > 0 ? history.map((entry) => (
-          <article key={entry.id} className="panel" style={{ marginTop: 10, background: "#0b1425" }}>
+          <article key={entry.id} className="panel" style={{ marginTop: 10, background: "var(--panel-2)" }}>
             <p className="meta">
               {new Date(entry.requestedAt).toLocaleTimeString()} · {entry.request.commandType}
             </p>

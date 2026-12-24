@@ -76,7 +76,7 @@ test("first editor installs the final theme once even when animation frames stal
     });
     await f.add();
     assert.equal(await f.page.evaluate(() => window.frameStalled), true);
-    await f.page.locator(".monaco-editor.vs-dark").waitFor();
+    await f.page.locator(".monaco-editor.vs").waitFor();
     assert.equal(await f.page.evaluate(() => window.themeRewrites), 0);
     await f.assertLocalOnly();
   } finally { await f.close(); }
@@ -323,6 +323,8 @@ editorTest("Rust exposes a real basic snippet without claiming semantic formatti
   await f.selectLanguage("rust");
   assert.notEqual(await f.page.getByTestId("editor-capabilities").textContent(), semanticCapabilities);
   assert.equal(await f.page.getByTestId("editor-format").isDisabled(), true);
+  assert.equal(await f.page.getByTestId("editor-format").isVisible(), false);
+  assert.equal(await f.page.getByTestId("editor-symbols").isVisible(), false);
   await f.setSource("fn");
   await f.page.getByTestId("editor-completion").click();
   const suggestion = f.page.locator(".suggest-widget .monaco-list-row").filter({ hasText: "Rust 函数片段" });

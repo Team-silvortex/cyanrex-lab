@@ -239,6 +239,7 @@ taskTest("unknown language hints use plain text without changing the draft, mode
   assert.equal(await f.page.getByTestId("language-select").inputValue(), item.language);
   assert.equal(await f.page.getByTestId("language-select").locator("option:checked").textContent(), item.language);
   assert.ok((await f.page.getByTestId("editor-unsupported-hint").textContent()).includes(item.language));
+  assert.equal(await f.page.locator(".language-editor-tools").isVisible(), false);
   for (const id of ["editor-completion", "editor-format", "editor-symbols"]) {
     assert.equal(await f.page.getByTestId(id).isDisabled(), true);
   }

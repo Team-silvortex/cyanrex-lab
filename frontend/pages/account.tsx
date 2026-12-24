@@ -1,6 +1,7 @@
 import { FormEvent, useRef, useState } from "react";
 import { useRouter } from "next/router";
 
+import WorkspaceIcon from "../src/components/WorkspaceIcon";
 import SidebarLayout from "../src/components/SidebarLayout";
 import { useConfirmedAction } from "../src/components/useConfirmedAction";
 import { getEngineUrl } from "../src/config/runtime";
@@ -22,10 +23,22 @@ export default function AccountPage() {
   const [passwordMessage, setPasswordMessage] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
 
+  const [deletionOpen, setDeletionOpen] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
   const [deleteOtp, setDeleteOtp] = useState("");
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  function toggleDeletion() {
+    if (busy || safety.busy) return;
+    if (deletionOpen) {
+      setDeletePassword("");
+      setDeleteOtp("");
+      setDeleteConfirm("");
+      setDeleteError(null);
+    }
+    setDeletionOpen(!deletionOpen);
+  }
 
   const changePassword = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -110,77 +123,66 @@ export default function AccountPage() {
   return (
     <SidebarLayout title={t("account.title")}>
       {safety.dialog}
-      <section className="panel">
-        <h2>{t("account.title")}</h2>
-        <p className="meta">{t("account.subtitle")}</p>
-      </section>
-
-      <section className="panel" style={{ marginTop: 16 }}>
-        <h3 style={{ marginTop: 0 }}>{t("account.changePassword")}</h3>
-        <form onSubmit={changePassword}>
-          <div className="grid" style={{ gap: 10 }}>
-            <input
-              type="password"
-              value={currentPassword}
-              onChange={(event) => setCurrentPassword(event.target.value)}
-              placeholder={t("account.currentPasswordPlaceholder")}
-              required
-            />
-            <input
-              type="password"
-              value={newPassword}
-              onChange={(event) => setNewPassword(event.target.value)}
-              placeholder={t("account.newPasswordPlaceholder")}
-              required
-            />
-            <input
-              type="text"
-              value={otpForPassword}
-              onChange={(event) => setOtpForPassword(event.target.value.replace(/\D/g, "").slice(0, 6))}
-              placeholder={t("auth.otp6")}
-              required
-            />
+      <div className="account-workspace">
+        <header className="page-header">
+          <div>
+            <h2>{t("account.title")}</h2>
+            <p className="meta">{t("account.subtitle")}</p>
+          </div>
+        </header>
+        <section className="panel">
+          <h3>{t("account.changePassword")}</h3>
+          <form className="grid" onSubmit={changePassword}>
+            <label className="field-label">{t("account.currentPasswordPlaceholder")}
+              <input type="password" autoComplete="current-password" value={currentPassword}
+                onChange={event => setCurrentPassword(event.target.value)} required />
+            </label>
+            <label className="field-label">{t("account.newPasswordPlaceholder")}
+              <input type="password" autoComplete="new-password" value={newPassword}
+                onChange={event => setNewPassword(event.target.value)} required />
+            </label>
+            <label className="field-label">{t("auth.otp6")}
+              <input type="text" inputMode="numeric" autoComplete="one-time-code" value={otpForPassword}
+                onChange={event => setOtpForPassword(event.target.value.replace(/\D/g, "").slice(0, 6))} required />
+            </label>
             <button type="submit" disabled={busy || safety.busy}>{t("account.updatePassword")}</button>
-          </div>
-        </form>
-        {passwordMessage && <p className="meta" style={{ marginTop: 10 }}>{passwordMessage}</p>}
-        {passwordError && <p className="error" style={{ marginTop: 10 }}>{sanitizeForDisplay(localizeLegacyText(passwordError, t))}</p>}
-      </section>
+          </form>
+          {passwordMessage && <p role="status" className="meta">{passwordMessage}</p>}
+          {passwordError && <p role="alert" className="error">{sanitizeForDisplay(localizeLegacyText(passwordError, t))}</p>}
+        </section>
 
-      <section className="panel" style={{ marginTop: 16, borderColor: "#6b2b39" }}>
-        <h3 style={{ marginTop: 0 }}>{t("account.deleteAccount")}</h3>
-        <p className="meta">{t("account.dangerous")}</p>
-        <form onSubmit={deleteAccount}>
-          <div className="grid" style={{ gap: 10 }}>
-            <input
-              type="password"
-              value={deletePassword}
-              onChange={(event) => setDeletePassword(event.target.value)}
-              placeholder={t("account.accountPasswordPlaceholder")}
-              required
-            />
-            <input
-              type="text"
-              value={deleteOtp}
-              onChange={(event) => setDeleteOtp(event.target.value.replace(/\D/g, "").slice(0, 6))}
-              placeholder={t("auth.otp6")}
-              required
-            />
-            <input
-              type="text"
-              value={deleteConfirm}
-              onChange={(event) => setDeleteConfirm(event.target.value)}
-              placeholder={t("account.confirmDeleteHint")}
-              required
-            />
-            <button type="submit" disabled={busy || safety.busy || deleteConfirm !== "DELETE"}
-              className="button-danger">
-              {t("account.deleteAction")}
+        <section className="panel account-removal">
+          <h3>
+            <button type="button" data-testid="delete-account-toggle" aria-expanded={deletionOpen}
+              aria-controls="delete-account" disabled={busy || safety.busy} onClick={toggleDeletion}>
+              {t("account.deleteAccount")}<WorkspaceIcon name="next" size={17} />
             </button>
+          </h3>
+          <div id="delete-account" hidden={!deletionOpen}>
+            {deletionOpen && <>
+              <p className="meta">{t("account.dangerous")}</p>
+              <form className="grid" onSubmit={deleteAccount}>
+                <label className="field-label">{t("account.accountPasswordPlaceholder")}
+                  <input type="password" autoComplete="current-password" value={deletePassword}
+                    onChange={event => setDeletePassword(event.target.value)} required />
+                </label>
+                <label className="field-label">{t("auth.otp6")}
+                  <input type="text" inputMode="numeric" autoComplete="one-time-code" value={deleteOtp}
+                    onChange={event => setDeleteOtp(event.target.value.replace(/\D/g, "").slice(0, 6))} required />
+                </label>
+                <label className="field-label">{t("account.confirmDeleteHint")}
+                  <input type="text" autoComplete="off" value={deleteConfirm}
+                    onChange={event => setDeleteConfirm(event.target.value)} required />
+                </label>
+                <button type="submit" disabled={busy || safety.busy || deleteConfirm !== "DELETE"} className="button-danger">
+                  {t("account.deleteAction")}
+                </button>
+              </form>
+              {deleteError && <p role="alert" className="error">{sanitizeForDisplay(localizeLegacyText(deleteError, t))}</p>}
+            </>}
           </div>
-        </form>
-        {deleteError && <p className="error" style={{ marginTop: 10 }}>{sanitizeForDisplay(localizeLegacyText(deleteError, t))}</p>}
-      </section>
+        </section>
+      </div>
     </SidebarLayout>
   );
 }

@@ -309,17 +309,17 @@ export function useEbpfPageController(
     editorRef.current = editor;
 
     monaco.editor.defineTheme("cyanrex-c", {
-      base: "vs-dark",
+      base: "vs",
       inherit: true,
       rules: [
-        { token: "keyword", foreground: "7aa2ff" },
-        { token: "string", foreground: "9cd67a" },
-        { token: "comment", foreground: "6f86b7" },
+        { token: "keyword", foreground: "156378" },
+        { token: "string", foreground: "945004" },
+        { token: "comment", foreground: "526e73" },
       ],
       colors: {
-        "editor.background": "#0b1425",
-        "editorLineNumber.foreground": "#5d7bb1",
-        "editorCursor.foreground": "#9ec0ff",
+        "editor.background": "#ffffff",
+        "editorLineNumber.foreground": "#657e82",
+        "editorCursor.foreground": "#006b69",
       },
     });
     monaco.editor.setTheme("cyanrex-c");

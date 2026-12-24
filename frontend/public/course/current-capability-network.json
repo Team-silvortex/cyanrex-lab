@@ -1,12 +1,12 @@
 {
   "schema_version": 2,
   "snapshot": {
-    "date": "2026-12-07",
-    "source_version": "0.7.2",
-    "base_commit": "407ce4c4ed176b3f2dc4531bde5951b9b80bd0bc",
+    "date": "2026-12-24",
+    "source_version": "0.8.4",
+    "base_commit": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
     "tree_state": "working-tree",
-    "scope": "Project-local recalibration of source-visible capability families, explicit connections and missing gates on 0.7.2 plus the uncommitted Runner job/executor/signature time slices. Three operating paths remain separate: teaching application, local Task draft, explicitly selected private platform host. Code/eBPF is an optional payload/domain template, not the platform center. This is a sparse source-review inventory, not every endpoint/function/failure permutation.",
-    "verification": "Source and named test-definition review only. Current V is at most 1 and every O is null; no test execution is credited by this inventory, including earlier Runner gate runs. No historical R/X/F evidence, maturity scores, deployment, security certification or acceptance is inherited from the preserved 0.3.8 functional network or 0.5.4 capability tensor. The reference graphs' scores and evidence remain historical; legacy mappings identify responsibility continuities, not implementation/evidence equivalence or automatic upgrades."
+    "scope": "Tagged v0.8.4 sources and a separate uncommitted local draft handoff (UI06 and incident edges only). Implementation and run revisions identify either the tag commit or the local six-file slice. Design-only entries describe candidates or intentional boundaries. No runtime registration, implicit grants or global completion score.",
+    "verification": "Reviewed named CI jobs and their checked-in test selections for the tag. V=2 is scoped to the listed regression, including fixtures. UI06 has a separate local browser record. A is limited to the tagged bundle. No field or cross-product acceptance. O is unassessed throughout. Counts are inventory sizes, not progress against a fixed backlog."
   },
   "paradigm": {
     "scope": "project-local",
@@ -27,7 +27,8 @@
       "files",
       "federation",
       "integration",
-      "operations"
+      "operations",
+      "communication"
     ],
     "planes": [
       "teaching-app",
@@ -36,14 +37,19 @@
       "operator-tool",
       "internal-preparation",
       "external-proposal",
-      "shared"
+      "shared",
+      "review-router"
     ],
     "actors": [
       "human",
       "semantic-agent",
       "ai-tool-caller",
       "compute-worker",
-      "node"
+      "node",
+      "owner",
+      "reviewer",
+      "model-host",
+      "operator"
     ]
   },
   "cells": [
@@ -65,31 +71,41 @@
         "frontend/pages/_app.tsx"
       ],
       "tests": [
-        "frontend/tests/editorLocalization.test.mjs"
+        "frontend/tests/editorLocalization.test.mjs",
+        "frontend/tests/taskNavigation.browser.mjs"
       ],
       "scores": {
         "D": 2,
         "C": 2,
-        "V": 1,
+        "V": 2,
         "O": null
       },
       "evidence": [
         {
           "kind": "I",
           "path": "frontend/src/i18n/context.tsx",
-          "scope": "Source review of localized application shell and safe interaction and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "Localized application shell and safe interaction. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "frontend/tests/taskNavigation.browser.mjs",
+          "scope": "Same-page draft navigation, expired Sessions and login redirects in a browser fixture. No physical device.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447958 · Ubuntu · Node 22 · Chrome task suite with fixtures"
         }
       ],
       "authority": "Existing teaching Session and server route guards remain authoritative; responsive navigation and confirmations grant no permission.",
       "persistence": "UI state and confirmation targets are page-local; no recovery receipt is implied.",
-      "limits": "Five UI languages and browser touch adaptations do not imply translated course bodies, Android native packaging or deployed device acceptance.",
-      "next_gate": "Recheck complete mobile/keyboard workflows and target-bound destructive confirmations without inferring deployment coverage."
+      "limits": "The main interface supports six languages. Course translation, physical Android persistence and native packages need separate evidence.",
+      "next_gate": "On a physical Android device, select files, confirm a replacement, download the draft, restart the browser and compare the reopened bytes."
     },
     {
       "id": "UI02",
       "label": {
-        "en": "Local Task draft and Lese semantic guide",
-        "zh-CN": "本地任务草稿与 Lese 语义导引"
+        "en": "Page-local draft and Lese 0.5.1 actions",
+        "zh-CN": "本地草稿与 Lese 0.5.1 操作"
       },
       "architecture": "experience",
       "plane": "local-draft",
@@ -103,28 +119,38 @@
         "frontend/src/features/tasks/draftAgent.ts",
         "frontend/src/features/tasks/draftAgentCatalog.ts",
         "frontend/src/features/tasks/TaskDraftAgent.tsx",
-        "frontend/vendor/lese/pin.json"
+        "frontend/vendor/lese/pin.json",
+        "frontend/src/features/tasks/draftAgentTask.ts"
       ],
       "tests": [
         "frontend/tests/leseTaskHost.browser.mjs"
       ],
       "scores": {
-        "D": 2,
+        "D": 3,
         "C": 2,
-        "V": 1,
+        "V": 2,
         "O": null
       },
       "evidence": [
         {
           "kind": "I",
           "path": "frontend/src/features/tasks/TaskDraftWorkspace.tsx",
-          "scope": "Source review of local task draft and lese semantic guide and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "Page-local draft and Lese 0.5.1 actions. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "frontend/tests/leseTaskHost.browser.mjs",
+          "scope": "Pinned Lese guide, consent, title limits, verification mismatch and last slot at the tag. UI06 is excluded.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447958 · Ubuntu · Node 22 · Chrome task suite with fixtures"
         }
       ],
-      "authority": "Human page-local grant/revoke and the registered Lese action catalogue bound local draft actions; this is neither a server principal nor the SDK tool caller.",
+      "authority": "A human grants this page access to registered title and blank-text actions. Separate execution and revocation remain local.",
       "persistence": "Task drafts and agent reports remain page-memory values.",
-      "limits": "Code is optional payload; local semantic guidance does not save Tasks, invoke a provider, grant a Runner credential or become autonomous delegation.",
-      "next_gate": "Connect normal-app Task persistence only through a separately authorized save protocol with explicit unknown outcomes."
+      "limits": "The tagged guide does not include the UI06 plan and handoff changes. No file, model or remote Task authority.",
+      "next_gate": "Check stale grants after replacing the draft and require fresh consent. Keep broader workflows separate in UI07."
     },
     {
       "id": "UI03",
@@ -140,22 +166,40 @@
       "state": "implemented",
       "sources": [
         "frontend/src/features/tasks/textFileImport.ts",
-        "frontend/src/features/tasks/taskDraft.ts"
+        "frontend/src/features/tasks/taskDraft.ts",
+        "frontend/src/features/tasks/useTaskDraftController.ts"
       ],
       "tests": [
-        "frontend/tests/editorFilenameImport.browser.mjs"
+        "frontend/tests/editorFilenameImport.browser.mjs",
+        "frontend/tests/taskPayloadImport.browser.mjs",
+        "frontend/tests/taskTextFiles.browser.mjs"
       ],
       "scores": {
         "D": 2,
         "C": 2,
-        "V": 1,
+        "V": 2,
         "O": null
       },
       "evidence": [
         {
           "kind": "I",
           "path": "frontend/src/features/tasks/textFileImport.ts",
-          "scope": "Source review of bounded payload import and local export and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "Read only selected text files within the per-item and batch limits.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "I",
+          "path": "frontend/src/features/tasks/useTaskDraftController.ts",
+          "scope": "The controller checks the draft revision around the import and offers an explicit local download.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "frontend/tests/taskPayloadImport.browser.mjs",
+          "scope": "Local preview, cancellation, stale reads and explicit replacement using chosen fixtures.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447958 · Ubuntu · Node 22 · Chrome task suite with fixtures"
         }
       ],
       "authority": "Reviewed batches and current draft generation protect human edits; filenames are not filesystem authority.",
@@ -193,7 +237,8 @@
         {
           "kind": "I",
           "path": "frontend/src/features/editor/EditorWorkspace.tsx",
-          "scope": "Source review of controlled payload editor and local language assistance and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "Controlled payload editor and local language assistance. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "authority": "The Task draft owns content and model selection; editor workers grant no server or process permission.",
@@ -237,6 +282,91 @@
       "next_gate": "Design explicit file/process authorization, transport, cancellation and resource isolation before implementation."
     },
     {
+      "id": "UI06",
+      "label": {
+        "en": "Local change only · Lese plan, checks and takeover",
+        "zh-CN": "仅本地改动 · Lese 计划、核对与接手"
+      },
+      "architecture": "experience",
+      "plane": "local-draft",
+      "actors": [
+        "human",
+        "semantic-agent"
+      ],
+      "state": "implemented",
+      "sources": [
+        "frontend/src/features/tasks/TaskDraftAgent.tsx",
+        "frontend/src/features/tasks/TaskDraftWorkspace.tsx",
+        "frontend/src/features/tasks/draftAgent.ts",
+        "frontend/src/features/tasks/draftAgentTask.ts"
+      ],
+      "tests": [
+        "frontend/tests/helpers/leseWasmBrowser.mjs",
+        "frontend/tests/leseTaskHost.browser.mjs"
+      ],
+      "scores": {
+        "D": 3,
+        "C": 2,
+        "V": 2,
+        "O": null
+      },
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "frontend/src/features/tasks/TaskDraftAgent.tsx",
+          "scope": "Local change only · Lese plan, checks and takeover. Uncommitted worktree only. The digest covers sources then tests in listed order, hashing the UTF-8 output of sha256sum. No new actions or rollback.",
+          "revision": "worktree-sha256:afdc236ec3c098fbeea829e6979778416c9d488aff33ce4a858c765a8900ceaa"
+        },
+        {
+          "kind": "R",
+          "path": "frontend/tests/leseTaskHost.browser.mjs",
+          "scope": "Verified with the local Wasm asset. During takeover, completed steps remain, focus returns to the editor and late callbacks cannot add another item. No production identity.",
+          "date": "2026-12-24",
+          "revision": "worktree-sha256:afdc236ec3c098fbeea829e6979778416c9d488aff33ce4a858c765a8900ceaa",
+          "environment": "Local working tree · Node 22.23.2 · Chrome 159.0.8154.112 · Playwright 1.62.1 · synthetic sessions"
+        }
+      ],
+      "authority": "The user reviews the plan and grants only the existing draft controls. Taking over stops future effects without undoing applied edits.",
+      "persistence": "The draft and verification result are page-local. An already applied edit can remain after takeover.",
+      "limits": "Uncommitted worktree only. The digest covers sources then tests in listed order, hashing the UTF-8 output of sha256sum. No new actions or rollback.",
+      "next_gate": "Reproduce cancellation during verification, stale drafts and focus return on the exact future commit before attributing these changes to a release."
+    },
+    {
+      "id": "UI07",
+      "label": {
+        "en": "Reviewed automation across work surfaces",
+        "zh-CN": "跨页面、可接手的协作自动化"
+      },
+      "architecture": "experience",
+      "plane": "external-proposal",
+      "actors": [
+        "human",
+        "semantic-agent"
+      ],
+      "state": "planned",
+      "sources": [
+        "docs/en/next-architecture.md"
+      ],
+      "tests": [],
+      "scores": {
+        "D": 1,
+        "C": 0,
+        "V": 0,
+        "O": null
+      },
+      "evidence": [
+        {
+          "kind": "D",
+          "path": "docs/en/next-architecture.md",
+          "scope": "Candidate scope only. Candidate. UI06 covers a single draft only."
+        }
+      ],
+      "authority": "Each application would own registered actions and fresh human consent.",
+      "persistence": "No durable multi-step run or receipt spans these pages.",
+      "limits": "Candidate. UI06 covers a single draft only.",
+      "next_gate": "For one non-code workflow, reject a stale step, let a human take over and reconcile the last confirmed result without duplicate writes."
+    },
+    {
       "id": "TA01",
       "label": {
         "en": "Teaching authentication and instance authority",
@@ -259,14 +389,23 @@
       "scores": {
         "D": 2,
         "C": 2,
-        "V": 1,
+        "V": 2,
         "O": null
       },
       "evidence": [
         {
           "kind": "I",
           "path": "engine/src/services/auth_service.rs",
-          "scope": "Source review of teaching authentication and instance authority and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "Teaching authentication and instance authority. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": ".github/workflows/ci.yml",
+          "scope": "PostgreSQL authentication step checks revoked sessions, duplicate registration and discarded writes. No independent classroom deployment.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · disposable PostgreSQL 16"
         }
       ],
       "authority": "Existing password/TOTP, Cookie, CSRF and teacher/student guards own the teaching instance; single-user operation is teacher-authoritative.",
@@ -303,7 +442,8 @@
         {
           "kind": "I",
           "path": "engine/src/services/classroom.rs",
-          "scope": "Source review of classroom discovery and invitation join and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "Classroom discovery and invitation join. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "authority": "Teacher invitations and existing classroom checks admit students; discovered endpoints are not authenticated peers.",
@@ -341,7 +481,8 @@
         {
           "kind": "I",
           "path": "engine/src/domain_packs/ebpf_teaching/mod.rs",
-          "scope": "Source review of ebpf teaching template, attempts and saved scripts and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "eBPF teaching template, attempts and saved scripts. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "authority": "Existing teaching actor and owner checks control labs, feedback and saved scripts.",
@@ -380,7 +521,8 @@
         {
           "kind": "I",
           "path": "engine/src/models/collaboration/mod.rs",
-          "scope": "Source review of neutral collaboration identities and resource contracts and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "Neutral collaboration identities and resource contracts. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "authority": "Typed principals and references describe identities but do not authenticate supplied owners.",
@@ -411,14 +553,23 @@
       "scores": {
         "D": 2,
         "C": 1,
-        "V": 1,
+        "V": 2,
         "O": null
       },
       "evidence": [
         {
           "kind": "I",
           "path": "engine/src/services/collaboration_identity_store/mod.rs",
-          "scope": "Source review of identity, membership, policy and lifecycle audit and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "Identity, membership, policy and lifecycle audit. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "engine/tests/collaboration_identity_store_tdd.rs",
+          "scope": "Selected identity store and policy audit cases including account retirement. No product membership workflow.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · disposable PostgreSQL 16"
         }
       ],
       "authority": "Exact identity incarnation and audited active membership are checked inside source-owned transactions.",
@@ -443,19 +594,29 @@
       ],
       "tests": [
         "engine/tests/durable_session_timestamp_tdd.rs",
-        "engine/tests/durable_collaboration_tdd.rs"
+        "engine/tests/durable_collaboration_tdd.rs",
+        "engine/tests/durable_auth_source_tdd.rs"
       ],
       "scores": {
         "D": 2,
         "C": 1,
-        "V": 1,
+        "V": 2,
         "O": null
       },
       "evidence": [
         {
           "kind": "I",
           "path": "engine/src/services/auth_service/durable_source/mod.rs",
-          "scope": "Source review of durable session, account and current-authority commands and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "Durable Session, account and current-authority commands. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "engine/tests/durable_auth_source_tdd.rs",
+          "scope": "Durable authentication source rejects account replacement and wrong authority. No live-account migration.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · disposable PostgreSQL 16"
         }
       ],
       "authority": "Current Session, exact account generation, audited membership, original pins and final fresh expiry stay within command transactions.",
@@ -485,20 +646,64 @@
       "scores": {
         "D": 2,
         "C": 2,
-        "V": 1,
+        "V": 2,
         "O": null
       },
       "evidence": [
         {
           "kind": "I",
           "path": "engine/src/bin/cyanrex-provision/main.rs",
-          "scope": "Source review of explicit provisioning and read-only reconciliation and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "Explicit provisioning and read-only reconciliation. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "scripts/test-durable-reconciliation.sh",
+          "scope": "Explicit lifecycle reconciliation tests. No restored installation.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · disposable PostgreSQL 16"
         }
       ],
       "authority": "Explicit trusted operator configuration selects empty namespaces and exact expected source bindings.",
       "persistence": "Provisioning writes only its named installation; reconciliation is read-only and not repair.",
       "limits": "No application startup bootstrap, legacy import or restored authority is supplied.",
       "next_gate": "Keep install/backup/restore/migration acceptance separate from source inspection."
+    },
+    {
+      "id": "ID05",
+      "label": {
+        "en": "Workspace membership administration",
+        "zh-CN": "工作区成员管理入口"
+      },
+      "architecture": "identity",
+      "plane": "external-proposal",
+      "actors": [
+        "owner",
+        "human"
+      ],
+      "state": "planned",
+      "sources": [
+        "docs/en/next-architecture.md"
+      ],
+      "tests": [],
+      "scores": {
+        "D": 1,
+        "C": 0,
+        "V": 0,
+        "O": null
+      },
+      "evidence": [
+        {
+          "kind": "D",
+          "path": "docs/en/next-architecture.md",
+          "scope": "Candidate scope only. A configured reviewer list does not administer revocation."
+        }
+      ],
+      "authority": "A host-selected review roster is distinct from authority to manage members.",
+      "persistence": "No product workflow reconciles membership changes with each outstanding share.",
+      "limits": "A configured reviewer list does not administer revocation.",
+      "next_gate": "Remove and re-add a participant. Verify that a replacement account cannot inherit the earlier grant and distinguish roster removal from revocation."
     },
     {
       "id": "WK01",
@@ -524,14 +729,23 @@
       "scores": {
         "D": 2,
         "C": 1,
-        "V": 1,
+        "V": 2,
         "O": null
       },
       "evidence": [
         {
           "kind": "I",
           "path": "engine/src/services/task_store/mod.rs",
-          "scope": "Source review of revision-fenced task content and owner commands and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "Revision-fenced Task content and owner commands. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "scripts/test-session-task-content.sh",
+          "scope": "Session-authorized Task content operations on disposable storage.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · disposable PostgreSQL 16"
         }
       ],
       "authority": "Session adapters derive the owner and authorize complete old/new references within the original transaction; trusted direct stores do not authenticate owners.",
@@ -562,14 +776,23 @@
       "scores": {
         "D": 2,
         "C": 1,
-        "V": 1,
+        "V": 2,
         "O": null
       },
       "evidence": [
         {
           "kind": "I",
           "path": "engine/src/services/artifact_store/mod.rs",
-          "scope": "Source review of immutable artifacts and exact owned text publication and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "Immutable Artifacts and exact owned text publication. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "scripts/test-platform-browser-task-body.sh",
+          "scope": "Bound private Task body writes through the selected browser fixture, not all Artifact adapters.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · platform browser step"
         }
       ],
       "authority": "Current Session and exact original storage/Task pins gate private publication; references never grant permission on their own.",
@@ -607,13 +830,14 @@
         {
           "kind": "I",
           "path": "engine/src/services/review_store/mod.rs",
-          "scope": "Source review of private human review history and exact targets and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "Private human Review history and exact targets. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "authority": "Current exact human owner and Artifact/evidence pins control private Review commands.",
       "persistence": "Revisioned Review history is retained separately from Task status and immutable Artifact revisions.",
       "limits": "Stored opinions or rule judgments do not prove evaluator execution, cross-user review, AI review or Task acceptance.",
-      "next_gate": "Introduce explicit reviewer delegation and acceptance policy before adding a shared review workflow."
+      "next_gate": "Keep private opinions private. An independent owner grant against the saved Task is required for each shared review."
     },
     {
       "id": "WK04",
@@ -629,7 +853,7 @@
       "state": "prepared",
       "sources": [
         "engine/src/services/task_draft_import/mod.rs",
-        "engine/src/services/auth_service/durable_source/mod.rs"
+        "engine/src/services/auth_service/durable_source/draft_publication/dispatch.rs"
       ],
       "tests": [
         "engine/tests/session_task_draft_dispatch_tdd.rs",
@@ -638,20 +862,29 @@
       "scores": {
         "D": 2,
         "C": 1,
-        "V": 1,
+        "V": 2,
         "O": null
       },
       "evidence": [
         {
           "kind": "I",
           "path": "engine/src/services/task_draft_import/mod.rs",
-          "scope": "Source review of draft planning, checkpoints and journaled publication and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "Draft planning, checkpoints and journaled publication. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "scripts/test-session-task-draft-dispatch.sh",
+          "scope": "Explicit draft dispatch and journal inspection cases. No restored replay.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · disposable PostgreSQL 16"
         }
       ],
       "authority": "Only explicit surviving attempts and current exact Session/owner transactions can dispatch; checkpoint metadata supplies no authority.",
       "persistence": "Separate in-memory step confirmations, metadata codecs, schema-2 intents and per-resource journal markers preserve distinct outcomes.",
       "limits": "Recorded progress or current agreement is not a historical receipt, restored attempt, safe retry, whole-draft transaction or recovery proof.",
-      "next_gate": "Define provenance, physical source continuity and restart reconciliation before permitting restored dispatch."
+      "next_gate": "Reopen a journal after a changed physical source and require reconciliation without restored dispatch."
     },
     {
       "id": "WK05",
@@ -677,14 +910,23 @@
       "scores": {
         "D": 2,
         "C": 2,
-        "V": 1,
+        "V": 2,
         "O": null
       },
       "evidence": [
         {
           "kind": "I",
           "path": "engine/src/bin/cyanrex-platform/main.rs",
-          "scope": "Source review of low-privilege retained platform host and native tls and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "Low-privilege retained platform host and native TLS. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "scripts/test-platform-browser-session.sh",
+          "scope": "Selected retained Session fixture. No LAN, installed host or audit of production TLS.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · platform browser step"
         }
       ],
       "authority": "Explicit process identity, canonical Origin, retained storage markers and dedicated Session/Cookie checks own the loopback host.",
@@ -717,14 +959,23 @@
       "scores": {
         "D": 2,
         "C": 2,
-        "V": 1,
+        "V": 2,
         "O": null
       },
       "evidence": [
         {
           "kind": "I",
           "path": "engine/src/bin/cyanrex-platform/session_ui/app.js",
-          "scope": "Source review of private task routes and opt-in session ui saves and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "Private Task routes and opt-in Session UI saves. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "scripts/test-platform-browser-task-metadata.sh",
+          "scope": "Explicit fixture checks Task metadata, with separate body and reference removal selections.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · platform browser step"
         }
       ],
       "authority": "Dedicated current Session and exact manual-Draft baseline govern explicit GET/create/PUT and Task-bound text publication.",
@@ -735,38 +986,66 @@
     {
       "id": "WK07",
       "label": {
-        "en": "Cross-user sharing and delegated Review target",
-        "zh-CN": "跨用户分享与委托审阅目标"
+        "en": "Explicit share, invitation and revocation for one revision",
+        "zh-CN": "精确版本分享、邀请与撤销"
       },
       "architecture": "work",
-      "plane": "external-proposal",
+      "plane": "review-router",
       "actors": [
         "human",
-        "node"
+        "owner",
+        "reviewer"
       ],
-      "state": "planned",
+      "state": "prepared",
       "sources": [
-        "docs/zh-CN/next-architecture.md",
-        "docs/en/capability-maturity.md"
+        "engine/src/platform_http/review/mod.rs",
+        "engine/src/platform_host/review_connection.rs",
+        "engine/src/services/auth_service/durable_source/review_delegation_preflight.rs",
+        "engine/src/services/auth_service/durable_source/review_delegation_issue.rs",
+        "engine/src/services/auth_service/durable_source/review_delegation_read.rs",
+        "engine/src/services/review_delegation_store/ledger.rs"
       ],
-      "tests": [],
+      "tests": [
+        "engine/tests/session_review_http/flow.rs",
+        "engine/tests/platform_review_preflight/workflow.rs",
+        "engine/tests/platform_review_preflight/roster.rs",
+        "scripts/tests/reviewConfirmation.browser.mjs",
+        "engine/tests/platform_review_browser_tdd.rs"
+      ],
       "scores": {
-        "D": 1,
-        "C": 0,
-        "V": 0,
+        "D": 3,
+        "C": 1,
+        "V": 2,
         "O": null
       },
       "evidence": [
         {
-          "kind": "D",
-          "path": "docs/zh-CN/next-architecture.md",
-          "scope": "Named target and missing boundary reviewed as design only; no implementation or execution credit."
+          "kind": "I",
+          "path": "engine/src/platform_http/review/mod.rs",
+          "scope": "Explicit share, invitation and revocation for one revision. Default hosts omit this router. Membership, file sharing and private opinions confer no access. Removing a name from a roster does not revoke an issued grant.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "scripts/test-session-review-http.sh",
+          "scope": "Two independent Sessions, read-only revocation, changed participants and uncertain issue responses under a composed router.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · disposable PostgreSQL 16"
+        },
+        {
+          "kind": "R",
+          "path": "scripts/test-platform-review-browser.sh",
+          "scope": "Two Sessions with real browser and disposable storage through a test harness. No deployed listener or independent sign-in acceptance.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · platform browser step"
         }
       ],
-      "authority": "No generic cross-user reviewer or cross-node workspace grant is established by private ownership or file-recipient grants.",
-      "persistence": "No shared Task/Review history, authorization migration or federation collaboration store is supplied.",
-      "limits": "Large-file exact-recipient grants are not generic Artifact/Task/Review sharing.",
-      "next_gate": "Specify scoped grants, revocation, exact targets and participant independence before shared collaboration."
+      "authority": "One current owner selects a single named recipient in the same authority. The opt-in roster admits one to eight reviewers. Check both account incarnations, revision and ordered inputs.",
+      "persistence": "A distinct ledger records the exact read or invitation grant and revocation. Preflight alone grants nothing.",
+      "limits": "Default hosts omit this router. Membership, file sharing and private opinions confer no access. Removing a name from a roster does not revoke an issued grant.",
+      "next_gate": "Use separate owner and two reviewer sessions on a selected host. Revoke one share, reopen both and verify the other remains independent."
     },
     {
       "id": "WK08",
@@ -801,9 +1080,109 @@
         }
       ],
       "authority": "Neither successful execution nor a stored Review grants Task acceptance authority.",
-      "persistence": "No generic acceptance policy/state transition, evaluator admission or durable acceptance workflow is mounted.",
-      "limits": "Domain metadata, policy pins, arbitrary payload and rule evidence remain different values.",
+      "persistence": "No generic Task status transition is supplied. WK10 stores a separate owner decision on one approved version.",
+      "limits": "Neither the manual decision in WK10 nor a provider verdict implements policy-driven Task acceptance.",
       "next_gate": "Bind exact bytes/provider/policy evidence to an authorized independent Review and explicit Task-state policy."
+    },
+    {
+      "id": "WK09",
+      "label": {
+        "en": "One independent opinion on the invited revision",
+        "zh-CN": "受邀版本的一次独立人工意见"
+      },
+      "architecture": "work",
+      "plane": "review-router",
+      "actors": [
+        "human",
+        "reviewer"
+      ],
+      "state": "prepared",
+      "sources": [
+        "engine/src/services/auth_service/durable_source/delegated_review.rs",
+        "engine/src/services/review_delegation_store/opinion.rs",
+        "engine/src/platform_http/review/ui/receipt-flow.js"
+      ],
+      "tests": [
+        "engine/tests/session_delegated_review_tdd.rs",
+        "engine/tests/session_review_http/flow.rs",
+        "scripts/tests/reviewReceipt.browser.mjs"
+      ],
+      "scores": {
+        "D": 3,
+        "C": 1,
+        "V": 2,
+        "O": null
+      },
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "engine/src/services/auth_service/durable_source/delegated_review.rs",
+          "scope": "One independent opinion on the invited revision. Read-only shares and messages do not authorize a review. An approval does not accept the Task.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "scripts/test-session-delegated-review.sh",
+          "scope": "Invited review commands and rejection checks under separate participant identities.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · disposable PostgreSQL 16"
+        }
+      ],
+      "authority": "Only the named reviewer with a current independent Session and active invitation can submit.",
+      "persistence": "The opinion is bound to the invitation and version. A second submission cannot replace it.",
+      "limits": "Read-only shares and messages do not authorize a review. An approval does not accept the Task.",
+      "next_gate": "After an uncertain response inspect the original receipt, deny another submission and verify that a replacement version requires a fresh invitation."
+    },
+    {
+      "id": "WK10",
+      "label": {
+        "en": "Explicit owner acceptance of an approved revision",
+        "zh-CN": "所有者明确接纳已通过的版本"
+      },
+      "architecture": "work",
+      "plane": "review-router",
+      "actors": [
+        "human",
+        "owner"
+      ],
+      "state": "prepared",
+      "sources": [
+        "engine/src/services/auth_service/durable_source/delegated_review/acceptance.rs",
+        "engine/src/services/review_delegation_store/acceptance.rs",
+        "engine/src/platform_http/review/ui/receipt.js"
+      ],
+      "tests": [
+        "engine/tests/session_task_acceptance_tdd.rs",
+        "engine/tests/session_review_http/flow.rs",
+        "engine/tests/platform_review_preflight/workflow.rs"
+      ],
+      "scores": {
+        "D": 3,
+        "C": 1,
+        "V": 2,
+        "O": null
+      },
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "engine/src/services/auth_service/durable_source/delegated_review/acceptance.rs",
+          "scope": "Explicit owner acceptance of an approved revision. No automatic promotion, generic evaluator, deployment or execution follows.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "engine/tests/session_review_http/flow.rs",
+          "scope": "Selected exact acceptance and changes-requested cases in the session review HTTP runner.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · disposable PostgreSQL 16"
+        }
+      ],
+      "authority": "Only the original owner may choose one eligible approval matching the exact revision, policy and review.",
+      "persistence": "A separate acceptance record preserves that decision without changing Task status.",
+      "limits": "No automatic promotion, generic evaluator, deployment or execution follows.",
+      "next_gate": "For two approvals of one revision, inspect the chosen opinion and confirm that a stale or revoked authorization cannot support fresh acceptance."
     },
     {
       "id": "DM01",
@@ -835,19 +1214,20 @@
         {
           "kind": "I",
           "path": "engine/src/services/task_catalog.rs",
-          "scope": "Source review of neutral domain definitions and typed teaching adapter and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "Neutral domain definitions and typed teaching adapter. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "authority": "Frozen metadata definitions do not confer evaluator or resource authority; teaching facade retains its domain-local guards.",
       "persistence": "Catalogue metadata pins can be retained by Tasks; provider execution and assessment evidence are separate.",
       "limits": "Manual Tasks need neither definitions nor assessment; non-teaching providers remain scoped fixtures, not product workflows.",
-      "next_gate": "Add an independent domain without introducing teaching dependencies into neutral Task contracts."
+      "next_gate": "Keep teaching behavior in its adapter. Verify new definitions independently of file mappings and optional runtimes."
     },
     {
       "id": "DM02",
       "label": {
-        "en": "Executable domain plugins and ecosystem adapters target",
-        "zh-CN": "可执行领域插件与生态适配目标"
+        "en": "Isolated executable plugin lifecycle",
+        "zh-CN": "隔离式可执行插件生命周期"
       },
       "architecture": "domain",
       "plane": "external-proposal",
@@ -876,8 +1256,160 @@
       ],
       "authority": "Module manifests and external ecosystem names grant no loading, installation or partner trust.",
       "persistence": "No executable plugin lifecycle or verified external partner integration is supplied.",
-      "limits": "Existing module headers are declaration/typed-command surfaces, not a runtime plugin loader.",
+      "limits": "The local catalog and third-party JSON mappings in DM03 and DM04 supply data conversion only.",
       "next_gate": "Define installation trust, isolated runtime, revocation and verified partner contracts independently."
+    },
+    {
+      "id": "DM03",
+      "label": {
+        "en": "Local payload catalog and built-in text adapters",
+        "zh-CN": "负载目录与内置文本适配器"
+      },
+      "architecture": "domain",
+      "plane": "local-draft",
+      "actors": [
+        "human"
+      ],
+      "state": "implemented",
+      "sources": [
+        "frontend/src/features/tasks/TaskPayloadCatalog.tsx",
+        "frontend/src/features/tasks/task-payload-catalog.json",
+        "frontend/src/features/tasks/taskPayloadAdapters.ts",
+        "frontend/src/domainPacks/builtins.ts",
+        "frontend/src/domainPacks/ebpfTeaching.ts"
+      ],
+      "tests": [
+        "frontend/tests/taskPluginPlatform.browser.mjs",
+        "frontend/tests/ebpfTeachingPayload.browser.mjs",
+        "frontend/tests/taskPayloadAdapters.test.mjs",
+        "frontend/tests/taskPayloadImport.browser.mjs"
+      ],
+      "scores": {
+        "D": 3,
+        "C": 2,
+        "V": 2,
+        "O": null
+      },
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "frontend/src/features/tasks/TaskPayloadCatalog.tsx",
+          "scope": "Local payload catalog and built-in text adapters. Meeting minutes, eBPF lessons and report summaries are editable content. Converting them supplies no runtime or review grant.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "frontend/tests/ebpfTeachingPayload.browser.mjs",
+          "scope": "Local editable lesson round trip. Task import suite separately checks meeting minutes. No code execution.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447958 · Ubuntu · Node 22 · Chrome task suite with fixtures"
+        }
+      ],
+      "authority": "A person chooses a local file and reviews the preview before replacing the draft.",
+      "persistence": "The replacement affects this page. A downloaded draft can be inspected without the original plugin.",
+      "limits": "Meeting minutes, eBPF lessons and report summaries are editable content. Converting them supplies no runtime or review grant.",
+      "next_gate": "Verify that the same meeting notes survive a local export and reopen, with no code, model call or server identity."
+    },
+    {
+      "id": "DM04",
+      "label": {
+        "en": "OS eligibility, permissions and mapping updates",
+        "zh-CN": "操作系统适配、映射授权与更新"
+      },
+      "architecture": "domain",
+      "plane": "local-draft",
+      "actors": [
+        "human"
+      ],
+      "state": "implemented",
+      "sources": [
+        "frontend/src/features/tasks/taskPluginAccess.ts",
+        "frontend/src/features/tasks/pluginPlatform.ts",
+        "frontend/src/features/tasks/taskPluginReview.ts",
+        "frontend/src/features/tasks/taskTextPlugin.ts",
+        "frontend/src/features/tasks/useTaskPlugins.ts"
+      ],
+      "tests": [
+        "frontend/tests/taskPluginPlatform.test.mjs",
+        "frontend/tests/taskPluginPlatform.browser.mjs",
+        "frontend/tests/taskPayloadImport.browser.mjs"
+      ],
+      "scores": {
+        "D": 3,
+        "C": 2,
+        "V": 2,
+        "O": null
+      },
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "frontend/src/features/tasks/taskPluginAccess.ts",
+          "scope": "OS eligibility, permissions and mapping updates. A user-supplied digest pins the reviewed bytes. It cannot certify a publisher or execute arbitrary logic.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "frontend/tests/taskPluginPlatform.browser.mjs",
+          "scope": "Simulated platform changes invalidate grants. The import suite separately covers consent, revocation and conflicting updates.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447958 · Ubuntu · Node 22 · Chrome task suite with fixtures"
+        }
+      ],
+      "authority": "The host checks the declared platform. Preview and requesting replacement are distinct permissions. A replacement always needs confirmation.",
+      "persistence": "Local declarations and approvals apply in the current page. A changed mapping requires a new review and grant.",
+      "limits": "A user-supplied digest pins the reviewed bytes. It cannot certify a publisher or execute arbitrary logic.",
+      "next_gate": "Check rejection on an unsupported or unknown OS, permission changes during preview and cancellation of a replacement after an update."
+    },
+    {
+      "id": "DM05",
+      "label": {
+        "en": "Selected report fields to a private review draft",
+        "zh-CN": "选定报告字段转私有审阅草稿"
+      },
+      "architecture": "domain",
+      "plane": "local-draft",
+      "actors": [
+        "human"
+      ],
+      "state": "implemented",
+      "sources": [
+        "frontend/src/domainPacks/releaseReview.ts",
+        "engine/src/domain_packs/gewyvern.rs",
+        "engine/examples/gewyvern_review.rs"
+      ],
+      "tests": [
+        "engine/tests/gewyvern_review_tdd.rs",
+        "engine/tests/platform_review_preflight/gewyvern.rs",
+        "frontend/tests/taskPayloadImport.browser.mjs"
+      ],
+      "scores": {
+        "D": 3,
+        "C": 2,
+        "V": 2,
+        "O": null
+      },
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "frontend/src/domainPacks/releaseReview.ts",
+          "scope": "Selected report fields to a private review draft. A lossy summary cannot establish original provenance, authorize action or count as a real producer integration.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "engine/tests/platform_review_preflight/gewyvern.rs",
+          "scope": "A supplied fixture goes through manual share and review in the preflight suite. No external producer was run.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · disposable PostgreSQL 16"
+        }
+      ],
+      "authority": "The user supplies a report. The parser selects status fields and a stage count. An optional host publication needs a separate owner Session.",
+      "persistence": "Conversion produces one editable text item. Only explicitly published versions can enter review.",
+      "limits": "A lossy summary cannot establish original provenance, authorize action or count as a real producer integration.",
+      "next_gate": "With a fixed, authorized producer version, compare accepted and rejected inputs, then recheck the exact source independently of the summary."
     },
     {
       "id": "RN01",
@@ -909,7 +1441,8 @@
         {
           "kind": "I",
           "path": "engine/src/services/ebpf_loader/compiler_workspace.rs",
-          "scope": "Source review of local compiler and privileged ebpf execution and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "Local compiler and privileged eBPF execution. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "authority": "Existing teaching guards and explicitly admitted local execution own compilation/load/observe/detach.",
@@ -946,7 +1479,8 @@
         {
           "kind": "I",
           "path": "engine/src/services/runner_manager.rs",
-          "scope": "Source review of local capacity leases and process budgets and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "Local capacity leases and process budgets. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "authority": "Original local admission and per-entry lease policy control resource use; displayed clocks do not authorize execution.",
@@ -976,19 +1510,29 @@
       ],
       "tests": [
         "engine/src/services/runner_agent_authenticator/timestamp_tests.rs",
-        "engine/tests/runner_job_timestamp_tdd.rs"
+        "engine/tests/runner_job_timestamp_tdd.rs",
+        "engine/tests/runner_agent_client_tdd.rs"
       ],
       "scores": {
         "D": 2,
         "C": 2,
-        "V": 1,
+        "V": 2,
         "O": null
       },
       "evidence": [
         {
           "kind": "I",
           "path": "engine/src/services/runner_agent_authenticator.rs",
-          "scope": "Source review of signed compute-worker probe and compile protocol and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "Signed compute-worker probe and compile protocol. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "engine/tests/runner_agent_client_tdd.rs",
+          "scope": "The explicit Runner Agent compile integration step selects the ignored loopback compile case. No remote kernel operation.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · locked Rust tests"
         }
       ],
       "authority": "Bootstrap/registration, HMAC freshness, exact raw signed text and per-Agent nonce replay checks are distinct from human Sessions and semantic agents.",
@@ -1055,14 +1599,23 @@
       "scores": {
         "D": 2,
         "C": 1,
-        "V": 1,
+        "V": 2,
         "O": null
       },
       "evidence": [
         {
           "kind": "I",
           "path": "engine/src/services/file_transfer/mod.rs",
-          "scope": "Source review of large-file staging, upload intent and chunk journal and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "Large-file staging, upload intent and chunk journal. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "scripts/test-file-upload-chunk-journal.sh",
+          "scope": "Write-ahead journal cases in the upload suite. No restored device.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · disposable PostgreSQL 16"
         }
       ],
       "authority": "Exact owner/account/source pins, bounded logical quota and exclusive descriptor-bound staging govern supplied bytes.",
@@ -1095,14 +1648,23 @@
       "scores": {
         "D": 2,
         "C": 1,
-        "V": 1,
+        "V": 2,
         "O": null
       },
       "evidence": [
         {
           "kind": "I",
           "path": "engine/src/services/file_upload_publication/mod.rs",
-          "scope": "Source review of published files and independent sharing grants and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "Published files and independent sharing grants. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "scripts/test-session-file-sharing.sh",
+          "scope": "Session file sharing and exact recipient grants on disposable storage.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · disposable PostgreSQL 16"
         }
       ],
       "authority": "Current audited publisher and independent exact-recipient grants control publication, sharing and revocation.",
@@ -1134,14 +1696,23 @@
       "scores": {
         "D": 2,
         "C": 1,
-        "V": 1,
+        "V": 2,
         "O": null
       },
       "evidence": [
         {
           "kind": "I",
           "path": "engine/src/platform_http/file_distribution/mod.rs",
-          "scope": "Source review of authorized manifest and chunk http distribution and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "Authorized manifest and chunk HTTP distribution. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "scripts/test-file-download-manifest-http.sh",
+          "scope": "Authorized manifest routing plus separate Session chunk-read cases. No mounted application.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · disposable PostgreSQL 16"
         }
       ],
       "authority": "Each current recipient request re-enters original Session/grant/publication checks; HTTP projection does not create permission.",
@@ -1169,19 +1740,29 @@
       "tests": [
         "engine/tests/file_delivery_progress_tdd.rs",
         "engine/tests/file_delivery_cancel_tdd.rs",
-        "engine/tests/file_save_tdd.rs"
+        "engine/tests/file_save_tdd.rs",
+        "scripts/test-file-delivery-tls.sh"
       ],
       "scores": {
         "D": 2,
         "C": 1,
-        "V": 1,
+        "V": 2,
         "O": null
       },
       "evidence": [
         {
           "kind": "I",
           "path": "engine/src/services/file_chunk_client/mod.rs",
-          "scope": "Source review of controlled file client, assembly and selected save and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "Controlled file client, assembly and selected save. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "scripts/test-file-delivery-tls.sh",
+          "scope": "Controlled delivery fixtures with a selected TLS endpoint. No persistent resume or peer distribution.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · controlled OpenSSL delivery fixture"
         }
       ],
       "authority": "Explicit caller-selected policy and original download binding govern receive/assembly/save; progress is not authorization.",
@@ -1190,10 +1771,44 @@
       "next_gate": "Connect a user-facing authorized delivery workflow and independently prove exact disk/network recovery limits."
     },
     {
+      "id": "FL05",
+      "label": {
+        "en": "User-facing delivery with durable resume",
+        "zh-CN": "面向收件人的交付与持久续传"
+      },
+      "architecture": "files",
+      "plane": "external-proposal",
+      "actors": [
+        "human"
+      ],
+      "state": "planned",
+      "sources": [
+        "docs/en/next-architecture.md"
+      ],
+      "tests": [],
+      "scores": {
+        "D": 1,
+        "C": 0,
+        "V": 0,
+        "O": null
+      },
+      "evidence": [
+        {
+          "kind": "D",
+          "path": "docs/en/next-architecture.md",
+          "scope": "Candidate scope only. The controlled download client alone covers neither a full product flow nor peer distribution."
+        }
+      ],
+      "authority": "Each resumed transfer must recheck the recipient and file identity.",
+      "persistence": "No user-facing durable restart checkpoint ties device, destination and authorization together.",
+      "limits": "The controlled download client alone covers neither a full product flow nor peer distribution.",
+      "next_gate": "Interrupt a disposable transfer, change the grant or destination and confirm no partial file is shown as complete after restart."
+    },
+    {
       "id": "FD01",
       "label": {
-        "en": "Untrusted discovery, compatibility and explicit diagnostics",
-        "zh-CN": "不可信发现、兼容判断与显式诊断"
+        "en": "Timed LAN discovery and unverified candidates",
+        "zh-CN": "限时局域网发现与未验证候选"
       },
       "architecture": "federation",
       "plane": "operator-tool",
@@ -1205,11 +1820,14 @@
       "sources": [
         "engine/src/services/federation_discovery/mod.rs",
         "engine/src/services/federation_mdns/mod.rs",
-        "engine/src/bin/cyanrex-discovery/main.rs"
+        "engine/src/bin/cyanrex-discovery/main.rs",
+        "engine/src/bin/cyanrex-lan-worker/main.rs",
+        "desktop/lan/panel.mjs"
       ],
       "tests": [
         "engine/tests/federation_discovery_cli_tdd.rs",
-        "engine/tests/federation_mdns_controller_retained_network_tdd.rs"
+        "engine/tests/federation_mdns_controller_retained_network_tdd.rs",
+        "scripts/tests/lanPanelModel.test.mjs"
       ],
       "scores": {
         "D": 2,
@@ -1221,13 +1839,14 @@
         {
           "kind": "I",
           "path": "engine/src/services/federation_discovery/mod.rs",
-          "scope": "Source review of untrusted discovery, compatibility and explicit diagnostics and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "Timed LAN discovery and unverified candidates. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "authority": "Bounded announcement claims, local policy and explicit caller-controlled observations produce only UnverifiedPeerCandidate.",
-      "persistence": "Finite cache/probe history and retained review keep named lifetimes; pure announcement/query response preparation is not a running publisher.",
-      "limits": "F0/F1a-o supply no remote key proof, pairing, workspace grant, background service or traversal transport.",
-      "next_gate": "Prove key possession and explicit pairing before admitting any discovered peer to authority."
+      "persistence": "The Linux panel can remain open. Each confirmed worker run has a deadline and clears its candidate list on stop.",
+      "limits": "An announcement can suggest a fingerprint or address. It grants no trust, pairing or background discovery.",
+      "next_gate": "Observe expiry, withdrawal and cancellation on two selected physical participants with discovery off at restart."
     },
     {
       "id": "FD02",
@@ -1259,84 +1878,117 @@
         {
           "kind": "I",
           "path": "engine/src/services/federation_identity/mod.rs",
-          "scope": "Source review of explicit local federation node identity and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "Explicit local federation node identity. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "authority": "Explicit non-root operator and exact private-directory gates control local key creation/read; output is public key/fingerprint only.",
       "persistence": "Exclusive local Ed25519 key publication retains private filesystem and unconfirmed-outcome rules.",
-      "limits": "F2a is not remote proof, arbitrary signing, a paired-node registry, encrypted connection or workspace permission.",
-      "next_gate": "Design bounded transcript/key-possession proof without exposing local signing secrets or trusting discovery claims."
+      "limits": "Reading a local public descriptor alone supplies no peer proof or content permission.",
+      "next_gate": "Keep mismatched identity directories closed when restoring the panel. Require deliberate selection after a key change."
     },
     {
       "id": "FD03",
       "label": {
-        "en": "Remote key-possession proof target",
-        "zh-CN": "远端密钥持有证明目标"
+        "en": "Proof of node key possession",
+        "zh-CN": "节点持钥证明"
       },
       "architecture": "federation",
-      "plane": "external-proposal",
+      "plane": "operator-tool",
       "actors": [
+        "operator",
         "node"
       ],
-      "state": "planned",
+      "state": "implemented",
       "sources": [
-        "docs/en/federation-node-identity.md",
-        "docs/en/federation-discovery.md"
+        "engine/src/services/federation_identity/proof.rs",
+        "engine/src/services/federation_identity/proof_tls.rs",
+        "engine/src/bin/cyanrex-pair/channel.rs"
       ],
-      "tests": [],
+      "tests": [
+        "engine/tests/federation_node_proof_tdd.rs",
+        "engine/src/services/federation_identity/proof_tests.rs",
+        "engine/tests/federation_pair_cli_tdd.rs"
+      ],
       "scores": {
-        "D": 1,
-        "C": 0,
-        "V": 0,
+        "D": 3,
+        "C": 2,
+        "V": 2,
         "O": null
       },
       "evidence": [
         {
-          "kind": "D",
-          "path": "docs/en/federation-node-identity.md",
-          "scope": "Named target and missing boundary reviewed as design only; no implementation or execution credit."
+          "kind": "I",
+          "path": "engine/src/services/federation_identity/proof.rs",
+          "scope": "Proof of node key possession. An announced fingerprint, offline proof alone or an older transcript cannot authorize pairing.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "engine/tests/federation_node_proof_tdd.rs",
+          "scope": "Bounded key proof regression cases. No physical peer evidence.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · locked Rust tests"
         }
       ],
-      "authority": "No remote node possession proof or authenticated transcript is implemented.",
-      "persistence": "No verified peer identity/session or replay ledger is supplied.",
-      "limits": "A matching announced fingerprint or local public key is not remote possession.",
-      "next_gate": "Specify challenge/transcript binding, freshness, replay defense and verified protocol/version negotiation."
+      "authority": "Explicitly selected identities and a fresh proof are required. Only a dedicated TLS-bound result can proceed to pairing approval.",
+      "persistence": "The proof and comparison belong to one round. No membership, retained connection or workspace Session is created.",
+      "limits": "An announced fingerprint, offline proof alone or an older transcript cannot authorize pairing.",
+      "next_gate": "On selected devices verify the comparison in both views and observe expiry and mismatched identities without retaining a grant."
     },
     {
       "id": "FD04",
       "label": {
-        "en": "Explicit node pairing and revocation target",
-        "zh-CN": "显式节点配对与撤销目标"
+        "en": "Mutual approval, local pairing, key rotation and revocation",
+        "zh-CN": "双端批准、本地配对、换钥与撤销"
       },
       "architecture": "federation",
-      "plane": "external-proposal",
+      "plane": "operator-tool",
       "actors": [
-        "human",
+        "operator",
         "node"
       ],
-      "state": "planned",
+      "state": "implemented",
       "sources": [
-        "docs/en/federation-discovery.md",
-        "docs/zh-CN/next-architecture.md"
+        "engine/src/services/federation_identity/pairing.rs",
+        "engine/src/services/federation_identity/pairing_store.rs",
+        "engine/src/services/federation_identity/proof_approval.rs",
+        "engine/src/bin/cyanrex-pair/main.rs",
+        "desktop/lan/pair-panel.mjs"
       ],
-      "tests": [],
+      "tests": [
+        "engine/src/services/federation_identity/pairing_tests.rs",
+        "engine/src/services/federation_identity/pairing_store_tests.rs",
+        "engine/src/services/federation_identity/proof_approval_tests.rs",
+        "engine/tests/federation_pair_cli_tdd.rs"
+      ],
       "scores": {
-        "D": 1,
-        "C": 0,
-        "V": 0,
+        "D": 3,
+        "C": 2,
+        "V": 2,
         "O": null
       },
       "evidence": [
         {
-          "kind": "D",
-          "path": "docs/en/federation-discovery.md",
-          "scope": "Named target and missing boundary reviewed as design only; no implementation or execution credit."
+          "kind": "I",
+          "path": "engine/src/services/federation_identity/pairing.rs",
+          "scope": "Mutual approval, local pairing, key rotation and revocation. No automatic cross-node revocation delivery, WorkspaceGrant or general message permission.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "engine/src/services/federation_identity/pairing_tests.rs",
+          "scope": "Registry corruption, old snapshots and rotation budget on local fixtures. No cross-device revocation propagation.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · locked Rust tests"
         }
       ],
-      "authority": "No discovered node is paired or admitted automatically.",
-      "persistence": "No paired-peer registry, approval history or revocation state is supplied.",
-      "limits": "Proof of a key alone would not establish human intent or trusted affiliation.",
-      "next_gate": "Define explicit approval, peer identity pinning, revocation and independent recovery."
+      "authority": "Both operators must confirm the same proof. Each side controls its own local registry.",
+      "persistence": "Pairing records and key history survive restart in the chosen directory. Offline revocation is local.",
+      "limits": "No automatic cross-node revocation delivery, WorkspaceGrant or general message permission.",
+      "next_gate": "After independent restarts, inspect both records and confirm that a replaced or locally revoked key cannot be silently accepted."
     },
     {
       "id": "FD05",
@@ -1377,8 +2029,8 @@
     {
       "id": "FD06",
       "label": {
-        "en": "Encrypted direct, traversal and self-hosted relay target",
-        "zh-CN": "加密直连、穿透与自托管中继目标"
+        "en": "General federated transport and optional self-hosted relay",
+        "zh-CN": "通用联合传输与可选自托管中继"
       },
       "architecture": "federation",
       "plane": "external-proposal",
@@ -1405,9 +2057,111 @@
         }
       ],
       "authority": "No federation transport is authorized by discovery, local identity or an existing Runner HMAC key.",
-      "persistence": "No encrypted node channel, traversal registration or self-hosted relay session lifecycle is implemented.",
+      "persistence": "No general route, traversal registration or relay lifecycle is available. Dedicated pairing and one-page message channels remain separate.",
       "limits": "Local-first/direct-first/self-hosted-relay fallback is an architectural direction; no universal official center or guaranteed traversal is claimed.",
-      "next_gate": "Bind encrypted transport to proven/paired identities and explicit workspace policy, with bounded relay trust and failure handling."
+      "next_gate": "Define who can authorize each route and what the user sees when direct and configured fallback paths are unavailable."
+    },
+    {
+      "id": "FD07",
+      "label": {
+        "en": "Desktop recognition and optional directory restore",
+        "zh-CN": "桌面重识别与可选身份目录恢复"
+      },
+      "architecture": "federation",
+      "plane": "operator-tool",
+      "actors": [
+        "human",
+        "operator",
+        "node"
+      ],
+      "state": "implemented",
+      "sources": [
+        "desktop/lan/pair-panel.mjs",
+        "desktop/lan/record-view.mjs",
+        "desktop/lan/identity-preference.mjs",
+        "desktop/lan/pair-view.mjs"
+      ],
+      "tests": [
+        "scripts/tests/lanPairPanel.test.mjs",
+        "desktop/lan/tests/pair-restart.mjs",
+        "desktop/lan/tests/identity-preference.mjs"
+      ],
+      "scores": {
+        "D": 3,
+        "C": 2,
+        "V": 2,
+        "O": null
+      },
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "desktop/lan/pair-panel.mjs",
+          "scope": "Desktop recognition and optional directory restore. Restart neither enables discovery nor authenticates a live peer. The Linux desktop implementation does not establish native support elsewhere.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "scripts/tests/lanPairPanel.test.mjs",
+          "scope": "Mock panel checks late restore replies, local identity matching and protocol conflicts. No GTK installation or physical network.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447762 · Ubuntu · Node 22 · script tests"
+        }
+      ],
+      "authority": "The user opts into remembering one location. Restore requires the pinned local fingerprint. A nearby match remains an unverified hint.",
+      "persistence": "A local preference points to the identity directory. The registry remains authoritative for locally stored pairings.",
+      "limits": "Restart neither enables discovery nor authenticates a live peer. The Linux desktop implementation does not establish native support elsewhere.",
+      "next_gate": "Restart with a missing, changed and intact directory. Check expired, conflicting, rotated and revoked hints without accepting an announced identity."
+    },
+    {
+      "id": "FD08",
+      "label": {
+        "en": "Read-only pull onto the same participant's paired device",
+        "zh-CN": "同一参与者的已配对设备只读拉取"
+      },
+      "architecture": "federation",
+      "plane": "internal-preparation",
+      "actors": [
+        "human",
+        "node"
+      ],
+      "state": "prepared",
+      "sources": [
+        "engine/src/platform_http/review/sync.rs",
+        "engine/src/platform_http/review/sync/wire.rs",
+        "engine/src/services/federation_identity/proof/message_tls.rs"
+      ],
+      "tests": [
+        "engine/tests/platform_review_preflight/sync.rs",
+        "engine/tests/platform_review_preflight/sync_fixture.rs",
+        "engine/src/platform_http/review/sync/wire_tests.rs"
+      ],
+      "scores": {
+        "D": 3,
+        "C": 1,
+        "V": 2,
+        "O": null
+      },
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "engine/src/platform_http/review/sync.rs",
+          "scope": "Read-only pull onto the same participant's paired device. No listener, background sync, receiver write, read-marker transfer or independent authority. Revocation blocks future access only.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "engine/tests/platform_review_preflight/sync.rs",
+          "scope": "postgres_platform_review_replica_source exercises paired fixture identities and TLS in memory, 21 messages across a page boundary, interrupted progress and revocation. No real network.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · disposable PostgreSQL 16"
+        }
+      ],
+      "authority": "The Linux host authorizes the device user separately. Both local pairings, a bound subscription and a current source Session and share are required per page.",
+      "persistence": "A fresh TLS 1.3 connection carries each page of at most 20 messages. Progress is in memory and reopening starts at zero.",
+      "limits": "No listener, background sync, receiver write, read-marker transfer or independent authority. Revocation blocks future access only.",
+      "next_gate": "Interrupt after page one and revoke the share or rotate a key. Require a clean refusal with no cursor advance on the next pull."
     },
     {
       "id": "AI01",
@@ -1439,7 +2193,8 @@
         {
           "kind": "I",
           "path": "frontend/src/features/aiAgents/AiAgentSettingsPanel.tsx",
-          "scope": "Source review of teacher-reviewed ai connection profiles and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "Teacher-reviewed AI connection profiles. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "authority": "Existing teacher authority and revision-fenced confirmation manage private connection metadata.",
@@ -1471,19 +2226,28 @@
       "scores": {
         "D": 2,
         "C": 1,
-        "V": 1,
+        "V": 2,
         "O": null
       },
       "evidence": [
         {
           "kind": "I",
           "path": "sdk-js/src/agents/bridge.ts",
-          "scope": "Source review of explicit sdk ai tool-format and call bridge and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "Explicit SDK AI tool-format and call bridge. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "sdk-js/tests/agents-bridge.test.mjs",
+          "scope": "SDK bridge regression suite with explicit host choices. No live model or autonomous identity.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447876 · Ubuntu · Node 22 · SDK check"
         }
       ],
       "authority": "The caller-owned AI host explicitly selects tools, secrets and approvals; calls retain existing Engine API authority.",
       "persistence": "Per-call adapters and cancellation do not persist an autonomous principal or durable exactly-once receipt.",
-      "limits": "SDK tool callers are neither local Lese registered actions nor signed compute workers; synthetic formats do not verify provider integration.",
+      "limits": "Selected SDK tools and bridge.instructions() do not connect a provider or hand off the user's Session to a model. Text transport lives in AI04.",
       "next_gate": "Accept an explicitly selected provider/runtime and permission budget before claiming an operating AI agent."
     },
     {
@@ -1523,6 +2287,222 @@
       "next_gate": "Define scoped delegation, budget, approvals, revocation and independent human/peer Review."
     },
     {
+      "id": "AI04",
+      "label": {
+        "en": "Provider-independent single text request via cyanrex-text",
+        "zh-CN": "自带密钥的多协议单次文本请求"
+      },
+      "architecture": "integration",
+      "plane": "operator-tool",
+      "actors": [
+        "human",
+        "model-host"
+      ],
+      "state": "implemented",
+      "sources": [
+        "sdk-js/host/run.mjs",
+        "sdk-js/host/text-host.mjs",
+        "sdk-js/host/text-protocols.mjs"
+      ],
+      "tests": [
+        "sdk-js/tests/text-host.test.mjs",
+        "sdk-js/tests/text-host-cli.test.mjs"
+      ],
+      "scores": {
+        "D": 3,
+        "C": 2,
+        "V": 2,
+        "O": null
+      },
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "sdk-js/host/run.mjs",
+          "scope": "Provider-independent single text request via cyanrex-text. Five protocol options and synthetic fixtures provide no real-provider or in-conversation Agent evidence. There is no tool dispatch here.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "sdk-js/tests/text-host-cli.test.mjs",
+          "scope": "Text host and CLI tests with controlled transports and fixtures only. No external provider qualification.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447876 · Ubuntu · Node 22 · SDK check"
+        }
+      ],
+      "authority": "A trusted text host owns credentials and provider choice. A human reviews the destination, model, scope and guidance before one confirmed submission.",
+      "persistence": "Request and result files stay under the caller's control. Only the chosen text and instructions are submitted.",
+      "limits": "Five protocol options and synthetic fixtures provide no real-provider or in-conversation Agent evidence. There is no tool dispatch here.",
+      "next_gate": "Using an explicitly approved endpoint and synthetic item, verify the exact consent scope, cancellation and result import without logging credentials."
+    },
+    {
+      "id": "AI05",
+      "label": {
+        "en": "Single-item export and confirmed text append",
+        "zh-CN": "单条文本导出与核对后追加"
+      },
+      "architecture": "integration",
+      "plane": "local-draft",
+      "actors": [
+        "human"
+      ],
+      "state": "implemented",
+      "sources": [
+        "frontend/src/features/tasks/TaskTextJob.tsx",
+        "frontend/src/features/tasks/textJob.ts",
+        "frontend/src/features/tasks/useTextJob.ts"
+      ],
+      "tests": [
+        "frontend/tests/textJob.browser.mjs"
+      ],
+      "scores": {
+        "D": 3,
+        "C": 2,
+        "V": 2,
+        "O": null
+      },
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "frontend/src/features/tasks/TaskTextJob.tsx",
+          "scope": "Single-item export and confirmed text append. There is no implicit model call, original-item overwrite, permission grant or server save.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "frontend/tests/textJob.browser.mjs",
+          "scope": "Selection, reviewed export, matching inert append, stale result and page exit on synthetic inputs.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447958 · Ubuntu · Node 22 · Chrome task suite with fixtures"
+        }
+      ],
+      "authority": "The user selects one draft item and later approves the matching result. The browser sees no provider secret.",
+      "persistence": "The browser appends plain text to the unchanged local draft. The round trip crosses a manual file boundary.",
+      "limits": "There is no implicit model call, original-item overwrite, permission grant or server save.",
+      "next_gate": "Check a stale draft, an unrelated result and a duplicate import. Preserve the original text and require a new explicit decision."
+    },
+    {
+      "id": "AI06",
+      "label": {
+        "en": "Model assistance in a conversation",
+        "zh-CN": "会话内的模型协助"
+      },
+      "architecture": "integration",
+      "plane": "external-proposal",
+      "actors": [
+        "human",
+        "model-host"
+      ],
+      "state": "planned",
+      "sources": [
+        "docs/en/next-architecture.md"
+      ],
+      "tests": [],
+      "scores": {
+        "D": 1,
+        "C": 0,
+        "V": 0,
+        "O": null
+      },
+      "evidence": [
+        {
+          "kind": "D",
+          "path": "docs/en/next-architecture.md",
+          "scope": "Candidate scope only. Candidate. A model response is text. It has no standing to review or act for a person."
+        }
+      ],
+      "authority": "Participants would need a visible and revocable disclosure decision before any conversation context leaves the workspace.",
+      "persistence": "No conversation-scoped provider Session or disclosure receipt connects the text CLI and message store.",
+      "limits": "Candidate. A model response is text. It has no standing to review or act for a person.",
+      "next_gate": "Use synthetic notes to show the exact selected context, reject unapproved inputs, cancel, then prove no draft or message was submitted automatically."
+    },
+    {
+      "id": "EV01",
+      "label": {
+        "en": "Transactional resource outbox and delivery target",
+        "zh-CN": "事务资源发件箱与可靠投递目标"
+      },
+      "architecture": "integration",
+      "plane": "internal-preparation",
+      "actors": [
+        "human",
+        "node"
+      ],
+      "state": "prepared",
+      "sources": [
+        "engine/src/models/collaboration/event.rs",
+        "engine/src/services/task_store/mod.rs",
+        "engine/src/services/artifact_store/mod.rs",
+        "engine/src/services/review_store/mod.rs"
+      ],
+      "tests": [
+        "engine/tests/task_store_tdd.rs",
+        "engine/tests/artifact_store_tdd.rs",
+        "engine/tests/review_store_tdd.rs"
+      ],
+      "scores": {
+        "D": 2,
+        "C": 1,
+        "V": 1,
+        "O": null
+      },
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "engine/src/models/collaboration/event.rs",
+          "scope": "Transactional resource outbox and delivery target. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        }
+      ],
+      "authority": "Source-owned resource transactions atomically record named events; rows authorize no consumer or remote peer.",
+      "persistence": "Resource outbox records exist without a delivery service, consumer deduplication ledger or replay cursor.",
+      "limits": "An envelope or committed row is not successful delivery, restored processing or exactly-once business effect.",
+      "next_gate": "Specify dispatcher ownership, consumer authorization, deduplication, replay and operational reconciliation."
+    },
+    {
+      "id": "OP03",
+      "label": {
+        "en": "Public API, SDK and declared module compatibility",
+        "zh-CN": "公开 API、SDK 与声明式模块兼容"
+      },
+      "architecture": "integration",
+      "plane": "teaching-app",
+      "actors": [
+        "human",
+        "ai-tool-caller",
+        "compute-worker"
+      ],
+      "state": "implemented",
+      "sources": [
+        "engine/src/application.rs",
+        "sdk-js/src/index.ts",
+        "modules/module.schema.json",
+        "engine/openapi/openapi.json"
+      ],
+      "tests": [
+        "scripts/tests/openapiContract.test.mjs"
+      ],
+      "scores": {
+        "D": 2,
+        "C": 2,
+        "V": 1,
+        "O": null
+      },
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "engine/src/application.rs",
+          "scope": "Public API, SDK and declared module compatibility. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        }
+      ],
+      "authority": "API access classes and transport-specific Session/CSRF or Agent signature policies remain distinct.",
+      "persistence": "Generated contracts and module declarations describe existing endpoints, not generic Task persistence or runtime plugin state.",
+      "limits": "Public SDK compatibility does not mount private platform commands; module metadata/typed commands are not arbitrary shell/plugin loading.",
+      "next_gate": "Add each new public operation through reviewed access, transport and schema contracts."
+    },
+    {
       "id": "OP01",
       "label": {
         "en": "Startup, diagnostics and SSH package operations",
@@ -1552,7 +2532,8 @@
         {
           "kind": "I",
           "path": "start.sh",
-          "scope": "Source review of startup, diagnostics and ssh package operations and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "Startup, diagnostics and SSH package operations. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "authority": "Existing teacher/operator authority selects explicit preinstalled package targets and deployment actions.",
@@ -1590,7 +2571,8 @@
         {
           "kind": "I",
           "path": "engine/src/services/event_bus.rs",
-          "scope": "Source review of owner telemetry and bounded event recovery and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "Owner telemetry and bounded event recovery. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "authority": "Existing owner/session visibility guards control telemetry; client events confer no business authority.",
@@ -1599,51 +2581,67 @@
       "next_gate": "Specify reliable event delivery independently rather than treating telemetry as an outbox dispatcher."
     },
     {
-      "id": "OP03",
+      "id": "OP04",
       "label": {
-        "en": "Public API, SDK and declared module compatibility",
-        "zh-CN": "公开 API、SDK 与声明式模块兼容"
+        "en": "Tag-bound packaging and installation smoke check",
+        "zh-CN": "标签绑定的候选包与安装冒烟验证"
       },
-      "architecture": "integration",
-      "plane": "teaching-app",
+      "architecture": "operations",
+      "plane": "operator-tool",
       "actors": [
-        "human",
-        "ai-tool-caller",
-        "compute-worker"
+        "operator"
       ],
       "state": "implemented",
       "sources": [
-        "engine/src/application.rs",
-        "sdk-js/src/index.ts",
-        "modules/module.schema.json",
-        "engine/openapi/openapi.json"
+        ".github/workflows/release-validation.yml",
+        "scripts/release-candidate.py",
+        "scripts/release-metadata.mjs",
+        "engine/src/bin/cyanrex-release/candidate.rs"
       ],
       "tests": [
-        "scripts/tests/openapiContract.test.mjs"
+        "scripts/test-release-candidate.sh",
+        "scripts/tests/releaseMetadata.test.mjs"
       ],
       "scores": {
-        "D": 2,
+        "D": 3,
         "C": 2,
-        "V": 1,
+        "V": 2,
         "O": null
       },
       "evidence": [
         {
           "kind": "I",
-          "path": "engine/src/application.rs",
-          "scope": "Source review of public api, sdk and declared module compatibility and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "path": ".github/workflows/release-validation.yml",
+          "scope": "Tag-bound packaging and installation smoke check. The candidate job does not publish a GitHub Release, perform a user deployment or establish field reliability.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": ".github/workflows/release-validation.yml",
+          "scope": "The tagged distribution passed extraction, smoke checks and bundle verification.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273863 / 159264543075 · Ubuntu · offline bundle smoke"
+        },
+        {
+          "kind": "A",
+          "path": ".github/workflows/release-validation.yml",
+          "scope": "Accepted bundle cyanrex-lab-v0.8.4, Actions artifact 17745479745, 782427247 bytes, SHA-256 a4a28c2363dcfd5cf93c994c0a5ef8103025e9ae13f95ef5c5f01f1a208f6e4d. Digest is for the uploaded bundle.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273863 / 159264543075 · Ubuntu · offline bundle smoke"
         }
       ],
-      "authority": "API access classes and transport-specific Session/CSRF or Agent signature policies remain distinct.",
-      "persistence": "Generated contracts and module declarations describe existing endpoints, not generic Task persistence or runtime plugin state.",
-      "limits": "Public SDK compatibility does not mount private platform commands; module metadata/typed commands are not arbitrary shell/plugin loading.",
-      "next_gate": "Add each new public operation through reviewed access, transport and schema contracts."
+      "authority": "The release workflow verifies an annotated tag and its commit, then checks the exact extracted candidate.",
+      "persistence": "The workflow retains a versioned validation bundle and its archive digest for a limited time.",
+      "limits": "The candidate job does not publish a GitHub Release, perform a user deployment or establish field reliability.",
+      "next_gate": "At a named installation, verify the selected bundle, startup and restoration with operator evidence independent of CI."
     },
     {
       "id": "TM01",
       "label": {
-        "en": "Owned UTC compatibility and remaining dependency split",
-        "zh-CN": "自有 UTC 兼容边界与待拆分依赖"
+        "en": "Owned UTC and PostgreSQL compatibility",
+        "zh-CN": "自有 UTC 时间与 PostgreSQL 兼容"
       },
       "architecture": "operations",
       "plane": "shared",
@@ -1656,71 +2654,230 @@
         "engine/src/timestamp.rs",
         "engine/Cargo.toml",
         "engine/src/services/runner_agent_authenticator.rs",
-        "engine/src/services/runner_agent_client.rs"
+        "engine/src/services/runner_agent_client.rs",
+        "engine/Cargo.lock"
       ],
       "tests": [
         "scripts/tests/runnerJobTimestampMigration.test.mjs",
-        "scripts/tests/runnerSignatureTimestampMigration.test.mjs"
+        "scripts/tests/runnerSignatureTimestampMigration.test.mjs",
+        "engine/tests/utc_timestamp_postgres_tdd.rs"
       ],
       "scores": {
         "D": 2,
         "C": 2,
-        "V": 1,
+        "V": 2,
         "O": null
       },
       "evidence": [
         {
           "kind": "I",
           "path": "engine/src/timestamp.rs",
-          "scope": "Source review of owned utc compatibility and remaining dependency split and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "scope": "Owned UTC and PostgreSQL compatibility. Scope limited to this source path.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "scripts/test-utc-timestamp-postgres.sh",
+          "scope": "PostgreSQL UTC codec selected cases. Dependency presence was checked separately in the tag manifest and lockfile.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · disposable PostgreSQL 16"
         }
       ],
       "authority": "Owned values preserve existing authorization/expiry/signature boundaries; no public clock injection is added.",
       "persistence": "Successful JSON/SQL grammar and existing wall-clock/Instant distinctions remain scoped to migrated paths.",
-      "limits": "0.7.2 plus uncommitted job/executor/signature slices is not complete Chrono removal: normal Chrono/SQLx features and test oracles remain.",
-      "next_gate": "Split normal versus test dependency features and independently verify compatibility/audit graphs; do not claim advisory clearance."
+      "limits": "Chrono and the SQLx Chrono feature have left the production and test dependency graphs. This does not certify every client clock or deployment.",
+      "next_gate": "Keep the frozen timestamp and PostgreSQL codec fixtures passing across dependency and server upgrades."
     },
     {
-      "id": "EV01",
+      "id": "MS01",
       "label": {
-        "en": "Transactional resource outbox and delivery target",
-        "zh-CN": "事务资源发件箱与可靠投递目标"
+        "en": "Participant inbox, outbox and activity",
+        "zh-CN": "个人收发箱与分享活动"
       },
-      "architecture": "integration",
-      "plane": "internal-preparation",
+      "architecture": "communication",
+      "plane": "review-router",
       "actors": [
         "human",
-        "node"
+        "owner",
+        "reviewer"
       ],
       "state": "prepared",
       "sources": [
-        "engine/src/models/collaboration/event.rs",
-        "engine/src/services/task_store/mod.rs",
-        "engine/src/services/artifact_store/mod.rs",
-        "engine/src/services/review_store/mod.rs"
+        "engine/src/services/auth_service/durable_source/review_pages.rs",
+        "engine/src/services/review_delegation_store/pages.rs",
+        "engine/src/platform_http/review/ui/receipt-flow.js"
       ],
       "tests": [
-        "engine/tests/task_store_tdd.rs",
-        "engine/tests/artifact_store_tdd.rs",
-        "engine/tests/review_store_tdd.rs"
+        "engine/tests/platform_review_preflight/inbox.rs",
+        "engine/tests/platform_review_preflight/outbox.rs",
+        "engine/tests/platform_review_preflight/activity.rs",
+        "scripts/tests/reviewActivity.browser.mjs"
       ],
       "scores": {
-        "D": 2,
+        "D": 3,
         "C": 1,
-        "V": 1,
+        "V": 2,
         "O": null
       },
       "evidence": [
         {
           "kind": "I",
-          "path": "engine/src/models/collaboration/event.rs",
-          "scope": "Source review of transactional resource outbox and delivery target and the named test definitions only; no new test execution, integration or deployment acceptance."
+          "path": "engine/src/services/auth_service/durable_source/review_pages.rs",
+          "scope": "Participant inbox, outbox and activity. Activity is scoped to the share. A missing revocation reply cannot be presented as success.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "engine/tests/platform_review_preflight/activity.rs",
+          "scope": "Preflight suite selects activity timeline, audience and wire cases plus separate inbox and outbox coverage.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · disposable PostgreSQL 16"
         }
       ],
-      "authority": "Source-owned resource transactions atomically record named events; rows authorize no consumer or remote peer.",
-      "persistence": "Resource outbox records exist without a delivery service, consumer deduplication ledger or replay cursor.",
-      "limits": "An envelope or committed row is not successful delivery, restored processing or exactly-once business effect.",
-      "next_gate": "Specify dispatcher ownership, consumer authorization, deduplication, replay and operational reconciliation."
+      "authority": "A participant uses a current Session on the appropriate side. Only an owner confirms individual revocation.",
+      "persistence": "Mailbox pages and timelines are read from the bound share records. Each participant has their own view.",
+      "limits": "Activity is scoped to the share. A missing revocation reply cannot be presented as success.",
+      "next_gate": "With two reviewers, compare each inbox after a single revocation and reconcile an uncertain owner action without sending it again."
+    },
+    {
+      "id": "MS02",
+      "label": {
+        "en": "Two-party text, history and private read positions",
+        "zh-CN": "双向文字、历史分页与个人已读位置"
+      },
+      "architecture": "communication",
+      "plane": "review-router",
+      "actors": [
+        "human",
+        "owner",
+        "reviewer"
+      ],
+      "state": "prepared",
+      "sources": [
+        "engine/src/services/auth_service/durable_source/review_threads.rs",
+        "engine/src/services/review_delegation_store/thread_messages.rs",
+        "engine/src/services/review_delegation_store/thread_reads.rs",
+        "engine/src/services/review_delegation_store/thread_tables.rs"
+      ],
+      "tests": [
+        "engine/tests/platform_review_preflight/threads.rs",
+        "engine/tests/platform_review_preflight/messages.rs",
+        "engine/tests/platform_review_preflight/conversations.rs",
+        "scripts/tests/reviewThread.browser.mjs"
+      ],
+      "scores": {
+        "D": 3,
+        "C": 1,
+        "V": 2,
+        "O": null
+      },
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "engine/src/services/auth_service/durable_source/review_threads.rs",
+          "scope": "Two-party text, history and private read positions. Text neither consumes a review invitation nor carries a decision. The host can read stored messages.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "engine/tests/platform_review_preflight/messages.rs",
+          "scope": "Preflight suite selects message persistence, isolation and wire cases with separate thread and conversation history cases.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · disposable PostgreSQL 16"
+        }
+      ],
+      "authority": "Current participants on one active share need independently enabled thread and message tables. Reading and explicitly marking incoming messages are separate.",
+      "persistence": "PostgreSQL stores readable text and per-participant markers. Up to 100 messages per share, 2,000 UTF-8 bytes each and 20 per page.",
+      "limits": "Text neither consumes a review invitation nor carries a decision. The host can read stored messages.",
+      "next_gate": "With a hidden 21st message and an offline peer, verify pagination, private unread counts and denial of new reads and sends after revocation."
+    },
+    {
+      "id": "MS03",
+      "label": {
+        "en": "Conversation list and foreground refresh",
+        "zh-CN": "会话列表、消息中心与前台刷新"
+      },
+      "architecture": "communication",
+      "plane": "review-router",
+      "actors": [
+        "human",
+        "owner",
+        "reviewer"
+      ],
+      "state": "prepared",
+      "sources": [
+        "engine/src/platform_http/review/ui/receipt-center.js",
+        "engine/src/platform_http/review/ui/receipt-live.js",
+        "engine/src/platform_http/review/ui/receipt-api.js"
+      ],
+      "tests": [
+        "scripts/tests/reviewCenter.browser.mjs",
+        "scripts/tests/reviewSync.browser.mjs",
+        "engine/tests/platform_review_preflight/conversations.rs"
+      ],
+      "scores": {
+        "D": 3,
+        "C": 1,
+        "V": 2,
+        "O": null
+      },
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "engine/src/platform_http/review/ui/receipt-center.js",
+          "scope": "Conversation list and foreground refresh. Visible-page checks about every 2.5 seconds do not deliver background push, durable offline sends or device sync controls.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "scripts/tests/reviewCenter.browser.mjs",
+          "scope": "Browser fixture checks center navigation and unread state. The reviewSync browser fixture checks foreground refresh, not device replication.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · platform browser step"
+        }
+      ],
+      "authority": "A participant selects a share and explicitly marks incoming text read. The center and list do not send implicit receipts.",
+      "persistence": "The server owns history. The open page keeps the unsent draft and scroll position during foreground polling.",
+      "limits": "Visible-page checks about every 2.5 seconds do not deliver background push, durable offline sends or device sync controls.",
+      "next_gate": "Open two independent browser sessions, pause one, then resume across a page boundary without losing a draft or marking unseen text read."
+    },
+    {
+      "id": "MS04",
+      "label": {
+        "en": "Conversations independent of one share",
+        "zh-CN": "独立于单次分享的多人会话"
+      },
+      "architecture": "communication",
+      "plane": "external-proposal",
+      "actors": [
+        "human"
+      ],
+      "state": "planned",
+      "sources": [
+        "docs/en/next-architecture.md"
+      ],
+      "tests": [],
+      "scores": {
+        "D": 1,
+        "C": 0,
+        "V": 0,
+        "O": null
+      },
+      "evidence": [
+        {
+          "kind": "D",
+          "path": "docs/en/next-architecture.md",
+          "scope": "Candidate scope only. Candidate. Existing messages bind one owner and one recipient to one share."
+        }
+      ],
+      "authority": "Membership, visibility and history access need their own decisions.",
+      "persistence": "No general channel, offline send ledger or group-history policy is supplied.",
+      "limits": "Candidate. Existing messages bind one owner and one recipient to one share.",
+      "next_gate": "With three participants, define who can read pre-join history and demonstrate removal, duplicate suppression and recovery after reconnect."
     }
   ],
   "edges": [
@@ -1736,8 +2893,9 @@
       "evidence": [
         {
           "kind": "I",
-          "path": "frontend/src/i18n/context.tsx",
-          "scope": "Source-owned UI01 to TA01 handoff reviewed with engine/src/services/auth_service.rs; not executed acceptance."
+          "path": "frontend/src/components/SidebarLayout.tsx",
+          "scope": "Navigation exposes existing guarded authentication.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Keep UI and server authorization separate.",
@@ -1757,7 +2915,8 @@
         {
           "kind": "I",
           "path": "engine/src/services/auth_service.rs",
-          "scope": "Source-owned TA01 to TA02 handoff reviewed with engine/src/services/classroom.rs; not executed acceptance."
+          "scope": "Source-owned TA01 to TA02 handoff reviewed with engine/src/services/classroom.rs; not executed acceptance.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Verify exact deployed onboarding independently.",
@@ -1777,7 +2936,8 @@
         {
           "kind": "I",
           "path": "engine/src/services/classroom.rs",
-          "scope": "Source-owned TA02 to TA03 handoff reviewed with engine/src/domain_packs/ebpf_teaching/mod.rs; not executed acceptance."
+          "scope": "Source-owned TA02 to TA03 handoff reviewed with engine/src/domain_packs/ebpf_teaching/mod.rs; not executed acceptance.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Preserve teaching compatibility during neutral-domain expansion.",
@@ -1797,7 +2957,8 @@
         {
           "kind": "I",
           "path": "engine/src/domain_packs/ebpf_teaching/mod.rs",
-          "scope": "Source-owned TA03 to RN02 handoff reviewed with engine/src/services/runner_manager.rs; not executed acceptance."
+          "scope": "Source-owned TA03 to RN02 handoff reviewed with engine/src/services/runner_manager.rs; not executed acceptance.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Keep explicit local admission.",
@@ -1817,7 +2978,8 @@
         {
           "kind": "I",
           "path": "engine/src/services/runner_manager.rs",
-          "scope": "Source-owned RN02 to RN01 handoff reviewed with engine/src/services/ebpf_loader/compiler_workspace.rs; not executed acceptance."
+          "scope": "Source-owned RN02 to RN01 handoff reviewed with engine/src/services/ebpf_loader/compiler_workspace.rs; not executed acceptance.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Accept exact kernel/isolated-runtime lifecycle separately.",
@@ -1836,8 +2998,9 @@
       "evidence": [
         {
           "kind": "I",
-          "path": "engine/src/services/ebpf_loader/compiler_workspace.rs",
-          "scope": "Source-owned RN01 to OP02 handoff reviewed with engine/src/services/event_bus.rs; not executed acceptance."
+          "path": "engine/src/services/runner_driver.rs",
+          "scope": "Local execution publishes bounded telemetry.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Preserve bounded owner visibility.",
@@ -1857,7 +3020,8 @@
         {
           "kind": "I",
           "path": "engine/src/services/event_bus.rs",
-          "scope": "Source-owned OP02 to TA03 handoff reviewed with engine/src/domain_packs/ebpf_teaching/mod.rs; not executed acceptance."
+          "scope": "Source-owned OP02 to TA03 handoff reviewed with engine/src/domain_packs/ebpf_teaching/mod.rs; not executed acceptance.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Keep domain feedback independent from generic acceptance.",
@@ -1876,8 +3040,9 @@
       "evidence": [
         {
           "kind": "I",
-          "path": "frontend/src/i18n/context.tsx",
-          "scope": "Source-owned UI01 to UI02 handoff reviewed with frontend/src/features/tasks/TaskDraftWorkspace.tsx; not executed acceptance."
+          "path": "frontend/src/features/tasks/TaskDraftWorkspace.tsx",
+          "scope": "Local Task draft workspace opens from normal application.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Add server persistence only through a separate explicit protocol.",
@@ -1896,8 +3061,9 @@
       "evidence": [
         {
           "kind": "I",
-          "path": "frontend/src/features/tasks/TaskDraftWorkspace.tsx",
-          "scope": "Source-owned UI02 to UI03 handoff reviewed with frontend/src/features/tasks/textFileImport.ts; not executed acceptance."
+          "path": "frontend/src/features/tasks/useTaskDraftController.ts",
+          "scope": "Preflight each selection. The export action validates and serializes the current draft for a local JSON download.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Retain atomic bounded local mutation.",
@@ -1917,7 +3083,14 @@
         {
           "kind": "I",
           "path": "frontend/src/features/tasks/textFileImport.ts",
-          "scope": "Source-owned UI03 to UI02 handoff reviewed with frontend/src/features/tasks/TaskDraftWorkspace.tsx; not executed acceptance."
+          "scope": "Validate the selected text and prepare the batch without writing to the page.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "I",
+          "path": "frontend/src/features/tasks/useTaskDraftController.ts",
+          "scope": "Check the revision again after reading the files and apply the complete batch to the current page.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Keep local export distinct from confirmed persistence.",
@@ -1937,7 +3110,8 @@
         {
           "kind": "I",
           "path": "frontend/src/features/tasks/TaskDraftWorkspace.tsx",
-          "scope": "Source-owned UI02 to UI04 handoff reviewed with frontend/src/features/editor/EditorWorkspace.tsx; not executed acceptance."
+          "scope": "Source-owned UI02 to UI04 handoff reviewed with frontend/src/features/editor/EditorWorkspace.tsx; not executed acceptance.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Retain payload independence and current draft pins.",
@@ -1957,7 +3131,8 @@
         {
           "kind": "I",
           "path": "frontend/src/features/editor/EditorWorkspace.tsx",
-          "scope": "Source-owned UI04 to UI02 handoff reviewed with frontend/src/features/tasks/TaskDraftWorkspace.tsx; not executed acceptance."
+          "scope": "Source-owned UI04 to UI02 handoff reviewed with frontend/src/features/tasks/TaskDraftWorkspace.tsx; not executed acceptance.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Keep selection/generation guards.",
@@ -2017,7 +3192,8 @@
         {
           "kind": "I",
           "path": "engine/src/bin/cyanrex-provision/main.rs",
-          "scope": "Source-owned ID04 to ID02 handoff reviewed with engine/src/services/collaboration_identity_store/mod.rs; not executed acceptance."
+          "scope": "Source-owned ID04 to ID02 handoff reviewed with engine/src/services/collaboration_identity_store/mod.rs; not executed acceptance.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Accept exact installation and backup boundaries.",
@@ -2037,7 +3213,8 @@
         {
           "kind": "I",
           "path": "engine/src/bin/cyanrex-provision/main.rs",
-          "scope": "Source-owned ID04 to WK05 handoff reviewed with engine/src/bin/cyanrex-platform/main.rs; not executed acceptance."
+          "scope": "Source-owned ID04 to WK05 handoff reviewed with engine/src/bin/cyanrex-platform/main.rs; not executed acceptance.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Accept exact selected host deployment.",
@@ -2057,7 +3234,8 @@
         {
           "kind": "I",
           "path": "engine/src/services/collaboration_identity_store/mod.rs",
-          "scope": "Source-owned ID02 to ID03 handoff reviewed with engine/src/services/auth_service/durable_source/mod.rs; not executed acceptance."
+          "scope": "Source-owned ID02 to ID03 handoff reviewed with engine/src/services/auth_service/durable_source/mod.rs; not executed acceptance.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Retain final fresh actor/pin checks.",
@@ -2077,7 +3255,8 @@
         {
           "kind": "I",
           "path": "engine/src/services/auth_service/durable_source/mod.rs",
-          "scope": "Source-owned ID03 to WK05 handoff reviewed with engine/src/bin/cyanrex-platform/main.rs; not executed acceptance."
+          "scope": "Source-owned ID03 to WK05 handoff reviewed with engine/src/bin/cyanrex-platform/main.rs; not executed acceptance.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Keep issuer and host composition explicit.",
@@ -2097,7 +3276,8 @@
         {
           "kind": "I",
           "path": "engine/src/bin/cyanrex-platform/main.rs",
-          "scope": "Source-owned WK05 to WK06 handoff reviewed with engine/src/bin/cyanrex-platform/session_ui/app.js; not executed acceptance."
+          "scope": "Source-owned WK05 to WK06 handoff reviewed with engine/src/bin/cyanrex-platform/session_ui/app.js; not executed acceptance.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Maintain original route/lane/worker and dual-flag limits.",
@@ -2116,8 +3296,9 @@
       "evidence": [
         {
           "kind": "I",
-          "path": "engine/src/bin/cyanrex-platform/session_ui/app.js",
-          "scope": "Source-owned WK06 to WK01 handoff reviewed with engine/src/services/task_store/mod.rs; not executed acceptance."
+          "path": "engine/src/platform_host/task_replace_connection.rs",
+          "scope": "Strict create/GET/PUT invoke retained Task adapters.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Keep explicit reopen and unknown quarantine.",
@@ -2136,8 +3317,9 @@
       "evidence": [
         {
           "kind": "I",
-          "path": "engine/src/bin/cyanrex-platform/session_ui/app.js",
-          "scope": "Source-owned WK06 to WK02 handoff reviewed with engine/src/services/artifact_store/mod.rs; not executed acceptance."
+          "path": "engine/src/platform_host/text_artifact_connection.rs",
+          "scope": "Each explicit text POST returns only confirmed immutable metadata.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Keep Artifact acknowledgement separate from final Task PUT.",
@@ -2156,8 +3338,9 @@
       "evidence": [
         {
           "kind": "I",
-          "path": "engine/src/services/artifact_store/mod.rs",
-          "scope": "Source-owned WK02 to WK01 handoff reviewed with engine/src/services/task_store/mod.rs; not executed acceptance."
+          "path": "engine/src/platform_host/task_text_artifact_connection.rs",
+          "scope": "Caller independently replaces the Task manifest using confirmed references.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Recheck full old/new references around metadata writes.",
@@ -2177,7 +3360,8 @@
         {
           "kind": "I",
           "path": "engine/src/services/auth_service/durable_source/review_commands.rs",
-          "scope": "Source review of caller-supplied exact Artifact targets/evidence in create_session_review; Task storage does not dispatch Review commands. No execution or acceptance credit."
+          "scope": "Source review of caller-supplied exact Artifact targets/evidence in create_session_review; Task storage does not dispatch Review commands. No execution or acceptance credit.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Keep immutable Review history and exact targets.",
@@ -2190,8 +3374,8 @@
       "to": "WK03",
       "relation": "hard",
       "status": "missing",
-      "authority": "No private-host Review UI/router is connected by Task saving.",
-      "contract": "Saved text is not a complete Review workflow.",
+      "authority": "Private Task access is checked separately from private Review commands.",
+      "contract": "Saving text does not dispatch private owner Review commands.",
       "failure": "No implied reviewer grant or automatic judgment.",
       "evidence": [
         {
@@ -2200,7 +3384,7 @@
           "scope": "Project-local missing connection identified by this source review; not implementation or execution evidence."
         }
       ],
-      "next_gate": "Add explicit Review commands/UI only after scoped authority review.",
+      "next_gate": "Verify that saving cannot create an opinion or invitation. Evaluate product entry separately at E083.",
       "owner": null,
       "reviewer": null
     },
@@ -2210,8 +3394,8 @@
       "to": "WK07",
       "relation": "hard",
       "status": "missing",
-      "authority": "Private-owner authority does not delegate another reviewer.",
-      "contract": "Cross-user Review requires new explicit grants.",
+      "authority": "Private owner-only history cannot authorize a different reviewer.",
+      "contract": "No import of an owner's private opinion into another person's invitation. A fresh grant starts at E062.",
       "failure": "Denied sharing cannot be replaced with owner-check relaxation.",
       "evidence": [
         {
@@ -2220,7 +3404,7 @@
           "scope": "Project-local missing connection identified by this source review; not implementation or execution evidence."
         }
       ],
-      "next_gate": "Specify grant/revoke/target semantics.",
+      "next_gate": "Preserve the private record and deny delegation inferred from it. Recheck the original Task instead.",
       "owner": null,
       "reviewer": null
     },
@@ -2231,7 +3415,7 @@
       "relation": "hard",
       "status": "missing",
       "authority": "Authorized reviewers and acceptance authority are separate.",
-      "contract": "Shared opinions require an explicit Task acceptance policy.",
+      "contract": "E064 records manual acceptance separately. There is no generic policy-driven Task-state change.",
       "failure": "A Review or execution result cannot silently advance Task status.",
       "evidence": [
         {
@@ -2240,7 +3424,7 @@
           "scope": "Project-local missing connection identified by this source review; not implementation or execution evidence."
         }
       ],
-      "next_gate": "Specify independent evidence and acceptance transition.",
+      "next_gate": "Distinguish approval, explicit acceptance and Task state under a policy change or superseded revision.",
       "owner": null,
       "reviewer": null
     },
@@ -2257,7 +3441,8 @@
         {
           "kind": "I",
           "path": "engine/src/services/task_catalog.rs",
-          "scope": "Source-owned DM01 to WK01 handoff reviewed with engine/src/services/task_store/mod.rs; not executed acceptance."
+          "scope": "Source-owned DM01 to WK01 handoff reviewed with engine/src/services/task_store/mod.rs; not executed acceptance.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Keep manual/no-assessment Task paths valid.",
@@ -2277,7 +3462,8 @@
         {
           "kind": "I",
           "path": "engine/src/services/task_catalog.rs",
-          "scope": "Source-owned DM01 to TA03 handoff reviewed with engine/src/domain_packs/ebpf_teaching/mod.rs; not executed acceptance."
+          "scope": "Source-owned DM01 to TA03 handoff reviewed with engine/src/domain_packs/ebpf_teaching/mod.rs; not executed acceptance.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Add other domains without teaching imports into neutral contracts.",
@@ -2291,7 +3477,7 @@
       "relation": "research",
       "status": "missing",
       "authority": "No executable plugin loading trust is supplied.",
-      "contract": "Static definitions and module declarations are not runtime installation.",
+      "contract": "Neither domain definitions nor locally reviewed text mappings install executable plugins.",
       "failure": "Unknown plugin cannot execute based on a manifest.",
       "evidence": [
         {
@@ -2300,7 +3486,7 @@
           "scope": "Project-local missing connection identified by this source review; not implementation or execution evidence."
         }
       ],
-      "next_gate": "Specify installation trust and isolated plugin lifecycle.",
+      "next_gate": "Preserve the separation between data conversion and a separately reviewed runtime.",
       "owner": null,
       "reviewer": null
     },
@@ -2376,8 +3562,9 @@
       "evidence": [
         {
           "kind": "I",
-          "path": "engine/src/services/auth_service.rs",
-          "scope": "Source-owned TA01 to RN03 handoff reviewed with engine/src/services/runner_agent_authenticator.rs; not executed acceptance."
+          "path": "engine/src/services/runner_agent_registry.rs",
+          "scope": "Existing registration and signed probe/compile endpoints.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Accept exact remote worker transport/isolation separately.",
@@ -2400,7 +3587,7 @@
           "scope": "Project-local missing connection identified by this source review; not implementation or execution evidence."
         }
       ],
-      "next_gate": "Design separate isolated kernel execution admission.",
+      "next_gate": "Keep privileged operations outside the compile worker contract.",
       "owner": null,
       "reviewer": null
     },
@@ -2417,7 +3604,8 @@
         {
           "kind": "I",
           "path": "engine/src/services/auth_service/durable_source/mod.rs",
-          "scope": "Source-owned ID03 to FL02 handoff reviewed with engine/src/services/file_upload_publication/mod.rs; not executed acceptance."
+          "scope": "Source-owned ID03 to FL02 handoff reviewed with engine/src/services/file_upload_publication/mod.rs; not executed acceptance.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Retain independent publisher and recipient revocation.",
@@ -2437,7 +3625,8 @@
         {
           "kind": "I",
           "path": "engine/src/services/file_transfer/mod.rs",
-          "scope": "Source-owned FL01 to FL02 handoff reviewed with engine/src/services/file_upload_publication/mod.rs; not executed acceptance."
+          "scope": "Source-owned FL01 to FL02 handoff reviewed with engine/src/services/file_upload_publication/mod.rs; not executed acceptance.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Prove whole-byte and metadata acknowledgement scopes.",
@@ -2457,7 +3646,8 @@
         {
           "kind": "I",
           "path": "engine/src/services/file_upload_publication/mod.rs",
-          "scope": "Source-owned FL02 to FL03 handoff reviewed with engine/src/platform_http/file_distribution/mod.rs; not executed acceptance."
+          "scope": "Source-owned FL02 to FL03 handoff reviewed with engine/src/platform_http/file_distribution/mod.rs; not executed acceptance.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Accept exact listener and recipient workflow.",
@@ -2477,7 +3667,8 @@
         {
           "kind": "I",
           "path": "engine/src/platform_http/file_distribution/mod.rs",
-          "scope": "Source-owned FL03 to FL04 handoff reviewed with engine/src/services/file_chunk_client/mod.rs; not executed acceptance."
+          "scope": "Source-owned FL03 to FL04 handoff reviewed with engine/src/services/file_chunk_client/mod.rs; not executed acceptance.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Connect UI/SDK and prove exact disk/network recovery separately.",
@@ -2511,7 +3702,7 @@
       "relation": "soft",
       "status": "missing",
       "authority": "Unverified discovery claims cannot bind or rotate local identity.",
-      "contract": "Candidate fingerprints are not possessed remote keys or paired nodes.",
+      "contract": "No adoption of an announced identity as the local operator's own key. Selected candidates may enter E072 independently.",
       "failure": "No automatic trust, key creation or identity adoption.",
       "evidence": [
         {
@@ -2520,7 +3711,7 @@
           "scope": "Project-local missing connection identified by this source review; not implementation or execution evidence."
         }
       ],
-      "next_gate": "Define explicit proof while keeping local keys private.",
+      "next_gate": "Keep local keys independent of discovery and refuse to restore a changed directory silently.",
       "owner": null,
       "reviewer": null
     },
@@ -2529,18 +3720,19 @@
       "from": "FD02",
       "to": "FD03",
       "relation": "hard",
-      "status": "missing",
-      "authority": "Local key creation is not remote peer possession.",
-      "contract": "No challenge/transcript protocol is connected.",
-      "failure": "Matching public descriptions do not prove a peer.",
+      "status": "connected",
+      "authority": "An operator selects the existing local identity and a peer for this proof.",
+      "contract": "The Linux pairing tool uses a fresh proof on its dedicated TLS connection.",
+      "failure": "An expired, mismatched or invalid proof stops before approval.",
       "evidence": [
         {
-          "kind": "D",
-          "path": "docs/en/current-capability-network.md",
-          "scope": "Project-local missing connection identified by this source review; not implementation or execution evidence."
+          "kind": "I",
+          "path": "engine/src/bin/cyanrex-pair/channel.rs",
+          "scope": "The Linux pairing tool uses a fresh proof on its dedicated TLS connection.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
-      "next_gate": "Implement bounded replay-safe proof.",
+      "next_gate": "Exercise mismatched fingerprints and expiry across two operator views.",
       "owner": null,
       "reviewer": null
     },
@@ -2549,18 +3741,19 @@
       "from": "FD03",
       "to": "FD04",
       "relation": "hard",
-      "status": "missing",
-      "authority": "Key proof alone grants no pairing approval.",
-      "contract": "No explicit paired-peer registry or revocation.",
-      "failure": "No automatic pairing after proof.",
+      "status": "connected",
+      "authority": "Two independent operators must approve this same pairing round.",
+      "contract": "The pairing tool checks matching approvals before recording the local result.",
+      "failure": "An unconfirmed local write is not a remote receipt. Proof alone never suffices.",
       "evidence": [
         {
-          "kind": "D",
-          "path": "docs/en/current-capability-network.md",
-          "scope": "Project-local missing connection identified by this source review; not implementation or execution evidence."
+          "kind": "I",
+          "path": "engine/src/bin/cyanrex-pair/decisions.rs",
+          "scope": "The pairing tool checks matching approvals before recording the local result.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
-      "next_gate": "Define human approval, pinning and revocation.",
+      "next_gate": "Check both registries after one side stops during confirmation.",
       "owner": null,
       "reviewer": null
     },
@@ -2591,7 +3784,7 @@
       "relation": "hard",
       "status": "missing",
       "authority": "Workspace policy and proven/paired node identity must bind transport.",
-      "contract": "No encrypted direct/traversal/self-hosted relay lifecycle exists.",
+      "contract": "No general transport or configured relay lifecycle binds a federated workspace grant. FD08 only carries messages for one existing participant.",
       "failure": "No assumption of guaranteed direct reachability or trusted public central service.",
       "evidence": [
         {
@@ -2600,7 +3793,7 @@
           "scope": "Project-local missing connection identified by this source review; not implementation or execution evidence."
         }
       ],
-      "next_gate": "Specify encrypted handshake, relay trust and bounded failure.",
+      "next_gate": "Record denial and loss-of-connectivity outcomes per authority before any field claim.",
       "owner": null,
       "reviewer": null
     },
@@ -2631,7 +3824,7 @@
       "relation": "soft",
       "status": "missing",
       "authority": "Connection metadata does not authorize provider/tool execution.",
-      "contract": "No automatically configured provider runtime or SDK host is connected.",
+      "contract": "Teacher profile metadata cannot silently configure the SDK tool bridge or the separate text host.",
       "failure": "Credential references cannot be resolved or sent implicitly.",
       "evidence": [
         {
@@ -2640,7 +3833,7 @@
           "scope": "Project-local missing connection identified by this source review; not implementation or execution evidence."
         }
       ],
-      "next_gate": "Select provider transport, secrets and tool approval explicitly.",
+      "next_gate": "Keep credential resolution and individual approvals under the consuming host.",
       "owner": null,
       "reviewer": null
     },
@@ -2657,7 +3850,8 @@
         {
           "kind": "I",
           "path": "sdk-js/src/agents/bridge.ts",
-          "scope": "Source-owned AI02 to TA01 handoff reviewed with engine/src/services/auth_service.rs; not executed acceptance."
+          "scope": "Source-owned AI02 to TA01 handoff reviewed with engine/src/services/auth_service.rs; not executed acceptance.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Verify exact selected provider runtime independently.",
@@ -2737,7 +3931,8 @@
         {
           "kind": "I",
           "path": "start.sh",
-          "scope": "Source-owned OP01 to TA01 handoff reviewed with engine/src/services/auth_service.rs; not executed acceptance."
+          "scope": "Source-owned OP01 to TA01 handoff reviewed with engine/src/services/auth_service.rs; not executed acceptance.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Accept exact candidate/target and uncertain mutation reconciliation.",
@@ -2757,7 +3952,8 @@
         {
           "kind": "I",
           "path": "engine/src/application.rs",
-          "scope": "Source-owned OP03 to TA01 handoff reviewed with engine/src/services/auth_service.rs; not executed acceptance."
+          "scope": "Source-owned OP03 to TA01 handoff reviewed with engine/src/services/auth_service.rs; not executed acceptance.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Review each new operation's access and transport.",
@@ -2796,8 +3992,9 @@
       "evidence": [
         {
           "kind": "I",
-          "path": "engine/src/application.rs",
-          "scope": "Source-owned OP03 to AI02 handoff reviewed with sdk-js/src/agents/bridge.ts; not executed acceptance."
+          "path": "sdk-js/src/agents/bridge.ts",
+          "scope": "SDK bridge adapts only explicitly selected existing operations.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Verify selected host approval and cancellation.",
@@ -2817,7 +4014,8 @@
         {
           "kind": "I",
           "path": "engine/src/services/task_store/mod.rs",
-          "scope": "Source-owned WK01 to EV01 handoff reviewed with engine/src/models/collaboration/event.rs; not executed acceptance."
+          "scope": "Source-owned WK01 to EV01 handoff reviewed with engine/src/models/collaboration/event.rs; not executed acceptance.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Define independent dispatcher/consumer ownership.",
@@ -2837,7 +4035,8 @@
         {
           "kind": "I",
           "path": "engine/src/services/artifact_store/mod.rs",
-          "scope": "Source-owned WK02 to EV01 handoff reviewed with engine/src/models/collaboration/event.rs; not executed acceptance."
+          "scope": "Source-owned WK02 to EV01 handoff reviewed with engine/src/models/collaboration/event.rs; not executed acceptance.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Preserve exact resource/outbox transaction scope.",
@@ -2857,7 +4056,8 @@
         {
           "kind": "I",
           "path": "engine/src/services/review_store/mod.rs",
-          "scope": "Source-owned WK03 to EV01 handoff reviewed with engine/src/models/collaboration/event.rs; not executed acceptance."
+          "scope": "Source-owned WK03 to EV01 handoff reviewed with engine/src/models/collaboration/event.rs; not executed acceptance.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Specify authorized reliable consumer processing.",
@@ -2897,7 +4097,8 @@
         {
           "kind": "I",
           "path": "engine/src/timestamp.rs",
-          "scope": "Source-owned TM01 to RN03 handoff reviewed with engine/src/services/runner_agent_authenticator.rs; not executed acceptance."
+          "scope": "Source-owned TM01 to RN03 handoff reviewed with engine/src/services/runner_agent_authenticator.rs; not executed acceptance.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Finish dependency split and exact compatibility verification.",
@@ -2917,7 +4118,8 @@
         {
           "kind": "I",
           "path": "engine/src/timestamp.rs",
-          "scope": "Source-owned TM01 to ID03 handoff reviewed with engine/src/services/auth_service/durable_source/mod.rs; not executed acceptance."
+          "scope": "Source-owned TM01 to ID03 handoff reviewed with engine/src/services/auth_service/durable_source/mod.rs; not executed acceptance.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Keep fallible decode and original Session/OTP clock distinctions.",
@@ -2937,10 +4139,960 @@
         {
           "kind": "I",
           "path": "engine/src/timestamp.rs",
-          "scope": "Source-owned TM01 to WK01 handoff reviewed with engine/src/services/task_store/mod.rs; not executed acceptance."
+          "scope": "Source-owned TM01 to WK01 handoff reviewed with engine/src/services/task_store/mod.rs; not executed acceptance.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
         }
       ],
       "next_gate": "Verify remaining production dependency and decode boundaries.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E062",
+      "from": "WK01",
+      "to": "WK07",
+      "relation": "hard",
+      "status": "explicit",
+      "authority": "A current owner selects an exact saved revision and one distinct recipient.",
+      "contract": "The composed router rechecks the account pair, ordered inputs, policy and stored content before issuing a read share or invitation.",
+      "failure": "Preflight grants nothing. An uncertain write requires inspection of the original ledger.",
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "engine/src/services/auth_service/durable_source/review_delegation_issue.rs",
+          "scope": "The composed router rechecks the account pair, ordered inputs, policy and stored content before issuing a read share or invitation.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "engine/tests/platform_review_preflight/workflow.rs",
+          "scope": "Optional same-authority workflow tests only.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · disposable PostgreSQL 16"
+        }
+      ],
+      "next_gate": "With two independent reviewers revoke one grant and compare the other receipt.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E063",
+      "from": "WK07",
+      "to": "WK09",
+      "relation": "hard",
+      "status": "explicit",
+      "authority": "Only the named participant under a valid review invitation can give an opinion.",
+      "contract": "Open the pinned content and submit one human opinion for this invitation.",
+      "failure": "Read-only access, revocation, a changed target or a repeat cannot yield a second opinion.",
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "engine/src/services/auth_service/durable_source/delegated_review.rs",
+          "scope": "Open the pinned content and submit one human opinion for this invitation.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "engine/tests/session_review_http/flow.rs",
+          "scope": "Manual approval and read-only cases under distinct Sessions.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · disposable PostgreSQL 16"
+        }
+      ],
+      "next_gate": "Check denial after replacing the participant or changing the input while the reviewer is offline.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E064",
+      "from": "WK09",
+      "to": "WK10",
+      "relation": "hard",
+      "status": "explicit",
+      "authority": "Only the original owner can select the exact eligible approval.",
+      "contract": "Recheck the approved version and policy before recording a separate owner acceptance.",
+      "failure": "An incompatible opinion or unconfirmed reply never causes an automatic Task-state change.",
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "engine/src/services/auth_service/durable_source/delegated_review/acceptance.rs",
+          "scope": "Recheck the approved version and policy before recording a separate owner acceptance.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "engine/tests/session_review_http/flow.rs",
+          "scope": "Exact acceptance and rejection of changes requested.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · disposable PostgreSQL 16"
+        }
+      ],
+      "next_gate": "Compare the stored decision against two different review receipts and a changed revision.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E065",
+      "from": "WK07",
+      "to": "MS01",
+      "relation": "hard",
+      "status": "explicit",
+      "authority": "Current participant and side of the share determine visibility.",
+      "contract": "Mailbox and activity queries use the bound owner and reviewer.",
+      "failure": "No other participant history can be inferred from a missing result.",
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "engine/src/services/auth_service/durable_source/review_pages.rs",
+          "scope": "Mailbox and activity queries use the bound owner and reviewer.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "engine/tests/platform_review_preflight/activity.rs",
+          "scope": "Participant and roster cases.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · disposable PostgreSQL 16"
+        }
+      ],
+      "next_gate": "Reopen with separate accounts after revoking one of two invitations.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E066",
+      "from": "MS01",
+      "to": "MS02",
+      "relation": "hard",
+      "status": "explicit",
+      "authority": "The host enables the original read, message and receipt tables. The participant selects an active share.",
+      "contract": "The thread reads or appends bounded text and records personal read positions independently of review decisions.",
+      "failure": "An absent table, stale share or unconfirmed append cannot be treated as a sent message.",
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "engine/src/services/auth_service/durable_source/review_threads.rs",
+          "scope": "The thread reads or appends bounded text and records personal read positions independently of review decisions.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "engine/tests/platform_review_preflight/messages.rs",
+          "scope": "Persistence, isolation and wire cases.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · disposable PostgreSQL 16"
+        }
+      ],
+      "next_gate": "Reconcile a lost reply using the same history, without automatically resending text.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E067",
+      "from": "MS02",
+      "to": "MS03",
+      "relation": "hard",
+      "status": "explicit",
+      "authority": "An authenticated participant chooses a conversation.",
+      "contract": "The optional center reads recent conversations and checks the visible one for changes.",
+      "failure": "Reading the list cannot mark incoming text read or overwrite an unsent draft.",
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "engine/src/platform_http/review/ui/receipt-center.js",
+          "scope": "The optional center reads recent conversations and checks the visible one for changes.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "scripts/tests/reviewSync.browser.mjs",
+          "scope": "Foreground browser behavior with synthetic replies only.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · platform browser step"
+        }
+      ],
+      "next_gate": "Switch conversations with a page request still pending and verify the displayed cursor and draft.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E068",
+      "from": "MS02",
+      "to": "FD08",
+      "relation": "hard",
+      "status": "explicit",
+      "authority": "The source rechecks current local authority for the exact participant and share on every page.",
+      "contract": "One explicitly configured subscription carries ordered text only.",
+      "failure": "Closed, revoked or incomplete pages cannot advance the in-memory receiver.",
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "engine/src/platform_http/review/sync.rs",
+          "scope": "One explicitly configured subscription carries ordered text only.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "engine/tests/platform_review_preflight/sync.rs",
+          "scope": "Bound history pulls with interruption and revocation.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · disposable PostgreSQL 16"
+        }
+      ],
+      "next_gate": "Interrupt after message 20 and refuse page two after revocation.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E069",
+      "from": "FD04",
+      "to": "FD08",
+      "relation": "hard",
+      "status": "explicit",
+      "authority": "Both local peer records and a separate host-approved subscription are required.",
+      "contract": "A fresh authenticated connection and possession checks bind the page to the selected pair.",
+      "failure": "An old key, changed pairing or other subscription must fail without cursor progress.",
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "engine/src/platform_http/review/sync.rs",
+          "scope": "A fresh authenticated connection and possession checks bind the page to the selected pair.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "engine/tests/platform_review_preflight/sync.rs",
+          "scope": "Fixture nodes on a host-supplied connection. No deployed network.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · disposable PostgreSQL 16"
+        }
+      ],
+      "next_gate": "Verify both the valid and rotated-key cases independently of the workspace Session.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E070",
+      "from": "FD04",
+      "to": "FD07",
+      "relation": "hard",
+      "status": "connected",
+      "authority": "A remembered directory is an explicit local preference.",
+      "contract": "Restore an existing registry only after checking the local fingerprint.",
+      "failure": "Missing or changed identity requires a new decision and cannot start discovery.",
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "desktop/lan/pair-panel.mjs",
+          "scope": "Restore an existing registry only after checking the local fingerprint.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        }
+      ],
+      "next_gate": "Start the desktop with each directory state and inspect local status only.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E071",
+      "from": "FD01",
+      "to": "FD07",
+      "relation": "soft",
+      "status": "connected",
+      "authority": "The operator can compare current hints with the local registry.",
+      "contract": "Nearby candidates show stored matches, conflicts, retired keys and unverifiable states.",
+      "failure": "A familiar fingerprint remains unverified until fresh proof.",
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "desktop/lan/pair-view.mjs",
+          "scope": "Nearby candidates show stored matches, conflicts, retired keys and unverifiable states.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        }
+      ],
+      "next_gate": "Check the display when the candidate vanishes or the local record changes.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E072",
+      "from": "FD01",
+      "to": "FD03",
+      "relation": "soft",
+      "status": "connected",
+      "authority": "An explicit operator selection and loaded identity are required.",
+      "contract": "The desktop can propose one selected candidate for a separate pairing round.",
+      "failure": "An address alone grants no trust and no background attempt.",
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "desktop/lan/pair-panel.mjs",
+          "scope": "The desktop can propose one selected candidate for a separate pairing round.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        }
+      ],
+      "next_gate": "Reject stale selections before comparing codes.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E073",
+      "from": "UI02",
+      "to": "DM03",
+      "relation": "hard",
+      "status": "connected",
+      "authority": "The user opens the local catalog and chooses a file.",
+      "contract": "The host exposes built-in formats and previews bounded input.",
+      "failure": "Filtering alone cannot read data. Canceling preserves the draft.",
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "frontend/src/features/tasks/TaskPayloadCatalog.tsx",
+          "scope": "The host exposes built-in formats and previews bounded input.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        }
+      ],
+      "next_gate": "Inspect supported and rejected examples for every declared format.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E074",
+      "from": "DM03",
+      "to": "UI02",
+      "relation": "hard",
+      "status": "connected",
+      "authority": "A person checks the preview and confirms replacement.",
+      "contract": "The controller replaces the current draft with reviewed items and clears the earlier assistant grant.",
+      "failure": "Stale input, changed draft or failed conversion cannot replace the page.",
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "frontend/src/features/tasks/useTaskDraftController.ts",
+          "scope": "Recheck the preview revision before replacing the draft and advancing its generation.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "I",
+          "path": "frontend/src/features/tasks/TaskDraftWorkspace.tsx",
+          "scope": "The assistant is keyed by draft generation. A replacement starts a fresh instance without the old grant.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "frontend/tests/taskPayloadImport.browser.mjs",
+          "scope": "Preview cancellation, stale edits and explicit replacement.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447958 · Ubuntu · Node 22 · Chrome task suite with fixtures"
+        }
+      ],
+      "next_gate": "Edit a title during a pending read and reject the obsolete preview.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E075",
+      "from": "UI02",
+      "to": "DM04",
+      "relation": "hard",
+      "status": "connected",
+      "authority": "The user selects a local mapping, eligible OS and individual permissions.",
+      "contract": "Review the mapping and any update before using it in this page.",
+      "failure": "Changed platform, descriptor or digest cannot reuse an older permission.",
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "frontend/src/features/tasks/taskPluginReview.ts",
+          "scope": "Review the mapping and any update before using it in this page.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        }
+      ],
+      "next_gate": "Reopen on a different platform and compare accepted and refused operations.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E076",
+      "from": "DM04",
+      "to": "UI02",
+      "relation": "hard",
+      "status": "connected",
+      "authority": "Separate preview and replacement permissions plus a final confirmation are required.",
+      "contract": "Only matching text fields enter the local draft.",
+      "failure": "A preview-only grant cannot commit a replacement or run code.",
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "frontend/src/features/tasks/taskTextPlugin.ts",
+          "scope": "Validate platform and selected fields, then create only plain text items.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "I",
+          "path": "frontend/src/features/tasks/useTaskDraftController.ts",
+          "scope": "Preview-only grants stop at inspection. Replacement rechecks the live grant and revision after confirmation.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "frontend/tests/taskPluginPlatform.browser.mjs",
+          "scope": "A platform change invalidates outstanding grants.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447958 · Ubuntu · Node 22 · Chrome task suite with fixtures"
+        }
+      ],
+      "next_gate": "Change a mapping while preview is open and require new consent.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E077",
+      "from": "DM03",
+      "to": "DM05",
+      "relation": "soft",
+      "status": "connected",
+      "authority": "The user explicitly selects a supported release report.",
+      "contract": "The built-in report mapper reduces a chosen release-gate file to selected fields.",
+      "failure": "Invalid combinations cannot create a preview.",
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "frontend/src/domainPacks/releaseReview.ts",
+          "scope": "The built-in report mapper reduces a chosen release-gate file to selected fields.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        }
+      ],
+      "next_gate": "Compare fixed fixtures and reject unexpected status combinations.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E078",
+      "from": "DM05",
+      "to": "UI02",
+      "relation": "soft",
+      "status": "connected",
+      "authority": "The user verifies the preview and confirms replacement.",
+      "contract": "Admit a single editable summary on this page.",
+      "failure": "No original report path, external authority or review approval is imported.",
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "frontend/src/features/tasks/taskPayloadAdapters.ts",
+          "scope": "Admit a single editable summary on this page.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        }
+      ],
+      "next_gate": "Check that edited summary text cannot claim original report identity.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E079",
+      "from": "UI02",
+      "to": "AI05",
+      "relation": "soft",
+      "status": "connected",
+      "authority": "The person selects one text item and inspects the request.",
+      "contract": "The browser exports a bounded text job without credentials, conversation history or sibling items.",
+      "failure": "An invalid selection or stale draft cannot create a valid outstanding job.",
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "frontend/src/features/tasks/useTextJob.ts",
+          "scope": "The browser exports a bounded text job without credentials, conversation history or sibling items.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "frontend/tests/textJob.browser.mjs",
+          "scope": "Single-item export only.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447958 · Ubuntu · Node 22 · Chrome task suite with fixtures"
+        }
+      ],
+      "next_gate": "Inspect the export with multiple unrelated private items present.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E080",
+      "from": "AI05",
+      "to": "AI04",
+      "relation": "soft",
+      "status": "explicit",
+      "authority": "The operator manually hands the file to a trusted host and confirms a provider request.",
+      "contract": "Preview the destination, guidance and request before a single provider submission.",
+      "failure": "The request file cannot choose a secret, submit itself or authorize tools.",
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "sdk-js/host/run.mjs",
+          "scope": "Preview the destination, guidance and request before a single provider submission.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        }
+      ],
+      "next_gate": "Validate consent with a selected provider separately from the CLI fixture.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E081",
+      "from": "AI04",
+      "to": "AI05",
+      "relation": "soft",
+      "status": "explicit",
+      "authority": "The operator selects the result file for the original outstanding job.",
+      "contract": "The browser checks the response against the outstanding request and current draft.",
+      "failure": "Reject stale, unrelated or malformed results without attaching text.",
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "frontend/src/features/tasks/textJob.ts",
+          "scope": "Check the exact result format, identifier and size against the exported request.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "I",
+          "path": "frontend/src/features/tasks/useTextJob.ts",
+          "scope": "Invalidate the pending ticket when the selection, draft or page lifetime changes.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        }
+      ],
+      "next_gate": "Compare an unchanged round trip and a changed draft using separate requests.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E082",
+      "from": "AI05",
+      "to": "UI02",
+      "relation": "hard",
+      "status": "connected",
+      "authority": "Only a person can confirm appending the returned text.",
+      "contract": "Append the reviewed text as a new item and keep the original item intact.",
+      "failure": "Discarding or losing the pending job cannot change the draft.",
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "frontend/src/features/tasks/useTextJob.ts",
+          "scope": "Require human confirmation for the outstanding ticket.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "I",
+          "path": "frontend/src/features/tasks/useTaskDraftController.ts",
+          "scope": "Recheck the current draft, append the reviewed item and select it while keeping the original text.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "frontend/tests/textJob.browser.mjs",
+          "scope": "Fixture result reviewed and appended as inert text.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447958 · Ubuntu · Node 22 · Chrome task suite with fixtures"
+        }
+      ],
+      "next_gate": "Verify no double append after a stale callback.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E083",
+      "from": "WK06",
+      "to": "WK07",
+      "relation": "hard",
+      "status": "missing",
+      "authority": "Saving an owner Task does not grant anyone access.",
+      "contract": "The default private Task page has no mounted route into sharing and review.",
+      "failure": "Do not present a successful save as a sent invitation.",
+      "evidence": [
+        {
+          "kind": "D",
+          "path": "docs/en/review-http.md",
+          "scope": "The default private Task page has no mounted route into sharing and review."
+        }
+      ],
+      "next_gate": "From the chosen default entry, select the saved revision, explicitly grant access and reopen the same receipt after a disconnect.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E084",
+      "from": "ID03",
+      "to": "WK07",
+      "relation": "hard",
+      "status": "explicit",
+      "authority": "An explicitly configured router borrows the existing source for each participant.",
+      "contract": "Each command requires an independent current Session, matching account and exact workspace.",
+      "failure": "Invalid sessions, missing pins and mismatched participants fail closed.",
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "engine/src/platform_http/review/mod.rs",
+          "scope": "Each command requires an independent current Session, matching account and exact workspace.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        }
+      ],
+      "next_gate": "Verify participant replacement against both an old receipt and a fresh invitation.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E085",
+      "from": "MS03",
+      "to": "MS04",
+      "relation": "research",
+      "status": "missing",
+      "authority": "One share does not define a general room membership.",
+      "contract": "No independent room lifecycle extends the share list.",
+      "failure": "Do not merge separate private conversations by default.",
+      "evidence": [
+        {
+          "kind": "D",
+          "path": "docs/en/next-architecture.md",
+          "scope": "No independent room lifecycle extends the share list."
+        }
+      ],
+      "next_gate": "Define admission and history boundaries for a third participant and test removal.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E086",
+      "from": "MS02",
+      "to": "AI06",
+      "relation": "research",
+      "status": "missing",
+      "authority": "No conversation participant authorizes automatic model disclosure by sending text.",
+      "contract": "Share messages cannot be submitted to an in-conversation model.",
+      "failure": "Conversation history stays private unless a separate disclosure action is approved.",
+      "evidence": [
+        {
+          "kind": "D",
+          "path": "docs/en/next-architecture.md",
+          "scope": "Share messages cannot be submitted to an in-conversation model."
+        }
+      ],
+      "next_gate": "Use synthetic content to test selective consent, withdrawal and cancellation.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E087",
+      "from": "AI04",
+      "to": "AI06",
+      "relation": "research",
+      "status": "missing",
+      "authority": "A host key and one submission do not establish a participant.",
+      "contract": "No session joins the file-based text host to a conversation.",
+      "failure": "Never infer model access, tool approval or a posting right.",
+      "evidence": [
+        {
+          "kind": "D",
+          "path": "docs/en/next-architecture.md",
+          "scope": "No session joins the file-based text host to a conversation."
+        }
+      ],
+      "next_gate": "Review context selection and provider-independent disclosure receipts separately.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E088",
+      "from": "UI02",
+      "to": "UI07",
+      "relation": "research",
+      "status": "missing",
+      "authority": "The current grant only covers registered controls in this draft.",
+      "contract": "There is no general Lese workflow spanning workspace, messages and review.",
+      "failure": "Leaving the draft cannot authorize another surface.",
+      "evidence": [
+        {
+          "kind": "D",
+          "path": "docs/en/next-architecture.md",
+          "scope": "There is no general Lese workflow spanning workspace, messages and review."
+        }
+      ],
+      "next_gate": "Require an explicit action catalog and a demonstrable handoff for one non-code workflow.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E089",
+      "from": "FL04",
+      "to": "FL05",
+      "relation": "hard",
+      "status": "missing",
+      "authority": "An approved save target is not a durable resume permission.",
+      "contract": "No first-party recipient workflow restores an interrupted download after process restart.",
+      "failure": "Do not adopt stale files or report a partial transfer as complete.",
+      "evidence": [
+        {
+          "kind": "D",
+          "path": "docs/en/next-architecture.md",
+          "scope": "No first-party recipient workflow restores an interrupted download after process restart."
+        }
+      ],
+      "next_gate": "Recheck source identity and current grants before any user-approved continuation.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E090",
+      "from": "ID02",
+      "to": "ID05",
+      "relation": "hard",
+      "status": "missing",
+      "authority": "Only an explicit administration policy could change workspace participants.",
+      "contract": "No product management entry connects the identity store to full membership administration.",
+      "failure": "A role name cannot authorize adding a member.",
+      "evidence": [
+        {
+          "kind": "D",
+          "path": "docs/en/next-architecture.md",
+          "scope": "No product management entry connects the identity store to full membership administration."
+        }
+      ],
+      "next_gate": "Define administrator scope, account replacement and independent change history.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E091",
+      "from": "ID05",
+      "to": "WK07",
+      "relation": "hard",
+      "status": "missing",
+      "authority": "A roster change and a grant revocation are separate decisions.",
+      "contract": "No product-managed policy reconciles membership changes with original shares.",
+      "failure": "Do not treat roster removal as a confirmed revocation.",
+      "evidence": [
+        {
+          "kind": "D",
+          "path": "docs/en/next-architecture.md",
+          "scope": "No product-managed policy reconciles membership changes with original shares."
+        }
+      ],
+      "next_gate": "Observe existing and new invitations after account replacement or membership removal.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E092",
+      "from": "FD08",
+      "to": "MS03",
+      "relation": "soft",
+      "status": "missing",
+      "authority": "A local read-only replica does not confer a receiver Session.",
+      "contract": "The message center has no control for a paired-device pull.",
+      "failure": "No background retry or forwarding of personal read positions.",
+      "evidence": [
+        {
+          "kind": "D",
+          "path": "docs/en/review-http.md",
+          "scope": "The message center has no control for a paired-device pull."
+        }
+      ],
+      "next_gate": "Demonstrate a user-selected read-only view with honest stale and disconnected states.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E093",
+      "from": "OP04",
+      "to": "OP01",
+      "relation": "hard",
+      "status": "explicit",
+      "authority": "CI operates only on a checked tag and its own extracted package.",
+      "contract": "An exact candidate can enter the distribution install smoke workflow.",
+      "failure": "A passing smoke test cannot approve SSH targets or a real deployment.",
+      "evidence": [
+        {
+          "kind": "I",
+          "path": ".github/workflows/release-validation.yml",
+          "scope": "An exact candidate can enter the distribution install smoke workflow.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        }
+      ],
+      "next_gate": "Collect independent installation and restoration evidence for the intended environment.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E094",
+      "from": "UI02",
+      "to": "UI06",
+      "relation": "soft",
+      "status": "connected",
+      "authority": "The user opens a plan for this draft and confirms a separate run.",
+      "contract": "The local change surfaces plan, progress and verification for the same registered actions.",
+      "failure": "A plan alone cannot write or grant consent.",
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "frontend/src/features/tasks/TaskDraftAgent.tsx",
+          "scope": "The local change surfaces plan, progress and verification for the same registered actions.",
+          "revision": "worktree-sha256:afdc236ec3c098fbeea829e6979778416c9d488aff33ce4a858c765a8900ceaa"
+        },
+        {
+          "kind": "R",
+          "path": "frontend/tests/leseTaskHost.browser.mjs",
+          "scope": "Local plan and separate consent.",
+          "date": "2026-12-24",
+          "revision": "worktree-sha256:afdc236ec3c098fbeea829e6979778416c9d488aff33ce4a858c765a8900ceaa",
+          "environment": "Local working tree · Node 22.23.2 · Chrome 159.0.8154.112 · Playwright 1.62.1 · synthetic sessions"
+        }
+      ],
+      "next_gate": "Verify in the eventual tagged UI before claiming release coverage.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E095",
+      "from": "UI06",
+      "to": "UI02",
+      "relation": "hard",
+      "status": "connected",
+      "authority": "A person can take over at the current step.",
+      "contract": "Return focus to the relevant draft control and stop future effects for this run.",
+      "failure": "A pending check cannot repeat an append or erase an already applied edit.",
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "frontend/src/features/tasks/TaskDraftWorkspace.tsx",
+          "scope": "Return focus to the relevant draft control and stop future effects for this run.",
+          "revision": "worktree-sha256:afdc236ec3c098fbeea829e6979778416c9d488aff33ce4a858c765a8900ceaa"
+        },
+        {
+          "kind": "R",
+          "path": "frontend/tests/leseTaskHost.browser.mjs",
+          "scope": "Takeover before append and during verification.",
+          "date": "2026-12-24",
+          "revision": "worktree-sha256:afdc236ec3c098fbeea829e6979778416c9d488aff33ce4a858c765a8900ceaa",
+          "environment": "Local working tree · Node 22.23.2 · Chrome 159.0.8154.112 · Playwright 1.62.1 · synthetic sessions"
+        }
+      ],
+      "next_gate": "Repeat the takeover and late-callback cases on an actual handset.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E096",
+      "from": "DM05",
+      "to": "WK04",
+      "relation": "soft",
+      "status": "explicit",
+      "authority": "An independent Unix caller supplies the original report bytes and obtains confirmation to publish.",
+      "contract": "The Rust report adapter can create a private publication plan independently of the browser draft.",
+      "failure": "No plan, local ID or summary implies a successful server write.",
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "engine/src/domain_packs/gewyvern.rs",
+          "scope": "The Rust report adapter can create a private publication plan independently of the browser draft.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "engine/tests/platform_review_preflight/gewyvern.rs",
+          "scope": "Report fixture to publication plan in the preflight suite.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · disposable PostgreSQL 16"
+        }
+      ],
+      "next_gate": "Record the reviewed source separately because distinct reports may yield identical summaries.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E097",
+      "from": "WK04",
+      "to": "WK01",
+      "relation": "hard",
+      "status": "explicit",
+      "authority": "Each dispatch uses the original owner and current authorized Session.",
+      "contract": "The host can publish confirmed inputs then create the exact Task under the existing Session publication contract.",
+      "failure": "A later failure can leave a confirmed prefix. Stop at unknown and reconcile the original attempt.",
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "engine/src/services/auth_service/durable_source/draft_publication/dispatch.rs",
+          "scope": "The host can publish confirmed inputs then create the exact Task under the existing Session publication contract.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "engine/tests/platform_review_preflight/gewyvern.rs",
+          "scope": "Bound plan to Task in the same fixture only.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447797 · Ubuntu · disposable PostgreSQL 16"
+        }
+      ],
+      "next_gate": "Inspect the original receipt after an ambiguous creation, retaining earlier confirmed inputs.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E098",
+      "from": "ID01",
+      "to": "ID02",
+      "relation": "hard",
+      "status": "explicit",
+      "authority": "The trusted adapter resolves the current principal and workspace before applying policy.",
+      "contract": "The identity store binds collaboration contracts to an exact account incarnation.",
+      "failure": "A type or a supplied actor identifier does not grant workspace access.",
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "engine/src/services/collaboration_identity_store/mod.rs",
+          "scope": "The identity store binds collaboration contracts to an exact account incarnation.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        }
+      ],
+      "next_gate": "Retire the old identity and observe that an account replacement cannot reuse its access.",
+      "owner": null,
+      "reviewer": null
+    },
+    {
+      "id": "E099",
+      "from": "TA03",
+      "to": "DM03",
+      "relation": "soft",
+      "status": "explicit",
+      "authority": "A user confirms a local lesson export and selects the file in a fresh draft.",
+      "contract": "Only the reviewed title, C source as text and optional notes cross this file boundary.",
+      "failure": "No attempt, grade, runtime configuration or Linux permission follows the text.",
+      "evidence": [
+        {
+          "kind": "I",
+          "path": "frontend/src/features/ebpf/lessonExport.ts",
+          "scope": "Only the reviewed title, C source as text and optional notes cross this file boundary.",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b"
+        },
+        {
+          "kind": "R",
+          "path": "frontend/tests/ebpfTeachingPayload.browser.mjs",
+          "scope": "Teaching export and offline text import under browser fixtures.",
+          "date": "2026-12-24",
+          "revision": "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b",
+          "environment": "GitHub Actions 51533273827 / 159264447958 · Ubuntu · Node 22 · Chrome task suite with fixtures"
+        }
+      ],
+      "next_gate": "Reopen a lesson without notes and verify that extra authority fields cannot enter the draft.",
       "owner": null,
       "reviewer": null
     }
@@ -3031,8 +5183,8 @@
     {
       "id": "private-review-to-acceptance",
       "label": {
-        "en": "Private Review to shared acceptance target",
-        "zh-CN": "私有审阅至共享验收目标"
+        "en": "No delegation from a private opinion",
+        "zh-CN": "私有意见不自动转为委托"
       },
       "cells": [
         "WK01",
@@ -3069,8 +5221,8 @@
     {
       "id": "federation-authority-target",
       "label": {
-        "en": "Discovery to proven federated collaboration",
-        "zh-CN": "发现至可信联合协作目标"
+        "en": "No identity by announcement",
+        "zh-CN": "公告不能替代身份确认"
       },
       "cells": [
         "FD01",
@@ -3111,8 +5263,8 @@
     {
       "id": "generic-run-target",
       "label": {
-        "en": "Optional durable Run and compute-worker target",
-        "zh-CN": "可选持久运行与算力工作节点目标"
+        "en": "Generic Run and worker boundaries",
+        "zh-CN": "通用运行与工作节点边界"
       },
       "cells": [
         "WK01",
@@ -3140,6 +5292,370 @@
       "edges": [
         "E055",
         "E058"
+      ]
+    },
+    {
+      "id": "default-sharing-gap",
+      "label": {
+        "en": "Default draft to owner decision",
+        "zh-CN": "默认草稿到所有者决定"
+      },
+      "cells": [
+        "UI02",
+        "WK06",
+        "WK01",
+        "WK07",
+        "WK09",
+        "WK10"
+      ],
+      "edges": [
+        "E014",
+        "E020",
+        "E062",
+        "E063",
+        "E064"
+      ]
+    },
+    {
+      "id": "host-sharing-gap",
+      "label": {
+        "en": "Private Task page to invitation",
+        "zh-CN": "私有任务页到邀请"
+      },
+      "cells": [
+        "WK05",
+        "WK06",
+        "WK07"
+      ],
+      "edges": [
+        "E019",
+        "E083"
+      ]
+    },
+    {
+      "id": "manual-review",
+      "label": {
+        "en": "Saved version to owner decision",
+        "zh-CN": "已保存版本到人工接纳"
+      },
+      "cells": [
+        "WK01",
+        "WK07",
+        "WK09",
+        "WK10"
+      ],
+      "edges": [
+        "E062",
+        "E063",
+        "E064"
+      ]
+    },
+    {
+      "id": "review-conversation",
+      "label": {
+        "en": "Share, activity, text and center",
+        "zh-CN": "分享、活动、文字与消息中心"
+      },
+      "cells": [
+        "WK01",
+        "WK07",
+        "MS01",
+        "MS02",
+        "MS03"
+      ],
+      "edges": [
+        "E062",
+        "E065",
+        "E066",
+        "E067"
+      ]
+    },
+    {
+      "id": "room-target",
+      "label": {
+        "en": "From a share to a group",
+        "zh-CN": "单次分享到多人会话"
+      },
+      "cells": [
+        "MS01",
+        "MS02",
+        "MS03",
+        "MS04"
+      ],
+      "edges": [
+        "E066",
+        "E067",
+        "E085"
+      ]
+    },
+    {
+      "id": "roster-target",
+      "label": {
+        "en": "Workspace membership and grants",
+        "zh-CN": "工作区成员管理与授权"
+      },
+      "cells": [
+        "ID02",
+        "ID05",
+        "WK07"
+      ],
+      "edges": [
+        "E090",
+        "E091"
+      ]
+    },
+    {
+      "id": "desktop-pairing",
+      "label": {
+        "en": "Selected peer to local registry",
+        "zh-CN": "选定节点、互证、配对与重识别"
+      },
+      "cells": [
+        "FD01",
+        "FD03",
+        "FD04",
+        "FD07"
+      ],
+      "edges": [
+        "E072",
+        "E042",
+        "E070"
+      ]
+    },
+    {
+      "id": "federation-grant-gap",
+      "label": {
+        "en": "Proven pair to federated review",
+        "zh-CN": "已配对节点到跨权威审阅"
+      },
+      "cells": [
+        "FD02",
+        "FD03",
+        "FD04",
+        "FD05",
+        "FD06",
+        "WK07"
+      ],
+      "edges": [
+        "E041",
+        "E042",
+        "E043",
+        "E044",
+        "E045"
+      ]
+    },
+    {
+      "id": "replica-source",
+      "label": {
+        "en": "Authorized text to a second device",
+        "zh-CN": "已授权文字到第二台设备"
+      },
+      "cells": [
+        "WK07",
+        "MS01",
+        "MS02",
+        "FD08"
+      ],
+      "edges": [
+        "E065",
+        "E066",
+        "E068"
+      ]
+    },
+    {
+      "id": "replica-device",
+      "label": {
+        "en": "Separate device prerequisite",
+        "zh-CN": "副本的设备前提与界面断点"
+      },
+      "cells": [
+        "FD03",
+        "FD04",
+        "FD08",
+        "MS03"
+      ],
+      "edges": [
+        "E042",
+        "E069",
+        "E092"
+      ]
+    },
+    {
+      "id": "builtin-roundtrip",
+      "label": {
+        "en": "Local text exchange",
+        "zh-CN": "本地负载转换与导出"
+      },
+      "cells": [
+        "UI02",
+        "DM03",
+        "UI02",
+        "UI03"
+      ],
+      "edges": [
+        "E073",
+        "E074",
+        "E009"
+      ]
+    },
+    {
+      "id": "mapping-consent",
+      "label": {
+        "en": "Mapping review to replacement",
+        "zh-CN": "映射权限核对到替换"
+      },
+      "cells": [
+        "UI02",
+        "DM04",
+        "UI02"
+      ],
+      "edges": [
+        "E075",
+        "E076"
+      ]
+    },
+    {
+      "id": "report-fixture",
+      "label": {
+        "en": "Report fixture to owner decision",
+        "zh-CN": "报告样例到人工接纳"
+      },
+      "cells": [
+        "DM05",
+        "WK04",
+        "WK01",
+        "WK07",
+        "WK09",
+        "WK10"
+      ],
+      "edges": [
+        "E096",
+        "E097",
+        "E062",
+        "E063",
+        "E064"
+      ]
+    },
+    {
+      "id": "byok-text",
+      "label": {
+        "en": "One text job through a trusted host",
+        "zh-CN": "经可信宿主处理一项文本"
+      },
+      "cells": [
+        "UI02",
+        "AI05",
+        "AI04",
+        "AI05",
+        "UI02"
+      ],
+      "edges": [
+        "E079",
+        "E080",
+        "E081",
+        "E082"
+      ]
+    },
+    {
+      "id": "conversation-model-gap",
+      "label": {
+        "en": "Share messages to a model",
+        "zh-CN": "分享会话到模型协助"
+      },
+      "cells": [
+        "MS01",
+        "MS02",
+        "AI06"
+      ],
+      "edges": [
+        "E066",
+        "E086"
+      ]
+    },
+    {
+      "id": "local-handoff",
+      "label": {
+        "en": "Local changes only · takeover",
+        "zh-CN": "仅本地改动 · 人工接手"
+      },
+      "cells": [
+        "UI02",
+        "UI06",
+        "UI02"
+      ],
+      "edges": [
+        "E094",
+        "E095"
+      ]
+    },
+    {
+      "id": "workspace-actions-gap",
+      "label": {
+        "en": "Draft to wider automation",
+        "zh-CN": "从草稿到跨页面自动化"
+      },
+      "cells": [
+        "UI01",
+        "UI02",
+        "UI07"
+      ],
+      "edges": [
+        "E008",
+        "E088"
+      ]
+    },
+    {
+      "id": "recipient-resume-gap",
+      "label": {
+        "en": "Download to durable resume",
+        "zh-CN": "下载到持久续传"
+      },
+      "cells": [
+        "FL02",
+        "FL03",
+        "FL04",
+        "FL05"
+      ],
+      "edges": [
+        "E037",
+        "E038",
+        "E089"
+      ]
+    },
+    {
+      "id": "identity-to-invite",
+      "label": {
+        "en": "Verified identities to invitation",
+        "zh-CN": "既有身份到受邀审阅"
+      },
+      "cells": [
+        "ID01",
+        "ID02",
+        "ID03",
+        "WK07",
+        "WK09"
+      ],
+      "edges": [
+        "E098",
+        "E017",
+        "E084",
+        "E063"
+      ]
+    },
+    {
+      "id": "lesson-exchange",
+      "label": {
+        "en": "Teaching export to editable text",
+        "zh-CN": "教学包转可编辑文本"
+      },
+      "cells": [
+        "TA03",
+        "DM03",
+        "UI02"
+      ],
+      "edges": [
+        "E099",
+        "E074"
       ]
     }
   ],

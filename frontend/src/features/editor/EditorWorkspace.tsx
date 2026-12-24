@@ -1,10 +1,16 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref, type RefObject } from "react";
 import type * as Monaco from "monaco-editor";
 import { useI18n } from "../../i18n/context";
 import { useConfirmedAction } from "../../components/useConfirmedAction";
 import { BUILTIN_LANGUAGES, detectEditorLanguage, getEditorLanguage, resolveEditorLanguage } from "./languages";
 import { decodeEditorBytes, editTextareaText, MAX_EDITOR_IMPORT_BYTES, safeEditorFilename, TEXT_FILE_ACCEPT } from "./document";
 import { useEditorSession, type EditorSession } from "./useEditorSession";
+
+const editorTools = [
+  ["completion", "editor.action.triggerSuggest"],
+  ["format", "editor.action.formatDocument"],
+  ["symbols", "editor.action.quickOutline"],
+] as const;
 
 export type TextEditorDocument = {
   id: string; revision: number; filename: string; language: string; text: string;
@@ -16,6 +22,7 @@ type Props = {
   disabled?: boolean;
   nativeInput: boolean;
   inputRef: RefObject<HTMLTextAreaElement | null>;
+  focusBodyRef?: Ref<() => void>;
   onInputModeChange?: (native: boolean) => void;
 };
 
@@ -51,7 +58,7 @@ export default function EditorWorkspace(props: Props) {
   return <DocumentEditor key={props.nativeInput ? "native" : "monaco"} {...props} />;
 }
 
-function DocumentEditor({ item, onChange, disabled = false, nativeInput, inputRef, onInputModeChange }: Props) {
+function DocumentEditor({ item, onChange, disabled = false, nativeInput, inputRef, focusBodyRef, onInputModeChange }: Props) {
   const { t } = useI18n();
   const container = useRef<HTMLDivElement>(null);
   const upload = useRef<HTMLInputElement>(null);
@@ -93,8 +100,20 @@ function DocumentEditor({ item, onChange, disabled = false, nativeInput, inputRe
     setProblems(previous => !previous.length && !markers.length ? previous : markers);
   }, disabled || safety.busy);
   editorSession.current = session;
+  useImperativeHandle(focusBodyRef, () => () => {
+    const field = nativeInput ? inputRef.current : container.current;
+    if (!field?.isConnected) return;
+    if (session) session.editor.focus();
+    else field.focus({ preventScroll: true });
+    field.scrollIntoView({ block: "center", inline: "nearest" });
+  }, [nativeInput, inputRef, session]);
   const locked = disabled || safety.busy || working;
   const busy = locked || (!nativeInput && !session);
+  useLayoutEffect(() => {
+    // A handoff can precede the local Monaco download. The focused surface is
+    // the request itself: moving away, switching items or unmounting cancels it.
+    if (session && !busy && document.activeElement === container.current) session.editor.focus();
+  }, [session, busy]);
   const { filename, language } = item;
   const profile = resolveEditorLanguage(language);
   const unsupportedHint = !getEditorLanguage(language);
@@ -183,13 +202,13 @@ function DocumentEditor({ item, onChange, disabled = false, nativeInput, inputRe
           {t(nativeInput ? "editor.useMonaco" : "editor.useTouch")}
         </button>
       </div>}
-      {!nativeInput && <div className="language-editor-tools">
-        <button data-testid="editor-completion" className="button-secondary" disabled={busy || !profile.capabilities.includes("completion")}
-          onClick={() => void actions.current.runAction("editor.action.triggerSuggest")}>{t("editor.completion")}</button>
-        <button data-testid="editor-format" className="button-secondary" disabled={busy || !profile.capabilities.includes("format")}
-          onClick={() => void actions.current.runAction("editor.action.formatDocument")}>{t("editor.format")}</button>
-        <button data-testid="editor-symbols" className="button-secondary" disabled={busy || !profile.capabilities.includes("symbols")}
-          onClick={() => void actions.current.runAction("editor.action.quickOutline")}>{t("editor.symbols")}</button>
+      {!nativeInput && <div className="language-editor-tools" hidden={!profile.capabilities.length}>
+        {editorTools.map(([capability, action]) => {
+          const supported = profile.capabilities.includes(capability);
+          return <button type="button" key={capability} data-testid={`editor-${capability}`}
+            className="button-secondary" hidden={!supported} disabled={busy || !supported}
+            onClick={() => void actions.current.runAction(action)}>{t(`editor.${capability}`)}</button>;
+        })}
       </div>}
       {unsupportedHint && <p data-testid="editor-unsupported-hint" className="meta" role="status">
         {t("editor.unsupportedHint", { language })}
@@ -199,7 +218,7 @@ function DocumentEditor({ item, onChange, disabled = false, nativeInput, inputRe
         ? <textarea ref={inputRef} className="editor-text" data-testid="editor-text" aria-label={t("editor.touchText")}
             value={nativeSource.replace(/\r\n?/g, "\n")} readOnly={busy} autoCapitalize="off" autoCorrect="off" spellCheck={false}
             onChange={event => update({ text: editTextareaText(live.current.item.text, event.currentTarget.value) })} />
-        : <div ref={container} className="language-editor-surface" />}
+        : <div ref={container} className="language-editor-surface" tabIndex={-1} />}
       {notice && <p role={notice === "editor.downloadStarted" ? "status" : "alert"} className="editor-notice">{t(notice)}</p>}
       <div data-testid="editor-capabilities" className="editor-capabilities">
         {!nativeInput && <>

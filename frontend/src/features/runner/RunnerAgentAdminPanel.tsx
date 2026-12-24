@@ -18,17 +18,17 @@ type Props = {
 };
 
 const stateColors: Record<RunnerAgentState | RunnerJobState, string> = {
-  healthy: "#8ad66a",
-  degraded: "#f3b33d",
-  draining: "#76b7ff",
-  offline: "#9a9a9a",
-  queued: "#76b7ff",
-  claimed: "#8ad66a",
-  cancel_requested: "#f3b33d",
-  succeeded: "#8ad66a",
-  failed: "#f05f5f",
-  cancelled: "#9a9a9a",
-  expired: "#f05f5f",
+  healthy: "var(--success)",
+  degraded: "var(--warning)",
+  draining: "var(--accent)",
+  offline: "var(--muted)",
+  queued: "var(--accent)",
+  claimed: "var(--success)",
+  cancel_requested: "var(--warning)",
+  succeeded: "var(--success)",
+  failed: "var(--danger)",
+  cancelled: "var(--muted)",
+  expired: "var(--danger)",
 };
 
 export default function RunnerAgentAdminPanel({ engineUrl }: Props) {
@@ -76,10 +76,10 @@ function RunnerAgentAdmin({ engineUrl }: Props) {
       {admin.loading && <p className="meta">{t("settings.runnerLoading")}</p>}
       {admin.error && <p className="error">{admin.error}</p>}
       {(admin.stale || admin.verify) && admin.agents && <p className="meta" role="status">{t("settings.runnerStale")}</p>}
-      {notice && <p className="meta" style={{ color: "#9cd67a" }}>{notice}</p>}
+      {notice && <p className="meta" style={{ color: "var(--success)" }}>{notice}</p>}
 
       {admin.agents && !admin.agents.enabled && (
-        <div className="panel" style={{ borderLeft: "4px solid #f3b33d", marginTop: 10 }}>
+        <div className="panel" style={{ borderLeft: "4px solid var(--warning)", marginTop: 10 }}>
           <strong>{t("settings.runnerDisabled")}</strong>
           <p className="meta">{t("settings.runnerDisabledHint")}</p>
           <div className="grid cols-2">
@@ -234,7 +234,7 @@ function JobRow({
   );
 }
 
-const tableCellStyle = { borderBottom: "1px solid #30343b", padding: "8px 6px", textAlign: "left" as const };
+const tableCellStyle = { borderBottom: "1px solid var(--line)", padding: "8px 6px", textAlign: "left" as const };
 const formatDate = (value: string) => new Date(value).toLocaleString();
 const isActiveJob = (state: RunnerJobState) => ["queued", "claimed", "cancel_requested"].includes(state);
 const isCancellable = (state: RunnerJobState) => ["queued", "claimed"].includes(state);

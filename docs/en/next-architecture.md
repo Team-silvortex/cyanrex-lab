@@ -1,10 +1,40 @@
 # Cyanrex Next Generation Architecture
 
-Status: long-term architecture proposal and implementation comparison v0.5 · Initial draft: 2026-09-27 · Implementation comparison updated: 2026-10-03
+Long-term architecture proposal v0.5 · Initial draft 2026-09-27 · Historical comparison 2026-10-03 · Network review **2026-12-24**
 
 Target repository: `Team-silvortex/cyanrex-lab` · This work does not reset the Cyanrex software version line.
 
 Product position: collaboration software for humans, AI Agents and compute resources, preceding the Nuis OS work collaboration environment.
+
+## 2026-12-24 From discussion to shared work
+
+**Design goal.** People and invited model assistants collaborate around the same work in a self-hosted workspace.
+People can discuss and deliver meeting minutes or choose code, lessons or reports. eBPF teaching remains a domain example.
+The platform manages identities, sessions, tasks, revisions and decisions. Clients target multiple systems. Each plugin declares eligibility in the environment that performs the action.
+
+The [recalibrated network](current-capability-network.md) covers v0.8.4 and separately identifies the local evidence for the Lese handoff included in v0.8.5.
+The November federation proposal and the original design from section 0 onward retain their historical context.
+
+**Three starting points matter.** A normal draft lacks workspace saving at E014. The private Task page lacks an invitation entry at E083.
+Given an already stored revision, an explicitly mounted review router supports an invitation, independent opinion and owner acceptance through E062, E063 and E064. The decision leaves Task status unchanged.
+
+| User question | Current reach | Decision still needed |
+|---|---|---|
+| Who am I working with? | The opt-in review router supports individual invitations, activity and text in one authority | Who manages members, which history survives departure, and whether conversations should exist independently of a share |
+| Which version can a colleague see? | A saved Task can pin an exact revision, ordered attachments and bytes. Normal drafts stay local | Where to save and invite, and how to reconcile an unanswered write |
+| Who can act on my behalf? | Lese 0.5.1 has only the approved draft controls. An independent BYOK host processes one text item | Which actions can be registered, when to confirm, and how to identify completed steps after takeover |
+| Why can another device read this? | Each page needs pairing and separate authorization for the participant and share. A second device of the same person receives read-only text | Who can authorize a different authority, when revocation takes effect, and how offline users see uncertainty |
+
+**Interaction principle.** Show the current discussion, the work at hand and a clear next action. Reveal the revision, recipient, proposed model disclosure and revocation limits when a decision is needed.
+Label local, saved, shared, approved and accepted states explicitly. On takeover, retain applied edits and identify results still awaiting verification.
+
+**Candidate acceptance scenario.** One owner invites two reviewers separately to the same meeting minutes. All three sign in independently and see only their permitted content.
+Revoke one grant while the other remains valid. The owner selects one eligible opinion to accept. After a revision change, disconnect or restart, inspect the same receipt and stop writing on uncertainty.
+The scenario needs no model, executable plugin, code or remote node. Field acceptance through the default entry is still open.
+
+Group conversations, vendor-independent model assistance, cross-page automation and collaboration across authorities can be evaluated separately.
+Automatic discovery, direct routes and a self-hosted encrypted relay have distinct authority and availability requirements.
+No schedule has been assigned. Guidance text, a fingerprint, a plugin declaration and an operator identity cannot decide a review on behalf of another participant.
 
 ## Federated direction added 2026-11-13
 

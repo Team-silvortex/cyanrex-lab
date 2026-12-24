@@ -10,7 +10,8 @@ Select **繁體中文** (`zh-Hant`) on the login page or in the sidebar. The bro
 the selection on this site. A fresh session without a saved preference starts in English.
 The six main interface dictionaries had 885 entries each in 0.8.1. With the touch editor, file conversion,
 plugin catalog, third-party permissions, version checks, eBPF lesson exchange, OS eligibility,
-model text exchange and assistant guidance, each now contains **994 entries**.
+model text exchange and assistant guidance, that grew to 994 in 0.8.4.
+With the new dashboard, sign-in help, Lese progress controls, event filters and module details, each dictionary contains **1,008 entries**.
 The Traditional Chinese dictionaries are in `frontend/src/i18n/locales/zhHant*.ts`.
 Switching languages preserves task titles, file names, drafts, comments and code as entered.
 

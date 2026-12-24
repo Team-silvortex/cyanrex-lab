@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 
-import LanguageSwitcher from "../src/components/LanguageSwitcher";
+import AuthHeader from "../src/components/AuthHeader";
 import { getEngineUrl } from "../src/config/runtime";
 import { useI18n } from "../src/i18n/context";
 import { sanitizeForDisplay } from "../src/utils/security";
@@ -62,41 +62,39 @@ export default function OtpSetupPage() {
   return (
     <div className="auth-shell">
       <section className="auth-card">
-        <p className="brand-kicker">CYANREX</p>
-        <div className="row" style={{ justifyContent: "space-between" }}>
-          <h1 style={{ marginTop: 6, marginBottom: 0 }}>{t("auth.otpSetup")}</h1>
-          <LanguageSwitcher compact />
-        </div>
+        <AuthHeader title={t("auth.otpSetup")} />
         <p className="meta">{t("auth.passwordOtpVerification")}</p>
 
         <form onSubmit={bootstrap} style={{ marginTop: 14 }}>
-          <div className="grid" style={{ gap: 10 }}>
-            <input
-              type="text"
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              placeholder={t("auth.usernamePlaceholder")}
-              aria-label={t("auth.username")}
-              required
-            />
-            <input
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder={t("auth.passwordPlaceholder")}
-              aria-label={t("auth.password")}
-              required
-            />
+          <div className="grid">
+            <label className="field-label">{t("auth.username")}
+              <input
+                type="text"
+                autoComplete="username"
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+                required
+              />
+            </label>
+            <label className="field-label">{t("auth.password")}
+              <input
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                required
+              />
+            </label>
             <button type="submit" disabled={loading}>
               {loading ? t("auth.generating") : t("auth.generateQr")}
             </button>
           </div>
         </form>
 
-        {error && <p className="error" style={{ marginTop: 12 }}>{sanitizeForDisplay(localizeLegacyText(error, t))}</p>}
+        {error && <p role="alert" className="error" style={{ marginTop: 12 }}>{sanitizeForDisplay(localizeLegacyText(error, t))}</p>}
 
-            {payload && (
-          <div className="panel" style={{ marginTop: 14, background: "#0b1425" }}>
+        {payload && (
+          <div className="panel" style={{ marginTop: 14, background: "var(--panel-2)" }}>
             <p className="meta" style={{ marginTop: 0 }}>
               {t("auth.issuerLabel")}: {payload.issuer} | {t("auth.accountLabel")}: {payload.account_name}
             </p>
@@ -104,7 +102,7 @@ export default function OtpSetupPage() {
               <img
                 src={qrDataUrl}
                 alt={t("auth.totpQrCode")}
-                style={{ width: 240, height: 240, borderRadius: 10, border: "1px solid #1d2f4f" }}
+                width={240} height={240} style={{ borderRadius: 10, border: "1px solid var(--line)" }}
               />
             )}
             <p className="meta" style={{ marginTop: 10 }}>

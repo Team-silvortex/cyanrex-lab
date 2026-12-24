@@ -19,7 +19,8 @@ export interface DraftAgentControls {
 const display = (title: string, value: string): ControlState =>
   ({ role: "text_field", title, value, enabled: true, editable: false, clicks: 0 });
 
-export async function openDraftAgent(controls: DraftAgentControls, signal: AbortSignal) {
+export async function openDraftAgent(controls: DraftAgentControls, signal: AbortSignal,
+  onCommitted: (next: "append" | "verify") => void) {
   signal.throwIfAborted();
   const title = controls.titleField.current, add = controls.addButton.current, list = controls.payloadList.current;
   if (!title || !add || !list) throw new Error("taskDraft.stale");
@@ -54,7 +55,10 @@ export async function openDraftAgent(controls: DraftAgentControls, signal: Abort
   const application = createRegisteredApplication({
     title: {
       read() { current(); return { ...display("Draft title", title.value), enabled: !title.disabled, editable: !title.readOnly }; },
-      setText(value, context) { commit(context, () => controls.changeTitle(value)); },
+      setText(value, context) {
+        commit(context, () => controls.changeTitle(value));
+        onCommitted("append");
+      },
     },
     add_text: {
       read() {
@@ -62,7 +66,10 @@ export async function openDraftAgent(controls: DraftAgentControls, signal: Abort
         const ids = Array.from(list.querySelectorAll<HTMLElement>("li > [data-payload-id]"), el => el.dataset.payloadId);
         return { role: "button", title: "Add text", value: ids.join(","), enabled: !add.disabled, editable: false, clicks: ids.length };
       },
-      click(context) { commit(context, controls.addText); },
+      click(context) {
+        commit(context, controls.addText);
+        onCommitted("verify");
+      },
     },
     model_title: { read: () => display("Model title", current().title) },
     model_items: { read: () => display("Model text items", current().payload.map(item => item.id).join(",")) },

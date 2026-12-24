@@ -113,10 +113,23 @@ test("account deletion keeps credential and typed gates, cancels without writes,
   const f = await setup();
   try {
     await f.page.goto(`${baseUrl}/account`);
+    const summary = f.page.getByTestId("delete-account-toggle");
+    assert.equal(await summary.getAttribute("aria-expanded"), "false");
+    assert.equal(await f.page.locator("form").count(), 1);
+    await summary.click();
+    assert.equal(await summary.getAttribute("aria-expanded"), "true");
     const form = f.page.locator("form").last();
     const remove = form.getByRole("button", { name: "删除账号", exact: true });
     await remove.waitFor();
     assert.equal(await remove.isDisabled(), true);
+    await form.locator('input[type="password"]').fill("discard-on-close");
+    await form.locator('input[type="text"]').first().fill("123456");
+    await form.locator('input[type="text"]').last().fill("DELETE");
+    await summary.click();
+    await summary.click();
+    assert.deepEqual(await form.locator("input").evaluateAll(inputs => inputs.map(input => input.value)), ["", "", ""]);
+    assert.equal(await remove.isDisabled(), true);
+    assert.equal(f.writes.length, 0);
     await form.locator('input[type="password"]').fill("synthetic-test-password");
     await form.locator('input[type="text"]').first().fill("123456");
     await form.locator('input[type="text"]').last().fill("DELETE");
@@ -383,6 +396,29 @@ test("entering a lab preserves the draft until its template is explicitly loaded
   } finally { await f.browser.close(); }
 });
 
+test("phone module list keeps status visible and reveals paths without changing the selection", { timeout: 30000 }, async () => {
+  const f = await setup("teacher", true);
+  try {
+    f.state.headers[1].downloaded = false;
+    f.state.headers[1].source_url = "https://example.invalid/" + "a".repeat(130);
+    await f.page.setViewportSize({ width: 320, height: 740 });
+    await f.page.goto(`${baseUrl}/modules`);
+    const modules = f.page.locator("article.module-item");
+    await modules.last().waitFor();
+    await modules.first().getByText("已下载", { exact: true }).waitFor();
+    await modules.last().getByText("未下载", { exact: true }).waitFor();
+    const path = modules.last().getByText(f.state.headers[1].source_url, { exact: true });
+    assert.equal(await path.isVisible(), false);
+    await modules.last().locator("summary").tap();
+    await path.waitFor();
+    assert.equal(await modules.last().getByRole("checkbox").isChecked(), true);
+    assert.ok(await f.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.ok(await modules.last().locator("label").evaluate(el => el.getBoundingClientRect().height >= 48));
+    assert.equal(f.writes.length, 0);
+    assert.deepEqual(f.errors, []);
+  } finally { await f.browser.close(); }
+});
+
 test("header batch deletion stops at failure and reports partial completion, never false success", { timeout: 45000 }, async () => {
   const f = await setup();
   try {
@@ -406,6 +442,7 @@ test("event deletion explains the complete filter scope and freezes the cutoff b
   try {
     await f.page.goto(`${baseUrl}/events`);
     await f.page.getByText("fixture.event", { exact: true }).waitFor();
+    await f.page.getByTestId("events-options-toggle").click();
     const before = Date.now();
     await f.page.getByRole("button", { name: "删除筛选结果", exact: true }).click();
     await dialog(f.page).getByText(/不限于当前显示/).waitFor();

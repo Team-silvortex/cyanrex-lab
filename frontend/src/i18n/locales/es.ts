@@ -1,3 +1,4 @@
+import { dashboardMessages } from "./dashboard";
 import type { TranslationDict } from "../translations";
 import { safetyMessages } from "./safety";
 import { classroomMessages } from "./classroom";
@@ -22,7 +23,7 @@ export const es: TranslationDict = {
       language: "Idioma",
       nav: {
         editor: "Editor",
-        dashboard: "Panel",
+        dashboard: "Espacio de trabajo",
         ebpf: "Ejecutor eBPF",
         learn: "Aprender",
         teaching: "Aula",
@@ -54,6 +55,7 @@ export const es: TranslationDict = {
       usernamePlaceholder: "Usuario",
       passwordPlaceholder: "Contraseña",
       otpSetupCta: "Configurar OTP",
+      loginHelp: "Acceso a una instancia personal",
       loginHintDefault: "En uso individual, tu cuenta de despliegue es el docente y administra la instancia. El usuario predeterminado sigue siendo admin; usa tus credenciales privadas y OTP, sin registro público.",
       confirmPassword: "Confirmar contraseña",
       otp6: "OTP de 6 dígitos",
@@ -67,15 +69,7 @@ export const es: TranslationDict = {
       otpauthLabel: "otpauth",
       totpQrCode: "Código QR de TOTP",
     },
-    dashboard: {
-      title: "Panel",
-      subtitle: "Superficie de control negro-azul para orquestación de módulos y experimentos eBPF.",
-      systemHealth: "Salud del sistema",
-      quickActions: "Acciones rápidas",
-      engineHealthApi: "API del motor",
-      quickstartHint: "Usa el menú lateral para ejecutar programas eBPF y revisar respuestas.",
-      runnerHint: "Abre eBPF Runner para subir código C y ejecutar el flujo del cargador.",
-    },
+    dashboard: dashboardMessages["es"],
     helper: {
       title: "Asistente de Entorno",
       subtitle: "Verifica capacidades eBPF en el runtime actual del engine.",
@@ -101,6 +95,8 @@ export const es: TranslationDict = {
       status: "estado",
       total: "total",
       filtered: "filtrado",
+      manage: "Filtros y acciones",
+      data: "Datos del evento",
       activeFilters: "filtros activos: {count}",
       category: "categoría",
       severity: "severidad",
@@ -574,7 +570,9 @@ export const es: TranslationDict = {
       deleteSelected: "Eliminar seleccionados",
       source: "fuente",
       local: "local",
-      downloaded: "descargado",
+      downloaded: "Descargado",
+      notDownloaded: "Sin descargar",
+      locations: "Origen y ruta local",
       injectMetadata: "Inyectar al editor",
       download: "Descargar",
       delete: "Eliminar",

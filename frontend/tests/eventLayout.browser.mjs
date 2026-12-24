@@ -52,6 +52,10 @@ async function fixture({ ackFailure = false } = {}) {
     await f.page.goto(`${baseUrl}/events`);
     await f.page.getByText(row.event_type, { exact: true }).waitFor();
     f.controls = f.page.getByTestId("events-controls");
+    f.toggle = f.page.getByTestId("events-options-toggle");
+    assert.equal(await f.toggle.getAttribute("aria-expanded"), "false");
+    assert.equal(await f.page.getByTestId("events-danger-actions").isVisible(), false);
+    await f.toggle.click();
     f.filters = f.page.getByTestId("events-filters");
     f.actions = f.page.getByTestId("events-actions");
     f.danger = f.page.getByTestId("events-danger-actions");
@@ -152,6 +156,28 @@ const approve = (f, current = "zh-CN") => f.page.getByRole("dialog").getByRole("
   name: text(current, "safety.confirm", { action: text(current, "events.deleteFiltered") }), exact: true,
 });
 
+eventTest("the event list stays readable when controls and data are folded", async f => {
+  const { page } = f;
+  await page.setViewportSize({ width: 320, height: 740 });
+  await f.toggle.click();
+  assert.equal(await f.filters.isVisible(), false);
+  assert.equal(await f.actions.isVisible(), false);
+  assert.equal(await f.danger.isVisible(), false);
+  assert.equal(await f.controls.getByText(text("zh-CN", "events.markReadScope"), { exact: true }).isVisible(), true);
+  assert.ok((await f.list.getByText(row.event_type, { exact: true }).boundingBox()).y < 740);
+  const payload = f.list.locator("pre");
+  assert.equal(await payload.count(), 0);
+  const summary = f.list.locator("summary");
+  await summary.click();
+  assert.deepEqual(JSON.parse(await payload.textContent()), row.payload);
+  await summary.click();
+  await payload.waitFor({ state: "detached" });
+  const before = f.requests.filter(request => request.path === "/events").length;
+  await f.toggle.click();
+  await f.toggle.click();
+  assert.equal(f.requests.filter(request => request.path === "/events").length, before);
+});
+
 eventTest("event controls partition ordinary and dangerous actions and fit six desktop mobile locales without clipping raw payloads", async f => {
   assert.equal(await f.page.locator(".events-workspace").count(), 1);
   assert.equal(await f.controls.count(), 1); assert.equal(await f.list.count(), 1);
@@ -171,6 +197,7 @@ eventTest("event controls partition ordinary and dangerous actions and fit six d
         || a.y + a.height <= b.y + 1 || b.y + b.height <= a.y + 1), "ordinary and dangerous groups do not overlap");
       const card = f.list.locator("article.event-card"), pre = card.locator("pre");
       assert.equal(await card.count(), 1);
+      if (!await pre.count()) await card.locator("summary").click();
       assert.deepEqual(JSON.parse(await pre.textContent()), row.payload, "raw code and every payload entry stay exact");
       const payload = await pre.evaluate(element => ({ height: element.clientHeight, content: element.scrollHeight }));
       assert.ok(payload.height > 0 && payload.height <= (width < 600 ? 320 : 360));

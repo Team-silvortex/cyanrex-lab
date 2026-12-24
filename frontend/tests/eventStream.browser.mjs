@@ -67,6 +67,7 @@ test("event page recovers visibly, preserves live rows across snapshots, and cha
     for (const index of [1, 2, 3]) assert.equal(await page.getByText(`fixture.${index}`, { exact: true }).count(), 1);
     assert.equal(snapshots, 2);
     fixture.push(event(4, "error"));
+    await page.getByTestId("events-options-toggle").click();
     await page.locator("select").filter({ has: page.locator('option[value="error"]') }).selectOption("error");
     await page.getByText("fixture.4", { exact: true }).waitFor();
     assert.equal(await page.locator("article").count(), 1);

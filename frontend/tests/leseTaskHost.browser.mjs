@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import { checkDraft, checkSuccess, consentTarget, disposeEffect, grant, holdAddEffect, holdFirstCompilation,
+  openAssistant, state, submit } from "./helpers/leseWasmBrowser.mjs";
 import { baseUrl, setupTask, taskDraft, textItem } from "./helpers/taskPayloadEditorBrowser.mjs";
 
 let browser;
@@ -9,108 +11,6 @@ before(async () => {
 });
 after(async () => { await browser?.close(); });
 
-const state = (page, value) => page.locator(`[data-testid="lese-status"][data-state="${value}"]`).waitFor();
-async function consentTarget(page, action, locale) {
-  const button = page.getByTestId(`lese-${action}`);
-  const box = await button.boundingBox();
-  assert.ok(box && box.width >= 96 && box.height >= 48, `${locale} ${action}: ${box?.width} × ${box?.height}`);
-  assert.ok(box.x >= 0 && box.x + box.width <= page.viewportSize().width, `${locale} ${action} outside viewport`);
-  return button;
-}
-async function grant(page) {
-  await page.getByTestId("lese-grant").click();
-  await state(page, "ready");
-}
-async function submit(page, title) {
-  await page.getByTestId("lese-title").fill(title);
-  await page.getByTestId("lese-run").click();
-}
-
-// Compare the rendered list's exact IDs with the controller's normal downloaded JSON.
-// Neither of these observations comes from the Lese execution report.
-async function checkDraft(f, title, count) {
-  assert.equal(await f.page.getByTestId("task-title").inputValue(), title);
-  const ids = await f.ids();
-  assert.equal(ids.length, count);
-  assert.deepEqual(await f.export(), taskDraft(ids.map(id => textItem(id)), title));
-  return ids;
-}
-async function checkSuccess(f, title, t) {
-  await state(f.page, "verified");
-  const outcome = JSON.parse(await f.page.getByTestId("lese-report").textContent());
-  assert.equal(outcome.status, "verified");
-  assert.equal(outcome.plan.task, "prepare_draft");
-  assert.match(outcome.plan.summary, /256 UTF-8 bytes/);
-  assert.equal(outcome.plan.arguments.title, title);
-  assert.match(outcome.plan.source, /gui\.set_text/);
-  assert.match(outcome.plan.source, /gui\.click/);
-  const run = JSON.parse(outcome.report);
-  assert.equal(run.kind, "javascript_task_run");
-  assert.deepEqual(run.result, { type: "string", value: title });
-  const [id] = await checkDraft(f, title, 1);
-  const field = name => run.objects_after.find(object => object.identifier === name);
-  assert.equal(field("title").value, title);
-  assert.equal(field("model_title").value, title);
-  assert.equal(field("add_text").clicks, 1);
-  assert.equal(field("add_text").value, field("model_items").value);
-  assert.equal(field("model_items").value, id);
-  assert.ok(run.effects > 0);
-  await f.current(textItem(id));
-  t.diagnostic(JSON.stringify({ status: outcome.status, effects: run.effects,
-    pageTitle: field("title").value, modelTitle: field("model_title").value, confirmedItems: field("add_text").clicks }));
-}
-
-// Delay one native Wasm exchange on its original instance. The request and
-// reply cases bracket the real JS dispatch without introducing application hooks.
-async function holdAddEffect(page, phase) {
-  return page.evaluateHandle(phase => {
-    const { Suspending, Instance } = WebAssembly;
-    const instances = new WeakMap();
-    const decoder = new TextDecoder();
-    const open = Promise.withResolvers();
-    const held = Promise.withResolvers();
-    const returned = Promise.withResolvers();
-    let gated = false;
-    function restore() {
-      WebAssembly.Suspending = Suspending;
-      WebAssembly.Instance = Instance;
-    }
-    WebAssembly.Suspending = new Proxy(Suspending, {
-      construct(target, [exchange]) {
-        const wrapped = new target(async (ptr, length, ...args) => {
-          const instance = instances.get(wrapped);
-          if (instance && !gated) {
-            const request = JSON.parse(decoder.decode(new Uint8Array(instance.exports.memory.buffer, ptr, length)));
-            if (request.operation === "gui.click") {
-              gated = true;
-              restore();
-              try {
-                const reply = phase === "reply" ? await exchange(ptr, length, ...args) : undefined;
-                held.resolve({ operation: request.operation, scope: request.epoch, target: request.arguments.target.name });
-                await open.promise;
-                const result = phase === "reply" ? reply : await exchange(ptr, length, ...args);
-                returned.resolve(result);
-                return result;
-              } catch (error) { returned.reject(error); throw error; }
-            }
-          }
-          return exchange(ptr, length, ...args);
-        });
-        return wrapped;
-      },
-    });
-    WebAssembly.Instance = new Proxy(Instance, {
-      construct(target, args) {
-        const instance = Reflect.construct(target, args);
-        const exchange = args[1]?.lese?.exchange;
-        if (exchange && typeof instance.exports.lese_run === "function") instances.set(exchange, instance);
-        return instance;
-      },
-    });
-    return { held: held.promise, returned: returned.promise, release() { restore(); open.resolve(); } };
-  }, phase);
-}
-
 test("the local task guide is available before consent in every locale without opening the runtime",
   { timeout: 60000 }, async () => {
     const labels = new Set();
@@ -118,7 +18,8 @@ test("the local task guide is available before consent in every locale without o
       const f = await setupTask(browser, { initialLocale, viewport: { width: 320, height: 790 }, touch: true });
       try {
         const { page } = f;
-        await state(page, "locked");
+        assert.equal(await page.getByTestId("lese-toggle").getAttribute("aria-expanded"), "false");
+        await openAssistant(page);
         await page.getByTestId("task-title").fill("private draft");
         await page.getByTestId("lese-title").fill("private proposal");
         const guide = page.getByTestId("lese-guide");
@@ -149,7 +50,7 @@ test("touch consent keeps the shorter revoke action reachable without changing t
   const f = await setupTask(browser, { initialLocale, viewport: { width: 320, height: 790 }, touch: true });
   try {
     const { page } = f;
-    await state(page, "locked");
+    await openAssistant(page);
     await page.getByTestId("lese-title").fill("Proposed title");
     const allow = await consentTarget(page, "grant", initialLocale);
     await allow.tap();
@@ -162,6 +63,217 @@ test("touch consent keeps the shorter revoke action reachable without changing t
     assert.equal(await page.getByTestId("lese-run").isDisabled(), true);
     assert.equal(await page.getByTestId("task-title").inputValue(), "");
     assert.deepEqual(await f.ids(), []);
+    await f.assertLocalOnly();
+  } finally { await f.close(); }
+});
+
+test("editing after verification revokes access and focuses the existing text without another append", { timeout: 60000 }, async () => {
+  for (const touch of [false, true]) {
+    const f = await setupTask(browser, touch ? { viewport: { width: 320, height: 740 }, touch } : {});
+    try {
+      const { page } = f;
+      await grant(page);
+      await submit(page, "One item");
+      await state(page, "verified");
+      assert.equal(await page.getByTestId("lese-run").count(), 0);
+      if (!touch) await page.locator(".monaco-editor").waitFor();
+      const handoff = await consentTargetForEdit(page, touch);
+      await handoff.evaluate(button => button.click());
+      await state(page, "verified");
+      if (touch) await handoff.tap();
+      else await handoff.click();
+      assert.equal(await page.getByTestId("lese-toggle").getAttribute("aria-expanded"), "false");
+      assert.equal(await page.getByTestId("lese-status").getAttribute("data-state"), "locked");
+      const focused = touch ? await page.getByTestId("editor-text").evaluate(el => {
+        const box = el.getBoundingClientRect();
+        return document.activeElement === el && box.top >= 0 && box.bottom <= innerHeight;
+      }) : await page.evaluate(() => window.monaco.editor.getEditors()[0].hasTextFocus());
+      assert.equal(focused, true);
+      await page.keyboard.insertText("Written by hand");
+      const draft = await f.export();
+      assert.equal(draft.title, "One item");
+      assert.deepEqual(draft.payload.map(item => item.text), ["Written by hand"]);
+      await openAssistant(page);
+      assert.equal(await page.getByTestId("lese-run").isEnabled(), false);
+      assert.equal(await page.getByTestId("lese-report").count(), 0);
+      await f.assertLocalOnly();
+    } finally { await f.close(); }
+  }
+});
+
+async function consentTargetForEdit(page, touch) {
+  const button = touch ? await consentTarget(page, "revoke", "touch handoff") : page.getByTestId("lese-revoke");
+  assert.match(await button.innerText(), /授权.*编辑/);
+  return button;
+}
+
+test("cold editor hands typing to Monaco only if the user stayed on the requested surface", { timeout: 60000 }, async () => {
+  for (const moved of [false, true]) {
+    const f = await setupTask(browser);
+    const { page } = f;
+    const loader = Promise.withResolvers();
+    try {
+      await page.route("**/monaco/vs/loader.js", async route => { await loader.promise; await route.continue(); });
+      const loading = page.waitForRequest("**/monaco/vs/loader.js");
+      await grant(page);
+      await submit(page, "Cold draft");
+      await state(page, "verified");
+      await loading;
+      await page.getByTestId("lese-revoke").click();
+      assert.equal(await page.getByTestId("lese-status").getAttribute("data-state"), "locked");
+      assert.equal(await page.locator(".language-editor-surface").evaluate(el => document.activeElement === el), true);
+      if (moved) await page.getByTestId("task-title").focus();
+      loader.resolve();
+      await page.getByTestId("editor-filename").waitFor();
+      await page.waitForFunction(() => !document.querySelector('[data-testid="editor-filename"]').disabled);
+      assert.equal(await page.evaluate(() => window.monaco.editor.getEditors()[0].hasTextFocus()), !moved);
+      if (moved) assert.equal(await page.getByTestId("task-title").evaluate(el => document.activeElement === el), true);
+      else await page.keyboard.insertText("First manual line");
+      const draft = await f.export();
+      assert.equal(draft.title, "Cold draft");
+      assert.deepEqual(draft.payload.map(item => item.text), [moved ? "" : "First manual line"]);
+      await f.assertLocalOnly();
+    } finally { loader.resolve(); await f.close(); }
+  }
+});
+
+test("preparing another item never repeats a successful run without an explicit action", { timeout: 30000 }, async () => {
+  const f = await setupTask(browser);
+  try {
+    const { page } = f;
+    await grant(page);
+    await submit(page, "Shared title");
+    await state(page, "verified");
+    const first = await checkDraft(f, "Shared title", 1);
+    await page.getByTestId("lese-next").click();
+    await state(page, "ready");
+    assert.equal(await page.getByTestId("lese-report").count(), 0);
+    assert.deepEqual(await f.ids(), first);
+    await page.getByTestId("lese-run").click();
+    await state(page, "verified");
+    const ids = await checkDraft(f, "Shared title", 2);
+    assert.equal(ids[0], first[0]);
+    assert.notEqual(ids[0], ids[1]);
+    await f.assertLocalOnly();
+  } finally { await f.close(); }
+});
+
+test("closing the assistant hands control back, even with a Wasm reply in flight", { timeout: 60000 }, async () => {
+  const f = await setupTask(browser);
+  let gate;
+  try {
+    const { page } = f;
+    await grant(page);
+    gate = await holdAddEffect(page, "reply");
+    const title = "Draft before taking over";
+    await submit(page, title);
+    await gate.evaluate(old => old.held);
+    await state(page, "running");
+    const plan = page.getByTestId("lese-plan");
+    assert.equal(await plan.locator('[aria-current="step"]').getAttribute("data-step"), "verify");
+    const ids = await checkDraft(f, title, 1);
+    const toggle = page.getByTestId("lese-toggle");
+    await toggle.click();
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+    assert.equal(await page.getByTestId("lese-grant").isVisible(), false);
+    await page.getByTestId("task-title").fill("Manual revision");
+    await openAssistant(page);
+    assert.equal(await page.getByTestId("lese-interrupted").isVisible(), true);
+    assert.equal(await page.getByTestId("lese-run").isDisabled(), true);
+    await gate.evaluate(async old => { old.release(); await old.returned; });
+    await state(page, "locked");
+    assert.equal(await page.getByTestId("lese-report").count(), 0);
+    assert.deepEqual(await checkDraft(f, "Manual revision", 1), ids);
+    await f.assertLocalOnly();
+  } finally {
+    await disposeEffect(gate);
+    await f.close();
+  }
+});
+
+test("taking over before the append returns to the title without typing into a previous item",
+  { timeout: 30000 }, async () => {
+    const f = await setupTask(browser);
+    const { page } = f;
+    let gate;
+    try {
+      const id = await f.add();
+      await f.setSource("Keep the previous text");
+      const original = await f.export();
+      assert.equal(original.payload[0].id, id);
+      await grant(page);
+      gate = await holdAddEffect(page, "request");
+      await submit(page, "Agent title");
+      await gate.evaluate(old => old.held);
+      await page.getByTestId("lese-revoke").click();
+      await state(page, "locked");
+      assert.ok(await page.getByTestId("task-title").evaluate(el => document.activeElement === el));
+      await page.keyboard.press("End");
+      await page.keyboard.insertText(" · edited");
+      await gate.evaluate(async old => { old.release(); await old.returned; });
+      assert.deepEqual(await f.export(), { ...original, title: "Agent title · edited" });
+      await f.assertLocalOnly();
+    } finally {
+      await disposeEffect(gate);
+      await f.close();
+    }
+  });
+
+test("taking over a pending check on touch keeps the committed steps and accepts typing before the reply",
+  { timeout: 30000 }, async () => {
+    const f = await setupTask(browser, { viewport: { width: 320, height: 740 }, touch: true });
+    const { page } = f;
+    let gate;
+    try {
+      await grant(page);
+      gate = await holdAddEffect(page, "reply");
+      await submit(page, "Night sky");
+      await gate.evaluate(old => old.held);
+      await state(page, "running");
+      const [id] = await checkDraft(f, "Night sky", 1);
+      await (await consentTarget(page, "revoke", "touch takeover")).tap();
+      await state(page, "locked");
+      assert.ok(await page.getByTestId("editor-text").evaluate(el => document.activeElement === el));
+      assert.equal(await page.getByTestId("lese-interrupted").isVisible(), true);
+      assert.equal(await page.locator('[data-step-state="done"]').count(), 2);
+      await page.keyboard.insertText("Handwritten note");
+      await gate.evaluate(async old => { old.release(); await old.returned; });
+      await state(page, "locked");
+      assert.equal(await page.getByTestId("lese-report").count(), 0);
+      assert.deepEqual(await f.export(), taskDraft([textItem(id, { text: "Handwritten note", revision: 2 })], "Night sky"));
+      await f.assertLocalOnly();
+    } finally {
+      await disposeEffect(gate);
+      await f.close();
+    }
+  });
+
+test("closing while Wasm compiles cannot grant access later or disturb a new grant", { timeout: 30000 }, async () => {
+  const f = await setupTask(browser);
+  const { page } = f;
+  try {
+    await openAssistant(page);
+    await page.getByTestId("lese-title").fill("Only once");
+    // Compilation can finish after fetch was cancelled. Hold the first real
+    // compiled module, then let a subsequent grant start its own runtime.
+    const first = await holdFirstCompilation(page);
+    await page.getByTestId("lese-grant").click();
+    await state(page, "loading");
+    await first.evaluate(gate => gate.held);
+    await page.getByTestId("lese-toggle").click();
+    await openAssistant(page);
+    assert.equal(await page.getByTestId("lese-run").isDisabled(), true);
+    await grant(page);
+    await first.evaluate(async gate => {
+      gate.resume();
+      await new Promise(resolve => requestAnimationFrame(() => resolve()));
+    });
+    await first.dispose();
+    await state(page, "ready");
+    await checkDraft(f, "", 0);
+    await page.getByTestId("lese-run").click();
+    await state(page, "verified");
+    await checkDraft(f, "Only once", 1);
     await f.assertLocalOnly();
   } finally { await f.close(); }
 });
@@ -182,6 +294,7 @@ test("a different module or unavailable JSPI never enables the local task", { ti
       } else {
         await page.evaluate(() => { WebAssembly.Suspending = undefined; });
       }
+      await openAssistant(page);
       await page.getByTestId("lese-title").fill("Must stay local");
       await page.getByTestId("lese-grant").click();
       await state(page, "failed");
@@ -198,7 +311,7 @@ test("page consent enables the local Lese task and preserves the model's title l
   const f = await setupTask(browser);
   try {
     const title = '实验记录 "A" ✓';
-    await state(f.page, "locked");
+    await openAssistant(f.page);
     await f.page.getByTestId("lese-title").fill(title);
     assert.equal(await f.page.getByTestId("lese-run").isDisabled(), true);
     await f.page.getByTestId("lese-grant").evaluate(el => el.click());
@@ -261,14 +374,23 @@ test("a committed model edit with a mismatching rendered title fails verificatio
     const outcome = JSON.parse(await f.page.getByTestId("lese-report").textContent());
     assert.equal(outcome.status, "failed");
     assert.equal(outcome.possiblePartialEffects, true);
+    assert.equal(await f.page.locator('[data-testid="lese-plan"] [data-step-state="done"]').count(), 2);
+    assert.equal(await f.page.locator('[data-step="verify"]').getAttribute("data-step-state"), "unverified");
+    assert.equal(await f.page.getByTestId("lese-run").count(), 0, "no immediate second append after an uncertain result");
+    assert.equal(await f.page.getByTestId("lese-title").isDisabled(), true);
+    assert.deepEqual(await f.export(), taskDraft([textItem(id)], title));
+    const next = f.page.getByTestId("lese-next");
+    await next.evaluate(button => button.click());
+    await state(f.page, "failed");
+    await next.click();
+    await state(f.page, "ready");
+    assert.equal(await f.page.getByTestId("lese-title").isEnabled(), true);
     assert.deepEqual(await f.export(), taskDraft([textItem(id)], title));
     t.diagnostic(JSON.stringify({ status: outcome.status, possiblePartialEffects: outcome.possiblePartialEffects,
       predicate: outcome.verificationFailure?.predicate, retainedItems: (await f.ids()).length }));
     await f.assertLocalOnly();
   } finally {
-    if (gate) {
-      try { await gate.evaluate(old => old.release()); } finally { await gate.dispose(); }
-    }
+    await disposeEffect(gate);
     await f.close();
   }
 });
@@ -331,7 +453,7 @@ test("leaving after the title write fences the old Wasm add even after a new own
       await owner.dispose();
       await page.locator('nav a[href="/tasks/new"]').click();
       await page.waitForURL(`${baseUrl}/tasks/new`);
-      await state(page, "locked");
+      await openAssistant(page);
       await checkDraft(f, "", 0);
       await grant(page);
       const bytes = await gate.evaluate(async old => { old.release(); return old.returned; });
@@ -348,9 +470,7 @@ test("leaving after the title write fences the old Wasm add even after a new own
       await checkSuccess(f, fresh, t);
       await f.assertLocalOnly();
     } finally {
-      if (gate) {
-        try { await gate.evaluate(old => old.release()); } finally { await gate.dispose(); }
-      }
+      await disposeEffect(gate);
       await f.close();
     }
   });
@@ -366,9 +486,17 @@ test("revoking a pending Wasm effect fences it even after the same draft grants 
       await submit(f.page, title);
       assert.equal((await gate.evaluate(old => old.held)).operation, "gui.click");
       await checkDraft(f, title, 0);
+      const plan = f.page.getByTestId("lese-plan");
+      assert.equal(await plan.locator('[data-step-state="done"]').count(), 1);
+      assert.equal(await plan.locator('[aria-current="step"]').getAttribute("data-step"), "append");
       await f.page.getByTestId("lese-revoke").click();
       await state(f.page, "locked");
+      assert.equal(await f.page.getByTestId("lese-interrupted").isVisible(), true);
+      assert.equal(await plan.locator('[aria-current="step"]').count(), 0);
+      assert.ok(await f.page.getByTestId("task-title").evaluate(el => el === document.activeElement));
+      assert.equal(await plan.locator('[data-step-state="done"]').count(), 1);
       await grant(f.page);
+      assert.equal(await plan.locator('[data-step-state="done"]').count(), 0);
 
       const bytes = await gate.evaluate(async old => { old.release(); return old.returned; });
       assert.equal(bytes, 0, "a revoked exchange must not deliver response bytes to its old Wasm run");
@@ -381,9 +509,7 @@ test("revoking a pending Wasm effect fences it even after the same draft grants 
       await checkSuccess(f, fresh, t);
       await f.assertLocalOnly();
     } finally {
-      if (gate) {
-        try { await gate.evaluate(old => old.release()); } finally { await gate.dispose(); }
-      }
+      await disposeEffect(gate);
       await f.close();
     }
   });
@@ -408,11 +534,14 @@ test("an intervening manual edit in the same draft generation rejects the pendin
       assert.equal(outcome.possiblePartialEffects, true);
       await checkDraft(f, manual, 0);
       assert.equal(await f.page.getByTestId("lese-revoke").count(), 1);
+      assert.equal(await f.page.locator('[data-step="append"]').getAttribute("data-step-state"), "unverified");
+      await f.page.getByTestId("lese-revoke").click();
+      assert.equal(await f.page.getByTestId("lese-status").getAttribute("data-state"), "locked");
+      assert.ok(await f.page.getByTestId("task-title").evaluate(el => document.activeElement === el));
+      await checkDraft(f, manual, 0);
       await f.assertLocalOnly();
     } finally {
-      if (gate) {
-        try { await gate.evaluate(old => old.release()); } finally { await gate.dispose(); }
-      }
+      await disposeEffect(gate);
       await f.close();
     }
   });
@@ -432,7 +561,7 @@ test("replacing the whole draft retires a pending effect before a replacement ow
       });
       const replacement = taskDraft([retained], "Independent replacement draft");
       await f.import(replacement);
-      await state(f.page, "locked");
+      await openAssistant(f.page);
       await grant(f.page);
 
       const bytes = await gate.evaluate(async old => { old.release(); return old.returned; });
@@ -445,9 +574,7 @@ test("replacing the whole draft retires a pending effect before a replacement ow
       assert.equal(await f.page.getByTestId("lese-report").count(), 0);
       await f.assertLocalOnly();
     } finally {
-      if (gate) {
-        try { await gate.evaluate(old => old.release()); } finally { await gate.dispose(); }
-      }
+      await disposeEffect(gate);
       await f.close();
     }
   });

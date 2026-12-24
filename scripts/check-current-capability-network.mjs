@@ -76,9 +76,12 @@ export function validateCurrentNetwork(input) {
     const item = object(raw, `${where}[${i}]`, ["kind", "path", "scope"], ["date", "revision", "environment"]);
     oneOf(item.kind, kinds, `${where}.kind`); string(item.scope, `${where}.scope`);
     if (!repoPath(item.path)) errors.push(`${where} unsafe evidence path`);
+    if (Object.hasOwn(item, "revision")) string(item.revision, `${where}.revision`);
     if (["R", "A", "X", "F"].includes(item.kind)) {
       if (!date(item.date)) errors.push(`${where}.date requires a recorded execution date`);
-      string(item.revision, `${where}.revision`); string(item.environment, `${where}.environment`);
+      else if (date(snapshot.date) && item.date > snapshot.date) errors.push(`${where}.date is after snapshot`);
+      if (!Object.hasOwn(item, "revision")) errors.push(`${where}.revision is required`);
+      string(item.environment, `${where}.environment`);
     }
     return item;
   });
@@ -139,9 +142,13 @@ export function validateCurrentNetwork(input) {
     if (scores.D >= 2 && !sources.length) errors.push(`${where} implemented scores require sources`);
     if ((scores.D === 3 || scores.V >= 1) && !tests.length) errors.push(`${where} D=3 or V>=1 requires tests`);
     if ((scores.D >= 2 || scores.V >= 1) && !proof.some(p => p.kind === "I")) errors.push(`${where} requires source evidence`);
-    if (scores.V >= 2 && !proof.some(p => ["R", "X", "F"].includes(p.kind))) errors.push(`${where} V>=2 requires execution evidence`);
-    if (scores.V === 3 && !proof.some(p => ["X", "F"].includes(p.kind))) errors.push(`${where} V=3 requires integration evidence`);
-    if ((scores.C === 3 || scores.O === 3) && !proof.some(p => p.kind === "F")) errors.push(`${where} C/O=3 requires field evidence`);
+    // Older source-only snapshots have no revision per item. When pinned, a
+    // historical run can remain in the ledger but cannot promote this source.
+    const revisions = new Set(proof.filter(p => p.kind === "I" && p.revision).map(p => p.revision));
+    const supports = (...kinds) => proof.some(p => kinds.includes(p.kind) && (!revisions.size || revisions.has(p.revision)));
+    if (scores.V >= 2 && !supports("R", "X", "F")) errors.push(`${where} V>=2 requires execution evidence for this revision`);
+    if (scores.V === 3 && !supports("X", "F")) errors.push(`${where} V=3 requires integration evidence for this revision`);
+    if ((scores.C === 3 || scores.O === 3) && !supports("F")) errors.push(`${where} C/O=3 requires field evidence for this revision`);
   }
   const edges = entries(data.edges, "edges", ["id", "from", "to", "relation", "status", "authority", "contract", "failure", "evidence", "next_gate", "owner", "reviewer"]);
   for (const [id, edge] of edges) {
@@ -208,11 +215,12 @@ export async function checkCurrentCapabilityNetwork(repository = root) {
     historicalCells: data.legacy_coverage.length, files: references.size } };
 }
 
+const escape = value => String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+  .replace(/>/g, "&gt;").replace(/\|/g, "&#124;").replace(/[\r\n]+/g, " ")
+  .replace(/[\\`\[\]]/g, "\\$&");
+
 export function renderCurrentNetworkRows(data, locale = "en") {
   const chinese = locale === "zh-CN";
-  const escape = value => String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;").replace(/\|/g, "&#124;").replace(/[\r\n]+/g, " ")
-    .replace(/[\\`\[\]]/g, "\\$&");
   const states = chinese ? { implemented: "已实现", prepared: "显式准备", planned: "待实现" }
     : { implemented: "implemented", prepared: "prepared", planned: "planned" };
   const headers = chinese ? "| 坐标 | 功能 | 运行路径 | 状态 | D/C/V/O |"
@@ -223,12 +231,28 @@ export function renderCurrentNetworkRows(data, locale = "en") {
   })].join("\n");
 }
 
+export function renderCurrentNetworkChains(data, locale = "en") {
+  const edges = new Map(data.edges.map(edge => [edge.id, edge]));
+  const zh = locale === "zh-CN";
+  const header = zh ? "| 代表链 | 按顺序经过的边 | 接通情况 |" : "| Path | Edges in order | Connectivity |";
+  return [header, "|---|---|---|", ...data.chains.map(chain => {
+    const steps = chain.edges.map(id => edges.get(id));
+    const gap = steps.find(edge => edge.status === "missing");
+    const composed = steps.some(edge => edge.status === "explicit");
+    const result = gap ? `${zh ? "首个断点" : "First gap"} ${gap.id} (${gap.from} → ${gap.to})`
+      : composed ? (zh ? "需显式组合" : "Explicit composition") : (zh ? "已接通" : "Connected");
+    const path = steps.map(edge => edge.id + ({ connected: "", explicit: "⁺", missing: "×" })[edge.status]).join(" → ");
+    return `| ${escape(chain.label[locale] ?? chain.label.en)} | ${escape(path)} | ${escape(result)} |`;
+  })].join("\n");
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const args = process.argv.slice(2);
-  const view = args.length === 2 && args[0] === "--markdown" && ["en", "zh-CN"].includes(args[1]);
-  if (args.length && !view) { console.error("Usage: node scripts/check-current-capability-network.mjs [--markdown en|zh-CN]"); process.exitCode = 1; }
+  const views = new Map([["--markdown", renderCurrentNetworkRows], ["--chains", renderCurrentNetworkChains]]);
+  const view = args.length === 2 && ["en", "zh-CN"].includes(args[1]) && views.get(args[0]);
+  if (args.length && !view) { console.error("Usage: node scripts/check-current-capability-network.mjs [--markdown|--chains en|zh-CN]"); process.exitCode = 1; }
   else {
-    try { const { data, counts } = await checkCurrentCapabilityNetwork(); console.log(view ? renderCurrentNetworkRows(data, args[1]) : JSON.stringify({
+    try { const { data, counts } = await checkCurrentCapabilityNetwork(); console.log(view ? view(data, args[1]) : JSON.stringify({
       ...counts, verification: "Structure and existing paths only; no referenced tests executed or deployment accepted" }, null, 2)); }
     catch (error) { console.error(error.message); process.exitCode = 1; }
   }

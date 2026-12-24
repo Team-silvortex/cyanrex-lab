@@ -1,3 +1,4 @@
+import { dashboardMessages } from "./dashboard";
 export const zhHantCore = {
   layout: {
     menu: "導覽選單",
@@ -13,7 +14,7 @@ export const zhHantCore = {
     language: "語言",
     nav: {
       editor: "多語言編輯器",
-      dashboard: "儀表板",
+      dashboard: "工作臺",
       ebpf: "eBPF 執行器",
       learn: "學習中心",
       teaching: "教學管理",
@@ -45,6 +46,7 @@ export const zhHantCore = {
     usernamePlaceholder: "使用者名稱",
     passwordPlaceholder: "密碼",
     otpSetupCta: "綁定 OTP",
+    loginHelp: "單人部署如何登入？",
     loginHintDefault: "單人使用時，部署帳號即為教師帳號，負責教學與管理執行個體。預設使用者名稱為 admin。請使用部署時設定的私人登入資訊及 OTP 登入，無須公開註冊。",
     confirmPassword: "確認密碼",
     otp6: "6 位數 OTP",
@@ -58,15 +60,7 @@ export const zhHantCore = {
     otpauthLabel: "otpauth",
     totpQrCode: "TOTP QR Code",
   },
-  dashboard: {
-    title: "儀表板",
-    subtitle: "在深藍色控制台中安排模組與進行 eBPF 實驗。",
-    systemHealth: "系統運作狀況",
-    quickActions: "快速操作",
-    engineHealthApi: "引擎 API",
-    quickstartHint: "從側邊欄開啟 eBPF 執行器，執行程式並查看結果。",
-    runnerHint: "開啟 eBPF 執行器，上傳 C 程式碼並執行載入流程。",
-  },
+  dashboard: dashboardMessages["zh-Hant"],
   helper: {
     title: "執行環境小幫手",
     subtitle: "檢查引擎目前所在的容器或主機是否支援 eBPF，協助找出問題。",
@@ -94,6 +88,8 @@ export const zhHantCore = {
     status: "狀態",
     total: "總數",
     filtered: "篩選後",
+    manage: "篩選與管理",
+    data: "查看事件資料",
     activeFilters: "已套用 {count} 個篩選條件",
     category: "類別",
     severity: "嚴重性",

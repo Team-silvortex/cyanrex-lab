@@ -24,7 +24,15 @@ async function run(callback) {
   f.mount = async () => { await f.act(() => fixture.render()); await f.advance(1); };
   f.ids = async path => (await f.requests()).flatMap((request, index) => new URL(request.url).pathname === path ? [index] : []);
   f.latest = async path => (await f.ids(path)).at(-1);
-  f.ready = async rows => { await f.mount(); await f.respond(await f.latest("/events"), rows ?? [row()]); };
+  f.ready = async (rows = [row()]) => {
+    await f.mount();
+    await f.respond(await f.latest("/events"), rows);
+    // Resolving fetch is earlier than decoding and publishing the snapshot.
+    // Wait for the real render before starting the acknowledgement clock.
+    await f.page.locator("article").first().waitFor();
+    const toggle = f.page.getByTestId("events-options-toggle");
+    if (await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
+  };
   f.button = key => f.page.getByRole("button", { name: key, exact: true });
   f.approveDelete = async () => {
     await f.button("Delete Filtered").click(); await f.page.getByRole("dialog").getByRole("textbox").fill("DELETE");
@@ -273,6 +281,7 @@ test("refreshing the same history preserves its gap notice while a new filter ge
 
 test("late snapshots and socket callbacks cannot replace a changed history filter", () => run(async f => {
   await f.mount(); const old = await f.latest("/events");
+  await f.page.getByTestId("events-options-toggle").click();
   await f.page.locator("main.content select").first().selectOption("platform"); await f.advance(1);
   await f.respond(await f.latest("/events"), [row("current", "platform")]); await f.respond(old, [row("obsolete")]);
   await f.page.evaluate(event => fixture.sockets[1].onmessage({ data: JSON.stringify(event) }), row("late"));

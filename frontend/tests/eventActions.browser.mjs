@@ -10,6 +10,7 @@ test("production event export downloads the verified JSON response without event
   const f = await setup("student");
   try {
     f.state.events = [row]; await f.page.goto(`${baseUrl}/events`); await f.page.getByText("fixture.event", { exact: true }).waitFor();
+    await f.page.getByTestId("events-options-toggle").click();
     const downloaded = f.page.waitForEvent("download");
     await f.page.getByRole("button", { name: "导出下载", exact: true }).click();
     const download = await downloaded, chunks = [];
@@ -24,6 +25,7 @@ test("invalid time ranges stay visible and cannot export or delete in all six na
   const f = await setup("student");
   try {
     f.state.events = [row]; await f.page.goto(`${baseUrl}/events`); await f.page.getByText("fixture.event", { exact: true }).waitFor();
+    await f.page.getByTestId("events-options-toggle").click();
     await f.page.locator("main select").filter({ has: f.page.locator('option[value="custom"]') }).selectOption("custom");
     await f.page.locator('input[type="datetime-local"]').first().fill("2026-09-13T05:00");
     await f.page.locator('input[type="datetime-local"]').last().fill("2026-09-13T04:00");

@@ -8,6 +8,13 @@
 .language-editor-buttons, .language-editor-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .language-editor-buttons button, .language-editor-tools button { min-height: 44px; font-size: 13px; padding: 8px 10px; white-space: normal; overflow-wrap: anywhere; }
 .language-editor-tools { margin: 8px 0; }
+.language-editor-tools [hidden], .language-editor-tools[hidden] { display: none; }
+.language-editor-tools[hidden] + .language-editor-surface { margin-top: 14px; }
+.language-editor-tools .button-secondary { background: transparent; border-color: transparent; color: var(--accent); }
+.language-editor-tools .button-secondary:disabled { color: var(--muted); }
+.language-editor-buttons .button-primary { background: var(--accent-soft); color: var(--accent-hover); border-color: transparent; }
+.language-editor-buttons .button-primary:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent); }
+.language-editor-buttons .button-danger { border-color: transparent; }
 .editor-mode { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin: 12px 0 8px; }
 .editor-mode strong { font-size: 15px; }
 .editor-mode button { min-height: 48px; padding: 8px 12px; font-size: 14px; white-space: normal; }
@@ -18,14 +25,14 @@
   height: clamp(84px, 48dvh, 560px);
   scroll-margin-block: var(--workspace-scroll-offset) 12px;
   padding: 12px;
-  background: var(--bg-soft);
+  background: var(--panel);
   font: inherit;
   font-size: 16px;
   line-height: 1.55;
   tab-size: 2;
   resize: none;
 }
-.editor-text:focus { outline: 2px solid #7aa2ff; outline-offset: 1px; }
+.editor-text:focus { outline: 2px solid var(--focus); outline-offset: 1px; }
 .editor-capabilities { display: grid; gap: 6px; font-size: 12px; line-height: 1.5; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--muted); overflow-wrap: anywhere; }
 .editor-capabilities strong { color: var(--text); }
 .language-editor-surface { height: clamp(340px, 58vh, 720px); width: 100%; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; }

@@ -75,6 +75,10 @@ just because a hint is valid.
 | Rust, Python, C, C++, Markdown, YAML, SQL, Shell | Syntax highlighting and explicit snippet completion only |
 | Plain text | Text editing without an advertised language service |
 
+The toolbar shows only the actions available for the selected language. Plain text leaves more room for writing.
+Both the draft and teaching editors turn off automatic word highlighting on cursor movement to avoid a pending
+Monaco operation during rapid document changes. Syntax coloring and the actions listed above remain available.
+
 Diagnostics are editing feedback, not a successful build, test or assessment. Empty diagnostics do not
 validate the document. The basic profiles have no compiler/type checker, project navigation or formatter.
 There is no rust-analyzer, Pyright, clangd or LSP transport. JSX/TSX profiles are not enabled.
@@ -133,9 +137,12 @@ A disabled plugin never blocks text editing, draft downloads or model result rev
 
 ## Use Lese on the current draft
 
-Open **How the assistant works** on `/tasks/new` to see the Lese 0.5.1 guidance
-before granting access. The local assistant sees the title, item IDs, count and control
-state. It cannot read item contents. Reading the guide loads no Wasm and contacts no model.
+Choose **Lese draft assistant** on the dashboard or at the top of `/tasks/new`.
+From the workspace shortcut, press **Tab** once to enter the proposed title. Opening another
+draft closes the assistant and clears the previous proposal.
+Review the three steps and open **How the assistant works** for the Lese 0.5.1 limits.
+Opening either view grants no access, loads no Wasm and contacts no model.
+The local assistant sees the title, item IDs, count and control state. It cannot read item contents.
 
 Choose **Allow draft edits**, enter a single line of up to 256 UTF-8 bytes, then choose
 **Set title and add text**. The offline assistant runs the declared `prepare_draft`
@@ -146,10 +153,16 @@ that the count increased by one. **Download task draft** provides an
 independent JSON readback. Compilation and execution use WebAssembly JS
 Promise Integration (JSPI) in the browser.
 
-The grant belongs to the current draft. Revoking it, leaving the page or
-replacing the draft retires that grant. An edit already applied can remain
-in the original draft. Check it before trying again. Returning to the page requires a fresh grant and a
-new submission. This workflow edits page memory. Creating or saving a
+During a run, the plan marks the current step. **Take over** revokes access immediately
+and keeps completed steps and edits visible. Focus returns to the title until an item
+has been added, then to the current text editor. Closing the panel also stops further
+actions and preserves completed edits. If verification fails after an edit,
+inspect the draft before choosing **Reviewed · Prepare again**. This step does not repeat the edit.
+
+After verification, **End access and edit** closes the panel and focuses the current
+text editor. **Prepare another** keeps access active and waits for you to start the next run.
+Leaving the page or replacing the draft also ends access. Returning to the page requires a
+fresh grant and a new submission. This workflow edits page memory. Creating or saving a
 server Task uses a separate interface.
 
 ## Local services and isolation limits

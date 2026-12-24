@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { baseUrl, engineUrl, setupTask } from "./helpers/taskPayloadEditorBrowser.mjs";
+import { baseUrl, engineUrl, setupTask, taskDraft } from "./helpers/taskPayloadEditorBrowser.mjs";
 
 let browser;
 before(async () => {
@@ -8,6 +8,90 @@ before(async () => {
   browser = await chromium.launch({ executablePath: process.env.CYANREX_CHROMIUM_PATH });
 });
 after(async () => { await browser?.close(); });
+
+test("the workspace opens a manual or guided draft without granting access", { timeout: 60000 }, async () => {
+  for (const width of [1360, 320]) {
+    const f = await setupTask(browser, { viewport: { width, height: 800 }, touch: width === 320 });
+    const { page } = f;
+    try {
+      await page.goto(baseUrl + "/dashboard");
+      const main = page.locator("#main-content");
+      const create = main.locator('a[href="/tasks/new"]');
+      await create.waitFor();
+      const links = await main.locator("a").evaluateAll(elements => elements.map(a => a.getAttribute("href")));
+      assert.deepEqual(links.sort(), ["/events", "/learn", "/tasks/new", "/tasks/new#lese"]);
+      assert.equal(await page.locator('nav a[href="/settings"], nav a[href="/terminal"]').count(), 0);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      const box = await create.boundingBox();
+      assert.ok(box.height >= 44 && box.y >= 0 && box.y + box.height <= 800);
+      const guided = width === 320;
+      if (guided) await main.locator('a[href="/tasks/new#lese"]').tap();
+      else await create.click();
+      await page.getByTestId("task-title").waitFor();
+      const toggle = page.getByTestId("lese-toggle");
+      await toggle.waitFor();
+      assert.equal(await toggle.getAttribute("aria-expanded"), String(guided));
+      assert.equal(await page.getByTestId("lese-grant").isVisible(), guided);
+      assert.equal(await page.getByTestId("lese-status").getAttribute("data-state"), "locked");
+      assert.equal(await page.getByTestId("task-payload-import-toggle").getAttribute("aria-expanded"), "false");
+      assert.equal(await page.getByTestId("text-job").evaluate(el => el.open), false);
+      assert.equal(await page.evaluate(() => performance.getEntriesByType("resource")
+        .some(entry => new URL(entry.name).pathname === "/lese/registered.wasm")), false);
+      assert.deepEqual(await f.ids(), []);
+      await f.assertLocalOnly();
+    } finally { await f.close(); }
+  }
+});
+
+test("the guided shortcut targets the plan without opening an input or traversing the sidebar again",
+  { timeout: 30000 }, async () => {
+    for (const touch of [false, true]) {
+      const f = await setupTask(browser, { viewport: { width: touch ? 320 : 1360, height: 740 }, touch });
+      const { page } = f;
+      try {
+        await page.goto(baseUrl + "/dashboard");
+        const link = page.locator('main a[href="/tasks/new#lese"]');
+        await link.waitFor();
+        if (touch) await link.tap();
+        else {
+          await page.keyboard.press("Tab");
+          assert.ok(await page.locator(".skip-link").evaluate(el => document.activeElement === el));
+          await page.keyboard.press("Enter");
+          await page.keyboard.press("Tab");
+          await page.keyboard.press("Tab");
+          assert.ok(await link.evaluate(el => document.activeElement === el));
+          await page.keyboard.press("Enter");
+        }
+        await page.getByTestId("lese-grant").waitFor();
+        assert.ok(await page.getByTestId("lese-toggle").evaluate(el => document.activeElement === el));
+        await page.keyboard.press("Tab");
+        assert.ok(await page.getByTestId("lese-title").evaluate(el => document.activeElement === el));
+        await page.keyboard.insertText("Read the plan first");
+        assert.equal(await page.getByTestId("task-title").inputValue(), "");
+        assert.equal(await page.getByTestId("lese-run").isDisabled(), true);
+        assert.equal(await page.evaluate(() => performance.getEntriesByType("resource")
+          .some(entry => new URL(entry.name).pathname === "/lese/registered.wasm")), false);
+        await f.assertLocalOnly();
+      } finally { await f.close(); }
+    }
+  });
+
+test("a guided entry does not reopen or focus the assistant on a replacement draft", { timeout: 30000 }, async () => {
+  const f = await setupTask(browser, { path: "/tasks/new#lese" });
+  const { page } = f;
+  try {
+    await page.getByTestId("lese-grant").waitFor();
+    await page.getByTestId("lese-title").fill("A proposal for the original draft");
+    const replacement = taskDraft([], "Another draft");
+    await f.import(replacement);
+    const toggle = page.getByTestId("lese-toggle");
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+    assert.ok(await toggle.evaluate(el => document.activeElement !== el));
+    assert.equal(await page.getByTestId("lese-title").inputValue(), "");
+    assert.deepEqual(await f.export(), replacement);
+    await f.assertLocalOnly();
+  } finally { await f.close(); }
+});
 
 test("removing a task-page fragment through the current sidebar link preserves the entire local draft", { timeout: 60000 }, async () => {
   const f = await setupTask(browser, { path: "/tasks/new#main-content" });

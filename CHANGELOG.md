@@ -4,6 +4,12 @@ All notable changes to Cyanrex Lab are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.8.5] - 2026-12-24
+
+- Open a lighter workspace with a direct path to drafts, on-demand event filters and operation details. The [local Lese assistant](docs/en/editor.md#use-lese-on-the-current-draft) shows its plan, progress and verification, then hands editing back without repeating the action.
+- Keep the cursor in the requested editor on a cold load and prevent a pending Monaco highlight from raising a cancellation error when switching submissions.
+- Trace 30 collaboration paths in the [capability network](docs/en/current-capability-network.md). The [architecture proposal](docs/en/next-architecture.md) separates ordinary draft saving, private task editing and opt-in review.
+
 ## [0.8.4] - 2026-12-24
 
 - [Use your own model](docs/en/ai-agent-integration.md#use-your-own-model-for-text) to process one reviewed item with `cyanrex-text`. Preview the model guidance and confirm the returned text before adding it. The SDK can describe selected tools with `bridge.instructions()`. The [local Lese assistant](docs/en/editor.md#use-lese-on-the-current-draft) now uses 0.5.1 and shows its scope before consent.
@@ -130,15 +136,8 @@ This minor version collects the staged owned UTC timestamp boundary, compatible 
   Separately migrate only `LegacyIdentityAuditEntry.recorded_at` and its six audit range bindings;
   keep database recording time/precision and exact lifecycle history. Preserve command digests,
   current-manager replay and final Session transactions through the later nullable-retirement step.
-  Separately migrate nullable `StoredLegacyIdentity.retired_at`, its two guarded range bindings and
-  the existing single database `statement_timestamp()` sample. Repeated retirement retains the old
-  value. Preserve optional legacy JSON nanoseconds/raw leaps versus TIMESTAMPTZ microseconds,
-  `valid_retired_at`, exact state/history checks and rejection of trigger-altered retirement values;
-  no native clock, read-time rewrite, state adoption or Session-time cutover is added.
-  Separately migrate read-only `AuthorityReconciliation.observed_at`, its original database
-  `clock_timestamp()` result and source cutoff/range bindings to owned time. Keep the sample in the
-  namespace query, READ ONLY REPEATABLE READ and SQL-only expiry booleans; live Session/OTP clocks
-  are unchanged. The report remains Serialize-only with compatible output, not a new input contract.
+  Separately migrate nullable `StoredLegacyIdentity.retired_at`, its two guarded range bindings and the existing single database `statement_timestamp()` sample. Repeated retirement retains the old value. Preserve optional legacy JSON nanoseconds/raw leaps versus TIMESTAMPTZ microseconds, `valid_retired_at`, exact state/history checks and rejection of trigger-altered retirement values; no native clock, read-time rewrite, state adoption or Session-time cutover is added.
+  Separately migrate read-only `AuthorityReconciliation.observed_at`, its original database `clock_timestamp()` result and source cutoff/range bindings to owned time. Keep the sample in the namespace query, READ ONLY REPEATABLE READ and SQL-only expiry booleans; live Session/OTP clocks are unchanged. The report remains Serialize-only with compatible output, not a new input contract.
   Separately migrate `EnvironmentReport.generated_at` and its one native sample after the original
   ordered checks/overall result. Keep the five-field Serialize-only report, direct helper JSON and
   existing diagnostics; constructed time vectors and native-clock checks are not SQL, authorization
@@ -158,10 +157,7 @@ This minor version collects the staged owned UTC timestamp boundary, compatible 
   remaining pins, labels and order without deleting Artifact bytes or publishing new content.
   Keep Cancel-focused review, strict receipts, terminal unknown/denial handling and an explicit
   fresh-read gate before further editing; no new route, grant, schema or retry is introduced.
-- Integrate the pinned Lese registered Wasm host with the local Task draft. Explicit page consent
-  permits only changing its title and adding one blank text item; verify rendered controls against
-  the draft model and fence old effects on revocation, replacement and navigation. This is not
-  server saving, arbitrary execution, a model-provider connection or platform Session authority.
+- Integrate the pinned Lese registered Wasm host with the local Task draft. Explicit page consent permits only changing its title and adding one blank text item; verify rendered controls against the draft model and fence old effects on revocation, replacement and navigation. This is not server saving, arbitrary execution, a model-provider connection or platform Session authority.
 
 ### Fixed
 
@@ -1944,7 +1940,9 @@ cross-user collaboration. The frozen public API compatibility baseline remains 0
 The canonical package metadata advanced directly from `0.2.9` to `0.3.1`. Version `0.3.0` identifies
 the frozen API compatibility snapshot only; it was not a package release and must not be tagged.
 
-[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.3...HEAD
+[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.5...HEAD
+[0.8.5]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.4...v0.8.5
+[0.8.4]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.0...v0.8.1

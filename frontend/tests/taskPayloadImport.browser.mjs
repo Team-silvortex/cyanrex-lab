@@ -116,6 +116,7 @@ test("minutes preview can be canceled and reselected, and only replacement retir
   const input = await read("engine/tests/fixtures/meeting-minutes.json");
   const expected = JSON.parse(await read("examples/meeting-minutes.json"));
   await f.current(original.payload[0]);
+  await f.page.getByTestId("lese-toggle").click();
   await f.page.getByTestId("lese-grant").click();
   const status = f.page.getByTestId("lese-status");
   await f.page.locator('[data-testid="lese-status"][data-state="ready"]').waitFor();

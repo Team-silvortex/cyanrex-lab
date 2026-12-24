@@ -15,8 +15,8 @@ export function buildHotspotSummary(
   t: Translate,
 ): HotspotSummary {
   const operationHotspots = [
-    evaluateOperation(t("settings.metricsCheck"), metrics.check, t),
-    evaluateOperation(t("settings.metricsCompletion"), metrics.completion, t),
+    evaluateOperation("check", t("settings.metricsCheck"), metrics.check, t),
+    evaluateOperation("completion", t("settings.metricsCompletion"), metrics.completion, t),
   ];
   const totalRequests = metrics.check.total_requests + metrics.completion.total_requests;
   const totalCacheHits = metrics.check.cache_hits + metrics.completion.cache_hits;
@@ -63,6 +63,7 @@ export function buildHotspotSummary(
 }
 
 function evaluateOperation(
+  key: keyof PerformanceMetrics,
   name: string,
   operation: CompilerOperationMetrics,
   t: Translate,
@@ -109,6 +110,7 @@ function evaluateOperation(
   if (notes.length === 0) notes.push(t("settings.hotspotNoAlert"));
 
   return {
+    operation: key,
     name,
     severity,
     cacheHitRate,

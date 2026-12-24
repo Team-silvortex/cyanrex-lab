@@ -107,7 +107,7 @@ export default function SettingsPage() {
               {form.loading && <span className="meta">{t("settings.loading")}</span>}
             </div>
 
-            {form.messageKey && <p role="status" className="meta" style={{ color: "#9cd67a" }}>{t(form.messageKey)}</p>}
+            {form.messageKey && <p role="status" className="meta" style={{ color: "var(--success)" }}>{t(form.messageKey)}</p>}
             {form.errorKey && <p role="alert" className="error">{t(form.errorKey)}</p>}
           </section>
           <PerformanceMetricsPanel metrics={performance.metrics} summary={performance.hotspotSummary}

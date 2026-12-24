@@ -237,6 +237,27 @@ const peerText = { sequence: 1, own: false, message_id: id(20), sent_at: reviewe
 const active = { ...incoming, text_unread: true };
 const chat = (messages, item = active, box = "inbox") => ({ ...reply(item, box), messages });
 
+test("a short phone conversation fits a first reply and the composer with its revision and peer visible", async t => {
+  const item = { ...active, entry: { ...active.entry, title: "星空观测夜" } };
+  const ui = await setup(t, {
+    activity: data => listing(data, [item]),
+    thread: () => chat([{ ...peerText, text: "在哪里集合？" }], item),
+  }, "zh-CN", 390, false, true, true);
+  const { page, state, calls, fits } = ui;
+  await choose(ui);
+  await enter(ui);
+  await state("thread");
+  await page.evaluate(() => scrollTo(0, 0));
+  await fits();
+  for (const target of ["#status", "#thread-title", "#thread-peer", "#messages-help", ".message-body", "#message-text"]) {
+    const bounds = await page.locator(target).boundingBox();
+    assert.ok(bounds && bounds.y >= 0 && bounds.y + bounds.height <= page.viewportSize().height, target);
+  }
+  assert.match(await page.innerText("#thread-title"), /星空观测夜/);
+  assert.ok((await page.innerText("#thread-peer")).includes(item.entry.owner_id));
+  assert.deepEqual(calls, [activity(), thread()]);
+});
+
 test("mobile chat sends on explicit tap, preserves an unsent draft on refresh, and reads only displayed replies", async t => {
   let messages = [peerText], item = active;
   const ui = await setup(t, {

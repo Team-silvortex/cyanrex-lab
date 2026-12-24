@@ -1,4 +1,4 @@
-# <img src=".github/media/cyanrex.svg" alt="" width="38" height="38" align="top"> Cyanrex Lab
+# <img src="frontend/public/cyanrex.svg" alt="" width="38" height="38" align="top"> Cyanrex Lab
 
 **一起审阅同一版任务，留下讨论和结论。**
 
@@ -16,7 +16,7 @@ Cyanrex 是一个自托管的协作与教学平台。你可以在手机、平板
 
 [重看 13 秒](.github/media/stargazing-zh.webp) · [静态图](.github/media/stargazing-zh.png) · [示例 JSON](examples/stargazing-zh.json)
 
-版本：`0.8.4`
+版本：`0.8.5`
 
 演示使用真实审阅界面和离线示例数据。**双人会话需要宿主单独启用消息功能。**
 默认 Docker 环境可以体验本地草稿和教学应用。
@@ -24,6 +24,7 @@ Cyanrex 是一个自托管的协作与教学平台。你可以在手机、平板
 ## 试试示例草稿
 
 已经登录的用户可以打开**任务草稿**（`/tasks/new`），直接[修改集合时间](#修改集合时间)。
+也可以从工作台[预览 Lese 计划](docs/zh-CN/editor.md#用-lese-整理当前草稿)。授权后需另行确认启动，随时接手会保留已完成的编辑。
 如果老师发了[课堂入口](docs/zh-CN/classroom-connection.md)，请用自己的账号登录。
 
 下面的教学应用部署需要一台装有 Docker Compose 的可信 Linux 或 WSL2 主机，访问它的设备可以使用其他系统。
@@ -48,6 +49,7 @@ cd cyanrex-lab
 4. 重新打开刚下载的文件。集合时间应该是 **19:15**，器材清单也还在。
 
 草稿只保存在当前页面的内存里，离开前请下载副本。编辑时不会自动上传或运行内容。
+从空白开始时，可在工作台打开 [Lese 草稿助手](docs/zh-CN/editor.md#用-lese-整理当前草稿)，查看步骤，授权后写入标题并添加一个空白文本项。运行中随时可以接手。
 在[插件目录](docs/zh-CN/task-draft-publication.md#插件的系统兼容性)可查看当前系统能用哪些插件。
 也可以[用自己的模型](docs/zh-CN/ai-agent-integration.md#用自己的模型处理文本)整理一份选中的文本，核对后将结果追加到草稿。
 [编辑器指南](docs/zh-CN/editor.md)介绍了文本导入、Android 操作和 14 种编辑器语言配置。
@@ -74,7 +76,7 @@ cd cyanrex-lab
 
 每次分享都有自己的会话，已读状态只有本人可见。所有者可以[单独撤销一次分享](docs/zh-CN/review-http.md#所有者发件箱)，其他分享保持有效。
 
-**0.8.4 新增** · [消息中心](docs/zh-CN/review-http.md#消息中心)可以查找未读会话。
+[消息中心](docs/zh-CN/review-http.md#消息中心)可以查找未读会话。
 Linux [配对设备同步库](docs/zh-CN/review-http.md#已配对设备间的只读消息同步)允许同一参与者在另一台已授权设备上拉取一段会话的只读副本。
 该功能需要原生应用接入，网页端暂无跨节点操作入口。
 也可将已有的 [Gewyvern 发布检查报告](docs/zh-CN/review-http.md#审阅-gewyvern-报告)在本地转为待审阅的摘要草稿。

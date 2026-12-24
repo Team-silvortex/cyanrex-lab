@@ -1,10 +1,10 @@
 export const DOCS_LINK_STYLE = {
   textDecoration: "none",
-  border: "1px solid #2f4f88",
+  border: "1px solid var(--input-line)",
   borderRadius: 10,
   padding: "10px 14px",
-  background: "linear-gradient(130deg, #1f3f79, #2d63bf)",
-  color: "#f3f7ff",
+  background: "var(--panel)",
+  color: "var(--accent)",
 };
 
 export const DOCS_QUICK_LINKS = [

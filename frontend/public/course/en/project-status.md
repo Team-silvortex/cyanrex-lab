@@ -1,16 +1,12 @@
 # Project status
 
-Reviewed **2026-12-24**. Source version is **0.8.4**. The API compatibility baseline remains **0.3.0**. Fixed-slot Session-page saving requires both default-off publication/UI flags.
-Scoped plain/prefix/isolated-TLS results and the [previous 0.6.9 report](../../reports/releases/0.6.9/README.md) are not late-ACK/BFCache or deployed acceptance; earlier artifacts and dated evidence retain their scope.
-0.7.7 adds review receipts, an inbox, an outbox and an optional host roster of up to eight reviewers. Version 0.7.6 added an optional owner page for confirming shares, inviting a reviewer and revoking access. Version 0.7.5 added [two-person review](review-http.md) for one configured pair and a separate sharing preflight on retained host storage. The default hosts remain unchanged. Version 0.7.4 added [owner preflight for exact-version review](review-delegation-intent.md) and moved Chrono and its SQLx codec to test dependencies. The Runner clocks and [schema 2 capability network](current-capability-network.md) shipped in 0.7.3 retain their original behavior and 0.7.2 review context respectively.
-Version inclusion does not reclassify historical runs or source-only network scores as new CI, published-artifact or deployed acceptance evidence.
+Reviewed **2026-12-24**. Source version is **0.8.5**. The API compatibility baseline remains **0.3.0**. Fixed-slot Session-page saving requires both default-off publication/UI flags.
 
-**0.7.1 source inclusion (historical checkpoint):** learning feedback/attempt/progress/activity, live EventBus values and query bounds, and the live teaching AuthService expiry/lockout/OTP clocks now use the owned-time boundary. Invalid selected SQL Session expiry is denied and evicts only that token's cache; it does not repair the row or enable cached authentication. Prepared Session expiry/issuance/cleanup now also use owned time with the original fresh database clock and selected-row guards; prepared native OTP clocks, Classroom and Runner remain separate. This is not a published artifact, deployment acceptance or complete Chrono removal; see the [test scope](testing-guide.md).
+Version 0.8.5 opens a simpler workspace with direct access to drafts and the [Lese plan](editor.md#use-lese-on-the-current-draft). Users grant access and start the action separately. Taking over preserves completed edits. Event filters and operation details open on demand.
 
-**0.7.2 source inclusion (historical checkpoint):** Classroom invitation expiry retains its three native clock sites, 600-second TTL, output bytes and single-use boundary with owned time. Prepared OTP inputs, two native clock definitions and private test callbacks also use owned values, preserving windows/consumption and separate DB Session/Instant clocks. Local Runner lease display values retain their original single native sample, full-resolution span, JSON and ordering; actual execution still consumes its separate `Instant` deadline. Runner Agent view/inventory/registry times separately retain serde/flatten input compatibility, five original native clock sites, full TTL/retention spans and unchanged offline/retention/capacity policy. No new discovery/authority, schema, public clock input or activation; at that checkpoint, remote job/executor/signing clocks and complete Chrono removal remained later work.
+Cyanrex is a self-hosted **collaboration and teaching platform**. A Task can contain notes, configuration or code. Users can edit text without running it or requesting assessment. The existing eBPF teaching workflow remains supported.
 
-Cyanrex is a self-hosted **collaboration and teaching platform**. A Task describes work; code is one optional payload, not the organizing center. Notes, configuration and code can use the text
-editor without requiring execution, automatic assessment or a Run. eBPF teaching remains the first supported domain and its existing workflow stays compatible.
+The [schema 2 capability network](current-capability-network.md) records v0.8.4 and the Lese changes included in v0.8.5 separately. Its source scores and [archived 0.7.2 snapshot](../capability-network-2026-12-07.json) retain their original [verification scope](testing-guide.md).
 
 The mainline has an explicit low-privilege private Task host; the normal browser still edits local drafts.
 The [federated direction](federation-discovery.md) includes F0/F1a–F1o in 0.6.8 and F1p/F1q in 0.7.8. Version 0.7.9 adds three opt-in Linux commands. Use `announce-lan` to announce, `presence-lan` for a final list of peers or `watch-lan` for live updates. The [F1u Linux desktop panel](federation-discovery.md#f1u-linux-desktop-panel) stays open between timed runs. Each run requires confirmation. Candidates remain unverified.
@@ -207,8 +203,8 @@ registration, jobs, probes and compile-only diagnostics. Runner Agents are compu
 identities, general Task orchestration or remote kernel sandboxes.
 
 AI connection profiles and explicitly selected SDK tool adapters assist a trusted host. The host
-still owns model transport, secrets, approvals and disclosure. There is no autonomous AI participant,
-delegation service, provider transport or executable plugin runtime.
+owns secrets, approval and disclosure. The independent [cyanrex-text host](ai-agent-integration.md#use-your-own-model-for-text) submits one reviewed item to a chosen model.
+In-conversation model access, autonomous delegation and an executable plugin runtime remain open.
 
 Resource outboxes exist, but a generic durable business-event dispatcher, cursor replay,
 multi-Engine coordination, durable Runs and reviewed partner integrations remain open.
@@ -304,6 +300,8 @@ The malformed-401/403-body active-state bug had a browser Red then Green; no old
 Desktop/360px screenshots were checked; this is not Task saving or TLS-browser acceptance. The temporary database was stopped and its generated data removed.
 
 ## Development history
+
+The [0.6.9 report](../../reports/releases/0.6.9/README.md) covers specific local checks only. The [changelog](../../CHANGELOG.md) details the 0.7.1–0.7.3 time migrations across teaching, authentication, Classroom and Runner. Versions 0.7.4–0.7.7 added [owner preflight](review-delegation-intent.md), [two-person review](review-http.md), invitations, revocation, receipts and mailboxes. Hosts may configure up to eight reviewers.
 
 Detailed former status content is archived with its original versions, dates, hashes, failure
 counts and Unreleased labels. The labels describe their implementation stage; later source inclusion

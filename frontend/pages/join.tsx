@@ -4,7 +4,7 @@ import { useRouter } from "next/router";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import packageMetadata from "../package.json";
 
-import LanguageSwitcher from "../src/components/LanguageSwitcher";
+import AuthHeader from "../src/components/AuthHeader";
 import { useConfirmedAction } from "../src/components/useConfirmedAction";
 import { getEngineUrl } from "../src/config/runtime";
 import { classroomRequest } from "../src/features/classroom/api";
@@ -86,7 +86,7 @@ export default function JoinPage() {
   return <div className="auth-shell">
     <Head><title>{t("classroom.join")}</title><meta name="referrer" content="no-referrer" /></Head>
     <section className="auth-card" style={{ overflowWrap: "anywhere" }}>
-      <div className="row" style={{ justifyContent: "space-between" }}><h1>{t("classroom.join")}</h1><LanguageSwitcher compact /></div>
+      <AuthHeader title={t("classroom.join")} />
       <p className="meta">{t("classroom.discoveryHint")}</p>
       {checking && <p role="status">{t("common.checking")}</p>}
       {discovery && <div className="panel" data-testid="classroom-identity">

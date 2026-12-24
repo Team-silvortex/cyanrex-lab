@@ -43,7 +43,7 @@ export default function HelperPage() {
 
             <div className="grid" style={{ marginTop: 10 }}>
               {report.checks.map((check) => (
-                <article key={check.name} className="panel" style={{ background: "#0b1425" }}>
+                <article key={check.name} className="panel" style={{ background: "var(--panel-2)" }}>
                   <p>
                     <strong>{localizeLegacyText(check.name, t)}</strong>: {check.ok ? t("helper.ok") : t("helper.fail")}
                   </p>
@@ -59,17 +59,17 @@ export default function HelperPage() {
         <section className="panel">
           <h2>{t("helper.runnerStatus")}</h2>
           <div className="grid" style={{ marginTop: 10 }}>
-            <article className="panel" style={{ background: "#0b1425" }}>
+            <article className="panel" style={{ background: "var(--panel-2)" }}>
               <strong>{t("helper.runnerMode")}</strong>
               <p><code>{runner.mode}</code></p>
               <p className="meta">{runner.instance_id}</p>
             </article>
-            <article className="panel" style={{ background: "#0b1425" }}>
+            <article className="panel" style={{ background: "var(--panel-2)" }}>
               <strong>{t("helper.runnerCapacity")}</strong>
               <p>{runner.active_total}/{runner.max_concurrent}</p>
               <p className="meta">{t("helper.runnerAvailable")}: {runner.available_slots}</p>
             </article>
-            <article className="panel" style={{ background: "#0b1425" }}>
+            <article className="panel" style={{ background: "var(--panel-2)" }}>
               <strong>{t("helper.runnerUserCapacity")}</strong>
               <p>{runner.active_for_current_user}/{runner.max_per_user}</p>
               <p className="meta">

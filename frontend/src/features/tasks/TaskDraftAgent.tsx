@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { flushSync } from "react-dom";
 import { useRouter } from "next/router";
+import WorkspaceIcon from "../../components/WorkspaceIcon";
 import { useI18n } from "../../i18n/context";
 import type { AgentOutcome } from "@leselang/bridge";
 import type { DraftAgent, DraftAgentControls } from "./draftAgent";
@@ -7,14 +9,22 @@ import pin from "../../../vendor/lese/pin.json";
 import { draftAgentTask } from "./draftAgentTask";
 import { MAX_TASK_PAYLOAD_ITEMS, MAX_TASK_TITLE_BYTES } from "./taskDraft";
 
+const steps = ["title", "append", "verify"] as const;
+type Step = typeof steps[number];
 type State = "locked" | "loading" | "ready" | "running" | "verified" | "failed";
 interface Grant { lifetime: AbortController; agent?: DraftAgent; running?: boolean }
 
-export default function TaskDraftAgent({ controls, busy, full }: { controls: DraftAgentControls; busy: boolean; full: boolean }) {
+type Props = { controls: DraftAgentControls; busy: boolean; full: boolean; initialDraft: boolean; onEdit: () => void };
+
+export default function TaskDraftAgent({ controls, busy, full, initialDraft, onEdit }: Props) {
   const { t } = useI18n();
   const { events } = useRouter();
   const grant = useRef<Grant | null>(null);
   const leaving = useRef(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(() => initialDraft && window.location.hash === "#lese");
+  const [interrupted, setInterrupted] = useState(false);
+  const [step, setStep] = useState<Step>("title");
   const [state, setState] = useState<State>("locked");
   const [title, setTitle] = useState("");
   const [report, setReport] = useState<AgentOutcome | null>(null);
@@ -26,10 +36,20 @@ export default function TaskDraftAgent({ controls, busy, full }: { controls: Dra
     old?.lifetime.abort();
   }
   function lock() {
+    if (grant.current?.running) setInterrupted(true);
     retire();
     setState("locked"); setReport(null); setError("");
   }
+  function toggle() {
+    if (open) lock();
+    setOpen(!open);
+  }
   useLayoutEffect(() => {
+    // The authenticated workspace mounts after fragment navigation. Restore
+    // its target without opening the keyboard or stealing focus on import.
+    if (initialDraft && window.location.hash === "#lese" && document.activeElement === document.body) {
+      trigger.current?.focus({ preventScroll: true });
+    }
     leaving.current = false;
     const depart = () => { leaving.current = true; lock(); };
     const arrive = () => { leaving.current = false; };
@@ -47,16 +67,19 @@ export default function TaskDraftAgent({ controls, busy, full }: { controls: Dra
       window.removeEventListener("pagehide", depart);
       window.removeEventListener("pageshow", arrive);
     };
-  }, [events]);
+  }, [events, initialDraft]);
 
   async function authorize(event: MouseEvent) {
-    if (!event.nativeEvent.isTrusted || grant.current || leaving.current || busy) return;
+    if (!open || !event.nativeEvent.isTrusted || grant.current || leaving.current || busy) return;
     const owner: Grant = { lifetime: new AbortController() };
     grant.current = owner;
+    setInterrupted(false);
     setState("loading"); setReport(null); setError("");
     try {
       const { openDraftAgent } = await import("./draftAgent");
-      owner.agent = await openDraftAgent(controls, owner.lifetime.signal);
+      owner.agent = await openDraftAgent(controls, owner.lifetime.signal, next => {
+        if (grant.current === owner && owner.running) setStep(next);
+      });
       if (grant.current === owner) setState("ready");
     } catch (cause) {
       if (grant.current !== owner) return;
@@ -65,10 +88,17 @@ export default function TaskDraftAgent({ controls, busy, full }: { controls: Dra
       setError(cause instanceof Error && cause.message === "wasm_jspi_unavailable" ? "unsupported" : "loadFailed");
     }
   }
+  const verified = state === "verified";
+  const running = state === "running";
+  // A committed edit survives an unsuccessful run. Do not offer to repeat
+  // the append until the user has explicitly reviewed the current draft.
+  const partial = state === "failed" && !!grant.current?.agent && step !== "title";
+  const review = verified || partial;
   async function run(event: MouseEvent) {
     const owner = grant.current;
-    if (!event.nativeEvent.isTrusted || !owner?.agent || owner.running || busy || full || leaving.current || !title) return;
+    if (!open || !event.nativeEvent.isTrusted || review || !owner?.agent || owner.running || busy || full || leaving.current || !title) return;
     owner.running = true;
+    setStep("title");
     setState("running"); setReport(null); setError("");
     try {
       const outcome = await owner.agent.submit(title);
@@ -80,30 +110,88 @@ export default function TaskDraftAgent({ controls, busy, full }: { controls: Dra
     } finally { owner.running = false; }
   }
 
-  return <section className="panel task-draft-agent" aria-labelledby="draft-agent-label">
-    <h3 id="draft-agent-label">{t("draftAgent.name")}</h3>
-    <p className="meta">{t("draftAgent.scope")}</p>
-    <details className="draft-agent-guide" data-testid="lese-guide">
-      <summary>{t("draftAgent.guide")} <span className="count-badge" dir="ltr">Lese {pin.projectVersion}</span></summary>
-      <ul>
-        <li>{t("draftAgent.visible")}</li>
-        <li><code dir="ltr">{draftAgentTask.id}</code> {t("draftAgent.input", { bytes: MAX_TASK_TITLE_BYTES, max: MAX_TASK_PAYLOAD_ITEMS })}</li>
-        <li>{t("draftAgent.check")}</li>
-      </ul>
-    </details>
-    <div className="task-draft-actions">
-      {grant.current
-        ? <button type="button" className="button-secondary" data-testid="lese-revoke" onClick={lock}>{t("draftAgent.revoke")}</button>
-        : <button type="button" className="button-secondary" data-testid="lese-grant" disabled={busy} onClick={authorize}>{t("draftAgent.grant")}</button>}
-    </div>
-    <label className="field-label"><span>{t("draftAgent.requestedTitle")}</span>
-      <input data-testid="lese-title" value={title} onChange={event => setTitle(event.target.value)} disabled={state === "running"} />
-    </label>
-    <button type="button" data-testid="lese-run" className="button-primary" onClick={run}
-      aria-describedby={full ? "lese-capacity" : undefined}
-      disabled={!grant.current?.agent || state === "running" || busy || full || !title}>{t("draftAgent.run")}</button>
-    {full && <p className="meta" id="lese-capacity">{t("taskDraft.tooMany")}</p>}
-    <p role="status" data-testid="lese-status" data-state={state}>{t("draftAgent." + (error || state))}</p>
-    {report && <details><summary>{t("draftAgent.report")}</summary><pre data-testid="lese-report">{JSON.stringify(report, null, 2)}</pre></details>}
-  </section>;
+  function propose(value: string) {
+    setTitle(value);
+    if (grant.current?.agent && (state === "verified" || state === "failed")) {
+      setReport(null);
+      setState("ready");
+    }
+  }
+
+  function handOff(event: MouseEvent) {
+    if (!open || leaving.current) return;
+    if (!event.nativeEvent.isTrusted || (!review && !running)) {
+      if (!review) lock();
+      return;
+    }
+    // Fence the run first. On interruption keep its progress visible. Until
+    // the append commits, the selected body may belong to an earlier item.
+    flushSync(review ? toggle : lock);
+    if (busy) return;
+    if (verified || step === "verify") onEdit();
+    else controls.titleField.current?.focus();
+  }
+  const done = verified ? steps.length : running || partial || interrupted ? steps.indexOf(step) : 0;
+  return <>
+    <button id="lese" ref={trigger} type="button" className="button-secondary draft-agent-toggle" data-testid="lese-toggle"
+      aria-controls="lese-panel" aria-expanded={open} onClick={toggle}>
+      <WorkspaceIcon name="lese" />{t("draftAgent.name")}
+      <WorkspaceIcon name="next" size={16} />
+    </button>
+    {!open && interrupted && <p role="status" className="draft-agent-interrupted">{t("draftAgent.interrupted")}</p>}
+    <section id="lese-panel" className="panel task-draft-agent" hidden={!open} aria-labelledby="lese">
+      <ol className="draft-agent-plan" data-testid="lese-plan">
+        {steps.map((name, i) => {
+          const active = running && name === step;
+          const unverified = partial && name === step;
+          return <li key={name} data-step={name} aria-current={active ? "step" : undefined}
+            data-step-state={i < done ? "done" : active ? "current" : unverified ? "unverified" : "pending"}>
+            <span aria-hidden="true">{i < done ? <WorkspaceIcon name="check" size={15} /> : unverified ? "!" : i + 1}</span>
+            {t("draftAgent." + name)}
+          </li>;
+        })}
+      </ol>
+      <p className="meta" id="lese-scope">{t("draftAgent.scope")}</p>
+      <div className="draft-agent-controls">
+        <label className="field-label"><span>{t("draftAgent.requestedTitle")}</span>
+          <input data-testid="lese-title" value={title} onChange={event => propose(event.target.value)} disabled={running || partial} />
+        </label>
+        <div className="draft-agent-actions">
+          {review ? <>
+            <button type="button" className="button-secondary" disabled={busy || full} data-testid="lese-next"
+              onClick={event => { if (event.nativeEvent.isTrusted) propose(title); }}>
+              {t(partial ? "draftAgent.reviewed" : "draftAgent.next")}
+            </button>
+            <button type="button" className="button-primary" data-testid="lese-revoke" onClick={handOff}>
+              {t("draftAgent.edit")}
+            </button>
+          </> : <>
+            {grant.current
+              ? <button type="button" className={running ? "button-danger" : "button-secondary"} data-testid="lese-revoke"
+                onClick={handOff}>{t(running ? "draftAgent.takeOver" : "draftAgent.revoke")}</button>
+              : <button type="button" className="button-secondary" data-testid="lese-grant" aria-describedby="lese-scope"
+                disabled={busy} onClick={authorize}>{t("draftAgent.grant")}</button>}
+            <button type="button" data-testid="lese-run" className="button-primary" onClick={run}
+              aria-describedby={full ? "lese-capacity" : undefined}
+              disabled={!grant.current?.agent || running || busy || full || !title}>{t("draftAgent.run")}</button>
+          </>}
+        </div>
+      </div>
+      {full && <p className="meta" id="lese-capacity">{t("taskDraft.tooMany")}</p>}
+      <p role="status" data-testid="lese-status" data-state={state}>
+        {interrupted ? <span className="draft-agent-interrupted" data-testid="lese-interrupted">{t("draftAgent.interrupted")}</span>
+          : running ? t("draftAgent.running") + " " + t("draftAgent." + step)
+          : partial ? t("draftAgent." + step) + " · " + t("draftAgent.failed") : t("draftAgent." + (error || state))}
+      </p>
+      <details className="draft-agent-guide" data-testid="lese-guide">
+        <summary>{t("draftAgent.guide")} <span className="count-badge" dir="ltr">Lese {pin.projectVersion}</span></summary>
+        <ul>
+          <li>{t("draftAgent.visible")}</li>
+          <li><code dir="ltr">{draftAgentTask.id}</code> {t("draftAgent.input", { bytes: MAX_TASK_TITLE_BYTES, max: MAX_TASK_PAYLOAD_ITEMS })}</li>
+          <li>{t("draftAgent.check")}</li>
+        </ul>
+      </details>
+      {report && <details><summary>{t("draftAgent.report")}</summary><pre data-testid="lese-report">{JSON.stringify(report, null, 2)}</pre></details>}
+    </section>
+  </>;
 }

@@ -1,0 +1,155 @@
+.workspace-home {
+  width: min(100%, 960px);
+  margin-inline: auto;
+  padding-block: clamp(8px, 3vh, 40px);
+  overflow-wrap: anywhere;
+}
+.workspace-home h2 {
+  font-size: 27px;
+  letter-spacing: -.025em;
+  margin: 0 0 20px;
+}
+.home-start {
+  padding: clamp(28px, 3.5vw, 54px);
+  background: #e4f5f2 url("/coast.svg") right bottom / 59% auto no-repeat;
+  border-radius: 22px;
+}
+.home-start > div { max-width: 48%; }
+.home-start h3 {
+  margin: 0;
+  font-size: clamp(25px, 2.3vw, 34px);
+  line-height: 1.25;
+  color: #113c47;
+  letter-spacing: -.03em;
+}
+.home-start p { color: #405f64; margin: 14px 0 24px; line-height: 1.75; font-size: 15px; }
+.home-start .button-link { min-height: 46px; padding: 10px 18px; border-radius: 11px; font-size: 15px; }
+.home-links { margin-top: clamp(24px, 4vh, 44px); }
+.home-links h3 { margin: 0 0 12px; font-size: 17px; }
+.home-shortcut {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  padding: 20px 24px;
+  background: var(--panel);
+  border: solid var(--line);
+  border-width: 0 1px 1px;
+}
+.home-shortcut:first-of-type { border-top-width: 1px; border-radius: 16px 16px 0 0; }
+.home-shortcut:last-of-type { border-radius: 0 0 16px 16px; }
+.home-shortcut:hover, .home-shortcut:focus-visible { background: #f4fcfb; color: var(--accent-hover); position: relative; }
+.home-shortcut strong { font-size: 16px; font-weight: 620; }
+.home-shortcut .meta { display: block; margin-top: 3px; font-size: 14px; }
+.home-shortcut > .workspace-icon { color: var(--muted); }
+.shortcut-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 13px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.home-shortcut:nth-of-type(2) .shortcut-icon { background: #eaf2fa; color: #366688; }
+.home-shortcut:nth-of-type(3) .shortcut-icon { background: var(--warning-soft); color: var(--warning); }
+
+.account-workspace { display: grid; gap: 18px; width: min(100%, 640px); margin-inline: auto; }
+.account-workspace .page-header, .account-removal h3 { margin-bottom: 0; }
+.account-workspace .panel { padding: clamp(16px, 2vw, 28px); }
+.account-workspace .field-label { color: var(--text); font-size: 14px; }
+.account-workspace .field-label input { min-height: 46px; font-size: 16px; }
+.account-workspace button { min-height: 48px; }
+.account-workspace .account-removal { padding-block: 6px; }
+.account-removal:has([aria-expanded=true]) { border-color: var(--danger-line); }
+.account-removal h3 button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding-inline: 0;
+  font-size: 15px;
+  color: var(--danger);
+  background: transparent;
+}
+.account-removal h3 button:hover { text-decoration: underline; }
+.account-removal h3 button[aria-expanded=true] svg { transform: rotate(90deg); }
+#delete-account { padding-bottom: 16px; }
+
+.auth-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 32px 20px;
+}
+.auth-card {
+  width: min(100%, 464px);
+  background: var(--panel);
+  padding: 36px 40px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: 0 12px 50px #13435609;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.auth-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.auth-header select { min-height: 40px; }
+.auth-card h1 { font-size: 26px; margin: 28px 0 6px; }
+.auth-card h1 + p { margin: 6px 0 20px; }
+.auth-card .field-label { font-size: 14px; font-weight: 550; color: var(--text); gap: 5px; }
+.auth-card .field-label input { min-height: 44px; font-size: 16px; font-weight: 400; }
+.auth-card button[type=submit] { margin-top: 5px; min-height: 44px; font-size: 16px; }
+.auth-card img { max-width: 100%; height: auto; }
+.auth-card a { display: inline-flex; align-items: center; color: var(--accent); }
+.auth-card a:hover { text-decoration: underline; }
+.auth-card > p:last-child { margin-bottom: 0; }
+.auth-help { margin-top: 16px; color: var(--muted); }
+.auth-help summary { cursor: pointer; }
+.auth-help p { margin: 6px 0 14px; }
+.auth-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; margin-top: 16px; }
+.auth-card .auth-otp-cta { display: flex; margin-top: 16px; border-top: 1px solid var(--line); padding-top: 16px; gap: 6px; }
+@media (min-width: 900px) {
+  .auth-card.sign-in {
+    position: relative;
+    width: min(870px, 100%);
+    padding-left: 444px;
+    padding-right: 56px;
+    background: linear-gradient(90deg, transparent 380px, var(--panel) 380px),
+      url("/coast.svg") -140px bottom / auto 265px no-repeat, linear-gradient(#eff9f8, #dbf4ee);
+  }
+  .sign-in .auth-header { justify-content: end; }
+  .sign-in .brand { position: absolute; left: 42px; top: 42px; font-size: 26px; }
+  .sign-in .brand-mark { width: 44px; height: 44px; }
+  .sign-in h1 { margin-top: -34px; margin-right: 120px; font-size: 24px; line-height: 1.3; }
+}
+@media (max-width: 700px) {
+  .workspace-home { padding-block: 0 16px; }
+  .workspace-home h2 { margin-bottom: 14px; font-size: 22px; }
+  .home-start { padding: 24px 22px 134px; background-size: min(92%, 340px) auto; border-radius: 18px; }
+  .home-start > div { max-width: none; }
+  .home-start p { font-size: 14px; margin-block: 10px 16px; }
+  .home-start .button-link { min-height: 48px; }
+  .home-links { margin-top: 24px; }
+  .home-shortcut { padding: 16px 14px; gap: 12px; }
+  .home-shortcut strong { font-size: 15px; }
+  .home-shortcut .meta { font-size: 13px; }
+  .shortcut-icon { width: 36px; height: 36px; border-radius: 11px; }
+}
+@media (max-width: 500px) {
+  .auth-shell { padding: 0; align-content: start; background: var(--panel); }
+  .auth-card { border: 0; box-shadow: none; padding: 24px 20px; }
+  .auth-header .brand { gap: 7px; font-size: 19px; }
+  .auth-header .brand-mark { width: 32px; height: 32px; }
+  .auth-card h1 { margin-top: 20px; }
+  .auth-links { margin-top: 2px; }
+}
+@media (pointer: coarse) {
+  .auth-card :is(.field-label input, button[type=submit], select) { min-height: 48px; font-size: 16px; }
+  .auth-card :is(a, summary) { min-height: 44px; }
+  .auth-card summary { padding-block: 10px; }
+  .auth-card .auth-otp-cta { padding-top: 10px; }
+}

@@ -1,3 +1,4 @@
+import { dashboardMessages } from "./dashboard";
 import type { TranslationDict } from "../translations";
 import { safetyMessages } from "./safety";
 import { classroomMessages } from "./classroom";
@@ -22,7 +23,7 @@ export const ja: TranslationDict = {
       language: "言語",
       nav: {
         editor: "エディター",
-        dashboard: "ダッシュボード",
+        dashboard: "ワークスペース",
         ebpf: "eBPF ランナー",
         learn: "学習センター",
         teaching: "授業管理",
@@ -54,6 +55,7 @@ export const ja: TranslationDict = {
       usernamePlaceholder: "ユーザー名",
       passwordPlaceholder: "パスワード",
       otpSetupCta: "OTP セットアップ",
+      loginHelp: "個人用環境へのログイン方法",
       loginHintDefault: "個人利用では、デプロイ用アカウントが教師としてインスタンスを管理します。既定のユーザー名は admin のままです。公開登録せず、非公開の認証情報と OTP でログインしてください。",
       confirmPassword: "パスワード確認",
       otp6: "6桁 OTP",
@@ -67,15 +69,7 @@ export const ja: TranslationDict = {
       otpauthLabel: "otpauth",
       totpQrCode: "TOTP QRコード",
     },
-    dashboard: {
-      title: "ダッシュボード",
-      subtitle: "モジュール制御と eBPF 実験のためのダークブルーUI。",
-      systemHealth: "システム状態",
-      quickActions: "クイック操作",
-      engineHealthApi: "エンジンAPI",
-      quickstartHint: "サイドバーから eBPF プログラムを実行してレスポンスを確認できます。",
-      runnerHint: "eBPF ランナーを開いて C コードをアップロードし、ローダーパイプラインを実行します。",
-    },
+    dashboard: dashboardMessages["ja"],
     helper: {
       title: "実行環境ヘルパー",
       subtitle: "engine の現在実行環境で eBPF 能力を確認します。",
@@ -101,6 +95,8 @@ export const ja: TranslationDict = {
       status: "状態",
       total: "合計",
       filtered: "絞り込み",
+      manage: "絞り込みと管理",
+      data: "イベントデータ",
       activeFilters: "有効フィルタ: {count}",
       category: "カテゴリ",
       severity: "重大度",
@@ -574,7 +570,9 @@ export const ja: TranslationDict = {
       deleteSelected: "選択を削除",
       source: "source",
       local: "local",
-      downloaded: "downloaded",
+      downloaded: "ダウンロード済み",
+      notDownloaded: "未ダウンロード",
+      locations: "取得元とローカルパス",
       injectMetadata: "エディタへ注入",
       download: "ダウンロード",
       delete: "削除",

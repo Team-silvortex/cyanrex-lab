@@ -80,8 +80,8 @@ human accounts/incarnations and memberships, exact Task owner/revision, all Arti
 bytes and current grant/revocation checks through final confirmation. Shared reading, independently
 attributed Review and owner acceptance are separate. Old private `Approved` opinions, copied grants
 or matching metadata must not manufacture authority or an earlier receipt; unknown delivery is not rollback or retry permission.
-The [network snapshot](current-capability-network.md) therefore gains no connected WK07/WK08
-edge from R0; its recorded review provenance/scores remain intact.
+In the [current network](current-capability-network.md), R0 alone grants nothing. WK07 requires explicit issuance.
+WK09 and WK10 cover the human opinion and owner decision. Generic rule-based acceptance WK08 remains open.
 
 ## Focused checks
 

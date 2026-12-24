@@ -80,6 +80,26 @@ test("saving settings cannot erase an unrelated metrics failure", () => run(asyn
   assert.ok(await f.page.locator(".error").count() > 0);
 }));
 
+test("collapsed performance details keep alerts visible and reveal the correct operations without another read", () => run(async f => {
+  await f.mount();
+  await f.reply({ check: { ...operation(57), avg_duration_ms: 350 }, completion: operation(14) });
+  await f.waitSample();
+  const details = f.panel.locator("details"), count = (await f.ids()).length;
+  assert.equal(await details.evaluate(el => el.open), false);
+  await f.panel.getByText(/Average latency is high/).waitFor();
+  const groups = details.locator("section");
+  assert.equal(await groups.first().isVisible(), false);
+  await details.locator("summary").click();
+  assert.equal(await groups.count(), 2);
+  for (const [index, title, count] of [[0, "Syntax check", "57"], [1, "Semantic completion", "14"]]) {
+    await groups.nth(index).getByRole("heading", { name: title }).waitFor();
+    await groups.nth(index).getByText(count, { exact: true }).first().waitFor();
+  }
+  await details.locator("summary").click();
+  assert.equal((await f.ids()).length, count);
+  assert.equal(await f.panel.getByText(/Average latency is high/).isVisible(), true);
+}));
+
 test("pending event settings do not block independent metrics refresh", () => run(async f => {
   await f.mount({ holdEvents: true }); await f.reply({}, 503);
   assert.equal(await f.button().isDisabled(), false);

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/router";
 
+import WorkspaceIcon from "../src/components/WorkspaceIcon";
+import type { EngineEvent } from "../src/features/events/eventStream";
 import SidebarLayout from "../src/components/SidebarLayout";
 import { useConfirmedAction } from "../src/components/useConfirmedAction";
 import { buildEventDeleteParams } from "../src/features/events/deleteScope";
@@ -11,6 +13,17 @@ import { useEventActions } from "../src/features/events/useEventActions";
 import { useEventReadAcknowledgement } from "../src/features/events/useEventReadAcknowledgement";
 import { useI18n } from "../src/i18n/context";
 import { loadPageState, savePageState } from "../src/utils/pageState";
+
+function EventData({ item }: { item: EngineEvent }) {
+  const { t } = useI18n();
+  // A refreshed row can have the same timestamp and position. Never show the
+  // replacement event's payload just because the previous one was expanded.
+  const [opened, setOpened] = useState<EngineEvent | null>(null);
+  return <details open={opened === item} onToggle={event => setOpened(event.currentTarget.open ? item : null)}>
+    <summary>{t("events.data")}</summary>
+    {opened === item && <pre className="event-payload" tabIndex={0}>{JSON.stringify(item.payload, null, 2)}</pre>}
+  </details>;
+}
 
 export default function EventsPage() {
   const { t } = useI18n();
@@ -52,6 +65,8 @@ export default function EventsPage() {
     return count;
   }, [categoryFilter, severityFilter, rangePreset, startTime, endTime]);
 
+  const [optionsOpen, setOptionsOpen] = useState(activeFilterCount > 0);
+
   useEffect(() => {
     savePageState("events_category_v1", categoryFilter);
     savePageState("events_severity_v1", severityFilter);
@@ -85,77 +100,82 @@ export default function EventsPage() {
               <h2>{t("events.title")}</h2>
               <div className="meta events-summary">
                 <span>{t("events.status")}: {t(`events.connection${connection[0].toUpperCase()}${connection.slice(1)}`)}</span>
-                <span>{t("events.total")}: {events.length}</span>
-                <span>{t("events.filtered")}: {events.length}</span>
-                <span>{t("events.activeFilters", { count: activeFilterCount })}</span>
+                <span>{t(activeFilterCount ? "events.filtered" : "events.total")}: {events.length}</span>
+                {activeFilterCount > 0 && <span>{t("events.activeFilters", { count: activeFilterCount })}</span>}
               </div>
             </div>
+            <button type="button" className="button-secondary events-options-toggle" data-testid="events-options-toggle"
+              aria-expanded={optionsOpen} aria-controls="events-options" onClick={() => setOptionsOpen(open => !open)}>
+              <WorkspaceIcon name="settings" size={17} />{t("events.manage")}<WorkspaceIcon name="next" size={16} />
+            </button>
             {connection === "closed" && valid && (
               <button type="button" className="button-secondary" onClick={() => setStreamRevision((revision) => revision + 1)}>{t("events.retryStream")}</button>
             )}
           </div>
-          <div className="events-filter-grid" data-testid="events-filters">
-            <label className="field-label">
-              {t("events.category")}
-              <select aria-label={t("events.category")} value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value as typeof categoryFilter)}>
-                <option value="all">{t("events.all")}</option>
-                <option value="kernel">{t("events.kernel")}</option>
-                <option value="platform">{t("events.platform")}</option>
-              </select>
-            </label>
-            <label className="field-label">
-              {t("events.severity")}
-              <select aria-label={t("events.severity")} value={severityFilter} onChange={(event) => setSeverityFilter(event.target.value as typeof severityFilter)}>
-                <option value="all">{t("events.all")}</option>
-                <option value="success">{t("events.success")}</option>
-                <option value="warning">{t("events.warning")}</option>
-                <option value="error">{t("events.error")}</option>
-              </select>
-            </label>
-            <label className="field-label events-range-field">
-              {t("events.range")}
-              <select aria-label={t("events.range")} value={rangePreset} onChange={(event) => setRangePreset(event.target.value as typeof rangePreset)}>
-                <option value="all">{t("events.all")}</option>
-                <option value="10m">{t("events.last10m")}</option>
-                <option value="1h">{t("events.last1h")}</option>
-                <option value="24h">{t("events.last24h")}</option>
-                <option value="custom">{t("events.custom")}</option>
-              </select>
-            </label>
-            {rangePreset === "custom" && (
-              <>
-                <label className="field-label events-time-field">
-                  {t("events.start")}
-                  <input type="datetime-local" aria-label={t("events.start")} value={startTime} onChange={(event) => setStartTime(event.target.value)} />
-                </label>
-                <label className="field-label events-time-field">
-                  {t("events.end")}
-                  <input type="datetime-local" aria-label={t("events.end")} value={endTime} onChange={(event) => setEndTime(event.target.value)} />
-                </label>
-              </>
-            )}
-          </div>
-          <div className="events-actions" data-testid="events-actions">
-            <label className="field-label events-export-field">
-              {t("events.export")}
-              <select aria-label={t("events.export")} value={exportFormat} onChange={(event) => setExportFormat(event.target.value as typeof exportFormat)}>
-                <option value="json">{t("events.exportJson")}</option>
-                <option value="csv">{t("events.exportCsv")}</option>
-              </select>
-            </label>
-            <div className="row events-safe-buttons">
-              <button type="button" className="button-secondary" onClick={refreshHistory} disabled={!valid || safety.busy}>{t("events.refreshHistory")}</button>
-              <button type="button" className="button-primary" onClick={actions.exportEvents} disabled={!valid || actions.exporting}>{t("events.exportDownload")}</button>
-              {actions.exporting && <span className="meta" role="status">{t("events.exporting")}</span>}
+          <div hidden={!optionsOpen} id="events-options">
+            <div className="events-filter-grid" data-testid="events-filters">
+              <label className="field-label">
+                {t("events.category")}
+                <select aria-label={t("events.category")} value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value as typeof categoryFilter)}>
+                  <option value="all">{t("events.all")}</option>
+                  <option value="kernel">{t("events.kernel")}</option>
+                  <option value="platform">{t("events.platform")}</option>
+                </select>
+              </label>
+              <label className="field-label">
+                {t("events.severity")}
+                <select aria-label={t("events.severity")} value={severityFilter} onChange={(event) => setSeverityFilter(event.target.value as typeof severityFilter)}>
+                  <option value="all">{t("events.all")}</option>
+                  <option value="success">{t("events.success")}</option>
+                  <option value="warning">{t("events.warning")}</option>
+                  <option value="error">{t("events.error")}</option>
+                </select>
+              </label>
+              <label className="field-label events-range-field">
+                {t("events.range")}
+                <select aria-label={t("events.range")} value={rangePreset} onChange={(event) => setRangePreset(event.target.value as typeof rangePreset)}>
+                  <option value="all">{t("events.all")}</option>
+                  <option value="10m">{t("events.last10m")}</option>
+                  <option value="1h">{t("events.last1h")}</option>
+                  <option value="24h">{t("events.last24h")}</option>
+                  <option value="custom">{t("events.custom")}</option>
+                </select>
+              </label>
+              {rangePreset === "custom" && (
+                <>
+                  <label className="field-label events-time-field">
+                    {t("events.start")}
+                    <input type="datetime-local" aria-label={t("events.start")} value={startTime} onChange={(event) => setStartTime(event.target.value)} />
+                  </label>
+                  <label className="field-label events-time-field">
+                    {t("events.end")}
+                    <input type="datetime-local" aria-label={t("events.end")} value={endTime} onChange={(event) => setEndTime(event.target.value)} />
+                  </label>
+                </>
+              )}
             </div>
-          </div>
-          <div className="events-danger-actions" data-testid="events-danger-actions" role="group" aria-label={t("events.deleteFiltered")}>
-            <button type="button" className="button-danger" disabled={!valid || connection !== "open" || safety.busy || events.length === 0}
-              onClick={deleteFilteredEvents}>{t("events.deleteFiltered")}</button>
+            <div className="events-actions" data-testid="events-actions">
+              <label className="field-label events-export-field">
+                {t("events.export")}
+                <select aria-label={t("events.export")} value={exportFormat} onChange={(event) => setExportFormat(event.target.value as typeof exportFormat)}>
+                  <option value="json">{t("events.exportJson")}</option>
+                  <option value="csv">{t("events.exportCsv")}</option>
+                </select>
+              </label>
+              <div className="row events-safe-buttons">
+                <button type="button" className="button-secondary" onClick={refreshHistory} disabled={!valid || safety.busy}>{t("events.refreshHistory")}</button>
+                <button type="button" className="button-primary" onClick={actions.exportEvents} disabled={!valid || actions.exporting}>{t("events.exportDownload")}</button>
+              </div>
+            </div>
+            <div className="events-danger-actions" data-testid="events-danger-actions" role="group" aria-label={t("events.deleteFiltered")}>
+              <button type="button" className="button-danger" disabled={!valid || connection !== "open" || safety.busy || events.length === 0}
+                onClick={deleteFilteredEvents}>{t("events.deleteFiltered")}</button>
+            </div>
           </div>
           {error && <p className="error" role="alert">{error}</p>}
           <div className="events-read-status">
             {streamGap && <p className="meta" role="status">{t("events.streamGap")}</p>}
+            {actions.exporting && <p className="meta" role="status">{t("events.exporting")}</p>}
             <p className="meta">{t("events.markReadScope")}</p>
             {read.readState === "pending" && <p className="meta" role="status">{t("events.markReadPending")}</p>}
             {read.readState === "error" && <div className="error" role="alert">
@@ -165,7 +185,7 @@ export default function EventsPage() {
           </div>
         </section>
 
-        <section className="panel events-list" data-testid="events-list">
+        <section className="events-list" data-testid="events-list">
           {valid && events.length === 0 && <p className="meta">{t(connection === "open" ? "events.noEvents" : "events.loadingHistory")}</p>}
           {events.map((_, reverseIdx) => {
             const idx = events.length - 1 - reverseIdx;
@@ -174,17 +194,15 @@ export default function EventsPage() {
 
             const safetyBadges = eventBadges(event, t);
             return (
-              <article key={`${event.timestamp}-${reverseIdx}`} className="panel event-card">
-                <p style={{ margin: 0 }}>
+              <article key={`${event.timestamp}-${idx}`} className="panel event-card">
+                <div className="event-title">
                   <strong>{event.event_type}</strong>
-                </p>
+                  <span className={`event-tag ${event.color}`}>{event.severity.toUpperCase()}</span>
+                </div>
                 <p className="meta event-metadata">
                   <span>{new Date(event.timestamp).toLocaleString()}</span>
                   <span>{t("events.sourceField")}: {event.source}</span>
                   <span>{t("events.categoryField")}: {event.category}</span>
-                </p>
-                <p className={`event-tag ${event.color}`} style={{ margin: "0 0 8px 0" }}>
-                  {event.severity.toUpperCase()}
                 </p>
                 {safetyBadges.length > 0 && (
                   <div className="row" style={{ marginBottom: 8 }}>
@@ -195,7 +213,7 @@ export default function EventsPage() {
                     ))}
                   </div>
                 )}
-                <pre className="event-payload">{JSON.stringify(event.payload, null, 2)}</pre>
+                <EventData item={event} />
               </article>
             );
           })}

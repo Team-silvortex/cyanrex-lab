@@ -1,6 +1,6 @@
 # Current architecture and change boundaries
 
-Source **0.7.2** includes the native/Runner time rows below; the 0.7.1 row records the earlier checkpoint. Unreleased job DTO/queue/executor times retain eight/two clock sites and unchanged expiry/retention/millisecond budgets; separate signature verifier/client clocks retain two floor-second samples, raw HMAC text and nonce policy. Normal Chrono/SQLx features and test oracles remain for separate dependency cleanup, without new public clocks, SQL, authorization or scheduling.
+The 0.7.1 and 0.7.2 time rows are historical. Runner signing and job clocks followed in 0.7.3. The last Chrono test dependency was removed in 0.7.8. See [TM01 and the current entry points](current-capability-network.md) for the v0.8.4 review.
 
 **Source 0.6.8 includes F1j–o, reviewed 2026-11-13:** [federated nodes](federation-discovery.md) add explicit diagnostics, original-bound review, pure announcement/query analysis and response-byte preparation:
 untrusted announcements → compatibility/policy selection → `UnverifiedPeerCandidate`, not identity proof, pairing or workspace authority. Teaching roles stay domain-local; Source and loopback boundaries stay unchanged.

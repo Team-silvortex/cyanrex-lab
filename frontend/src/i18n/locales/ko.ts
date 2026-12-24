@@ -1,3 +1,4 @@
+import { dashboardMessages } from "./dashboard";
 import type { TranslationDict } from "../translations";
 import { koSettings } from "./koSettings";
 
@@ -16,7 +17,7 @@ export const ko: TranslationDict = {
     language: "언어",
     nav: {
       editor: "편집기",
-      dashboard: "대시보드",
+      dashboard: "작업 공간",
       ebpf: "eBPF Runner",
       learn: "학습",
       teaching: "교실",
@@ -48,6 +49,7 @@ export const ko: TranslationDict = {
     usernamePlaceholder: "사용자 이름",
     passwordPlaceholder: "비밀번호",
     otpSetupCta: "OTP 설정",
+    loginHelp: "개인 인스턴스에 로그인하는 방법",
     loginHintDefault: "개인 사용 시 배포 계정이 교사이며 인스턴스를 관리합니다. 기본 사용자 이름은 admin으로 유지됩니다. 공개 가입이 아니라 개인 배포 자격 증명과 OTP를 사용하세요.",
     confirmPassword: "비밀번호 확인",
     otp6: "6자리 OTP",
@@ -61,15 +63,7 @@ export const ko: TranslationDict = {
     otpauthLabel: "otpauth",
     totpQrCode: "TOTP QR 코드",
   },
-  dashboard: {
-    title: "대시보드",
-    subtitle: "모듈 조정과 eBPF 실험을 위한 짙은 검정·파랑 제어 화면입니다.",
-    systemHealth: "시스템 상태",
-    quickActions: "빠른 작업",
-    engineHealthApi: "Engine API",
-    quickstartHint: "사이드바에서 eBPF 프로그램을 실행하고 응답을 확인하세요.",
-    runnerHint: "eBPF Runner를 열어 C 코드를 업로드하고 로더 파이프라인을 실행하세요.",
-  },
+  dashboard: dashboardMessages["ko"],
   helper: {
     title: "런타임 환경 도우미",
     subtitle: "현재 Engine 런타임 (컨테이너 또는 호스트)의 eBPF 기능을 확인합니다.",
@@ -95,6 +89,8 @@ export const ko: TranslationDict = {
     status: "상태",
     total: "전체",
     filtered: "필터링됨",
+    manage: "필터 및 관리",
+    data: "이벤트 데이터",
     activeFilters: "적용된 필터: {count}",
     category: "분류",
     severity: "심각도",
@@ -449,6 +445,8 @@ export const ko: TranslationDict = {
     source: "출처",
     local: "로컬",
     downloaded: "다운로드됨",
+    notDownloaded: "다운로드 안 됨",
+    locations: "출처 및 로컬 경로",
     injectMetadata: "편집기 메타데이터에 주입",
     download: "다운로드",
     delete: "삭제",

@@ -7,7 +7,7 @@ import SidebarLayout from "../../components/SidebarLayout";
 import { useI18n } from "../../i18n/context";
 import { localizeLegacyText } from "../../i18n/legacyText";
 import { sanitizeForDisplay } from "../../utils/security";
-import { preloadMonacoAssets } from "../../utils/monacoLoader";
+import { preloadMonacoAssets, transientEditorOptions } from "../../utils/monacoLoader";
 import EbpfResultPanel from "./EbpfResultPanel";
 import EbpfLessonExport from "./EbpfLessonExport";
 import EbpfTemplateSelector from "./EbpfTemplateSelector";
@@ -162,7 +162,7 @@ export default function EbpfWorkspace() {
               </div>
               <div className="editor-shell">
                 <MonacoEditor height="100%" language="c" value={code} onMount={onEditorMount} onChange={onEditorChange}
-                  options={{ minimap: { enabled: false }, fontSize: 13, lineNumbersMinChars: 3,
+                  options={{ ...transientEditorOptions, minimap: { enabled: false }, fontSize: 13, lineNumbersMinChars: 3,
                     wordWrap: "on", smoothScrolling: true, automaticLayout: true }} />
               </div>
               <div className="editor-statusbar">
@@ -250,7 +250,7 @@ export default function EbpfWorkspace() {
               {attachmentState === "error" && <p className="error" role="alert">{t("ebpf.attachmentsUnavailable")}</p>}
               {attachmentState === "ready" && attachments.length === 0 && <p className="meta">{t("ebpf.noAttachedPrograms")}</p>}
               {attachmentDetails.map((item) => (
-                <details key={item.pin_path} className="panel" style={{ marginBottom: 10, background: "#0b1425" }}>
+                <details key={item.pin_path} className="panel" style={{ marginBottom: 10, background: "var(--panel-2)" }}>
                   <summary className="row" style={{ cursor: "pointer", listStyle: "none" }}>
                     <code style={{ flex: 1 }}>{item.pin_path}</code>
                     <span className="event-tag green">{item.program_name || t("ebpf.customProgramName")}</span>
@@ -278,7 +278,7 @@ export default function EbpfWorkspace() {
               <summary>{t("ebpf.savedScripts")} <span className="count-badge">{savedScripts.length}</span></summary>
               {savedScripts.length === 0 && <p className="meta">{t("ebpf.noSavedScripts")}</p>}
               {savedScripts.map((item) => (
-                <div key={item.id} className="panel" style={{ marginBottom: 8, background: "#0b1425" }}>
+                <div key={item.id} className="panel" style={{ marginBottom: 8, background: "var(--panel-2)" }}>
                   <div className="row" style={{ justifyContent: "space-between" }}>
                     <strong>{item.title}</strong>
                     <span className="meta">{new Date(item.updated_at).toLocaleString()}</span>
@@ -342,7 +342,7 @@ export default function EbpfWorkspace() {
                 </p>
               ))}
               {headerInjectionCheck.status !== "idle" && (
-                <details className="panel" style={{ marginTop: 10, background: "#0b1425" }}>
+                <details className="panel" style={{ marginTop: 10, background: "var(--panel-2)" }}>
                   <summary className="row" style={{ cursor: "pointer", listStyle: "none" }}>
                     <span className="meta" style={{ flex: 1 }}>
                       {headerInjectionCheck.status === "checking"

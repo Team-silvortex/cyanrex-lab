@@ -1,0 +1,66 @@
+import type { Locale } from "../translations";
+
+type DashboardText = "title" | "start" | "subtitle" | "create" | "quickActions" | "guided" | "events" | "learn";
+
+export const dashboardMessages = {
+  "en": {
+    title: "Workspace",
+    start: "Start with a draft",
+    subtitle: "Describe your goal and add notes, documents or code. Your draft lives on this page. Download it before leaving.",
+    create: "New task draft",
+    quickActions: "Shortcuts",
+    guided: "Review the steps, then let Lese set a title and add a blank text item.",
+    events: "Catch up on recent activity and unread events.",
+    learn: "Browse lessons or pick up where you left off.",
+  },
+  "zh-CN": {
+    title: "工作台",
+    start: "从草稿开始",
+    subtitle: "先写下目标，再加入笔记、文档或代码。草稿只保留在当前页面，离开前请下载。",
+    create: "新建任务草稿",
+    quickActions: "常用入口",
+    guided: "先查看步骤，再授权助手填写标题、添加空白文本项。",
+    events: "查看工作区的最新动态和未读事件。",
+    learn: "浏览课程资料，继续上次的学习。",
+  },
+  "zh-Hant": {
+    title: "工作臺",
+    start: "從草稿開始",
+    subtitle: "先寫下目標，再加入筆記、文件或程式碼。草稿只保留在目前頁面，離開前請下載。",
+    create: "新增任務草稿",
+    quickActions: "常用入口",
+    guided: "先查看步驟，再授權助手填入標題並新增空白文字項目。",
+    events: "查看工作區的最新動態及未讀事件。",
+    learn: "瀏覽課程資料，接續上次的學習進度。",
+  },
+  "es": {
+    title: "Espacio de trabajo",
+    start: "Empieza con un borrador",
+    subtitle: "Define el objetivo y añade notas, documentos o código. El borrador solo está en esta página. Descárgalo antes de salir.",
+    create: "Crear borrador",
+    quickActions: "Accesos directos",
+    guided: "Revisa los pasos y autoriza a Lese a poner un título y añadir un texto en blanco.",
+    events: "Consulta la actividad reciente y los eventos sin leer.",
+    learn: "Explora las lecciones o retoma el curso.",
+  },
+  "ja": {
+    title: "ワークスペース",
+    start: "下書きから始める",
+    subtitle: "目標を書き、メモや文書、コードを追加できます。下書きはこのページだけに保持されます。離れる前にダウンロードしてください。",
+    create: "タスクの下書きを作成",
+    quickActions: "ショートカット",
+    guided: "手順を確認してから、タイトルの設定と空のテキスト項目の追加を Lese に任せます。",
+    events: "最近のアクティビティと未読のイベントを確認します。",
+    learn: "教材を探したり、前回の続きから学習したりできます。",
+  },
+  "ko": {
+    title: "작업 공간",
+    start: "초안으로 시작하기",
+    subtitle: "목표를 적고 메모, 문서 또는 코드를 추가하세요. 초안은 이 페이지에만 남으므로 떠나기 전에 다운로드하세요.",
+    create: "새 작업 초안",
+    quickActions: "바로 가기",
+    guided: "단계를 확인한 뒤 Lese에 제목 입력과 빈 텍스트 항목 추가를 허용하세요.",
+    events: "최근 활동과 읽지 않은 이벤트를 확인하세요.",
+    learn: "강의 자료를 찾거나 이전 학습을 이어가세요.",
+  },
+} satisfies Record<Locale, Record<DashboardText, string>>;

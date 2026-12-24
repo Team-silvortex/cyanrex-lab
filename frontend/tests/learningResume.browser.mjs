@@ -129,6 +129,28 @@ test("resume previews feedback, preserves the draft, and restores source only af
   } finally { await f.browser.close(); }
 });
 
+test("opening a submission immediately after moving the editor cursor retires the old model cleanly", { timeout: 30000 }, async () => {
+  const f = await setup();
+  try {
+    await f.page.goto(`${baseUrl}/ebpf`);
+    await assertRenderedSource(f, draft, /keep_me/);
+    const first = await f.page.evaluateHandle(() => window.monaco.editor.getEditors()[0]);
+    // A cursor event and navigation in one browser turn exercise the delayed
+    // word highlighter while the original model is being disposed.
+    await first.evaluate((editor, url) => {
+      editor.focus();
+      editor.setPosition({ lineNumber: 2, column: 6 });
+      return window.next.router.push(url);
+    }, `/ebpf?lab=${labId}&attempt=${id}`);
+    await f.page.getByRole("button", { name: "替换当前草稿并继续", exact: true }).waitFor();
+    await assertRenderedSource(f, draft, /keep_me/);
+    assert.equal(await first.evaluate(editor => window.monaco.editor.getEditors().includes(editor)), false);
+    await first.dispose();
+    assert.equal(f.runs.length, 0);
+    assert.deepEqual(f.errors, []);
+  } finally { await f.browser.close(); }
+});
+
 test("client-side target changes discard late source and require a fresh confirmation on revisit", { timeout: 45000 }, async () => {
   const f = await setup();
   try {

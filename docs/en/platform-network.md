@@ -1,6 +1,6 @@
 # Current platform feature and module network
 
-Start with the [0.7.2 current network and tensor context](current-capability-network.md) for the
+Start with the [v0.8.4 capability network and local changes](current-capability-network.md) for the
 source-scoped census and explicit missing edges. This detailed guide retains dated component stages;
 its 0.5.4 tensor counts below are historical, not the current network's totals.
 
@@ -367,8 +367,8 @@ the sidebar handles navigation and session visibility, while Engine guards autho
 
 | Route | Current responsibility | Connection |
 |---|---|---|
-| `/` | Redirect to the dashboard | Connected runtime |
-| `/dashboard` | Workspace navigation and overview | Connected runtime |
+| `/` | Redirect to the workspace | Connected runtime |
+| `/dashboard` | Start a draft, preview the assistant plan, browse events or continue learning | Connected runtime |
 | `/login` | Password and TOTP login, safe return path | Legacy authentication |
 | `/register` | Public account registration where configured | Legacy authentication |
 | `/otp-setup` | Password-authorized TOTP enrollment | Legacy authentication |
@@ -384,6 +384,7 @@ the sidebar handles navigation and session visibility, while Engine guards autho
 | `/settings` | Event/compiler settings, metrics, Agent and classroom management panels | Existing settings, Runner and classroom APIs |
 | `/terminal` | Structured management commands | Typed dispatcher, not an arbitrary shell |
 | `/tasks/new` | Task title and optional text payloads, local import/export and editing | Local only; session-gated shell |
+| `/tasks/new#lese` | Open the [Lese plan](editor.md#use-lese-on-the-current-draft) for this draft | Local only. Grant access and start the task separately. |
 | `/editor` | Compatibility entry to the same task draft container | Local only; not a second editor data model |
 
 The local draft owns accepted content and local revision numbers. The controlled editor owns Monaco

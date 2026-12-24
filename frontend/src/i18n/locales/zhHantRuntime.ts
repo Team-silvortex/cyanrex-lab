@@ -176,6 +176,8 @@ export const zhHantRuntime = {
     source: "來源",
     local: "本機",
     downloaded: "已下載",
+    notDownloaded: "未下載",
+    locations: "來源與本機路徑",
     injectMetadata: "注入編輯器後設資料",
     download: "下載",
     delete: "刪除",

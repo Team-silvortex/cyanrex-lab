@@ -1,4 +1,5 @@
 import { memo, useCallback, useMemo, useRef } from "react";
+import WorkspaceIcon from "../../components/WorkspaceIcon";
 import { useI18n } from "../../i18n/context";
 import { TEXT_FILE_ACCEPT } from "../editor/document";
 import TextPayloadEditor from "../editor/EditorWorkspace";
@@ -40,41 +41,49 @@ export default function TaskDraftWorkspace() {
   const titleField = useRef<HTMLInputElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const payloadList = useRef<HTMLUListElement>(null);
+  const { nativeInput, onInputModeChange, inputRef, focusBodyRef, showBody } = useEditorInput();
+  const returnToDraft = useCallback(() => {
+    if (focusBodyRef.current) focusBodyRef.current();
+    else titleField.current?.focus();
+  }, [focusBodyRef]);
   const { draft, generation, selectedId, selected, dirty, notice, plugins, downloadFor, textJob, busy, dialog,
     readGrantedDraft, changeTitle, addText, changeItem, removeText, reset, importDraft, importFiles, importPayload, exportDraft, selectItem,
   } = useTaskDraftController(t);
-  const { nativeInput, onInputModeChange, inputRef, showBody } = useEditorInput();
   const editorIntent = useEditorIntent(!nativeInput && !busy && !draft.payload.length);
   const openItem = useCallback((id: string) => { selectItem(id); showBody(); }, [selectItem, showBody]);
   const full = draft.payload.length >= MAX_TASK_PAYLOAD_ITEMS;
   const agentPanel = useMemo(() =>
-    <TaskDraftAgent key={generation} busy={busy} full={full}
+    <TaskDraftAgent key={generation} initialDraft={generation === 0} busy={busy} full={full} onEdit={returnToDraft}
       controls={{ titleField, addButton, payloadList, readGrantedDraft, changeTitle, addText }} />,
-  [generation, busy, full, readGrantedDraft, changeTitle, addText]);
+  [generation, busy, full, readGrantedDraft, changeTitle, addText, returnToDraft]);
   const activeEditor = useMemo(() => selected ? <TextPayloadEditor key={selected.id} item={selected} disabled={busy}
-    nativeInput={nativeInput} onInputModeChange={onInputModeChange} inputRef={inputRef}
+    nativeInput={nativeInput} onInputModeChange={onInputModeChange} inputRef={inputRef} focusBodyRef={focusBodyRef}
     onChange={(expected, patch) => changeItem(selected.id, generation, expected, patch)} /> : null,
-  [selected, busy, generation, changeItem, nativeInput, onInputModeChange, inputRef]);
+  [selected, busy, generation, changeItem, nativeInput, onInputModeChange, inputRef, focusBodyRef]);
 
   return <div className="task-draft-workspace">
     {dialog}
-    <header className="page-header"><div><p className="brand-kicker">{t("taskDraft.kicker")}</p>
-      <h2>{t("taskDraft.title")}</h2><p className="meta">{t("taskDraft.subtitle")}</p>
-    </div></header>
-    <p className="task-draft-local-note">{t("taskDraft.localOnly")}</p>
+    <div className="task-draft-top">
+      <header className="page-header"><h2>{t("taskDraft.title")}</h2></header>
+      {agentPanel}
+    </div>
+    <p className="task-draft-local-note"><WorkspaceIcon name="device" size={17} />{t("taskDraft.localOnly")}</p>
     <section className="panel task-draft-summary">
-      <label className="field-label"><span>{t("taskDraft.taskTitle")}</span>
-        <input ref={titleField} data-testid="task-title" value={draft.title} maxLength={256} disabled={busy}
+      <div className="field-label">
+        <div className="task-title-header">
+          <label htmlFor="task-title">{t("taskDraft.taskTitle")}</label>
+          <span data-testid="task-draft-status" className="meta task-draft-status">{t(dirty ? "taskDraft.unsaved" : "taskDraft.emptyStatus")}</span>
+        </div>
+        <input id="task-title" ref={titleField} data-testid="task-title" value={draft.title} maxLength={256} disabled={busy}
           placeholder={t("taskDraft.titlePlaceholder")} onChange={event => changeTitle(event.target.value)} />
-      </label>
+      </div>
       <TaskDraftActions key={generation} busy={busy} plugins={plugins} importPayload={importPayload} downloadFor={downloadFor}>
         <input data-testid="task-draft-import" ref={upload} hidden type="file" accept=".json,application/json" disabled={busy}
           onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; importDraft(file); }} />
         <button type="button" className="button-secondary" disabled={busy} onClick={() => upload.current?.click()}>{t("taskDraft.import")}</button>
-        <button data-testid="task-draft-export" type="button" className="button-primary" disabled={busy} onClick={exportDraft}>{t("taskDraft.export")}</button>
+        <button data-testid="task-draft-export" type="button" className="button-primary" disabled={busy} onClick={exportDraft}><WorkspaceIcon name="download" size={16} />{t("taskDraft.export")}</button>
         <button data-testid="task-draft-reset" type="button" className="button-danger" disabled={busy} onClick={reset}>{t("taskDraft.reset")}</button>
       </TaskDraftActions>
-      <p data-testid="task-draft-status" className="meta task-draft-status">{t(dirty ? "taskDraft.unsaved" : "taskDraft.emptyStatus")}</p>
       {notice && <p className="task-draft-notice" role={notice === "taskDraft.downloadStarted" || notice === "taskDraft.filesAdded" ? "status" : "alert"}>
         {typeof notice === "string" ? t(notice) : t(notice.key, { max: notice.max })}</p>}
     </section>
@@ -83,9 +92,8 @@ export default function TaskDraftWorkspace() {
         <div className="task-payload-heading"><h3>{t("taskDraft.payload")}</h3>
           <span className="meta">{t("taskDraft.payloadCount", { count: draft.payload.length, max: MAX_TASK_PAYLOAD_ITEMS })}</span>
         </div>
-        {draft.payload.length === 0 && <p className="meta">{t("taskDraft.payloadHint")}</p>}
         <button ref={addButton} {...editorIntent} data-testid="task-payload-add" type="button" className="button-secondary"
-          disabled={busy || full} onClick={() => { if (addText()) showBody(); }}>{t("taskDraft.addText")}</button>
+          disabled={busy || full} onClick={() => { if (addText()) showBody(); }}><WorkspaceIcon name="plus" size={17} />{t("taskDraft.addText")}</button>
         <input data-testid="task-text-import" ref={textFiles} hidden type="file" multiple
           accept={TEXT_FILE_ACCEPT}
           disabled={busy || full}
@@ -101,15 +109,17 @@ export default function TaskDraftWorkspace() {
           <PayloadRows items={draft.payload.map(({ id, filename }) => ({ id, filename }))}
             selectedId={selectedId} busy={busy} selectItem={openItem} />
         </ul>
-        {draft.payload.length === 0 && <p className="meta">{t("taskDraft.noPayload")}</p>}
-        <button data-testid="task-payload-remove" type="button" className="button-danger" disabled={busy || !selected}
-          onClick={removeText}>{t("taskDraft.remove")}</button>
+        {selected && <button data-testid="task-payload-remove" type="button" className="button-danger" disabled={busy}
+          onClick={removeText}>{t("taskDraft.remove")}</button>}
       </aside>
       <section key={generation} className="task-payload-content" aria-label={t("taskDraft.selectedPayload")}>
-        {activeEditor ?? <div className="panel task-payload-empty"><h3>{t("taskDraft.emptyTitle")}</h3><p className="meta">{t("taskDraft.emptyDescription")}</p></div>}
+        {activeEditor ?? <div className="panel task-payload-empty">
+          <span className="shortcut-icon"><WorkspaceIcon name="file" size={24} /></span>
+          <h3>{t("taskDraft.emptyTitle")}</h3>
+          <p className="meta">{t("taskDraft.emptyDescription")}</p>
+        </div>}
       </section>
     </div>
     <TaskTextJob key={"text-job-" + generation} controls={textJob} filename={selected?.filename} full={full} busy={busy} />
-    {agentPanel}
   </div>;
 }

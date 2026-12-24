@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { I18nProvider } from "../src/i18n/context";
 import "../styles/globals.css";
 import "../styles/workspace.css";
+import "../styles/home.css";
 import "../styles/safety.css";
 import "../styles/editor.css";
 import "../styles/task-draft.css";
@@ -32,6 +33,7 @@ export default function App({ Component, pageProps }: AppProps) {
   return (
     <I18nProvider>
       <Head>
+        <link rel="icon" type="image/svg+xml" href="/cyanrex.svg" />
         <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
       </Head>
       <Component {...pageProps} />

@@ -153,18 +153,19 @@ export default function ModulesPage() {
   return (
     <SidebarLayout title={t("layout.nav.modules")}>
       {safety.dialog}
-      <section className="panel">
+      <section className="panel module-workspace">
         <h2>{t("modules.title")}</h2>
         <p className="meta">
           {t("modules.subtitle")}
         </p>
 
-        <div className="row" style={{ marginTop: 12 }}>
-          <button type="button" onClick={() => void refresh().catch(cause => setError((cause as Error).message))} disabled={loading || batching || safety.busy || !roleReady}>
+        <div className="row module-actions">
+          <button type="button" className="button-secondary" onClick={() => void refresh().catch(cause => setError((cause as Error).message))} disabled={loading || batching || safety.busy || !roleReady}>
             {loading ? t("modules.refreshing") : t("modules.refreshCatalog")}
           </button>
           <button
             type="button"
+            className="button-secondary"
             onClick={() => batchToggle(true, false)}
             disabled={safety.busy || batching || loading || !canManageModules}
           >
@@ -172,6 +173,7 @@ export default function ModulesPage() {
           </button>
           <button
             type="button"
+            className="button-secondary"
             onClick={() => batchToggle(true, true)}
             disabled={safety.busy || batching || loading || !canManageModules}
           >
@@ -179,6 +181,7 @@ export default function ModulesPage() {
           </button>
           <button
             type="button"
+            className="button-secondary"
             onClick={() => batchToggle(false, false)}
             disabled={safety.busy || batching || loading || !canManageModules}
           >
@@ -210,7 +213,7 @@ export default function ModulesPage() {
         {error && <p className="error" role="alert">{error}</p>}
         {message && <p className="meta" style={{ marginTop: 10 }}>{message}</p>}
         {progress && (
-          <div className="panel" style={{ marginTop: 10, background: "#0b1425" }}>
+          <div className="panel" style={{ marginTop: 10, background: "var(--panel-2)" }}>
             <p className="meta" style={{ marginTop: 0 }}>
               {progress.label} {progress.done}/{progress.total}
             </p>
@@ -218,10 +221,10 @@ export default function ModulesPage() {
               style={{
                 width: "100%",
                 height: 10,
-                border: "1px solid #1d2f4f",
+                border: "1px solid var(--line)",
                 borderRadius: 999,
                 overflow: "hidden",
-                background: "#071022",
+                background: "var(--bg-soft)",
               }}
             >
               <div
@@ -231,7 +234,7 @@ export default function ModulesPage() {
                       ? "100%"
                       : `${Math.round((progress.done / progress.total) * 100)}%`,
                   height: "100%",
-                  background: "linear-gradient(90deg, #2d63bf, #5fa8ff)",
+                  background: "var(--accent)",
                   transition: "width 0.15s ease",
                 }}
               />
@@ -240,15 +243,22 @@ export default function ModulesPage() {
         )}
 
         {state?.headers?.map((header) => (
-          <article key={header.id} className="panel" style={{ marginTop: 12, background: "#0b1425" }}>
-            <p><strong>{header.name}</strong></p>
+          <article key={header.id} className="module-item">
+            <header className="row">
+              <strong>{header.name}</strong>
+              <span className="meta" data-downloaded={header.downloaded}>{t(header.downloaded ? "modules.downloaded" : "modules.notDownloaded")}</span>
+            </header>
             <p className="meta">{header.description}</p>
-            <p className="meta">{t("modules.source")}: {header.source_url}</p>
-            <p className="meta">{t("modules.local")}: {header.local_path}</p>
+            <details className="meta">
+              <summary>{t("modules.locations")}</summary>
+              <p>{t("modules.source")}: <bdi>{header.source_url}</bdi></p>
+              <p>{t("modules.local")}: <bdi>{header.local_path}</bdi></p>
+            </details>
 
-            <div className="row" style={{ marginTop: 8 }}>
+            <div className="row module-item-actions">
               <button
                 type="button"
+                className="button-secondary"
                 onClick={() => download(header.id)}
                 disabled={safety.busy || batching || loading || !canManageModules}
               >
@@ -262,7 +272,7 @@ export default function ModulesPage() {
               >
                 {t("modules.delete")}
               </button>
-              <label className="meta" style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <label className="meta">
                 <input
                   type="checkbox"
                   checked={header.selected}
@@ -271,7 +281,6 @@ export default function ModulesPage() {
                 />
                 {t("modules.injectMetadata")}
               </label>
-              <span className="meta">{t("modules.downloaded")}: {String(header.downloaded)}</span>
             </div>
           </article>
         ))}

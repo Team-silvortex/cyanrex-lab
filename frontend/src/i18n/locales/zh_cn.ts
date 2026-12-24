@@ -1,3 +1,4 @@
+import { dashboardMessages } from "./dashboard";
 import type { TranslationDict } from "../translations";
 import { safetyMessages } from "./safety";
 import { classroomMessages } from "./classroom";
@@ -22,7 +23,7 @@ export const zhCN: TranslationDict = {
       language: "语言",
       nav: {
         editor: "多语言编辑器",
-        dashboard: "仪表盘",
+        dashboard: "工作台",
         ebpf: "eBPF 运行器",
         learn: "学习中心",
         teaching: "教学管理",
@@ -54,6 +55,7 @@ export const zhCN: TranslationDict = {
       usernamePlaceholder: "用户名",
       passwordPlaceholder: "密码",
       otpSetupCta: "OTP 绑定",
+      loginHelp: "单人部署如何登录？",
       loginHintDefault: "单人使用时，部署账号就是教师，负责教学和实例管理。默认用户名仍为 admin；请使用私有部署凭据与 OTP 登录，无需公开注册。",
       confirmPassword: "确认密码",
       otp6: "6位 OTP",
@@ -67,15 +69,7 @@ export const zhCN: TranslationDict = {
       otpauthLabel: "otpauth",
       totpQrCode: "TOTP 二维码",
     },
-    dashboard: {
-      title: "仪表盘",
-      subtitle: "深黑蓝控制台：用于模块编排与 eBPF 实验。",
-      systemHealth: "系统健康",
-      quickActions: "快捷操作",
-      engineHealthApi: "引擎接口",
-      quickstartHint: "在侧边栏启动 eBPF 程序并查看返回结果。",
-      runnerHint: "打开 eBPF Runner，上传 C 代码并执行加载流程。",
-    },
+    dashboard: dashboardMessages["zh-CN"],
     helper: {
       title: "运行时环境助手",
       subtitle: "检查当前 engine 运行时（容器或本机）的 eBPF 能力，快速定位问题。",
@@ -101,6 +95,8 @@ export const zhCN: TranslationDict = {
       status: "状态",
       total: "总数",
       filtered: "筛选后",
+      manage: "筛选与管理",
+      data: "查看事件数据",
       activeFilters: "已启用筛选: {count}",
       category: "分类",
       severity: "级别",
@@ -576,6 +572,8 @@ export const zhCN: TranslationDict = {
       source: "来源",
       local: "本地",
       downloaded: "已下载",
+      notDownloaded: "未下载",
+      locations: "来源与本地路径",
       injectMetadata: "注入编辑器元数据",
       download: "下载",
       delete: "删除",

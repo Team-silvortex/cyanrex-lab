@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type * as Monaco from "monaco-editor";
-import { loader, preloadMonacoAssets } from "../../utils/monacoLoader";
+import { loader, preloadMonacoAssets, transientEditorOptions } from "../../utils/monacoLoader";
 import { useI18n } from "../../i18n/context";
 import { resolveEditorLanguage } from "./languages";
 import { configureBuiltinLanguageServices, registerBasicLanguageIntelligence } from "./languageServices";
@@ -52,7 +52,7 @@ export function useEditorSession(
         if (!active || !container.current) return;
       }
       // Register the container with its final palette instead of replacing the default CSS.
-      monaco.editor.setTheme("vs-dark");
+      monaco.editor.setTheme("vs");
       configureBuiltinLanguageServices(monaco);
       // getRandomValues also works on a self-hosted HTTP LAN; randomUUID requires a secure context.
       const workspace = Array.from(crypto.getRandomValues(new Uint32Array(4)),
@@ -71,9 +71,7 @@ export function useEditorSession(
         model, readOnly: callbacks.current.readOnly, automaticLayout: true, minimap: { enabled: false },
         fontSize: 14, tabSize: 2, scrollBeyondLastLine: false, wordWrap: "on",
         wordBasedSuggestions: "currentDocument", formatOnPaste: false, formatOnType: false,
-        // Monaco 0.55.1's occurrence highlighter leaks a rejected delayed promise on model disposal.
-        // Keep explicit reference/definition actions; avoid its global cursor-highlighting state.
-        occurrencesHighlight: "off",
+        ...transientEditorOptions,
         ariaLabel: translate.current("editorIntelligence.ariaLabel"), renderValidationDecorations: "on",
       });
       const publishMarkers = () => {

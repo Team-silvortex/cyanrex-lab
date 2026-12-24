@@ -20,7 +20,7 @@ export default function EbpfResultPanel({ result, error, notice, t }: Props) {
         <p><strong>{t("ebpf.resultStage")}</strong> {sanitizeForDisplay(result.stage)}</p>
         <p><strong>{t("ebpf.resultMessage")}</strong> {sanitizeForDisplay(result.message)}</p>
         <p><strong>{t("ebpf.resultPinPath")}</strong> {sanitizeForDisplay(result.pin_path || t("ebpf.noData"))}</p>
-        {result.debug && <div className="panel" style={{ margin: "12px 0", background: "#0b1425" }}>
+        {result.debug && <div className="panel" style={{ margin: "12px 0", background: "var(--panel-2)" }}>
           <p><strong>{t("ebpf.debugMode")}</strong> {sanitizeForDisplay(result.debug.mode)}</p>
           <p>
             <strong>{t("ebpf.debugInstrumentedLines")}</strong>{" "}

@@ -5,6 +5,10 @@ const vs = "/monaco/vs";
 loader.config({ paths: { vs } });
 export { loader };
 
+// Monaco 0.55.1 disposes the cursor highlighter's pending Delayer without
+// handling its rejection. Keep model changes safe without filtering errors.
+export const transientEditorOptions = { occurrencesHighlight: "off" } as const;
+
 let hinted = false;
 
 // AMD discovers the core after two scripts and the CSS only while evaluating the core.

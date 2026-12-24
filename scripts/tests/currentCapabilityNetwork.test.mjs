@@ -4,7 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { validateCurrentNetwork, checkCurrentCapabilityNetwork, renderCurrentNetworkRows } from "../check-current-capability-network.mjs";
+import { validateCurrentNetwork, checkCurrentCapabilityNetwork, renderCurrentNetworkRows,
+  renderCurrentNetworkChains } from "../check-current-capability-network.mjs";
 
 function fixture() {
   const cell = (id, state) => ({ id, label: { en: id, "zh-CN": id }, architecture: "work",
@@ -88,6 +89,42 @@ test("current network verifies chain adjacency and complete explicit historical 
   assert.match(errors(data => { data.legacy_coverage[0].current = []; }), /mapped/);
   assert.match(errors(data => { data.legacy_coverage[0].current = ["missing"]; }), /unknown/);
   assert.match(errors(data => { data.legacy_coverage[0].disposition = "deleted"; }), /disposition/);
+});
+
+test("a pinned source cannot borrow regression credit from another revision or a later observation", () => {
+  const data = fixture();
+  const cell = data.cells[0];
+  cell.evidence[0].revision = data.snapshot.base_commit;
+  cell.scores.V = 2;
+  const run = { kind: "R", path: "tests/work.rs", scope: "Test fixture only", date: data.snapshot.date,
+    environment: "Local fixture", revision: "worktree-sha256:" + "a".repeat(64) };
+  cell.evidence.push(run);
+  assert.match(validateCurrentNetwork(data).join("\n"), /revision/);
+  run.revision = data.snapshot.base_commit;
+  assert.deepEqual(validateCurrentNetwork(data), []);
+  run.date = "2026-12-08";
+  assert.match(validateCurrentNetwork(data).join("\n"), /after snapshot/);
+  run.date = data.snapshot.date;
+  run.kind = "A";
+  assert.match(validateCurrentNetwork(data).join("\n"), /execution evidence/);
+});
+
+test("the bilingual chain view separates composed hops, first cuts and fully wired paths", () => {
+  const data = fixture();
+  data.chains[0].label.en = "Check | <tag>";
+  data.edges.push({ ...data.edges[0], id: "Start", to: "A", status: "explicit",
+    evidence: [{ kind: "I", path: "src/work.rs", scope: "Manual handoff" }] });
+  data.chains[0].cells.unshift("A");
+  data.chains[0].edges.unshift("Start");
+  assert.deepEqual(validateCurrentNetwork(data), []);
+  const view = renderCurrentNetworkChains(data);
+  assert.match(view, /Check &#124; &lt;tag&gt;.*Start.*E.*First gap.*E/);
+  assert.match(renderCurrentNetworkChains(data, "zh-CN"), /首个断点.*E/);
+  data.chains[0].edges.pop();
+  data.chains[0].cells.pop();
+  assert.match(renderCurrentNetworkChains(data), /Explicit/);
+  data.edges[1].status = "connected";
+  assert.match(renderCurrentNetworkChains(data, "zh-CN"), /已接通/);
 });
 
 test("current network rejects unsafe repository paths and unknown evidence kinds", () => {

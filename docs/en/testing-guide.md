@@ -1397,6 +1397,12 @@ with multibyte text. The tests compare the page with its
 downloaded draft JSON and delay an actual Wasm Effect while navigating
 away and returning. After a new grant, they release the old call and
 inspect the replacement draft before submitting a fresh task.
+The workspace shortcut opens the plan without a grant. Tests close the assistant during compilation
+and during a delayed reply. They check that an old operation cannot restore access. For a cold editor,
+the first manual line reaches the selected item unless the user moved focus to the title.
+Tests also take over on both sides of the append. Before the write, focus returns to the title
+and the previous item stays intact. After the write, typing on touch must survive a delayed
+reply. The exported draft must contain the original item ID and the exact manual text.
 
 The frontend CI job runs the complete Task payload browser suite after its production build through
 `bash scripts/test-frontend-task-browser-ci.sh`. The wrapper requires an existing Chrome with JSPI,
