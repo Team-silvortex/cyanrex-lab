@@ -185,9 +185,15 @@ if [ "$frontend_ready" -ne 1 ]; then
   echo "Error: frontend did not become ready at $FRONTEND_URL/login." >&2
   exit 1
 fi
-grep -q 'CYANREX' "$WORK_DIR/frontend.html"
-tr -d '\r' < "$WORK_DIR/frontend.headers" | grep -Eiq \
-  "^content-security-policy:.*http://localhost:${ENGINE_PORT}([ ;]|$)"
+if ! grep -q 'CYANREX' "$WORK_DIR/frontend.html"; then
+  echo "Error: login HTML is missing the CYANREX brand." >&2
+  exit 1
+fi
+if ! tr -d '\r' < "$WORK_DIR/frontend.headers" | grep -Eiq \
+  "^content-security-policy:.*http://localhost:${ENGINE_PORT}([ ;]|$)"; then
+  echo "Error: login Content-Security-Policy is missing the expected Engine origin." >&2
+  exit 1
+fi
 "$PACKAGE_DIR/deploy.sh" status
 
 if [ "${CYANREX_SMOKE_RUN_LIVE_KERNEL:-0}" = "1" ]; then

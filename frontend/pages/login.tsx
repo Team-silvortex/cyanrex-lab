@@ -1,4 +1,5 @@
 import { FormEvent, useState } from "react";
+import Head from "next/head";
 import { useRouter } from "next/router";
 import Link from "next/link";
 
@@ -23,6 +24,7 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
 
   const engineUrl = getEngineUrl();
+  const title = t("auth.login");
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -55,8 +57,9 @@ export default function LoginPage() {
 
   return (
     <div className="auth-shell">
+      <Head><title>{`${title} · CYANREX`}</title></Head>
       <section className="auth-card sign-in">
-        <AuthHeader title={t("auth.login")} />
+        <AuthHeader title={title} />
         <p className="meta">{t("auth.passwordOtpVerification")}</p>
 
         <form onSubmit={onSubmit} style={{ marginTop: 14 }}>

@@ -163,6 +163,23 @@ test("same-page fragment navigation does not cancel a pending confirmed logout",
   } finally { release(); await f.close(); }
 });
 
+test("the login document identifies CYANREX before JavaScript runs", { timeout: 30000 }, async () => {
+  // The offline installer checks the original HTML, before React can set a title.
+  const page = await browser.newPage({ javaScriptEnabled: false });
+  try {
+    const url = new URL("/login", baseUrl);
+    await page.route("**/*", route => new URL(route.request().url()).origin === url.origin
+      ? route.continue() : route.abort());
+    const response = await page.goto(url.href);
+    assert.equal(response.status(), 200);
+    assert.equal(response.url(), url.href);
+    const heading = (await page.locator("h1").innerText()).trim();
+    assert.ok(heading);
+    assert.equal(await page.title(), `${heading} · CYANREX`);
+    assert.equal(await page.locator('form input[autocomplete="current-password"]').count(), 1);
+  } finally { await page.close(); }
+});
+
 test("login redirects retain the task-page fragment when the initial session is rejected", { timeout: 30000 }, async () => {
   const f = await setupTask(browser, { path: "/tasks/new#main-content" });
   try {
