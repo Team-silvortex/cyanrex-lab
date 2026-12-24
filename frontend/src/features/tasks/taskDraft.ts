@@ -1,8 +1,9 @@
 import { isTaskPayloadLanguage } from "./taskPayloadLanguage";
 
 export const MAX_TASK_PAYLOAD_ITEMS = 32;
+export const MAX_TASK_TITLE_BYTES = 256;
 export const MAX_TASK_DRAFT_BYTES = 8 * 1024 * 1024;
-const MAX_TEXT_BYTES = 256 * 1024;
+export const MAX_TEXT_BYTES = 256 * 1024;
 const encoder = new TextEncoder();
 
 /** Local content IDs and revisions are editing guards, never server identities or permissions. */
@@ -125,7 +126,7 @@ function validateDraft(value: unknown): TaskDraft {
   const entries = Object.getOwnPropertyDescriptors(source.payload);
   if (Object.getPrototypeOf(source.payload) !== Array.prototype
     || Reflect.ownKeys(source.payload).length !== source.payload.length + 1) return fail();
-  const title = text(source.title, 256);
+  const title = text(source.title, MAX_TASK_TITLE_BYTES);
   const seen = new Set<string>();
   const payload: TextPayloadItem[] = [];
   for (let index = 0; index < source.payload.length; index++) {

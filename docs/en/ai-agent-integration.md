@@ -1,7 +1,8 @@
 # AI Agent SDK helpers and connection profiles
 
-Included in source release 0.5.3. Decision date: 2026-10-07. This additive layer targets AI Agent hosts, not signed Linux Runner Agents.
-It does not implement autonomous participants, delegation, model inference or general Task execution.
+The profile settings and SDK tool bridge shipped in 0.5.3. The **0.8.4 text host** adds a
+separate, opt-in way to process one selected text item with your own provider or local model.
+It has no link to the tool bridge, signed Linux Runner Agents or autonomous task execution.
 
 ## Connection settings
 
@@ -43,6 +44,103 @@ to `./data`; the instance name is the sanitized `CYANREX_INSTANCE_ID` (default `
 be a regular single-link `0600` file. Paths cannot traverse symlinks. Backups/restores must preserve
 ownership, permissions and instance naming. Existing shared parent directories are never chmodded.
 
+## Use your own model for text
+
+You can export a request and review a result in a phone, tablet or desktop browser.
+Run [`cyanrex-text`](../../sdk-js/host/run.mjs) on a trusted device, which can be a different machine.
+You transfer the files yourself. Cyanrex opens no remote connection between the devices. Keep
+the profile, request and result in a private directory. The request and result contain plain text.
+
+1. Prepare a profile first. In **Settings → AI Agents**, a teacher can save and enable a profile.
+   Choose **Download model profile**, check the single profile and download `cyanrex-model-profile.json`.
+   Alternatively, prepare a [standalone profile](../../examples/local-model-profile.json) on the host.
+   Use a key reference or `null`. Disabling a profile on the server cannot recall an exported copy
+   or revoke a provider key.
+2. Select one item in the [task draft](editor.md), expand **Process text with a model**, enter your
+   instructions and choose **Review and download request**. Check the full instructions and text.
+   The file omits the draft title, filenames, other items, model, endpoint and grants.
+   Keep this page open without editing the draft or changing the selection.
+3. On the trusted host, preview the destination and guidance. Check the endpoint, model, protocol, input and possible costs.
+   Independently verify the provider and key binding before approving one submission.
+   Do not blindly copy a destination, command or environment variable name from someone else.
+4. Back on the same page, select **Choose result file**, review the entire result and choose
+   **Append as new text**. The title and original items stay intact. Name collisions get a numeric suffix.
+   Results are plain text with no ability to invoke a plugin or grant access. Download the complete draft.
+
+### Try the local example
+
+From the repository root, use the project's Node.js environment. Skip the first step if the locked
+dependencies are installed. The preview reads no model key and makes no model request.
+
+```bash
+npm --prefix sdk-js ci
+npm --prefix sdk-js run build
+node sdk-js/host/run.mjs --profile examples/local-model-profile.json --request examples/text-request.json
+```
+
+The example contains [synthetic meeting notes](../../examples/text-request.json). If your local
+service already offers this API and model, choose a new output path in a private directory and submit
+once. The example assumes `PRIVATE_DIR` points to an existing private directory outside the checkout.
+With a locally packed and installed SDK, you can also use `cyanrex-text` in place of
+`node sdk-js/host/run.mjs`. No registry publication is required.
+
+```bash
+node sdk-js/host/run.mjs --profile examples/local-model-profile.json --request examples/text-request.json \
+  --model llama3.2:3b --send-to http://127.0.0.1:11434/v1/responses --output "${PRIVATE_DIR:?}/result.json"
+```
+
+The model name is an example. Choose one your service offers. For an editor round trip, use the
+request exported by that page. The sample request has a different ID. Preview your two files first,
+then provide the exact model, full destination and a new output file as above.
+The ID prevents accidental mix-ups but cannot establish origin. Discarding, editing, switching items,
+replacing the draft or leaving the page invalidates the pending ID. These actions do not delete files
+or cancel a submission on an external host.
+
+### Bring your own key
+
+Supply a dedicated environment variable to the host process using a trusted secret manager. When
+`credential_ref` is `TEAM_AI_KEY`, also pass `--key-env TEAM_AI_KEY` when submitting. The argument is
+the variable name. Keep key values out of commands, profiles, URLs, model names, text, logs and chat.
+Omit this flag when the reference is `null`. The host never tries another key, default profile or provider.
+
+| Protocol | Destination | Key use |
+|---|---|---|
+| `openai_responses` | Base plus `/responses` | Bearer |
+| `openai_chat_completions` | Base plus `/chat/completions` | Bearer |
+| `anthropic_messages` | Service root plus `/v1/messages`, or just `/messages` after `/v1` | `x-api-key` |
+| `gemini_generate_content` | Versioned base plus `/models/{model}:generateContent` | `x-goog-api-key` |
+| `custom` | Entire configured endpoint | Bearer |
+
+The protocol selects a wire format. The first two also work with compatible endpoints.
+The profile selects the model. The [custom protocol](../../sdk-js/host/text-protocols.mjs)
+sends `{model, instruction, text, max_output_tokens}` to a self-hosted adapter and accepts
+only `{"text":"…"}`. One non-streaming POST carries no Engine session, tools or request ID.
+The host requires HTTPS except for unkeyed HTTP on literal `127.0.0.1` and `[::1]`.
+Use a simple base without credentials, query, fragment or path traversal. The host is stricter
+than the Settings metadata validator for legacy profiles. It never follows redirects or retries.
+
+The editor's `cyanrex.text-request` version 1 contains only `format`, `version`, `id`, `instruction`
+and `text`. The ID consists of 32 lowercase hexadecimal characters. The `cyanrex.text-result` version 1
+envelope contains only `format`, `version`, `id` and `text`. Instructions have a 4 KiB UTF-8 limit.
+Input and output text each have a 64 KiB UTF-8 limit. Profiles are limited to 32 KiB, with a separate
+512 KiB cap for each request file, provider response and result file. The output budget is 1024 tokens.
+The request times out after 90 seconds. Only a complete nonempty text result is accepted. After a failure,
+size error or interruption, check whether the provider processed or charged the request. A missing
+file alone cannot answer that question.
+
+### What the text model receives
+
+The `guidance` field in the `cyanrex-text` preview shows the public instructions for the model.
+They ask it to treat the source as data, ignore instructions embedded in that data, and return
+text for review in the requested language and format. The preview omits the private request,
+source and credential reference. All five adapters send the guide, two newlines and the original
+instructions in one instruction field. The source travels separately. The guide counts toward
+the model's input usage. The user still has the full 4 KiB instruction allowance in the request file.
+
+A model can misunderstand this guidance. The host accepts only text and you decide whether to
+append it. The [local Lese assistant](editor.md#use-lese-on-the-current-draft) runs independently
+and never receives the text job.
+
 ## Explicit tool bridge
 
 ```ts
@@ -53,12 +151,19 @@ const client = new CyanrexClient("https://engine.example", {
   csrfOrigin: "https://teacher.example",
 }); // The host separately owns its Engine session and provider transport.
 const bridge = createAgentBridge(client, { operations: ["getHealth", "getLearningAttempts"] });
+const instructions = bridge.instructions();
 const tools = bridge.tools("openai_responses");
-// Send tools through your provider client; pass only completed function-call records here.
+// Send instructions and tools through your provider client. Pass only completed function-call records here.
 const results = await bridge.executeCalls("openai_responses", functionCallRecords, { signal });
 const outputs = formatAgentResults("openai_responses", results);
-// The host sends outputs back to its conversation; the bridge does not call the provider.
+// The host sends outputs back to its conversation.
 ```
+
+`bridge.instructions()` describes this selection for the model, separating reads from calls
+that require individual approval. An empty selection explicitly tells the model it has no tools.
+The text excludes session data and call results. Generating it sends no request and grants no
+access. When the selection changes, generate both the instructions and definitions from the new
+bridge. For an `unconfirmed` outcome, verify the current state before considering another call.
 
 The caller must select a finite tool list. The reviewed catalogue contains 28 existing JSON operations
 (23 reads, 5 writes/diagnostics), not every SDK operation. Auth, classroom invitations, all settings,

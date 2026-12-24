@@ -101,7 +101,7 @@ The [payload editor guide](editor.md) explains task-owned local documents and ed
 existing draft. Local filenames, IDs and language hints are not server references or permissions.
 
 Use the [JavaScript SDK](../../sdk-js/README.md) for its supported Engine contracts and the
-[AI Agent integration guide](ai-agent-integration.md) for connection profiles and explicitly selected
+[AI Agent integration guide](ai-agent-integration.md) for profiles, BYOK text processing and explicitly selected
 tool adapters. These helpers do not provide autonomous orchestration or a generic platform-save API.
 
 The [module catalogue](../../modules/README.md) contains declarative domain metadata.

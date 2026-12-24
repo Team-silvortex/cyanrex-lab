@@ -2,6 +2,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import SidebarLayout from "../../src/components/SidebarLayout";
+import { labEditorUrl } from "../../src/domainPacks/teachingViews";
 import { getEngineUrl } from "../../src/config/runtime";
 import { useI18n } from "../../src/i18n/context";
 import { localizeLegacyText } from "../../src/i18n/legacyText";
@@ -90,7 +91,7 @@ export default function LearnIndexPage() {
               )}
               <div className="row">
                 <Link href={`/learn/${progress.lab.doc_slug}`} className="button-link button-secondary">{t("learn.openLab")}</Link>
-                <Link href={`/ebpf?lab=${encodeURIComponent(progress.lab.id)}`} className="button-link">
+                <Link href={labEditorUrl(progress.lab.id)} className="button-link">
                   {t("learn.openEditor")}
                 </Link>
               </div>

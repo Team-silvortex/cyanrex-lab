@@ -119,6 +119,10 @@ Anthropic Messages、Gemini GenerateContent、MCP 和自定义宿主。
 宿主提供的回调解析，不由 Engine 或浏览器解析。这些辅助函数不调用模型、不启动自主 Agent、
 不改变服务端权威。示例、限制和结果不确定情形见[AI Agent 集成](../docs/zh-CN/ai-agent-integration.md)。
 
+本地包还提供独立命令 `cyanrex-text`，读取单份配置和明确导出的请求。默认只预览发送目标，
+提交后只写新结果文件。浏览器 SDK 不导入该命令。使用本地模型或自备密钥的方法见
+[文本宿主指南](../docs/zh-CN/ai-agent-integration.md#用自己的模型处理文本)。
+
 ## 兼容基线
 
 SDK 构建前检查已提交的 `0.3.0` OpenAPI 基线。原输入必须继续接受，成功响应必须保留既有

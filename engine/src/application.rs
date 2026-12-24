@@ -11,6 +11,8 @@ use tower_http::cors::CorsLayer;
 
 use crate::{routes, AppState};
 
+mod ebpf_teaching;
+
 pub fn build_allowed_origins() -> Vec<String> {
     let frontend_port = std::env::var("CYANREX_FRONTEND_PORT")
         .ok()
@@ -128,36 +130,8 @@ fn authenticated_routes(state: Arc<AppState>) -> Router<Arc<AppState>> {
             "/helper/environment",
             get(routes::helper::environment_report),
         )
-        .route("/scripts", get(routes::scripts::list_scripts))
-        .route("/scripts/save", post(routes::scripts::save_script))
-        .route("/scripts/delete", post(routes::scripts::delete_script))
-        .route("/learning/labs", get(routes::learning::list_labs))
-        .route("/learning/attempts", get(routes::learning::list_attempts))
-        .route("/learning/attempt", get(routes::learning::get_attempt))
         .route("/runner/status", get(routes::runner::status))
-        .route("/ebpf/run", post(routes::ebpf::run_ebpf))
-        .route("/ebpf/check", post(routes::ebpf::check_ebpf))
-        .route("/ebpf/check/backends", get(routes::ebpf::check_backends))
-        .route(
-            "/ebpf/check/remote",
-            get(routes::ebpf::remote_check_status).post(routes::ebpf::submit_remote_check),
-        )
-        .route(
-            "/ebpf/check/remote/cancel",
-            post(routes::ebpf::cancel_remote_check),
-        )
-        .route("/ebpf/complete", post(routes::ebpf::complete_ebpf))
-        .route("/ebpf/detach", post(routes::ebpf::detach_ebpf))
-        .route("/ebpf/attachments", get(routes::ebpf::list_attachments))
-        .route(
-            "/ebpf/attachments/details",
-            get(routes::ebpf::list_attachment_details),
-        )
-        .route("/ebpf/templates", get(routes::ebpf::list_templates))
-        .route(
-            "/modules/c-headers/selected-metadata",
-            get(routes::c_headers::selected_metadata),
-        )
+        .merge(ebpf_teaching::authenticated_routes())
         .layer(middleware::from_fn_with_state(
             state,
             routes::auth::auth_and_csrf_guard,
@@ -166,23 +140,8 @@ fn authenticated_routes(state: Arc<AppState>) -> Router<Arc<AppState>> {
 
 fn staff_routes(state: Arc<AppState>) -> Router<Arc<AppState>> {
     Router::new()
-        .route(
-            "/learning/teacher/overview",
-            get(routes::learning::teacher_overview),
-        )
-        .route(
-            "/learning/teacher/attempts",
-            get(routes::learning::teacher_attempts),
-        )
-        .route(
-            "/learning/teacher/feedback",
-            post(routes::learning::save_teacher_feedback),
-        )
         .route("/modules", get(routes::modules::list_modules))
-        .route(
-            "/modules/c-headers/catalog",
-            get(routes::c_headers::list_headers),
-        )
+        .merge(ebpf_teaching::staff_routes())
         .layer(middleware::from_fn_with_state(
             state,
             routes::auth::teacher_or_admin_and_csrf_guard,
@@ -211,11 +170,6 @@ fn admin_routes(state: Arc<AppState>) -> Router<Arc<AppState>> {
             post(routes::classroom::revoke).layer(DefaultBodyLimit::max(4096)),
         )
         .route(
-            "/settings/compiler",
-            get(routes::settings::get_compiler_settings)
-                .post(routes::settings::update_compiler_settings),
-        )
-        .route(
             "/settings/performance",
             get(routes::settings::get_performance_metrics),
         )
@@ -231,18 +185,7 @@ fn admin_routes(state: Arc<AppState>) -> Router<Arc<AppState>> {
             post(routes::runner_job::submit_compile_check),
         )
         .route("/runner/jobs/cancel", post(routes::runner_job::cancel))
-        .route(
-            "/modules/c-headers/download",
-            post(routes::c_headers::download_header),
-        )
-        .route(
-            "/modules/c-headers/delete",
-            post(routes::c_headers::delete_header),
-        )
-        .route(
-            "/modules/c-headers/select",
-            post(routes::c_headers::select_header),
-        )
+        .merge(ebpf_teaching::admin_routes())
         .layer(middleware::from_fn_with_state(
             state,
             routes::auth::teacher_or_admin_and_csrf_guard,

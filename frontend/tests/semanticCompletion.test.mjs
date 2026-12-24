@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSemanticCompletion } from "../src/utils/semanticCompletion.ts";
+import { createSemanticCompletion } from "../src/features/ebpf/semanticCompletion.ts";
 
 const items = [{ label: "field", insert_text: "field", detail: "fixture", kind: "field" }];
 function event() {

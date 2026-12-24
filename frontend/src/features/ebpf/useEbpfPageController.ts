@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import "../../utils/monacoLoader";
 
 import { getEngineUrl } from "../../config/runtime";
-import { analyzeCCode } from "../../utils/cAnalyzer";
-import { registerEbpfIntelligence } from "../../utils/cEbpfIntelligence";
+import { analyzeCCode } from "./cAnalyzer";
+import { registerEbpfIntelligence } from "./cEbpfIntelligence";
 import { localizeLegacyText } from "../../i18n/legacyText";
 import { loadPageState, savePageState } from "../../utils/pageState";
 import type { LabAttempt, LabProgress } from "../learning/models";

@@ -108,6 +108,9 @@
 .back-to-source { display: none; }
 .workspace-disclosure > summary { cursor: pointer; font-size: 14px; font-weight: 600; line-height: 1.5; }
 .workspace-disclosure[open] > summary { margin-bottom: 16px; }
+.ebpf-lesson { overflow-wrap: anywhere; }
+.ebpf-lesson textarea { width: 100%; min-width: 0; min-height: 6rem; resize: vertical; padding: 10px; font: inherit; font-size: 16px; }
+.ebpf-lesson button { width: 100%; min-height: 44px; margin-top: 12px; white-space: normal; }
 .result-panel { overflow-wrap: anywhere; }
 .result-panel > h3 { margin-top: 0; }
 .result-panel pre { max-height: 360px; overflow: auto; }

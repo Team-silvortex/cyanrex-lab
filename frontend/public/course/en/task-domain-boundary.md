@@ -18,11 +18,28 @@ longer require a provider; the typed evaluator and existing authorization bounda
 
 ## Payloads and assessment
 
-**Unreleased.** A domain pack can contribute a [content adapter](task-draft-publication.md#built-in-payload-adapters)
+**In 0.8.4**, a domain pack can contribute a [content adapter](task-draft-publication.md#built-in-payload-adapters)
 independently of a task template or evaluator. The host pins the input format when converting a document.
 This pin is separate from the portable draft version and from any stored task definition. Meeting minutes
 and Gewyvern reviews need only editable text. Under the existing teaching pack, assessing a lab still
 requires typed evidence and the exact assessment policy. Importing text grants neither capability.
+
+### Built-in eBPF teaching pack
+
+In 0.8.4 the existing course serves as a built-in example of a domain pack. Users can exchange
+lesson documents across workspaces. The host retains control of evaluation and Linux execution. A contributor can add another content converter without extending the draft model.
+
+| Boundary | Owner and contract |
+|---|---|
+| Course definitions | [EbpfTeachingPack](../../engine/src/domain_packs/ebpf_teaching/mod.rs) owns the five lab definitions in `cyanrex.ebpf_teaching` v1, their assessment policies and the [ordered catalogue](../../engine/src/domain_packs/ebpf_teaching/templates/mod.rs) of 48 templates. Legacy requests use the same catalogue. |
+| Text interchange | [Rust](../../engine/src/domain_packs/mod.rs) and [browser](../../frontend/src/domainPacks/builtins.ts) each bind the shared manifest to compiled converters. [Lesson v1](task-draft-publication.md#ebpf-lessons) projects into `cyanrex.task-draft` v1. The pack pins C for the source slot. Other text defaults to plain text. |
+| Workspace | [Teaching views](../../frontend/src/domainPacks/teachingViews.ts) supply navigation, review visibility, lab links and text badges for matching events. The [legacy experiment command](../../engine/src/domain_packs/ebpf_teaching/legacy.rs) returns a fixed workspace link. Only the teaching page imports the workbench. A draft can be edited without the teaching controller or its diagnostics. |
+| HTTP | [Teaching routes](../../engine/src/application/ebpf_teaching.rs) contribute 18 authenticated, four staff and five administration operations. [The host](../../engine/src/application.rs) merges each group before applying its existing guards. The independent platform host mounts none of them. |
+
+The lesson file carries no assessment binding, run observation, session or authorization. A C language
+label only selects editing support. The legacy host still owns the loader, runner, stores and permission
+checks. Dynamic runtime registration and execution of third-party code are outside this boundary. Local
+third-party text mappings retain their own explicit grants and cannot read a draft for export.
 
 ## Ownership and composition
 

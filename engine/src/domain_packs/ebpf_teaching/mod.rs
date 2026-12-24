@@ -7,8 +7,13 @@ use crate::{
 };
 
 pub mod legacy;
+mod payload;
 mod rules;
 mod source;
+mod templates;
+
+pub use crate::models::ebpf::EbpfTemplate;
+pub(super) use payload::CONVERTER;
 
 use rules::{LabRule, LAB_RULES};
 

@@ -466,5 +466,5 @@ mod debug_backend_fallback_tests {
 }
 
 pub async fn list_templates() -> Json<Vec<EbpfTemplate>> {
-    Json(default_templates())
+    Json(EbpfTeachingPack::templates())
 }

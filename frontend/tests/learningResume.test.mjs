@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { attemptEditorUrl, loadResumeAttempt, parseResumeTarget } from "../src/features/learning/resumeAttempt.ts";
+import { loadResumeAttempt, parseResumeTarget } from "../src/features/learning/resumeAttempt.ts";
+import { attemptEditorUrl, courseEditorUrl, labEditorUrl, teachingViews } from "../src/domainPacks/teachingViews.ts";
 
 const id = "00000000-0000-4000-8000-000000000001";
 const lab = "01-first-program";
@@ -8,6 +9,18 @@ const attempt = { id, lab_id: lab, template_id: "xdp-pass", source: "// 中文\n
 
 test("resume links carry only the lab and attempt identifiers, not submitted source or usernames", () => {
   assert.equal(attemptEditorUrl({ ...attempt, username: "private", source: "secret code" }), `/ebpf?lab=${lab}&attempt=${id}`);
+});
+
+test("only lab pages contribute an editor link and teaching links cannot set other query parameters", () => {
+  assert.equal(teachingViews.workbench.href, "/ebpf");
+  assert.equal(teachingViews.library.href, "/learn");
+  assert.deepEqual(teachingViews.review.allowedRoles, ["admin", "teacher"]);
+  assert.equal(courseEditorUrl("labs/" + lab), "/ebpf?lab=" + lab);
+  for (const slug of ["", "architecture", "labs/", "labs/index", "labs/01-x/extra", "labs/01-a?attempt=other"]) {
+    assert.equal(courseEditorUrl(slug), undefined);
+  }
+  assert.equal(labEditorUrl("ab&attempt=private"), "/ebpf?lab=ab%26attempt%3Dprivate");
+  assert.equal(attemptEditorUrl({ lab_id: "01-test", id: "a&run=1" }), "/ebpf?lab=01-test&attempt=a%26run%3D1");
 });
 
 test("resume targets distinguish absent, valid and malformed queries", () => {

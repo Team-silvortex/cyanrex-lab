@@ -50,6 +50,22 @@ fn workspace_configuration_validates_all_six_budgets_after_origin() {
 }
 
 #[tokio::test]
+async fn independent_workspace_never_dispatches_teaching_operations_or_reads_their_body() {
+    let app = app(LoginBackend::new(LoginOutcome::Success)).await;
+    let operations: [(&str, &str, &str); 27] =
+        serde_json::from_str(include_str!("../../../tests/fixtures/teaching-routes.json")).unwrap();
+    for (method, path, _) in operations {
+        let response = capture(app.clone(), request(method, path, untouched())).await;
+        error(
+            &response,
+            StatusCode::NOT_FOUND,
+            "not_found",
+            "not_attempted",
+        );
+    }
+}
+
+#[tokio::test]
 async fn workspace_routes_add_only_private_empty_create_reads_and_manifest_replacement() {
     let backend = LoginBackend::new(LoginOutcome::Success);
     let app = app(backend.clone()).await;

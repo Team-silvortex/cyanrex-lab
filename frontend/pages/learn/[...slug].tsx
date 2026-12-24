@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import MarkdownDocument from "../../src/components/MarkdownDocument";
 import SidebarLayout from "../../src/components/SidebarLayout";
+import { courseEditorUrl } from "../../src/domainPacks/teachingViews";
 import { useI18n } from "../../src/i18n/context";
 import { SUPPORTED_LOCALES, type Locale } from "../../src/i18n/lookup";
 
@@ -34,7 +35,7 @@ export default function CourseDocumentPage() {
   const [usedFallback, setUsedFallback] = useState(false);
   const [fallbackLocale, setFallbackLocale] = useState<string>("");
   const [contentLocale, setContentLocale] = useState<string>(locale);
-  const labId = slug.startsWith("labs/") ? slug.slice("labs/".length) : "";
+  const editorUrl = courseEditorUrl(slug);
 
   useEffect(() => {
     if (!slug) return;
@@ -82,9 +83,9 @@ export default function CourseDocumentPage() {
         {usedFallback && <p className="meta">{t("learn.documentFallback", { language: fallbackLocale })}</p>}
         {!error && !markdown && <p className="meta">{t("learn.slugLoading")}</p>}
         {markdown && <MarkdownDocument markdown={markdown} currentSlug={`${slug}.md`} language={contentLocale} />}
-        {labId && (
+        {editorUrl && (
           <div className="row" style={{ marginTop: 20 }}>
-            <Link href={`/ebpf?lab=${encodeURIComponent(labId)}`} className="button-link">
+            <Link href={editorUrl} className="button-link">
               {t("learn.openEditor")}
             </Link>
           </div>

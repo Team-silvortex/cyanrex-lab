@@ -13,7 +13,8 @@ export function useEbpfSafetyActions(controller: Controller, t: Translate, labId
   const replace = (target: string, next: string, apply: () => void) => {
     if (safety.isBusy() || runtimeBusy) return;
     if (next === controller.code) { apply(); return; }
-    safety.request({ action: t("ebpf.load"), description: t("safety.replaceSource"), targets: [target], preview: next }, apply);
+    safety.request({ action: t("ebpf.load"), description: t("safety.replaceSource"), targets: [target],
+      preview: { label: t("ebpf.source"), text: next } }, apply);
   };
   const selectTemplate = (id: string) => {
     const template = controller.templates.find(item => item.id === id);
@@ -49,7 +50,7 @@ export function useEbpfSafetyActions(controller: Controller, t: Translate, labId
   const run = () => {
     if (runtimeBusy) return;
     safety.request({ action: t("ebpf.compileRun"), description: t("safety.run"), targets: [controller.scriptTitle],
-      preview: controller.code, dangerous: false, details: [
+      preview: { label: t("ebpf.source"), text: controller.code }, dangerous: false, details: [
         { label: "Engine", value: new URL(getEngineUrl()).origin },
         { label: t("ebpf.runtimeBackend"), value: controller.runtimeBackend },
         { label: t("ebpf.templateLabel"), value: controller.selectedTemplate || "—" },

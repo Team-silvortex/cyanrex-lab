@@ -4,11 +4,12 @@ All notable changes to Cyanrex Lab are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
-- Add [third-party JSON text mappings](docs/en/task-draft-publication.md#third-party-text-mappings) to the local plugin catalog. Grant preview and replacement requests separately. Each replacement needs confirmation.
-- Search the **Plugin catalog** in the task editor to preview [meeting minutes or a Gewyvern report](docs/en/task-draft-publication.md#built-in-payload-adapters) locally. Review the proposed content before replacing a draft. Minutes and follow-ups remain independently editable. The Rust example exposes the shared manifest with `--list-json`.
-- Convert an existing Gewyvern release check into a [private review draft](docs/en/review-http.md#review-a-gewyvern-report). The converter keeps only fixed status fields and a stage count. A separate human review governs acceptance.
-- Open the [message center](docs/en/review-http.md#message-center) from the sharing or receipt page on hosts with messaging enabled. Filter unread conversations on the current page or check up to three more pages at a time without opening a thread or sending read receipts.
-- Add optional [read-only message sync between paired devices](docs/en/review-http.md#read-only-message-sync-between-paired-devices) to the native Linux library. A participant's second device can pull one conversation in pages of 20 without changing read status. Hosts provide a fresh TLS connection per page.
+## [0.8.4] - 2026-12-24
+
+- [Use your own model](docs/en/ai-agent-integration.md#use-your-own-model-for-text) to process one reviewed item with `cyanrex-text`. Preview the model guidance and confirm the returned text before adding it. The SDK can describe selected tools with `bridge.instructions()`. The [local Lese assistant](docs/en/editor.md#use-lese-on-the-current-draft) now uses 0.5.1 and shows its scope before consent.
+- Add [JSON text mappings](docs/en/task-draft-publication.md#third-party-text-mappings) with [OS compatibility](docs/en/task-draft-publication.md#plugin-os-compatibility). Grant preview and replacement requests separately and confirm each replacement. [Check updates](docs/en/task-draft-publication.md#check-and-update-a-plugin) against a known SHA-256, compare fields and permissions, then grant access again.
+- Exchange [eBPF lessons](docs/en/task-draft-publication.md#ebpf-lessons) as editable C text and notes. The plugin catalog also previews meeting minutes and converts a Gewyvern release check into a [private review draft](docs/en/review-http.md#review-a-gewyvern-report) with fixed status fields and a stage count. Review the content before replacing a draft. The Rust example lists the same manifest with `--list-json`.
+- Find unread conversations in the [message center](docs/en/review-http.md#message-center) without sending read receipts. The Linux library adds optional [read-only sync between paired devices](docs/en/review-http.md#read-only-message-sync-between-paired-devices). A participant can pull a conversation onto a second device in pages of 20, each using a fresh TLS connection.
 
 ## [0.8.3] - 2026-12-13
 

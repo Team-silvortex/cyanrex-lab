@@ -1,0 +1,7 @@
+{
+  "format": "cyanrex.text-request",
+  "version": 1,
+  "id": "b4c3561cf7094742abf21b172b09b477",
+  "instruction": "Write one concise English reminder. Include both the exact meeting time and the exact room code. Do not introduce any new information.",
+  "text": "We will hold the discussion in ORCHID-27. The discussion starts at 14:30."
+}

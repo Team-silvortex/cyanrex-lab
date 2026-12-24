@@ -1,4 +1,4 @@
-import { analyzeCCode } from "../../utils/cAnalyzer";
+import { analyzeCCode } from "./cAnalyzer";
 import { localDiagnosticCode, localizeLegacyText, type Translate } from "../../i18n/legacyText";
 
 export function applyMarkers(editor: any, monaco: any, diagnostics: ReturnType<typeof analyzeCCode>["diagnostics"], translate?: Translate) {

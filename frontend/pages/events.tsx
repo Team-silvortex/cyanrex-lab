@@ -5,14 +5,12 @@ import SidebarLayout from "../src/components/SidebarLayout";
 import { useConfirmedAction } from "../src/components/useConfirmedAction";
 import { buildEventDeleteParams } from "../src/features/events/deleteScope";
 import { getEngineUrl } from "../src/config/runtime";
-import type { EngineEvent } from "../src/features/events/eventStream";
+import { eventBadges } from "../src/domainPacks/eventBadges";
 import { useEventHistory } from "../src/features/events/useEventHistory";
 import { useEventActions } from "../src/features/events/useEventActions";
 import { useEventReadAcknowledgement } from "../src/features/events/useEventReadAcknowledgement";
 import { useI18n } from "../src/i18n/context";
 import { loadPageState, savePageState } from "../src/utils/pageState";
-
-type SafetyTone = "ok" | "warn";
 
 export default function EventsPage() {
   const { t } = useI18n();
@@ -174,7 +172,7 @@ export default function EventsPage() {
             const event = events[idx];
             if (!event) return null;
 
-            const safetyBadges = extractSafetyBadges(event, t);
+            const safetyBadges = eventBadges(event, t);
             return (
               <article key={`${event.timestamp}-${reverseIdx}`} className="panel event-card">
                 <p style={{ margin: 0 }}>
@@ -205,42 +203,4 @@ export default function EventsPage() {
       </div>
     </SidebarLayout>
   );
-}
-
-function extractSafetyBadges(
-  event: EngineEvent,
-  t: (key: string, vars?: Record<string, string | number>) => string,
-): Array<{ text: string; tone: SafetyTone }> {
-  if (event.event_type !== "ebpf.detached") return [];
-
-  const badges: Array<{ text: string; tone: SafetyTone }> = [];
-  const clean = typeof event.payload.clean === "boolean" ? event.payload.clean : undefined;
-  if (clean === true) {
-    badges.push({ text: t("events.detachClean"), tone: "ok" });
-  } else if (clean === false) {
-    badges.push({ text: t("events.detachWithRisk"), tone: "warn" });
-  }
-
-  const notes = Array.isArray(event.payload.safety_notes)
-    ? event.payload.safety_notes.filter((item): item is string => typeof item === "string")
-    : [];
-
-  for (const note of notes) {
-    badges.push({
-      text: mapSafetyNoteToLabel(note, t),
-      tone: "warn",
-    });
-  }
-
-  return badges;
-}
-
-function mapSafetyNoteToLabel(
-  note: string,
-  t: (key: string, vars?: Record<string, string | number>) => string,
-): string {
-  if (note.includes("still exists after detach")) return t("events.residualPinPath");
-  if (note.includes("still tracked in attachment set")) return t("events.attachmentTrackingResidue");
-  if (note.includes("detach all requested but")) return t("events.detachAllIncomplete");
-  return note;
 }

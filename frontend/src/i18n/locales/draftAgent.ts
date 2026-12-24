@@ -1,5 +1,9 @@
 export const draftAgentMessages = {
   en: {
+    guide: "How the assistant works",
+    visible: "The local assistant sees the title, item IDs, count and control state. It cannot read item contents or contact a model.",
+    input: "takes one line of up to {bytes} UTF-8 bytes. At {max} items it stops before changing the title.",
+    check: "It checks the title and item IDs on the page and in the draft, looking for exactly one new item. If interrupted, check for partial edits before trying again.",
     name: "Lese draft assistant", scope: "Allow the assistant to change the title and add one text item per request to this local draft. Leaving the page or replacing the draft ends the grant.",
     grant: "Allow draft edits", revoke: "Revoke access", requestedTitle: "Title to apply", run: "Set title and add text",
     locked: "Permission required.", loading: "Loading the local runtime…", ready: "Ready.", running: "Editing and checking the draft…",
@@ -7,6 +11,10 @@ export const draftAgentMessages = {
     unsupported: "This browser needs WebAssembly JS Promise Integration to run the assistant.", loadFailed: "Could not load the local Lese runtime.", report: "Execution report",
   },
   "zh-CN": {
+    guide: "助手怎么工作",
+    visible: "本地助手只能看到标题、条目编号、数量和控件状态。它看不到正文，也不会连接模型。",
+    input: "接受一行标题，按 UTF-8 计算最多 {bytes} 字节。已有 {max} 项时会直接停下，标题也不改。",
+    check: "助手会对照页面和草稿里的标题、条目编号，确认只新增了一项。中断时可能已改了一部分，请先检查草稿再决定是否重试。",
     name: "Lese 草稿助手", scope: "允许助手在每次执行时修改此本地草稿的标题，并添加一个文本项。离开页面或替换整份草稿后授权失效。",
     grant: "允许编辑本稿", revoke: "撤销授权", requestedTitle: "要写入的标题", run: "修改标题并添加文本项",
     locked: "等待授权。", loading: "正在加载本地运行时…", ready: "已就绪。", running: "正在编辑并核对草稿…",
@@ -14,6 +22,10 @@ export const draftAgentMessages = {
     unsupported: "运行助手需要浏览器支持 WebAssembly JS Promise Integration。", loadFailed: "无法加载本地 Lese 运行时。", report: "执行报告",
   },
   es: {
+    guide: "Cómo trabaja el asistente",
+    visible: "El asistente local ve el título, los ID, la cantidad de elementos y el estado de los controles. No lee el contenido ni se conecta a un modelo.",
+    input: "acepta un título de una línea de hasta {bytes} bytes en UTF-8. Si ya hay {max} elementos, se detiene sin cambiar el título.",
+    check: "Compara el título y los identificadores de la página y del borrador para comprobar que se añadió un solo elemento. Si se interrumpe, revisa los cambios parciales antes de repetir.",
     name: "Asistente de borradores Lese", scope: "Permite que el asistente cambie el título y añada un elemento de texto por solicitud a este borrador local. El permiso termina al salir de la página o reemplazar el borrador.",
     grant: "Permitir la edición", revoke: "Revocar el permiso", requestedTitle: "Título que se aplicará", run: "Cambiar el título y añadir texto",
     locked: "Se necesita permiso.", loading: "Cargando el entorno local…", ready: "Listo.", running: "Editando y comprobando el borrador…",
@@ -21,6 +33,10 @@ export const draftAgentMessages = {
     unsupported: "El asistente requiere un navegador con WebAssembly JS Promise Integration.", loadFailed: "No se pudo cargar el entorno local de Lese.", report: "Informe de ejecución",
   },
   ja: {
+    guide: "アシスタントの動作",
+    visible: "ローカルのアシスタントが参照できるのはタイトル、項目の ID と件数、操作欄の状態だけです。本文の読み取りやモデルへの接続は行いません。",
+    input: "には UTF-8 で最大 {bytes} バイトのタイトルを 1 行で入力します。すでに {max} 件ある場合はタイトルも変更しません。",
+    check: "画面と下書きのタイトルと項目 ID を照合し、追加が 1 件だけであることを確認します。中断時には一部の変更が残ることがあるため、再試行の前に下書きを確認してください。",
     name: "Lese 下書きアシスタント", scope: "このローカル下書きのタイトル変更と、リクエストごとにテキスト項目を1件追加する操作を許可します。ページを離れるか下書きを置き換えると許可は終了します。",
     grant: "下書きの編集を許可", revoke: "許可を取り消す", requestedTitle: "適用するタイトル", run: "タイトルを変更してテキストを追加",
     locked: "許可が必要です。", loading: "ローカルランタイムを読み込み中…", ready: "準備完了。", running: "下書きを編集して確認中…",
@@ -28,6 +44,10 @@ export const draftAgentMessages = {
     unsupported: "アシスタントには WebAssembly JS Promise Integration 対応ブラウザーが必要です。", loadFailed: "ローカルの Lese ランタイムを読み込めませんでした。", report: "実行レポート",
   },
   ko: {
+    guide: "도우미 작동 방식",
+    visible: "로컬 도우미는 제목, 항목 ID와 개수, 입력란과 버튼 상태만 확인합니다. 본문을 읽거나 모델에 연결하지 않습니다.",
+    input: "작업은 UTF-8 기준 최대 {bytes}바이트인 한 줄 제목을 받습니다. 항목이 이미 {max}개라면 제목도 바꾸지 않습니다.",
+    check: "화면과 초안의 제목 및 항목 ID를 대조하고 한 항목만 추가되었는지 확인합니다. 도중에 멈추면 일부 변경이 남을 수 있으니 다시 시도하기 전에 초안을 확인하세요.",
     name: "Lese 초안 도우미", scope: "요청할 때마다 이 로컬 초안의 제목을 바꾸고 텍스트 항목 한 개를 추가하도록 허용합니다. 페이지를 떠나거나 초안을 교체하면 권한이 만료됩니다.",
     grant: "초안 편집 허용", revoke: "권한 철회", requestedTitle: "적용할 제목", run: "제목 변경 및 텍스트 추가",
     locked: "권한이 필요합니다.", loading: "로컬 런타임을 불러오는 중…", ready: "준비되었습니다.", running: "초안을 편집하고 확인하는 중…",

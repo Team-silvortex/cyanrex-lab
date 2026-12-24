@@ -1,6 +1,6 @@
 # Project status
 
-Reviewed **2026-12-13**. Source version is **0.8.3**. The API compatibility baseline remains **0.3.0**. Fixed-slot Session-page saving requires both default-off publication/UI flags.
+Reviewed **2026-12-24**. Source version is **0.8.4**. The API compatibility baseline remains **0.3.0**. Fixed-slot Session-page saving requires both default-off publication/UI flags.
 Scoped plain/prefix/isolated-TLS results and the [previous 0.6.9 report](../../reports/releases/0.6.9/README.md) are not late-ACK/BFCache or deployed acceptance; earlier artifacts and dated evidence retain their scope.
 0.7.7 adds review receipts, an inbox, an outbox and an optional host roster of up to eight reviewers. Version 0.7.6 added an optional owner page for confirming shares, inviting a reviewer and revoking access. Version 0.7.5 added [two-person review](review-http.md) for one configured pair and a separate sharing preflight on retained host storage. The default hosts remain unchanged. Version 0.7.4 added [owner preflight for exact-version review](review-delegation-intent.md) and moved Chrono and its SQLx codec to test dependencies. The Runner clocks and [schema 2 capability network](current-capability-network.md) shipped in 0.7.3 retain their original behavior and 0.7.2 review context respectively.
 Version inclusion does not reclassify historical runs or source-only network scores as new CI, published-artifact or deployed acceptance evidence.
@@ -16,7 +16,9 @@ The mainline has an explicit low-privilege private Task host; the normal browser
 The [federated direction](federation-discovery.md) includes F0/F1a–F1o in 0.6.8 and F1p/F1q in 0.7.8. Version 0.7.9 adds three opt-in Linux commands. Use `announce-lan` to announce, `presence-lan` for a final list of peers or `watch-lan` for live updates. The [F1u Linux desktop panel](federation-discovery.md#f1u-linux-desktop-panel) stays open between timed runs. Each run requires confirmation. Candidates remain unverified.
 [Node identity](federation-node-identity.md) includes F2a local keys since 0.7.0. Source 0.8.0 includes F2b–F2f. F2b/F2c verify possession offline or on one dedicated TLS 1.3 connection. F2d lets both operators approve the same F2c round. F2e lets each side save its pairing, rotate keys and revoke peers offline. The F2f Linux command `cyanrex-pair` supports loopback rehearsal and one pairing on a selected private LAN. Operators exchange approval signatures manually. In 0.8.1, [F2g](federation-node-identity.md#f2g-desktop-pairing-and-key-management) adds LAN pairing and local key management to the desktop panel. Federated collaboration, traversal/relay transport, generic execution and deployed-LAN acceptance remain open.
 
-Version 0.8.3 adds [share activity](review-http.md#collaboration-activity), individual revocation from the outbox and optional [two-way messages](review-http.md#conversations-and-message-history) with personal unread markers, paged history and foreground updates. Version 0.8.2 compares [nearby fingerprints](federation-node-identity.md#recognize-nearby-fingerprints) with local pairing records and can reopen a remembered identity directory. Discovery still requires confirmation. On [Android](editor.md#android-phones-and-tablets), users can switch between touch input and Monaco and restore a downloaded draft.
+Version 0.8.4 adds a [message center](review-http.md#message-center), optional [read-only sync for paired devices](review-http.md#read-only-message-sync-between-paired-devices) in the Linux library, and [Lese 0.5.1](editor.md#use-lese-on-the-current-draft) for local drafts.
+
+Version 0.8.3 added [share activity](review-http.md#collaboration-activity), individual revocation from the outbox and optional [two-way messages](review-http.md#conversations-and-message-history) with personal unread markers, paged history and foreground updates. Version 0.8.2 compares [nearby fingerprints](federation-node-identity.md#recognize-nearby-fingerprints) with local pairing records and can reopen a remembered identity directory. Discovery still requires confirmation. On [Android](editor.md#android-phones-and-tablets), users can switch between touch input and Monaco and restore a downloaded draft.
 
 ## Current operating boundaries
 
@@ -46,18 +48,15 @@ The [historical acceptance record](acceptance.md) preserves the 2026-09-09 check
 
 ### Local Task payload editing
 
-`/tasks/new` owns a Task draft; `/editor` opens the same container. The eBPF workbench remains
-separate. A draft may have no payload or up to 32 text items, each at most 256 KiB.
+`/tasks/new` and `/editor` share a local draft of 0–32 text items up to 256 KiB each. The eBPF workbench stays separate.
+The draft owns filenames, language hints and text. Reviewed imports check revisions and generations, with atomic multi-file append.
+JSON sizes are bounded. Export downloads a copy without saving to a server. Download before leaving to avoid data loss.
+**0.8.4.** [Plugin eligibility](task-draft-publication.md#plugin-os-compatibility) depends on the client.
+The [text host](ai-agent-integration.md#use-your-own-model-for-text) accepts a dedicated key or an unkeyed local model. Appending a result requires review.
 
-The parent draft owns filenames, language hints and text. Import previews, confirmations and
-revision/generation checks protect newer edits against obsolete callbacks. Local multi-file import
-is reviewed before an atomic draft change; JSON import/export is bounded. Exporting a file is not
-a server commit, and leaving the page can lose unsaved work.
-
-Fourteen installed editor profiles are independent of valid portable language hints. Unknown valid
-hints survive import/export and use plain-text editing. JS/TS and configured JSON/HTML/CSS providers
-offer browser-local assistance; Rust, Python and C/C++ do not imply rust-analyzer, Pyright or clangd.
-There is no project filesystem or external LSP transport.
+The 14 installed profiles preserve other valid language hints as plain text on import and export.
+JS/TS and configured JSON/HTML/CSS providers offer browser-local assistance. There is no project filesystem
+or external LSP transport for rust-analyzer, Pyright, clangd or other servers.
 
 The 0.8.1 main web app and [Linux desktop panel](localization.md#linux-desktop-panel) support English, Simplified Chinese, Traditional Chinese (`zh-Hant`), Spanish, Japanese and Korean.
 Course texts are available in English and Simplified Chinese. For missing Traditional Chinese texts the app tries Simplified Chinese first, then English, and identifies the displayed language.

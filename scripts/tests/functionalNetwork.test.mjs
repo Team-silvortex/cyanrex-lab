@@ -4,7 +4,25 @@ import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { frontendPageEntries, teachingLabIds, validateNetwork } from "../check-functional-network.mjs";
+import { frontendPageEntries, teachingLabIds, teachingTemplateIds, validateNetwork } from "../check-functional-network.mjs";
+
+test("template discovery follows the teaching pack even if retired route sources still exist", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cyanrex-template-catalog-"));
+  try {
+    const pack = path.join(root, "engine/src/domain_packs/ebpf_teaching/templates");
+    const routes = path.join(root, "engine/src/routes/ebpf");
+    await mkdir(pack, { recursive: true });
+    await mkdir(routes, { recursive: true });
+    await writeFile(path.join(pack, "templates.inc.rs"), '    id: "example",\n');
+    await writeFile(path.join(pack, "templates_more.inc.rs"), '    id: "another",\n');
+    await writeFile(path.join(routes, "templates.inc.rs"), '    id: "obsolete",\n');
+    assert.deepEqual(await teachingTemplateIds(root), ["example", "another"]);
+    await rm(pack, { recursive: true });
+    await assert.rejects(teachingTemplateIds(root), { code: "ENOENT" });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
 
 test("functional network reads current lab IDs from the domain pack, not the compatibility facade", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "cyanrex-lab-catalog-"));

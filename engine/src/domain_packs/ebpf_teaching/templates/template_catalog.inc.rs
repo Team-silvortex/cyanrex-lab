@@ -23,7 +23,19 @@ fn default_templates() -> Vec<EbpfTemplate> {
 #[cfg(test)]
 mod learning_template_assessment_tests {
     use super::base_templates;
-    use crate::services::learning_catalog::{assess_lab_run, lab_definitions};
+    use crate::domain_packs::ebpf_teaching::legacy::{assess_lab_run, lab_definitions};
+
+    #[test]
+    fn teaching_bundle_preserves_the_ordered_legacy_json_catalog() {
+        use sha2::{Digest, Sha256};
+        let templates = super::EbpfTeachingPack::templates();
+        assert_eq!(templates.len(), 48);
+        let bytes = serde_json::to_vec(&templates).unwrap();
+        assert_eq!(
+            format!("{:x}", Sha256::digest(bytes)),
+            "b983c4134dddfaf79423035682d5a0df85ac77876ac363ebf576547ebbbcaab3"
+        );
+    }
 
     #[test]
     fn bundled_beginner_templates_satisfy_structural_assessment() {

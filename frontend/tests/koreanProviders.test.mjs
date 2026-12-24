@@ -13,7 +13,7 @@ let applyMarkers, localizeLegacyText, runtimeTextRows, cIntelligenceRows;
 try {
   ({ translations } = await import("../src/i18n/translations.ts"));
   ({ registerBasicLanguageIntelligence } = await import("../src/features/editor/languageServices.ts"));
-  ({ registerEbpfIntelligence } = await import("../src/utils/cEbpfIntelligence.ts"));
+  ({ registerEbpfIntelligence } = await import("../src/features/ebpf/cEbpfIntelligence.ts"));
   ({ applyMarkers } = await import("../src/features/ebpf/editorUtils.ts"));
   ({ localizeLegacyText } = await import("../src/i18n/legacyText.ts"));
   ({ runtimeTextRows } = await import("../src/i18n/locales/runtimeText.ts"));

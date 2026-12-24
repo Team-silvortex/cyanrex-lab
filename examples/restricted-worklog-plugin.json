@@ -1,0 +1,17 @@
+{
+  "format": "cyanrex.text-plugin",
+  "version": 2,
+  "name": "example.desktop-worklog",
+  "pluginVersion": 1,
+  "title": "Desktop work log",
+  "platforms": {
+    "supported": ["linux", "macos", "windows", "android", "ios"],
+    "blocked": ["android", "ios"]
+  },
+  "permissions": ["selected-json.preview", "draft.replace"],
+  "titleField": "subject",
+  "outputs": [
+    { "field": "summary", "filename": "summary.txt", "optional": false },
+    { "field": "next", "filename": "next.txt", "optional": true }
+  ]
+}

@@ -14,7 +14,8 @@ export async function setupTask(browser, { path = "/tasks/new", viewport = { wid
   initialLocale = "zh-CN", uiBaseUrl = baseUrl, touch = false } = {}) {
   const uiOrigin = new URL(uiBaseUrl).origin;
   const context = await browser.newContext({ viewport, acceptDownloads: true, serviceWorkers: "block",
-    hasTouch: touch, isMobile: touch });
+    // Firefox supports touch input and the requested viewport, but not the mobile viewport flag.
+    hasTouch: touch, isMobile: touch && browser.browserType().name() !== "firefox" });
   const errors = [], engineRequests = [];
   if (initialLocale) await context.addInitScript(locale => localStorage.setItem("cyanrex_locale", locale), initialLocale);
   const page = await context.newPage();
@@ -130,4 +131,52 @@ export async function waitForErrors(page, expected) {
     return monaco.editor.getModelMarkers({ resource: model.uri })
       .some(marker => marker.severity === monaco.MarkerSeverity.Error) === value;
   }, expected);
+}
+
+async function whilePending(page, held, begin, act) {
+  try {
+    await begin();
+    await page.waitForFunction(state => Boolean(state.release), held);
+    await act();
+    await held.evaluate(state => state.release());
+  } finally {
+    await held.evaluate(state => state.restore());
+    await held.dispose();
+  }
+}
+
+export async function duringInputRead(f, format, input, act) {
+  // Delay one actual local read, leaving the native result, parser and UI intact.
+  const held = await f.page.evaluateHandle(() => {
+    const read = FileReader.prototype.readAsArrayBuffer;
+    const state = { release: null, restore() { FileReader.prototype.readAsArrayBuffer = read; } };
+    FileReader.prototype.readAsArrayBuffer = function (file) {
+      if (file.name !== "input.json") return read.call(this, file);
+      state.restore();
+      state.release = () => new Promise(resolve => {
+        this.addEventListener("loadend", () => requestAnimationFrame(() => resolve()), { once: true });
+        read.call(this, file);
+      });
+    };
+    return state;
+  });
+  await whilePending(f.page, held, () => f.choose(format, input), act);
+}
+
+export async function duringManifestHash(f, bytes, act) {
+  const held = await f.page.evaluateHandle(() => {
+    const subtle = crypto.subtle, digest = subtle.digest;
+    const state = { release: null, restore() { delete subtle.digest; } };
+    subtle.digest = function (...args) {
+      state.restore();
+      return new Promise(resolve => {
+        state.release = async () => {
+          resolve(await digest.apply(subtle, args));
+          await new Promise(requestAnimationFrame);
+        };
+      });
+    };
+    return state;
+  });
+  await whilePending(f.page, held, () => f.check(bytes), act);
 }

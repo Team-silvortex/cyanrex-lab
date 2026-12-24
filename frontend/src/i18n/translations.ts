@@ -1,4 +1,6 @@
 import { en } from "./locales/en";
+import { textJobMessages } from "./locales/textJob";
+import { compatMessages } from "./locales/compat";
 import { es } from "./locales/es";
 import { ja } from "./locales/ja";
 import { ko } from "./locales/ko";
@@ -39,10 +41,10 @@ function withHelperDiagnostics(base: TranslationDict, locale: keyof typeof helpe
 }
 
 export const translations: Record<Locale, TranslationDict> = {
-  "zh-Hant": { ...zhHantCore, ...zhHantWorkspace, ...zhHantRuntime },
-  "zh-CN": { ...withHelperDiagnostics(zhCN, "zh-CN"), taskDraft: taskDraftMessages["zh-CN"], aiAgents: aiAgentMessages["zh-CN"], editorIntelligence: editorIntelligenceMessages["zh-CN"], runtimeText: runtimeTextMessages["zh-CN"], draftAgent: draftAgentMessages["zh-CN"] },
-  en: { ...withHelperDiagnostics(en, "en"), taskDraft: taskDraftMessages.en, aiAgents: aiAgentMessages.en, editorIntelligence: editorIntelligenceMessages.en, runtimeText: runtimeTextMessages.en, draftAgent: draftAgentMessages["en"] },
-  es: { ...withHelperDiagnostics(es, "es"), taskDraft: taskDraftMessages.es, aiAgents: aiAgentMessages.es, editorIntelligence: editorIntelligenceMessages.es, runtimeText: runtimeTextMessages.es, draftAgent: draftAgentMessages["es"] },
-  ja: { ...withHelperDiagnostics(ja, "ja"), taskDraft: taskDraftMessages.ja, aiAgents: aiAgentMessages.ja, editorIntelligence: editorIntelligenceMessages.ja, runtimeText: runtimeTextMessages.ja, draftAgent: draftAgentMessages["ja"] },
-  ko: { ...withHelperDiagnostics({ ...ko, ...koSharedTranslation }, "ko"), draftAgent: draftAgentMessages.ko },
+  "zh-Hant": { ...zhHantCore, ...zhHantWorkspace, ...zhHantRuntime, compat: compatMessages["zh-Hant"], textJob: textJobMessages["zh-Hant"] },
+  "zh-CN": { ...withHelperDiagnostics(zhCN, "zh-CN"), taskDraft: taskDraftMessages["zh-CN"], aiAgents: aiAgentMessages["zh-CN"], editorIntelligence: editorIntelligenceMessages["zh-CN"], runtimeText: runtimeTextMessages["zh-CN"], draftAgent: draftAgentMessages["zh-CN"], compat: compatMessages["zh-CN"], textJob: textJobMessages["zh-CN"] },
+  en: { ...withHelperDiagnostics(en, "en"), taskDraft: taskDraftMessages.en, aiAgents: aiAgentMessages.en, editorIntelligence: editorIntelligenceMessages.en, runtimeText: runtimeTextMessages.en, draftAgent: draftAgentMessages["en"], compat: compatMessages["en"], textJob: textJobMessages["en"] },
+  es: { ...withHelperDiagnostics(es, "es"), taskDraft: taskDraftMessages.es, aiAgents: aiAgentMessages.es, editorIntelligence: editorIntelligenceMessages.es, runtimeText: runtimeTextMessages.es, draftAgent: draftAgentMessages["es"], compat: compatMessages["es"], textJob: textJobMessages["es"] },
+  ja: { ...withHelperDiagnostics(ja, "ja"), taskDraft: taskDraftMessages.ja, aiAgents: aiAgentMessages.ja, editorIntelligence: editorIntelligenceMessages.ja, runtimeText: runtimeTextMessages.ja, draftAgent: draftAgentMessages["ja"], compat: compatMessages["ja"], textJob: textJobMessages["ja"] },
+  ko: { ...withHelperDiagnostics({ ...ko, ...koSharedTranslation }, "ko"), draftAgent: draftAgentMessages.ko, compat: compatMessages["ko"], textJob: textJobMessages["ko"] },
 };

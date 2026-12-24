@@ -3,10 +3,6 @@ import type { LabAttempt } from "./models";
 export type ResumeTarget = { attemptId: string; labId: string };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function attemptEditorUrl(attempt: Pick<LabAttempt, "id" | "lab_id">): string {
-  return `/ebpf?lab=${encodeURIComponent(attempt.lab_id)}&attempt=${encodeURIComponent(attempt.id)}`;
-}
-
 export function parseResumeTarget(attempt: unknown, lab: unknown): ResumeTarget | null {
   if (attempt === undefined) return null;
   if (typeof attempt !== "string" || !uuid.test(attempt) || typeof lab !== "string" || !/^\d{2}-[a-z0-9-]+$/.test(lab)) {

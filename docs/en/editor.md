@@ -1,5 +1,13 @@
 # Task payload editing
 
+**Local plugin catalog (0.8.4).** In **Task draft**, open **Plugin catalog** and choose
+**eBPF lesson → Preview example** to try the [teaching pack](task-draft-publication.md#ebpf-lessons).
+Review the proposed replacement before confirming. Edit the diagram and class notes as separate
+text items. Use **Download in this format** on the lesson card for lesson JSON, or download the
+complete draft to retain extra files and local revisions. Neither operation starts the teaching runtime.
+The same catalog supports [minutes and reports](task-draft-publication.md#built-in-payload-adapters)
+and [permission-controlled text mappings](task-draft-publication.md#third-party-text-mappings).
+
 The 2026-10-13 Unreleased [multi-file text import](local-text-file-import.md), after source 0.5.8,
 adds a confirmed atomic batch without replacing the title, old payload or selected editor.
 It stays local-only; JSON whole-draft replacement remains a different action.
@@ -112,11 +120,27 @@ There is no browser-storage persistence, autosave or recovery history. Browser e
 explicit in-page link confirmations help prevent accidental loss, but do not cover all programmatic
 or history navigation, session changes, browser crashes or restoration. Download important work first.
 
+## Process one item with a model
+
+Select a text item and expand **Process text with a model**. The preview contains just your instructions and
+the selected text. Download the request and keep the page and draft unchanged while you
+[process it on a trusted host](ai-agent-integration.md#use-your-own-model-for-text). Choose the result
+on the same page and confirm to add `model-result.txt` while keeping the original. Discarding, editing
+or leaving the page invalidates the request. There is no automatic upload.
+
+[Plugin OS compatibility](task-draft-publication.md#plugin-os-compatibility) is independent of the browser editor.
+A disabled plugin never blocks text editing, draft downloads or model result review.
+
 ## Use Lese on the current draft
 
-Grant access in the Lese panel on `/tasks/new`, enter a title, then run the
-task. The offline agent reads the page's task declaration and generates a
-Lese program that changes the title and adds one blank text item. It checks
+Open **How the assistant works** on `/tasks/new` to see the Lese 0.5.1 guidance
+before granting access. The local assistant sees the title, item IDs, count and control
+state. It cannot read item contents. Reading the guide loads no Wasm and contacts no model.
+
+Choose **Allow draft edits**, enter a single line of up to 256 UTF-8 bytes, then choose
+**Set title and add text**. The offline assistant runs the declared `prepare_draft`
+task to change the title and add one blank text item. If the draft already has
+32 items it stops before changing the title. It checks
 the rendered title and item list against the draft controller and verifies
 that the count increased by one. **Download task draft** provides an
 independent JSON readback. Compilation and execution use WebAssembly JS
@@ -124,7 +148,7 @@ Promise Integration (JSPI) in the browser.
 
 The grant belongs to the current draft. Revoking it, leaving the page or
 replacing the draft retires that grant. An edit already applied can remain
-in the original draft. Returning to the page requires a fresh grant and a
+in the original draft. Check it before trying again. Returning to the page requires a fresh grant and a
 new submission. This workflow edits page memory. Creating or saving a
 server Task uses a separate interface.
 

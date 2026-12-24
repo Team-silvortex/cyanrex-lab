@@ -11,6 +11,18 @@ const sdkRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const packageJson = JSON.parse(await readFile(path.join(sdkRoot, "package.json"), "utf8"));
 const manifestPromise = packManifest();
 
+test("the standalone text CLI ships only its three modules, outside the SDK imports", async () => {
+  const manifest = await manifestPromise;
+  assert.equal(packageJson.bin?.["cyanrex-text"], "host/run.mjs");
+  assert.deepEqual(manifest.files.filter(file => file.path.startsWith("host/")).map(file => file.path).sort(),
+    ["host/run.mjs", "host/text-host.mjs", "host/text-protocols.mjs"]);
+  const lock = JSON.parse(await readFile(path.join(sdkRoot, "package-lock.json"), "utf8"));
+  assert.deepEqual(lock.packages[""].bin, packageJson.bin);
+  for (const entry of manifest.files.filter(file => /^dist\/.*\.js$/.test(file.path))) {
+    assert.doesNotMatch(await readFile(path.join(sdkRoot, entry.path), "utf8"), /from ["'][^"']*\/host\//);
+  }
+});
+
 test("package manifest contains the runtime and generated declaration closure", async () => {
   const manifest = await manifestPromise;
   const files = new Set(manifest.files.map((entry) => entry.path));
@@ -74,6 +86,7 @@ test("built ESM entry point works from a consumer-style import", async () => {
   assert.equal(typeof client.aiAgents.settings, "function");
   assert.equal(typeof client.aiAgents.updateSettings, "function");
   assert.equal(createAgentBridge(client, { operations: ["getHealth"] }).tools("mcp")[0].name, "getHealth");
+  assert.match(createAgentBridge(client, { operations: ["getHealth"] }).instructions(), /getHealth/);
   assert.equal(typeof client.classroom.join, "function");
   assert.equal(typeof client.learning.attempt, "function");
   assert.deepEqual(openApiOperations.getLearningAttempt, {

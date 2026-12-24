@@ -589,6 +589,15 @@ server authorization and requires a separate trusted approval for every selected
 cannot approve itself. Call IDs are an in-memory guard, not durable exactly-once execution; cancellation
 or a generic unconfirmed error must not become permission to repeat a write with a fresh ID.
 
+### Standalone text host
+
+Treat each downloaded request, profile and result as private. Use a trusted directory with restrictive
+permissions. Do not send credentials in any file, prompt or URL. The [standalone CLI](ai-agent-integration.md#bring-your-own-key)
+uses an operator-selected key name, exact destination and model. Review these separately from untrusted
+documents. A copied profile survives a server-side edit. Revoke a compromised key at its provider.
+A matching request ID cannot establish the origin or accuracy of generated text. The editor requires
+fresh review before appending it. Browser OS hints are compatibility information only.
+
 ## Default Protections
 
 The protections in this section apply to the existing runtime unless a preparation-layer contract is

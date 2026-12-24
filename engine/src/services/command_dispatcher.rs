@@ -58,14 +58,7 @@ impl CommandDispatcher {
                     Err(error) => module_error(CommandType::StopModule, error.to_string()),
                 }
             }
-            CommandType::RunExperiment => CommandResponse {
-                ok: true,
-                command_type: CommandType::RunExperiment,
-                message: "open the eBPF workspace to configure and run an experiment".to_string(),
-                modules: None,
-                module: None,
-                next_path: Some("/ebpf".to_string()),
-            },
+            CommandType::RunExperiment => crate::domain_packs::experiment_handoff(),
         }
     }
 }

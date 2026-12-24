@@ -7,7 +7,7 @@ const codeOnly = source => source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/
 const compact = source => source.replace(/\s+/g, "");
 const viewPath = "frontend/src/features/tasks/TaskDraftWorkspace.tsx";
 const controllerPath = "frontend/src/features/tasks/useTaskDraftController.ts";
-const operations = ["changeTitle", "addText", "changeItem", "removeText", "reset", "importDraft", "importFiles", "importPayload", "exportDraft", "selectItem"];
+const operations = ["changeTitle", "addText", "changeItem", "removeText", "reset", "importDraft", "importFiles", "importPayload", "exportDraft", "downloadFor", "selectItem"];
 
 function section(source, start, end) {
   const from = source.indexOf(start), to = source.indexOf(end, from + start.length);
@@ -84,7 +84,7 @@ test("the standalone browser build ships the exact embedded plugin catalog", asy
 });
 
 test("converted contents require one reviewed replacement after local preparation", async () => {
-  const importer = section(codeOnly(await read(controllerPath)), "const importPayload =", "const selectItem =");
+  const importer = section(codeOnly(await read(controllerPath)), "const importPayload =", "const textJob =");
   const steps = ["revision.current", "await readPayloadFile", "revision.current !== expected",
     "prepareTaskPayload(", "safety.request(", "checkReviewed(expected, signal)", "commit(next, true)"];
   let position = -1;
@@ -95,7 +95,7 @@ test("converted contents require one reviewed replacement after local preparatio
   }
   assert.equal([...importer.matchAll(/\bcommit\(/g)].length, 1);
   for (const file of ["TaskDraftActions.tsx", "TaskPayloadCatalog.tsx", "taskPayloadAdapters.ts", "readPayloadFile.ts",
-    "payloadJson.ts", "taskTextPlugin.ts", "taskPluginAccess.ts", "useTaskPlugins.ts"]) {
+    "payloadJson.ts", "taskTextPlugin.ts", "taskPluginAccess.ts", "taskPluginReview.ts", "useTaskPlugins.ts"]) {
     const content = codeOnly(await read("frontend/src/features/tasks/" + file));
     assert.doesNotMatch(content, /\b(?:fetch|WebSocket|EventSource|localStorage|sessionStorage|indexedDB|eval|WebAssembly|dangerouslySetInnerHTML|Function|Worker)\b|\bimport\s*\(/);
   }
@@ -103,7 +103,7 @@ test("converted contents require one reviewed replacement after local preparatio
 
 test("only the host verifies local grants before reading and again at the reviewed replacement", async () => {
   const controller = codeOnly(await read(controllerPath));
-  const flow = section(controller, "const importPayload =", "const selectItem =");
+  const flow = section(controller, "const importPayload =", "const textJob =");
   const steps = ["permit(entry)", "entry && !grant", "await readPayloadFile", "grant?.aborted",
     "prepareTextPluginDraft(", '!permit(entry, "replace")', "safety.inspect(", "return;", "safety.request(",
     "checkReviewed(expected, signal)", 'permit(entry, "replace") !== grant', "commit(next, true)"];
@@ -115,8 +115,59 @@ test("only the host verifies local grants before reading and again at the review
   }
   assert.match(section(controller, "const commit =", "const checkReviewed ="), /if \(replace\) \{[^}]*resetPlugins\(\)/);
   const host = codeOnly(await read("frontend/src/features/tasks/useTaskPlugins.ts"));
-  assert.match(host, /controls: PluginControls = \{ entries, error, add, manage \}/);
+  assert.match(host, /controls: PluginControls = \{ entries, error, reviewManifest, manage \}/);
   assert.doesNotMatch(host, /\b(?:draftRef|readGrantedDraft|setDraft|commit|exportDraft|importDraft)\b/);
+});
+
+test("only a fresh version review can replace a local mapping, through the same confirmed-action owner", async () => {
+  const host = codeOnly(await read("frontend/src/features/tasks/useTaskPlugins.ts"));
+  const flow = section(host, "async function reviewManifest", "function manage");
+  const checks = ["store.lifetime(current)", "await readPayloadFile(", "await reviewTaskTextPlugin(",
+    "lifetime.aborted || reading.aborted || safety.isBusy()", "store.compare(current, plugin)",
+    'result !== "upgrade"', "safety.inspect(", "return;", "store.check(plugin)", "safety.request(",
+    "fileSha256: taskTextPluginSha256(plugin)", "lifetime.aborted || signal.aborted", "store.upgrade(current, plugin)"];
+  let last = -1;
+  for (const check of checks) {
+    const index = flow.indexOf(check, last + 1);
+    assert.ok(index > last, check);
+    last = index;
+  }
+  assert.equal([...host.matchAll(/store\.upgrade\(/g)].length, 1);
+  assert.doesNotMatch(flow, /store\.(?:permit|change|clear)\(/);
+});
+
+test("only a built-in card may request a reviewed export and the callback cannot replace content or grant access", async () => {
+  const controller = codeOnly(await read(controllerPath));
+  const flow = section(controller, "const downloadFor:", "const importPayload =");
+  let index = -1;
+  for (const token of ["canExportTaskPayload(adapter, draft)", "!mounted.current", "generation !== generationRef.current",
+    "safety.isBusy()", "revision.current", "exportTaskPayload(adapter, draftRef.current)", "safety.request(",
+    "checkReviewed(expected, signal)", "downloadLocalJson(snapshot.filename, snapshot.json)"]) {
+    const next = flow.indexOf(token, index + 1);
+    assert.ok(next > index, token);
+    index = next;
+  }
+  assert.doesNotMatch(flow, /\b(?:commit|setDraft|resetPlugins|permit|readGrantedDraft|prepareTextPluginDraft)\b/);
+  const catalog = codeOnly(await read("frontend/src/features/tasks/TaskPayloadCatalog.tsx"));
+  assert.match(catalog, /"plugin" in source \? undefined : downloadFor\(source\)/);
+  const host = codeOnly(await read("frontend/src/features/tasks/useTaskPlugins.ts"));
+  assert.doesNotMatch(host, /\b(?:exportTaskPayload|downloadFor|downloadLocalJson|taskPayloadExample)\b/);
+});
+
+test("model exchange reviews one selected input and appends plain text through the same draft guard", async () => {
+  const controller = codeOnly(await read(controllerPath));
+  const flow = section(controller, "const textJob = useTextJob(", "const selectItem =");
+  for (const part of ["selectedRef.current === selectedId", "draftRef.current === draft", "appendTextResult(",
+    "checkReviewed(expected, signal)", "commit(next)", "choose(id)"]) assert.ok(flow.includes(part), part);
+  assert.doesNotMatch(flow, /commit\(next, true|readGrantedDraft|setDraft\(/);
+  const hook = codeOnly(await read("frontend/src/features/tasks/useTextJob.ts"));
+  assert.ok(hook.includes("createTextRequest(instruction, selected.text)"));
+  assert.ok(hook.includes("readTextResult(bytes, ticket.id)"));
+  assert.equal([...hook.matchAll(/safety\.request\(/g)].length, 2);
+  for (const file of ["useTextJob.ts", "textJob.ts", "TaskTextJob.tsx"]) {
+    assert.doesNotMatch(codeOnly(await read("frontend/src/features/tasks/" + file)),
+      /\b(?:fetch|WebSocket|XMLHttpRequest|localStorage|sessionStorage|indexedDB|eval|WebAssembly|Function|credential_ref|api_key|base_url)\b/);
+  }
 });
 
 test("controller exposes only render data and bounded operations, with selection guarded inside its owner", async () => {
@@ -125,7 +176,7 @@ test("controller exposes only render data and bounded operations, with selection
   assert.ok(returned, "one explicit final controller return surface");
   const entries = returned.split(",").map(entry => entry.trim()).filter(Boolean);
   const names = entries.map(entry => entry.split(":")[0].trim()).sort();
-  assert.deepEqual(names, ["draft", "generation", "selectedId", "selected", "dirty", "notice", "plugins", "busy", "dialog", "readGrantedDraft", ...operations].sort());
+  assert.deepEqual(names, ["draft", "generation", "selectedId", "selected", "dirty", "notice", "plugins", "textJob", "busy", "dialog", "readGrantedDraft", ...operations].sort());
   const readGranted = section(controller, "const readGrantedDraft =", "const changeItem =");
   for (const guard of ["!mounted.current", "generation !== generationRef.current", "safety.isBusy()", "return draftRef.current;"]) {
     assert.ok(readGranted.includes(guard), guard);
@@ -145,9 +196,13 @@ test("view-controller extraction remains local and preserves actual browser test
   const controller = codeOnly(await read(controllerPath));
   assert.doesNotMatch(controller, /useI18n|HTMLInputElement|FileList|<TextPayloadEditor|data-testid/);
   const packageJson = JSON.parse(await read("frontend/package.json"));
-  for (const path of ["taskPayloadEditor.browser.mjs", "taskTextFiles.browser.mjs", "taskPayloadImport.browser.mjs"])
+  for (const path of ["taskPayloadEditor.browser.mjs", "taskTextFiles.browser.mjs", "taskPayloadImport.browser.mjs",
+    "taskPluginPlatform.browser.mjs", "ebpfTeachingPayload.browser.mjs", "textJob.browser.mjs"])
     assert.ok(packageJson.scripts["test:task-payload-browser"].includes(`tests/${path}`), path);
-  assert.ok(packageJson.scripts["test:editor-languages"].includes("tests/taskPayloadAdapters.test.mjs"));
+  for (const path of ["taskPluginPlatform.browser.mjs", "textJob.browser.mjs", "aiAgentSettings.browser.mjs"])
+    assert.ok(packageJson.scripts["test:task-client-browser"].includes(`tests/${path}`), path);
+  for (const path of ["taskPayloadAdapters.test.mjs", "ebpfTeachingPayload.test.mjs", "taskPluginPlatform.test.mjs", "textJob.test.mjs"])
+    assert.ok(packageJson.scripts["test:editor-languages"].includes(`tests/${path}`), path);
   assert.ok(packageJson.scripts["test:task-text-import-browser"].includes("tests/taskTextFiles.browser.mjs"));
   const browser = await read("frontend/tests/taskPayloadEditor.browser.mjs");
   for (const phrase of ["confirmation", "approve", "setupTask", "assertLocalOnly"]) assert.ok(browser.includes(phrase), phrase);

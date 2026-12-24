@@ -125,12 +125,18 @@ console.log(openApiOperations.getEvents.access); // authenticated
 ## AI Agent integration
 
 `@cyanrex/sdk-js/agents` exports `createAgentBridge`, provider tool/call/result adapters and profile
-validators. Choose tools explicitly; mutations additionally require a trusted per-call approval callback.
+validators. Choose tools explicitly. Pair `bridge.instructions()` with `bridge.tools(format)` to introduce
+the selected tools to a model. Mutations require a trusted per-call approval callback.
 Formats cover OpenAI Responses/Chat, Anthropic Messages, Gemini GenerateContent, MCP and custom hosts.
 `client.aiAgents.settings()` / `updateSettings()` manage teacher-only connection metadata; credential
 references are resolved only by the host-supplied callback, not the Engine or browser. These helpers
 do not call a model, start an autonomous Agent or change server authority. See the bilingual
 [AI Agent integration guide](../docs/en/ai-agent-integration.md) for examples, limits and uncertain outcomes.
+
+The local package also includes the separate `cyanrex-text` command. It reads one profile and one
+explicitly exported request, previews the destination and public model guidance by default and writes only a new result file.
+It is never imported by the browser SDK. See [the text host guide](../docs/en/ai-agent-integration.md#use-your-own-model-for-text)
+for local-model and BYOK instructions.
 
 ## Compatibility Baseline
 

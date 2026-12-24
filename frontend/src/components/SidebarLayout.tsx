@@ -16,35 +16,8 @@ import {
 import { parseSafeRedirectPath } from "../utils/security";
 import { logoutSession } from "../utils/authSession";
 import { useUnreadEvents } from "../features/events/useUnreadEvents";
+import { navItems } from "../config/workspaceNavigation";
 import LanguageSwitcher from "./LanguageSwitcher";
-
-type NavItem = {
-  href: string;
-  key: string;
-  allowedRoles?: readonly AuthRole[];
-};
-
-const navItems: NavItem[] = [
-  { href: "/dashboard", key: "layout.nav.dashboard" },
-  { href: "/ebpf", key: "layout.nav.ebpf" },
-  { href: "/tasks/new", key: "taskDraft.nav" },
-  { href: "/learn", key: "layout.nav.learn" },
-  {
-    href: "/teaching",
-    key: "layout.nav.teaching",
-    allowedRoles: ["admin", "teacher"] as const,
-  },
-  { href: "/helper", key: "layout.nav.helper" },
-  {
-    href: "/modules",
-    key: "layout.nav.modules",
-    allowedRoles: ["admin", "teacher"] as const,
-  },
-  { href: "/events", key: "layout.nav.events" },
-  { href: "/settings", key: "layout.nav.settings", allowedRoles: ["admin", "teacher"] as const },
-  { href: "/terminal", key: "layout.nav.terminal", allowedRoles: ["admin", "teacher"] as const },
-  { href: "/account", key: "layout.nav.account" },
-];
 
 type SidebarLayoutProps = PropsWithChildren<{
   title: string;

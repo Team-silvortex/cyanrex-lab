@@ -266,6 +266,9 @@ test("template/source replacement and kernel runs require separate explicit deci
     }
     await f.page.getByLabel("模板", { exact: true }).selectOption("template-a");
     await dialog(f.page).waitFor();
+    const preview = dialog(f.page).locator("details");
+    assert.equal(await preview.locator("summary").textContent(), "源码");
+    assert.equal(await preview.locator("pre").textContent(), "// Template source");
     assert.equal(await f.code(), draft);
     await f.page.keyboard.press("Escape");
     assert.equal(await f.code(), draft);
@@ -276,6 +279,8 @@ test("template/source replacement and kernel runs require separate explicit deci
     assert.equal(f.writes.length, 0);
     await f.page.getByRole("button", { name: "编译并运行", exact: true }).click();
     await dialog(f.page).getByText("bpftool", { exact: true }).waitFor();
+    assert.equal(await preview.locator("summary").textContent(), "源码");
+    assert.equal(await preview.locator("pre").textContent(), "// Template source");
     assert.equal(f.writes.length, 0);
     await approve(f.page).click();
     await f.page.getByText("fixture compilation", { exact: false }).first().waitFor();

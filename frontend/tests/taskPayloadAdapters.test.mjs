@@ -1,30 +1,20 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { registerHooks } from "node:module";
+import { createHash } from "node:crypto";
 import test from "node:test";
+import { adapters, api, file, invalid, json, prepare, reject, withPayloadImports } from "./helpers/taskPayloadFixtures.mjs";
 
-// Match the bundler's extensionless imports without transforming the application source.
-const resolver = registerHooks({ resolve(specifier, context, nextResolve) {
-  if (context.parentURL?.includes("/src/features/tasks/") && /^\.\/\w+$/.test(specifier)) {
-    return nextResolve(specifier + ".ts", context);
-  }
-  return nextResolve(specifier, context);
-} });
-let api, plugins, access;
-try {
-  api = await import("../src/features/tasks/taskPayloadAdapters.ts");
-  plugins = await import("../src/features/tasks/taskTextPlugin.ts");
-  access = await import("../src/features/tasks/taskPluginAccess.ts");
-}
-finally { resolver.deregister(); }
-const { prepareTaskPayload: prepare, TASK_PAYLOAD_ADAPTERS: adapters } = api;
+const [plugins, access, { bindPayloadCatalog }, { converters }] = await withPayloadImports(() => Promise.all([
+  import("../src/features/tasks/taskTextPlugin.ts"),
+  import("../src/features/tasks/taskPluginAccess.ts"),
+  import("../src/features/tasks/payloadConverter.ts"),
+  import("../src/domainPacks/builtins.ts"),
+]));
 const meeting = "cyanrex.meeting-minutes", gate = "gewyvern.release-gate", limit = 262144;
-const file = path => readFile(new URL("../../" + path, import.meta.url));
 const notes = await file("engine/tests/fixtures/meeting-minutes.json");
 const report = await file("engine/tests/fixtures/gewyvern/release-gate.json");
-const json = value => Buffer.from(JSON.stringify(value));
-const invalid = fn => assert.throws(fn, { name: "Error", message: "taskDraft.invalid" });
-const reject = (name, text) => invalid(() => prepare(name, 1, Buffer.from(text)));
+const lesson = "cyanrex.ebpf-lesson";
+const handout = await file("engine/tests/fixtures/ebpf-lesson.json");
+const lessonLimit = 2 * 1024 * 1024;
 
 test("only a reviewed live entry can preview and then request replacement; regrant never revives an old read", async () => {
   const store = access.createTaskPluginAccess();
@@ -56,6 +46,25 @@ test("only a reviewed live entry can preview and then request replacement; regra
   const reinstalled = store.add(plugins.parseTaskTextPlugin(bytes));
   assert.equal(store.permit(reinstalled), undefined);
   assert.throws(() => store.change(again, "replace"));
+});
+
+test("retaining preview only cancels prior selections and cannot restore a stale replacement request", () => {
+  const store = access.createTaskPluginAccess();
+  const blocked = store.add(parsePlugin(manifest));
+  assert.throws(() => store.change(blocked, "restrict"), /pluginExpired/);
+  const previewOnly = store.change(blocked, "preview");
+  assert.throws(() => store.change(previewOnly, "restrict"), /pluginExpired/);
+  const allowed = store.change(previewOnly, "replace");
+  const grant = store.permit(allowed, "replace");
+  const limited = store.change(allowed, "restrict");
+  assert.ok(grant.aborted);
+  assert.equal(store.permit(allowed), undefined);
+  assert.equal(store.permit(limited, "replace"), undefined);
+  assert.equal(store.permit(limited).aborted, false);
+  assert.throws(() => store.change(allowed, "restrict"), /pluginExpired/);
+  const renewed = store.change(limited, "replace");
+  assert.notEqual(store.permit(renewed, "replace"), grant);
+  assert.ok(grant.aborted);
 });
 
 test("plugin limits, upgrades and clearing the draft cannot transfer permissions", async () => {
@@ -96,14 +105,15 @@ test("the browser advertises the same frozen descriptors and ordered output file
   assert.equal(api.TASK_PAYLOAD_INPUT, catalog.input);
   assert.ok(Object.isFrozen(adapters));
   assert.deepEqual(adapters.map(({ name, version, maxInputBytes }) => ({ name, version, maxInputBytes })),
-    [meeting, gate].map(name => ({ name, version: 1, maxInputBytes: limit })));
+    [meeting, gate, lesson].map(name => ({ name, version: 1, maxInputBytes: name === lesson ? lessonLimit : limit })));
+  const examples = new Map([[meeting, notes], [gate, report], [lesson, handout]]);
   for (const adapter of adapters) {
     assert.ok([adapter, adapter.outputs, ...adapter.outputs].every(Object.isFrozen));
-    const draft = prepare(adapter.name, adapter.version, adapter.name === meeting ? notes : report);
+    const draft = prepare(adapter.name, adapter.version, examples.get(adapter.name));
     assert.equal(draft.format, catalog.output);
     assert.equal(draft.version, catalog.outputVersion);
     assert.deepEqual(draft.payload.map(({ id, filename, language }) => ({ id, filename, language })),
-      adapter.outputs.map(({ id, filename }) => ({ id, filename, language: catalog.language })));
+      adapter.outputs.map(({ id, filename, language = catalog.language }) => ({ id, filename, language })));
     assert.throws(() => { adapter.outputs[0].filename = "other.txt"; }, TypeError);
   }
 });
@@ -115,14 +125,64 @@ test("the frozen input list requires an exact explicit name and version", () => 
   invalid(() => prepare(meeting, 1, notes.buffer));
 });
 
-for (const [name, input, example] of [[meeting, notes, "meeting-minutes"], [gate, report, "gewyvern-review"]]) {
+test("converter identity, output slots and budgets are checked before exposing the built-ins", async () => {
+  const catalog = JSON.parse(await file("engine/src/domain_packs/task-payload-catalog.json"));
+  assert.deepEqual(bindPayloadCatalog(catalog, [...converters].reverse()).map(p => p.schema), catalog.plugins);
+  invalid(() => bindPayloadCatalog(catalog, converters.slice(1)));
+  invalid(() => bindPayloadCatalog(catalog, [converters[0], converters[0], converters[2]]));
+  for (const change of [
+    c => { c.unexpected = true; },
+    c => { c.plugins[2].command = "private"; },
+    c => { c.plugins[2].version = 2; },
+    c => { c.plugins[2].titleKey = c.plugins[0].titleKey; },
+    c => { c.plugins[2].id = c.plugins[0].id; },
+    c => { c.plugins[2].maxInputBytes++; },
+    c => { c.plugins[0].maxInputBytes++; },
+    c => { c.plugins[0].outputs[0].language = "c"; },
+    c => { c.plugins[2].outputs[0].optional = true; },
+    c => { c.plugins[2].outputs[0].language = null; },
+    c => { delete c.plugins[2].outputs[0].language; },
+    c => { c.plugins[2].outputs[0].filename = "../other.bpf.c"; },
+    c => { c.plugins[2].outputs[0].filename = "ordinary.txt"; },
+    c => { c.plugins[2].outputs[1].filename = "minutes.txt"; },
+    c => { c.plugins[2].outputs[1].language = "c"; },
+    c => { c.plugins[2].outputs[1].field = "secret"; },
+    c => { c.plugins[2].outputs.reverse(); },
+  ]) {
+    const bad = structuredClone(catalog);
+    change(bad);
+    invalid(() => bindPayloadCatalog(bad, converters));
+  }
+});
+
+test("bound converters snapshot language, integer checks and exchange settings", async () => {
+  const { default: catalog } = await import("../src/features/tasks/task-payload-catalog.json", { with: { type: "json" } });
+  const entries = bindPayloadCatalog(catalog, converters);
+  for (const entry of entries) {
+    assert.ok(Object.isFrozen(entry.integerFields));
+    if (entry.exchange) assert.ok(Object.isFrozen(entry.exchange));
+  }
+  const draft = prepare(lesson, 1, handout);
+  const original = catalog.language;
+  try {
+    if (!Object.isFrozen(catalog)) catalog.language = "c";
+    assert.deepEqual(prepare(lesson, 1, handout), draft);
+    assert.ok(api.canExportTaskPayload(adapters.find(a => a.name === lesson), draft));
+  } finally { if (!Object.isFrozen(catalog)) catalog.language = original; }
+});
+
+for (const [name, input, example, maxBytes, marker] of [
+  [meeting, notes, "meeting-minutes", limit, "Workshop"],
+  [gate, report, "gewyvern-review", limit, "private-check"],
+  [lesson, handout, "ebpf-lesson", lessonLimit, "Compare"],
+]) {
   test(name + " projects the Rust fixture into the same immutable editable draft", async () => {
     const expected = await file("examples/" + example + ".json");
     const draft = prepare(name, 1, input);
     assert.deepEqual(draft, JSON.parse(expected));
     assert.ok([draft, draft.payload, ...draft.payload].every(Object.isFrozen));
     invalid(() => prepare(name, 1, expected));
-    const padded = Buffer.alloc(limit, 32);
+    const padded = Buffer.alloc(maxBytes, 32);
     input.copy(padded);
     assert.deepEqual(prepare(name, 1, padded), draft);
     assert.throws(() => prepare(name, 1, Buffer.concat([padded, Buffer.from(" ")])),
@@ -131,10 +191,18 @@ for (const [name, input, example] of [[meeting, notes, "meeting-minutes"], [gate
     reject(name, input + "{}");
     // A replacement character would still yield valid JSON in this string value.
     const damaged = Buffer.from(input);
-    damaged[damaged.indexOf(name === meeting ? "Workshop" : "private-check")] = 0xff;
+    assert.notEqual(damaged.indexOf(marker), -1);
+    damaged[damaged.indexOf(marker)] = 0xff;
     reject(name, damaged);
   });
 }
+
+test("lesson files and the other built-in inputs cannot substitute for each other", () => {
+  reject(lesson, report);
+  reject(lesson, notes);
+  reject(meeting, handout);
+  reject(gate, handout);
+});
 
 test("minutes preserve exact plain text, omitting only blank optional follow-up", () => {
   const minutes = '📝\t{"title":"private","title":"again"}\r\n<script>text</script>\n';
@@ -205,6 +273,129 @@ const { parseTaskTextPlugin: parsePlugin, prepareTextPluginDraft: project, MAX_P
 const manifest = await file("examples/worklog-plugin.json");
 const worklog = await file("examples/worklog-input.json");
 const pluginWith = changes => parsePlugin(json({ ...JSON.parse(manifest), ...changes }));
+
+const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
+const reviewed = bytes => plugins.reviewTaskTextPlugin(bytes, new AbortController().signal, new AbortController().signal);
+
+test("review fingerprints the exact validated file once, never the mapped input or normalized JSON", async () => {
+  const bytes = Buffer.from(manifest);
+  const pending = reviewed(bytes);
+  bytes.fill(0);
+  const plugin = await pending;
+  assert.deepEqual(plugin, parsePlugin(manifest));
+  assert.equal(plugins.taskTextPluginSha256(plugin), sha256(manifest));
+  assert.equal(plugins.taskTextPluginSha256({ ...plugin }), null);
+  assert.equal(plugins.taskTextPluginSha256(parsePlugin(manifest)), null);
+  const compact = json(JSON.parse(manifest));
+  assert.notEqual(sha256(compact), sha256(manifest));
+  assert.equal(plugins.taskTextPluginSha256(await reviewed(compact)), sha256(compact));
+  assert.equal(JSON.stringify(project(plugin, worklog)).includes(sha256(manifest)), false);
+  await assert.rejects(reviewed(Buffer.from("private malformed file")), { message: "taskDraft.invalid" });
+});
+
+test("revocation or picker cancellation releases a pending digest, and a rejected digest cannot disclose errors", async t => {
+  const digest = t.mock.method(crypto.subtle, "digest");
+  const start = (a, b) => plugins.reviewTaskTextPlugin(manifest, a.signal, b.signal);
+  for (const index of [0, 1]) {
+    let release;
+    digest.mock.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+    const signals = [new AbortController(), new AbortController()];
+    const pending = start(...signals);
+    signals[index].abort();
+    await assert.rejects(pending, { message: "taskDraft.readFailed" });
+    release(new ArrayBuffer(32));
+  }
+  for (const fail of [() => { throw new Error("private"); },
+    async () => { throw new Error("private"); }, async () => new ArrayBuffer(31)]) {
+    digest.mock.mockImplementationOnce(fail);
+    await assert.rejects(reviewed(manifest), { message: "taskDraft.readFailed" });
+  }
+  assert.equal(digest.mock.callCount(), 5);
+});
+
+test("a stalled fingerprint operation releases the review after ten seconds and never retries", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let release;
+  const digest = t.mock.method(crypto.subtle, "digest", () => new Promise(resolve => { release = resolve; }));
+  const timeout = assert.rejects(reviewed(manifest), { message: "taskDraft.readFailed" });
+  t.mock.timers.tick(10_000);
+  await timeout;
+  release(new ArrayBuffer(32));
+  assert.equal(digest.mock.callCount(), 1);
+});
+
+test("checking the same version distinguishes identical files, conflicts and unavailable evidence without granting access", async () => {
+  const store = access.createTaskPluginAccess();
+  const current = store.add(await reviewed(manifest));
+  assert.equal(store.compare(current, await reviewed(manifest)), "identical");
+  assert.equal(store.compare(current, await reviewed(Buffer.concat([manifest, Buffer.from("\n")]))), "conflict");
+  assert.equal(store.compare(current, parsePlugin(manifest)), "unknown");
+  assert.throws(() => store.compare(current, pluginWith({ name: "example.other" })), /pluginWrongName/);
+  assert.throws(() => store.compare(current, { ...current.plugin, version: 2 }), /pluginInvalid/);
+  assert.throws(() => store.upgrade(current, current.plugin), /pluginVersion/);
+  assert.equal(store.permit(current), undefined);
+  assert.deepEqual(store.entries(), [current]);
+});
+
+test("an upgrade swaps one exact entry in a full directory, blocks the new version and retires every old capability", async () => {
+  const store = access.createTaskPluginAccess();
+  const first = store.add(await reviewed(manifest));
+  const initial = store.lifetime(first);
+  const granted = store.change(store.change(first, "preview"), "replace");
+  assert.equal(initial.aborted, true);
+  const old = store.permit(granted, "replace");
+  const other = store.change(store.add(pluginWith({ name: "example.other" })), "preview");
+  const independent = store.permit(other);
+  for (let i = 2; i < 8; i++) store.add(pluginWith({ name: "example.item" + i }));
+  const before = store.entries();
+  const next = await reviewed(await file("examples/worklog-plugin-v2.json"));
+  assert.equal(store.compare(granted, next), "upgrade");
+  assert.equal(old.aborted, false);
+  let onAbort;
+  old.addEventListener("abort", () => { onAbort = [store.entries()[0], store.permit(granted), store.lifetime(granted)]; });
+  const updated = store.upgrade(granted, next);
+  assert.deepEqual(onAbort, [updated, undefined, undefined]);
+  assert.ok(old.aborted && Object.isFrozen(updated));
+  assert.deepEqual(store.entries(), [updated, ...before.slice(1)]);
+  assert.equal(store.permit(other), independent);
+  assert.equal(independent.aborted, false);
+  assert.equal(updated.access, "blocked");
+  assert.equal(updated.plugin, next);
+  assert.equal(store.permit(updated), undefined);
+  assert.equal(store.compare(updated, granted.plugin), "older");
+  assert.throws(() => store.upgrade(updated, granted.plugin), /pluginVersion/);
+  assert.throws(() => store.change(granted, "revoke"), /pluginExpired/);
+  const previewOnly = store.change(updated, "preview");
+  assert.throws(() => store.change(previewOnly, "replace"), /pluginExpired/);
+  assert.equal(project(next, worklog).payload[1].filename, "follow-up.txt");
+});
+
+test("review cannot outlive a revoke, removal, identical reinstall or reset, even if the new version requests more", () => {
+  const store = access.createTaskPluginAccess();
+  const plugin = pluginWith({ permissions: ["selected-json.preview"] });
+  const candidate = pluginWith({ pluginVersion: 2 });
+  const first = store.change(store.add(plugin), "preview");
+  const check = store.lifetime(first);
+  assert.equal(store.compare(first, candidate), "upgrade");
+  assert.throws(() => store.upgrade({ ...first }, candidate), /pluginExpired/);
+  assert.throws(() => store.upgrade(first, { ...candidate }), /pluginInvalid/);
+  assert.throws(() => store.upgrade(first, pluginWith({ name: "example.other", pluginVersion: 2 })), /pluginWrongName/);
+  assert.equal(check.aborted, false);
+  const blocked = store.change(first, "revoke");
+  assert.equal(check.aborted, true);
+  assert.throws(() => store.upgrade(first, candidate), /pluginExpired/);
+  store.change(blocked, "remove");
+  const again = store.add(plugin);
+  assert.throws(() => store.upgrade(blocked, candidate), /pluginExpired/);
+  const next = store.upgrade(again, candidate);
+  assert.equal(next.access, "blocked");
+  assert.throws(() => store.change(next, "replace"), /pluginExpired/);
+  const last = store.lifetime(next);
+  store.clear();
+  assert.equal(last.aborted, true);
+  assert.throws(() => store.upgrade(next, pluginWith({ pluginVersion: 3 })), /pluginExpired/);
+  assert.deepEqual(store.entries(), []);
+});
 const preview = "selected-json.preview", replace = "draft.replace";
 
 test("the external work log maps only selected text, in declaration order, without changing built-ins", () => {

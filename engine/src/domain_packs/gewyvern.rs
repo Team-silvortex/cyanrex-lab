@@ -2,7 +2,7 @@
 //! No network, tool invocation, provenance claim, permission, verdict or release action.
 //! Wire contract: Team-silvortex/gewyvern, docs/machine-contract.md, validation harness v1.
 
-use super::payload_catalog::builtins;
+use super::payload_catalog::{Converter, OutputSlot};
 use crate::{
     models::collaboration::ContractError,
     services::task_draft_import::{DraftContent, MapOnly, TaskDraftPublicationPlan},
@@ -14,7 +14,17 @@ use serde_json::Value;
 pub const MAX_REPORT_BYTES: usize = crate::models::collaboration::MAX_TEXT_PAYLOAD_BYTES;
 const INVALID: ContractError = ContractError("invalid Gewyvern release-gate report");
 
-pub(super) fn project(bytes: &[u8]) -> Result<DraftContent, ContractError> {
+pub(super) static CONVERTER: Converter = Converter {
+    id: "gewyvern",
+    name: "gewyvern.release-gate",
+    version: 1,
+    max_input_bytes: MAX_REPORT_BYTES,
+    title_key: "taskDraft.payloadGewyvern",
+    slots: &[OutputSlot::text("release-gate", false)],
+    project,
+};
+
+fn project(bytes: &[u8]) -> Result<DraftContent, ContractError> {
     ReleaseGateReview::parse_json(bytes)?.content()
 }
 
@@ -63,7 +73,7 @@ pub struct ReleaseGateReview {
 
 impl ReleaseGateReview {
     pub fn parse_json(bytes: &[u8]) -> Result<Self, ContractError> {
-        if bytes.len() > builtins()?.gewyvern.max_input_bytes {
+        if bytes.len() > CONVERTER.plugin()?.max_input_bytes {
             return Err(ContractError("Gewyvern report exceeds its byte limit"));
         }
         let MapOnly(report): MapOnly<Report> =
@@ -136,7 +146,7 @@ impl ReleaseGateReview {
         );
         Ok(DraftContent {
             title: "Gewyvern release review".to_owned(),
-            items: vec![builtins()?.gewyvern.text(0, text)],
+            items: vec![CONVERTER.plugin()?.text(0, text)],
         })
     }
 

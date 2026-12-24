@@ -3,6 +3,9 @@ import { useRouter } from "next/router";
 import { useI18n } from "../../i18n/context";
 import type { AgentOutcome } from "@leselang/bridge";
 import type { DraftAgent, DraftAgentControls } from "./draftAgent";
+import pin from "../../../vendor/lese/pin.json";
+import { draftAgentTask } from "./draftAgentTask";
+import { MAX_TASK_PAYLOAD_ITEMS, MAX_TASK_TITLE_BYTES } from "./taskDraft";
 
 type State = "locked" | "loading" | "ready" | "running" | "verified" | "failed";
 interface Grant { lifetime: AbortController; agent?: DraftAgent; running?: boolean }
@@ -80,6 +83,14 @@ export default function TaskDraftAgent({ controls, busy, full }: { controls: Dra
   return <section className="panel task-draft-agent" aria-labelledby="draft-agent-label">
     <h3 id="draft-agent-label">{t("draftAgent.name")}</h3>
     <p className="meta">{t("draftAgent.scope")}</p>
+    <details className="draft-agent-guide" data-testid="lese-guide">
+      <summary>{t("draftAgent.guide")} <span className="count-badge" dir="ltr">Lese {pin.projectVersion}</span></summary>
+      <ul>
+        <li>{t("draftAgent.visible")}</li>
+        <li><code dir="ltr">{draftAgentTask.id}</code> {t("draftAgent.input", { bytes: MAX_TASK_TITLE_BYTES, max: MAX_TASK_PAYLOAD_ITEMS })}</li>
+        <li>{t("draftAgent.check")}</li>
+      </ul>
+    </details>
     <div className="task-draft-actions">
       {grant.current
         ? <button type="button" className="button-secondary" data-testid="lese-revoke" onClick={lock}>{t("draftAgent.revoke")}</button>

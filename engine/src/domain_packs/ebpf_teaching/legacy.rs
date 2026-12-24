@@ -2,7 +2,11 @@
 use std::sync::OnceLock;
 
 use crate::{
-    models::{collaboration::AssessmentVerdict, learning::LabDefinition},
+    models::{
+        collaboration::AssessmentVerdict,
+        command::{CommandResponse, CommandType},
+        learning::LabDefinition,
+    },
     services::task_catalog::TaskCatalog,
 };
 
@@ -10,6 +14,18 @@ use super::{
     rules::{LabRule, LAB_RULES},
     task_ref, EbpfTeachingPack, LabRunEvidence,
 };
+
+/// The historical command is navigation only. The shell cannot supply a path or an action.
+pub(crate) fn experiment_handoff() -> CommandResponse {
+    CommandResponse {
+        ok: true,
+        command_type: CommandType::RunExperiment,
+        message: "open the eBPF workspace to configure and run an experiment".to_string(),
+        modules: None,
+        module: None,
+        next_path: Some("/ebpf".to_string()),
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LabAssessment {

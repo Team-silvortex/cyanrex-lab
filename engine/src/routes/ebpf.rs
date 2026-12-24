@@ -16,6 +16,7 @@ use tokio::{
 };
 
 use crate::{
+    domain_packs::ebpf_teaching::EbpfTeachingPack,
     models::{
         ebpf::{
             EbpfAttachmentDetailListResponse, EbpfAttachmentListResponse, EbpfCheckBackend,
@@ -23,7 +24,7 @@ use crate::{
             EbpfCompletionResponse, EbpfDetachRequest, EbpfDetachResponse,
             EbpfRemoteCheckCancelRequest, EbpfRemoteCheckResponse, EbpfRemoteCheckStatusQuery,
             EbpfRemoteCheckSubmitRequest, EbpfRunRequest, EbpfRunResponse, EbpfRuntimeBackend,
-            EbpfTemplate,
+            EbpfTemplate, MAX_EBPF_SOURCE_BYTES,
         },
         event::{Event, EventCategory, EventSeverity},
         runner_agent::{RunnerAgentIsolation, RunnerAgentState},
@@ -40,8 +41,6 @@ use crate::{
     timestamp::UtcTimestamp,
     AppState,
 };
-
-const MAX_EBPF_SOURCE_BYTES: usize = 256 * 1024;
 
 fn runner_operation_status(error: &RunnerOperationError) -> StatusCode {
     match error {
@@ -63,4 +62,3 @@ include!("ebpf/remote_check.inc.rs");
 include!("ebpf/completion.inc.rs");
 include!("ebpf/stream.inc.rs");
 include!("ebpf/ringbuf.inc.rs");
-include!("ebpf/templates.inc.rs");

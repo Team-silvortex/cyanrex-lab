@@ -6,6 +6,7 @@ const settings: AiAgentSettings = await client.aiAgents.settings();
 await client.aiAgents.updateSettings({ expected_revision: settings.revision, profiles: settings.profiles, default_profile_id: settings.default_profile_id });
 const operation: AgentToolOperationName = "getHealth";
 const bridge = createAgentBridge(client, { operations: [operation] });
+const modelInstructions: string = bridge.instructions();
 await bridge.executeCalls("custom", [{ id: "one", name: operation, arguments: {} }]);
 bridge.tools("anthropic_messages");
 normalizeAgentCalls("openai_responses", []);

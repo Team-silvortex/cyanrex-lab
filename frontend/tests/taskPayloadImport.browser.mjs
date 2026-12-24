@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import { interfaceLocales } from "./helpers/interfaceLocales.mjs";
 import {
-  setupTask, taskDraft, textItem, confirmation, approve,
+  taskDraft, textItem, confirmation, approve, duringInputRead, duringManifestHash,
 } from "./helpers/taskPayloadEditorBrowser.mjs";
+import { catalogWorkspace, original, privateValues } from "./helpers/taskPayloadCatalogBrowser.mjs";
 
 let browser;
 before(async () => {
@@ -14,57 +16,7 @@ before(async () => {
 after(async () => { await browser?.close(); });
 
 const read = path => readFile(new URL("../../" + path, import.meta.url));
-const original = taskDraft([textItem("old", { filename: "kept.txt", revision: 7, text: "Keep my text." })], "Existing draft");
-const privateValues = /private-check-label|private-evidence-directory|private_new_stage|private-follow-up/;
-
-async function workspace(t, touch = false) {
-  const f = await setupTask(browser, touch ? { touch, viewport: { width: 390, height: 844 } } : {});
-  t.after(async () => {
-    try { await f.assertLocalOnly(); } finally { await f.close(); }
-  });
-  const { page } = f;
-  const press = button => touch ? button.tap() : button.click();
-  const dialog = confirmation(page);
-  async function pick(button, name, buffer) {
-    const [picker] = await Promise.all([page.waitForEvent("filechooser"), press(button)]);
-    assert.equal(picker.isMultiple(), false);
-    await picker.setFiles({ name, mimeType: "application/json", buffer });
-  }
-  async function choose(format, buffer) {
-    const button = page.getByTestId("task-payload-import-" + format);
-    if (!await button.isVisible()) await press(page.getByTestId("task-payload-import-toggle"));
-    await pick(button, "input.json", buffer);
-  }
-  async function review(format, buffer, expected) {
-    await choose(format, buffer);
-    await dialog.waitFor();
-    const preview = await dialog.innerText();
-    assert.ok(preview.includes(expected.title));
-    for (const item of expected.payload) {
-      assert.ok(preview.includes(item.filename));
-      assert.ok(preview.includes(item.text), "preview includes the full text of " + item.filename);
-    }
-    assert.doesNotMatch(await dialog.textContent(), privateValues);
-    assert.equal(await page.getByTestId("task-title").inputValue(), original.title);
-    assert.deepEqual(await f.ids(), ["old"]);
-  }
-  async function confirm() {
-    await press(approve(page));
-    await dialog.waitFor({ state: "detached" });
-  }
-  async function reopen(expected) {
-    const exported = await f.export();
-    assert.deepEqual(exported, expected);
-    await press(page.getByTestId("task-draft-reset"));
-    await confirm();
-    assert.deepEqual(await f.ids(), []);
-    await f.chooseImport(exported);
-    await confirm();
-    assert.deepEqual(await f.export(), expected);
-  }
-  await f.import(original);
-  return { ...f, press, pick, choose, review, confirm, reopen };
-}
+const workspace = (t, touch) => catalogWorkspace(browser, t, touch);
 
 test("touch catalog shows local formats and filters without opening a picker or replacing the draft", { timeout: 90000 }, async t => {
   const f = await workspace(t, true);
@@ -136,19 +88,25 @@ test("catalog filtering follows the current interface language and keeps both fi
     assert.doesNotMatch(await catalog.innerText(), /taskDraft\./);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), locale);
     const names = new Set();
-    for (const id of ["minutes", "gewyvern"]) {
+    for (const id of ["minutes", "gewyvern", "ebpf"]) {
       const card = page.getByTestId("task-payload-card-" + id);
       const title = await card.getByRole("heading").innerText();
       await search.fill(title);
       assert.equal(await catalog.getByRole("article").count(), 1);
-      const button = card.getByRole("button");
+      const button = card.getByRole("button").and(card.getByTestId("task-payload-import-" + id));
+      assert.equal(await button.getAttribute("type"), "button");
       const name = await button.getAttribute("aria-label");
       assert.ok(name.includes(title));
       names.add(name);
       assert.ok((await button.boundingBox()).height >= 44, locale);
+      if (id === "ebpf") {
+        const sample = card.getByRole("button").and(card.getByTestId("task-payload-example-ebpf"));
+        assert.ok((await sample.innerText()).trim());
+        assert.ok((await sample.boundingBox()).height >= 44, locale);
+      }
       await search.fill("");
     }
-    assert.equal(names.size, 2);
+    assert.equal(names.size, 3);
   }
   assert.deepEqual(await f.export(), original);
 });
@@ -176,32 +134,6 @@ test("minutes preview can be canceled and reselected, and only replacement retir
   }
   await f.reopen(expected);
 });
-
-async function duringInputRead(f, format, input, act) {
-  // Delay one actual local read, leaving the native result, parser and UI intact.
-  const held = await f.page.evaluateHandle(() => {
-    const read = FileReader.prototype.readAsArrayBuffer;
-    const state = { release: null, restore() { FileReader.prototype.readAsArrayBuffer = read; } };
-    FileReader.prototype.readAsArrayBuffer = function (file) {
-      if (file.name !== "input.json") return read.call(this, file);
-      state.restore();
-      state.release = () => new Promise(resolve => {
-        this.addEventListener("loadend", () => requestAnimationFrame(() => resolve()), { once: true });
-        read.call(this, file);
-      });
-    };
-    return state;
-  });
-  try {
-    await f.choose(format, input);
-    await f.page.waitForFunction(state => Boolean(state.release), held);
-    await act();
-    await held.evaluate(state => state.release());
-  } finally {
-    await held.evaluate(state => state.restore());
-    await held.dispose();
-  }
-}
 
 test("editing while the selected file is being read invalidates the pending conversion", { timeout: 90000 }, async t => {
   const f = await workspace(t);
@@ -308,8 +240,10 @@ async function worklog(t, touch = false) {
     assert.deepEqual(await f.export(), original);
   }
   await open();
-  return { ...f, format, input, dialog, card, control, button, toggle, open, add, install, grant, cancel, preview };
+  const check = bytes => f.pick(control("check"), "candidate.json", bytes);
+  return { ...f, format, manifest, input, dialog, card, control, button, toggle, open, add, install, grant, cancel, preview, check };
 }
+
 
 test("touch plugin setup requires separate consent, and revoke and remove preserve the draft", { timeout: 90000 }, async t => {
   const f = await worklog(t, true);
@@ -378,6 +312,25 @@ test("revoking a plugin while its selected file is being read discards the late 
   await f.current(original.payload[0]);
 });
 
+test("keeping preview only interrupts the selected read and re-enabling replacement still requires consent", { timeout: 90000 }, async t => {
+  const f = await worklog(t, true);
+  await f.install();
+  await f.grant("preview");
+  await f.grant("replace");
+  await duringInputRead(f, f.format, f.input, () => f.control("restrict").tap());
+  assert.equal(await f.dialog.count(), 0);
+  assert.equal(await f.card.locator("[data-access]").getAttribute("data-access"), "preview");
+  await f.preview();
+  await f.press(f.control("allow-replace"));
+  await f.cancel();
+  await f.preview();
+  await f.grant("replace");
+  await f.choose(f.format, f.input);
+  assert.ok(await approve(f.page).isEnabled());
+  await f.cancel();
+  assert.deepEqual(await f.export(), original);
+});
+
 test("each plugin replacement requires review and retires the old catalog and grants", { timeout: 90000 }, async t => {
   const f = await worklog(t);
   await f.install();
@@ -418,9 +371,179 @@ test("page exit retires an outstanding plugin confirmation before a history rest
   await f.dialog.waitFor();
   await exitAndReturn();
   await f.install();
+  await f.check(await read("examples/worklog-plugin-v2.json"));
+  await f.dialog.waitFor();
+  await exitAndReturn();
+  await f.install();
   await f.grant("preview");
   await f.grant("replace");
   await f.choose(f.format, f.input);
   await f.dialog.waitFor();
   await exitAndReturn();
+});
+
+const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
+const candidate = (f, overrides) => Buffer.from(JSON.stringify({ ...JSON.parse(f.manifest), ...overrides }));
+
+test("a fingerprint kept by the user works after reload, but a matching file never recovers permissions", { timeout: 90000 }, async t => {
+  const f = await worklog(t);
+  await f.install();
+  await f.grant("preview");
+  await f.grant("replace");
+  const remembered = await f.card.locator(".task-plugin-hash code").textContent();
+  f.page.once("dialog", dialog => dialog.accept());
+  await f.page.reload();
+  await f.page.getByTestId("task-title").waitFor();
+  await f.open();
+  assert.equal(await f.card.count(), 0);
+  const compare = async bytes => {
+    await f.pick(f.page.getByTestId("task-plugin-add"), "worklog.json", bytes);
+    await f.dialog.getByTestId("safety-check-sha256").click();
+    await f.dialog.getByTestId("safety-expected-sha256").fill(remembered);
+  };
+  await compare(Buffer.concat([f.manifest, Buffer.from("\n")]));
+  assert.ok(await approve(f.page).isDisabled());
+  await f.cancel();
+  await compare(f.manifest);
+  await f.confirm();
+  assert.equal(await f.card.locator("[data-access]").getAttribute("data-access"), "blocked");
+  assert.ok(await f.button.isDisabled());
+});
+
+test("a trusted file checksum can be required on touch without implying publisher trust or granting access", { timeout: 90000 }, async t => {
+  const f = await worklog(t, true);
+  await f.page.setViewportSize({ width: 320, height: 800 });
+  const value = sha256(f.manifest);
+  await f.add();
+  await f.dialog.waitFor();
+  assert.ok((await f.dialog.innerText()).includes(value));
+  await f.dialog.getByTestId("safety-check-sha256").tap();
+  const input = f.dialog.getByTestId("safety-expected-sha256");
+  for (const text of ["", value.slice(1), value + "0", "0".repeat(64), " " + value + " !"]) {
+    await input.fill(text);
+    assert.ok(await approve(f.page).isDisabled());
+  }
+  await input.fill(" " + value.toUpperCase() + " ");
+  assert.match(await f.dialog.innerText(), /指纹一致.*无法验证发布者/);
+  assert.ok(await approve(f.page).isEnabled());
+  await input.fill("");
+  assert.ok(await approve(f.page).isDisabled());
+  await input.fill(value);
+  assert.ok(await f.dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  await f.confirm();
+  assert.ok(await f.button.isDisabled());
+  assert.ok((await f.card.innerText()).includes(value));
+  assert.match(await f.card.innerText(), /来源未验证/);
+  assert.ok(await f.card.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  assert.deepEqual(await f.export(), original);
+});
+
+test("file identity, same-version conflict, older version and wrong plugin cannot replace a live mapping", { timeout: 90000 }, async t => {
+  const f = await worklog(t);
+  await f.install();
+  await f.grant("preview");
+  const error = f.page.getByTestId("task-plugin-error");
+  for (const [file, reason] of [[f.manifest, /清单文件一致/],
+    [Buffer.concat([f.manifest, Buffer.from("\n")]), /版本号相同.*文件不同/],
+    [candidate(f, { permissions: ["selected-json.preview"] }), /版本号相同.*文件不同/]]) {
+    await f.check(file);
+    await f.dialog.waitFor();
+    const text = await f.dialog.innerText();
+    assert.match(text, reason);
+    assert.ok(text.includes(sha256(f.manifest)) && text.includes(sha256(file)));
+    assert.equal(await f.dialog.getByRole("button").count(), 1);
+    await f.page.keyboard.press("Escape");
+    await f.dialog.waitFor({ state: "detached" });
+    assert.ok(await f.button.isEnabled());
+  }
+  await f.check(candidate(f, { name: "example.wrong", pluginVersion: 3 }));
+  await error.filter({ hasText: "标识不符" }).waitFor();
+  assert.equal(await f.card.getByRole("alert").count(), 1, "the error belongs to the card that requested the comparison");
+  await f.check(candidate(f, { pluginVersion: 3, permissions: ["selected-json.preview", "private"] }));
+  await error.filter({ hasText: "清单无效" }).waitFor();
+  assert.doesNotMatch(await error.innerText(), /private/);
+  assert.equal(await f.dialog.count(), 0);
+  await f.preview();
+  await f.check(await read("examples/worklog-plugin-v2.json"));
+  await f.confirm();
+  await f.check(f.manifest);
+  assert.match(await f.dialog.innerText(), /版本较旧/);
+  assert.equal(await f.dialog.getByRole("button").count(), 1);
+  await f.page.keyboard.press("Escape");
+  assert.match(await f.card.innerText(), /v2/);
+  assert.ok(await f.button.isDisabled());
+});
+
+test("reviewing an upgrade on a phone shows the permission and field changes, cancel preserves grants and confirm resets them", { timeout: 90000 }, async t => {
+  const f = await worklog(t, true);
+  await f.install();
+  await f.grant("preview");
+  await f.grant("replace");
+  const next = await read("examples/worklog-plugin-v2.json");
+  await f.check(next);
+  const details = await f.dialog.innerText();
+  for (const label of ["v1", "v2", "− draft.replace", "− next → next.txt", "+ next → follow-up.txt", "未授权",
+    sha256(f.manifest), sha256(next)]) assert.ok(details.includes(label), label);
+  await f.dialog.getByTestId("safety-check-sha256").tap();
+  await f.dialog.getByTestId("safety-expected-sha256").fill(sha256(f.manifest));
+  assert.ok(await approve(f.page).isDisabled());
+  assert.ok(await f.dialog.evaluate(node => {
+    const result = node.querySelector("#safety-sha256-result").getBoundingClientRect();
+    const input = node.querySelector("#safety-expected-sha256").getBoundingClientRect();
+    const actions = node.querySelector(".safety-actions").getBoundingClientRect();
+    return input.top >= node.getBoundingClientRect().top && result.bottom <= actions.top
+      && actions.bottom <= innerHeight && node.scrollWidth <= node.clientWidth + 1;
+  }), "the checksum field and mismatch warning stay above the action buttons");
+  await f.cancel();
+  assert.equal(await f.card.locator("[data-access]").getAttribute("data-access"), "replace");
+  await f.check(next);
+  await f.dialog.getByTestId("safety-check-sha256").tap();
+  await f.dialog.getByTestId("safety-expected-sha256").fill(sha256(next));
+  await f.confirm();
+  assert.equal(await f.card.locator("[data-access]").getAttribute("data-access"), "blocked");
+  assert.ok(await f.button.isDisabled());
+  assert.deepEqual(await f.export(), original);
+  await f.grant("preview");
+  assert.equal(await f.control("allow-replace").count(), 0);
+  await f.choose(f.format, f.input);
+  assert.match(await f.dialog.innerText(), /follow-up\.txt/);
+  assert.equal(await f.dialog.getByRole("button").count(), 1);
+  await f.page.keyboard.press("Escape");
+  await f.check(candidate(f, { pluginVersion: 3 }));
+  assert.match(await f.dialog.innerText(), /\+ draft\.replace/);
+  await f.confirm();
+  assert.ok(await f.button.isDisabled());
+  assert.equal(await f.control("allow-replace").count(), 0);
+  await f.grant("preview");
+  await f.preview();
+  assert.ok(await f.control("allow-replace").isVisible());
+});
+
+test("revocation dismisses a pending version check even when hashing finishes after a new grant", { timeout: 90000 }, async t => {
+  const f = await worklog(t);
+  await f.install();
+  await f.grant("preview");
+  await duringManifestHash(f, await read("examples/worklog-plugin-v2.json"), async () => {
+    await f.control("revoke").click();
+    await f.grant("preview");
+  });
+  assert.equal(await f.dialog.count(), 0);
+  assert.equal(await f.page.getByTestId("task-plugin-error").count(), 0);
+  assert.match(await f.card.innerText(), /v1/);
+  await f.preview();
+});
+
+test("without Web Crypto a mapping stays unverified and matching names or versions cannot establish file equality", { timeout: 90000 }, async t => {
+  const f = await worklog(t);
+  await f.page.evaluate(() => Object.defineProperty(crypto, "subtle", { value: undefined, configurable: true }));
+  await f.add();
+  assert.match(await f.dialog.innerText(), /无法获取指纹/);
+  assert.equal(await f.dialog.getByTestId("safety-check-sha256").count(), 0);
+  await f.confirm();
+  assert.ok(await f.button.isDisabled());
+  await f.check(f.manifest);
+  assert.match(await f.dialog.innerText(), /无法核对文件是否一致/);
+  assert.equal(await f.dialog.getByRole("button").count(), 1);
+  await f.page.keyboard.press("Escape");
+  assert.deepEqual(await f.export(), original);
 });

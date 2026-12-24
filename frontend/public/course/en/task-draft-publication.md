@@ -15,7 +15,8 @@ matches your file. Both work locally.
 | File | Action |
 |---|---|
 | [Raw minutes](../../engine/tests/fixtures/meeting-minutes.json) or a [raw report](../../engine/tests/fixtures/gewyvern/release-gate.json) | Open **Plugin catalog**. On the **Meeting minutes** or **Gewyvern release report** card, click **Choose file to preview**. Select one JSON file up to 256 KiB. Review the title and each text item before confirming **Replace draft**. |
-| [Meeting minutes draft](../../examples/meeting-minutes.json) or [Gewyvern review draft](../../examples/gewyvern-review.json) | **Open task draft** → select the converted file and confirm. Recipients can reopen downloaded drafts without the original tool. |
+| [Raw eBPF lesson](../../engine/tests/fixtures/ebpf-lesson.json) | In **Plugin catalog** choose **eBPF lesson** and preview the JSON file (up to 2 MiB). To start without a file, choose **Preview example**. |
+| [eBPF lesson draft](../../examples/ebpf-lesson.json), [Meeting minutes draft](../../examples/meeting-minutes.json) or [Gewyvern review draft](../../examples/gewyvern-review.json) | **Open task draft** → select the converted file and confirm. Recipients can reopen downloaded drafts without the original tool. |
 
 Search by name, description, format identifier or output filename. For example, searching for
 `actions.txt` finds the meeting minutes plugin. The **Optional** label means the plugin produces
@@ -34,11 +35,14 @@ cargo run --locked --manifest-path engine/Cargo.toml --example task_payload -- -
 cargo run --locked --manifest-path engine/Cargo.toml --example task_payload -- --list-json
 cargo run --locked --manifest-path engine/Cargo.toml --example task_payload -- cyanrex.meeting-minutes 1 \
   < engine/tests/fixtures/meeting-minutes.json > meeting-draft.json
+cargo run --locked --manifest-path engine/Cargo.toml --example task_payload -- cyanrex.ebpf-lesson 1 \
+  < engine/tests/fixtures/ebpf-lesson.json > lesson-draft.json
 ```
 
 | Input format | Conversion |
 |---|---|
 | `cyanrex.meeting-minutes` version 1 | The [source document](../../engine/tests/fixtures/meeting-minutes.json) requires nonblank `title` and `minutes` strings. A nonblank optional `actions` string becomes a second editable text item. Follow-ups remain plain text. |
+| `cyanrex.ebpf-lesson` version 1 | Keep the source in `lesson.bpf.c` (C) and any nonblank notes in `lesson-notes.txt` (plain text). |
 | `gewyvern.release-gate` version 1 | Keep only fixed status fields and a stage count from the [release report](review-http.md#review-a-gewyvern-report) for human review. |
 
 The [plugin manifest](../../engine/src/domain_packs/task-payload-catalog.json) defines input formats,
@@ -54,6 +58,26 @@ ordered text items. The platform sets the initial local revision, encodes `cyanr
 checks those exact bytes with the strict importer below. Use `PreparedTaskDraft::as_bytes()` for a
 download or `into_publication_plan()` for the [Session publication workflow](session-task-draft-publication.md).
 The draft carries no plugin binding, grant or verdict. Conversion cannot create a task, invite anyone or start a run.
+
+### eBPF lessons
+
+1. In the teaching workspace (`/ebpf`), expand **eBPF lesson** under the runtime settings.
+   Enter a script title and source. Optional class notes stay on this page only. Choose **Preview lesson**,
+   review all the text, then **Download lesson**. This requests a local `cyanrex-ebpf-lesson.json` download.
+   Check the saved file before leaving. The workspace’s usual authorized diagnostics remain separate.
+2. In **Task draft** (`/tasks/new`), preview that file or the example on the **eBPF lesson** card.
+   The example contains a data flow diagram in C comments and a review prompt. Confirm replacement to edit the
+   source and notes independently. The draft editor can do this without a Linux runner.
+3. To send the edited lesson back as JSON, choose **Download in this format** on the same card and
+   confirm the preview. The original file slots, order, names and languages must still match. The converter
+   reopens the result and compares the title and texts. If a change would be lost, such as an added file or
+   a cleared notes item, download the complete task draft instead. Local revision counters belong to the draft.
+
+The raw file requires `format` equal to `cyanrex.ebpf-lesson`, integer `version` equal to 1, a nonblank
+`title` (up to 256 UTF-8 bytes) and nonblank `source`. Optional `notes` must also be a string. Each decoded
+text item has a 256 KiB UTF-8 limit. Duplicate and extra fields are rejected, including settings, identities
+and grades. Both downloads contain private text. Review it before sharing. Exchanging text does not
+run code, restore a lab attempt or grant access to a runtime.
 
 ## Third-party text mappings
 
@@ -75,10 +99,68 @@ It does not verify the source. Plugins cannot run code, use the network or stora
 To adapt the example, map `titleField` to the title and `outputs` to one to eight distinct `.txt`
 files. Require at least one output. Input files may contain only the declared top-level string fields.
 
-**Revoke access** immediately cancels pending reads. **Remove plugin** requires confirmation.
-Neither changes the draft text. Remove the old entry before adding and authorizing the same name again,
-even for a different version. Up to eight third-party plugins and their grants live in memory for this
-draft only. Replacing or clearing the draft or leaving the page removes them all.
+**Keep preview only** withdraws permission to request replacement. **Revoke access** also disables
+preview. Both immediately cancel pending reads, so you must select the file again even after restoring
+access. **Remove plugin** requires confirmation. All three leave your draft text intact.
+Up to eight third-party plugins and their grants live in memory for this
+draft only. Replacing or clearing the draft or leaving the page removes them all. **Add plugin** rejects
+duplicate names. Use **Check version** on the existing card to review an update.
+
+### Plugin OS compatibility
+
+Cyanrex targets clients on every platform. Check each operation **where it runs**. A phone can edit
+eBPF lesson material or read an existing Gewyvern report. Those operations only convert files.
+Linux kernel functionality remains with the appropriate managed host. A browser compatibility
+label grants no kernel capability.
+
+Legacy text mappings use `version: 1` and work across systems. They cannot specify OS restrictions.
+Use the [version 2 example](../../examples/restricted-worklog-plugin.json) to add them. The manifest
+schema version is separate from `pluginVersion`, which must increase when updating a plugin.
+
+```json
+{
+  "platforms": {
+    "supported": ["linux", "macos", "windows", "android", "ios"],
+    "blocked": ["android", "ios"]
+  }
+}
+```
+
+`supported` lists at least one technically compatible OS. `blocked` is the subset excluded by plugin
+policy. Supply both lists, even when the second is empty. Each accepts unique identifiers from the five
+shown above plus `chromeos`. The `ios` identifier includes iPadOS. Add the example to the catalog
+and try it with [the work log input](../../examples/worklog-input.json).
+
+| System reported by this browser | Example plugin behavior |
+|---|---|
+| Linux, macOS, Windows | Eligible for preview with an explicit grant |
+| Android, iOS, iPadOS | Blocked by policy |
+| ChromeOS | Unsupported |
+| Unknown or conflicting | This plugin is disabled. Portable plugins stay available. |
+
+Users can still inspect the card, compare updates, revoke access and remove the plugin. Ineligible
+plugins cannot gain access or select an input. Conversion and confirmed replacement recheck compatibility.
+Browser hints do not authenticate a device, grant native access or replace server policy.
+The Engine's OS cannot determine compatibility for an operation that runs in the browser.
+
+### Check and update a plugin
+
+1. Click **Check version** on the `example.worklog` card and select
+   [worklog-plugin-v2.json](../../examples/worklog-plugin-v2.json). Follow the plus and minus signs
+   to see how the new manifest maps `next` to `follow-up.txt` and drops `draft.replace`.
+2. If you kept a fingerprint from a previous review or obtained one independently, click
+   **Check a known SHA-256** and paste the 64 hexadecimal digits for the selected file. Once you
+   start this check, you can only confirm a match. Cancel to keep the current plugin and permissions.
+3. Confirm **Update plugin**. The new version occupies the same position and starts with **No access**.
+   Your draft and other plugins stay unchanged. Grant preview again and select the same
+   [worklog-input.json](../../examples/worklog-input.json) to see the new filename. This version
+   requests preview only.
+
+Updates require the same `name` and a higher `pluginVersion`. Older and equal versions open for
+inspection only. The fingerprint covers the original file bytes, including line endings. A match
+establishes file consistency only. The publisher remains unverified. Browsers without Web Crypto
+show **Fingerprint unavailable** and cannot establish that two files at the same version match.
+After a reload, add the manifest again and grant permissions manually.
 
 ## Import contract and compatibility
 

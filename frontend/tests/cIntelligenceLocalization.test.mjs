@@ -15,8 +15,8 @@ finally { resolver.deregister(); }
 
 // Load the actual TypeScript provider; only resolve its existing extensionless dependency.
 // This does not copy a provider or load the UI's extensionless translation aggregate.
-const source = await readFile(new URL("../src/utils/cEbpfIntelligence.ts", import.meta.url), "utf8");
-const dependency = new URL("../src/utils/semanticCompletion.ts", import.meta.url).href;
+const source = await readFile(new URL("../src/features/ebpf/cEbpfIntelligence.ts", import.meta.url), "utf8");
+const dependency = new URL("../src/features/ebpf/semanticCompletion.ts", import.meta.url).href;
 const output = ts.transpileModule(source.replace('from "./semanticCompletion"', `from "${dependency}"`), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
 }).outputText;

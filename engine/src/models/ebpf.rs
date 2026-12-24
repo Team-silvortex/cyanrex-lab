@@ -152,6 +152,9 @@ impl EbpfRunResponse {
     }
 }
 
+/// Shared input limit for eBPF documents and the existing workbench.
+pub(crate) const MAX_EBPF_SOURCE_BYTES: usize = 256 * 1024;
+
 #[derive(Debug, Clone, Serialize)]
 pub struct EbpfTemplate {
     pub id: String,

@@ -1,0 +1,7 @@
+{
+  "format": "cyanrex.ebpf-lesson",
+  "version": 1,
+  "title": "观察记录 · Reading notes",
+  "source": "/* Compare the two diagrams. */\r\n/* Event → eBPF program → Map */\r\n/* Map → Application */\r\n",
+  "notes": "图中谁向映射表写入数据？谁读取结果？\nWhich component writes to the map? Which one reads the result?"
+}

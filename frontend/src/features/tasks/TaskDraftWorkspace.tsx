@@ -8,6 +8,7 @@ import { MAX_TASK_PAYLOAD_ITEMS } from "./taskDraft";
 import TaskDraftActions from "./TaskDraftActions";
 import { useTaskDraftController } from "./useTaskDraftController";
 import TaskDraftAgent from "./TaskDraftAgent";
+import TaskTextJob from "./TaskTextJob";
 
 type PayloadRowsProps = {
   items: readonly { id: string; filename: string }[];
@@ -39,7 +40,7 @@ export default function TaskDraftWorkspace() {
   const titleField = useRef<HTMLInputElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const payloadList = useRef<HTMLUListElement>(null);
-  const { draft, generation, selectedId, selected, dirty, notice, plugins, busy, dialog,
+  const { draft, generation, selectedId, selected, dirty, notice, plugins, downloadFor, textJob, busy, dialog,
     readGrantedDraft, changeTitle, addText, changeItem, removeText, reset, importDraft, importFiles, importPayload, exportDraft, selectItem,
   } = useTaskDraftController(t);
   const { nativeInput, onInputModeChange, inputRef, showBody } = useEditorInput();
@@ -66,7 +67,7 @@ export default function TaskDraftWorkspace() {
         <input ref={titleField} data-testid="task-title" value={draft.title} maxLength={256} disabled={busy}
           placeholder={t("taskDraft.titlePlaceholder")} onChange={event => changeTitle(event.target.value)} />
       </label>
-      <TaskDraftActions key={generation} busy={busy} plugins={plugins} importPayload={importPayload}>
+      <TaskDraftActions key={generation} busy={busy} plugins={plugins} importPayload={importPayload} downloadFor={downloadFor}>
         <input data-testid="task-draft-import" ref={upload} hidden type="file" accept=".json,application/json" disabled={busy}
           onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; importDraft(file); }} />
         <button type="button" className="button-secondary" disabled={busy} onClick={() => upload.current?.click()}>{t("taskDraft.import")}</button>
@@ -108,6 +109,7 @@ export default function TaskDraftWorkspace() {
         {activeEditor ?? <div className="panel task-payload-empty"><h3>{t("taskDraft.emptyTitle")}</h3><p className="meta">{t("taskDraft.emptyDescription")}</p></div>}
       </section>
     </div>
+    <TaskTextJob key={"text-job-" + generation} controls={textJob} filename={selected?.filename} full={full} busy={busy} />
     {agentPanel}
   </div>;
 }

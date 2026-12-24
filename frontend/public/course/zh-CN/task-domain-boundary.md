@@ -15,10 +15,25 @@
 
 ## 负载与评估
 
-**未发布。** 领域包可以单独提供[内容适配器](task-draft-publication.md#内置负载适配器)，无需同时提供模板或评估器。
+从 **0.8.4** 起，领域包可以单独提供[内容适配器](task-draft-publication.md#内置负载适配器)，无需同时提供模板或评估器。
 转换时由宿主选定输入格式及版本。输入版本、可移植草稿版本和持久化的任务定义版本分别管理。
 会议纪要与 Gewyvern 审阅只需要可编辑的文本。原有 eBPF 教学包评估实验时仍要求类型匹配的证据和指定版本的评估策略。
 导入文本不会获得评估或执行权限。
+
+### 内置 eBPF 教学包
+
+0.8.4 保留现有课程作为内置领域包范例。教学文档可跨工作区交换，评估和 Linux 运行权限由宿主控制。
+后续接入其他内容转换器时，通用草稿模型无需增加领域字段。
+
+| 边界 | 归属与契约 |
+|---|---|
+| 课程定义 | [EbpfTeachingPack](../../engine/src/domain_packs/ebpf_teaching/mod.rs) 提供 `cyanrex.ebpf_teaching` v1 的 5 个实验定义、对应评估策略和 48 个模板的[有序目录](../../engine/src/domain_packs/ebpf_teaching/templates/mod.rs)。旧接口读取同一份目录。 |
+| 文本交换 | [Rust](../../engine/src/domain_packs/mod.rs) 和[浏览器](../../frontend/src/domainPacks/builtins.ts) 分别将共享清单绑定到静态引入的转换器。[教学包 v1](task-draft-publication.md#ebpf-教学包) 转为 `cyanrex.task-draft` v1，源码槽位由内置包指定为 C，其余文本默认使用纯文本。 |
+| 工作区 | [教学视图](../../frontend/src/domainPacks/teachingViews.ts) 提供导航、审阅入口可见性、实验链接及匹配事件的文本标记。[原实验命令](../../engine/src/domain_packs/ebpf_teaching/legacy.rs)只返回固定的工作区链接。教学页单独加载工作区，编辑草稿无需教学控制器和编译诊断。 |
+| HTTP | [教学路由](../../engine/src/application/ebpf_teaching.rs) 贡献 18 个已登录、4 个教学管理和 5 个管理操作。[宿主](../../engine/src/application.rs) 在应用原有权限检查前分别合入各组。独立平台宿主不挂载这些路由。 |
+
+教学包文件不携带评估绑定、运行证据、会话或授权。C 语言标签只选择编辑支持。加载器、执行器、存储和权限检查
+仍由原宿主负责。本次范围不含动态运行时注册或第三方代码执行。第三方文本映射保持各自的显式授权，不能读取草稿做导出。
 
 ## 职责与组合
 

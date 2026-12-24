@@ -86,6 +86,21 @@ and an explicit SDK tool bridge over reviewed existing operations. Provider tran
 with the host; write tools require per-call trusted approval and still use the current Engine session.
 This is not the signed Runner protocol, autonomous participants or general Task orchestration.
 
+### Cross-platform clients and plugins
+
+Cyanrex targets cross-platform collaboration. Check compatibility and authorization where each operation runs.
+
+| Operation | Location | Constraint |
+|---|---|---|
+| Edit a local draft, browse the catalog, convert existing lessons or reports | Browser | Portable text operations need no Linux host |
+| [Third-party mappings](task-draft-publication.md#plugin-os-compatibility) | Browser | Check manifest and current environment, then require a separate grant. Unknown systems disable restricted plugins |
+| [Model processing](ai-agent-integration.md#use-your-own-model-for-text) | Independent Node.js host | Operator selects provider, model and key reference. Review the result again in the browser |
+| Linux kernel functionality | Managed runtime | The actual host and its existing policies govern access. Client OS hints grant nothing |
+
+Different workflows can reuse the eBPF template type, input limit and event labels. The teaching pack owns
+specific lesson templates, lab identities and assessment rules. Native packages and real-device acceptance
+are tracked separately from this division of responsibilities.
+
 ## 1. System Context
 
 The following topology is the running teaching application, not the target platform deployment.
@@ -387,7 +402,8 @@ Important rules:
   `credentials: "include"`.
 - `SidebarLayout` is the client-side navigation and route visibility gate. It improves the user
   experience, but the Engine remains the authoritative authorization boundary.
-- eBPF editing behavior belongs in `src/features/ebpf/`; route markup belongs in `pages/ebpf.tsx`.
+- `pages/ebpf.tsx` exposes the [teaching workspace](../../frontend/src/features/ebpf/EbpfWorkspace.tsx).
+  Editor controls and C completion live alongside it. The task editor imports only the pack’s local text converter.
 - `/tasks/new` owns a task draft and optional payload items; `/editor` is a compatibility entry to
   the same container. The controlled editor has 14 local language profiles and does not depend on
   task type or the eBPF controller. The sidebar login gate remains; language tools confer no execution
@@ -551,7 +567,9 @@ services and successful integration fixtures are not evidence that startup or HT
 
 ### Route access tiers
 
-`application.rs` groups routes by their authoritative server-side policy:
+The host in `application.rs` merges the [teaching routes](../../engine/src/application/ebpf_teaching.rs)
+into the matching access tiers before applying session, role and CSRF middleware. The separate
+platform host does not mount these routes. The server enforces the following policies.
 
 | Tier | Typical endpoints | Enforcement |
 |---|---|---|

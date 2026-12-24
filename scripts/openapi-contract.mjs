@@ -42,17 +42,25 @@ export function extractEngineOperations(source) {
   return [...operations].sort();
 }
 
-export function extractEngineAccess(source) {
-  const accessByOperation = {};
-  const functionPattern = /\bfn\s+([a-zA-Z0-9_]+)\s*\([^)]*\)\s*->[^\{]+\{/g;
-
+function routerBodies(source) {
+  const functions = new Map();
+  const functionPattern = /\bfn\s+(\w+)\s*\([^)]*\)\s*->\s*(?:axum::)?Router\b[^{]*\{/g;
   for (const match of source.matchAll(functionPattern)) {
-    const defaultAccess = ROUTER_ACCESS.get(match[1]);
-    if (!defaultAccess) continue;
     const open = source.indexOf("{", match.index);
     const close = findMatchingDelimiter(source, open, "{", "}");
     if (close === -1) throw new Error(`unbalanced router function ${match[1]}`);
-    for (const operation of extractEngineOperations(source.slice(open + 1, close))) {
+    if (functions.has(match[1])) throw new Error("duplicate router function " + match[1]);
+    functions.set(match[1], source.slice(open + 1, close));
+  }
+  return functions;
+}
+
+export function extractEngineAccess(source) {
+  const accessByOperation = {};
+  for (const [name, body] of routerBodies(source)) {
+    const defaultAccess = ROUTER_ACCESS.get(name);
+    if (!defaultAccess) continue;
+    for (const operation of extractEngineOperations(body)) {
       const access = operation === "POST /runner/agent/register"
         ? "runner-agent-bootstrap"
         : defaultAccess;
@@ -157,9 +165,53 @@ export function validateOpenApiDocument(document, input) {
   return [...new Set(errors)];
 }
 
+// Keep quoted paths intact. A route or middleware name in a comment is not a mount.
+function routeSource(source) {
+  return source.replace(/"(?:[^"\\]|\\.)*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g,
+    token => token.startsWith('"') ? token : " ");
+}
+
+// Keep access classification tied to the host's actual merge sites. A detached module
+// or a merge after its host guard must not appear as an authorized API in the SDK.
+export function composeTeachingRoutes(application, teaching) {
+  application = routeSource(application);
+  teaching = routeSource(teaching);
+  const host = routerBodies(application);
+  const pack = routerBodies(teaching);
+  const mounts = new Map([
+    ["authenticated_routes", "auth_and_csrf_guard"],
+    ["staff_routes", "teacher_or_admin_and_csrf_guard"],
+    ["admin_routes", "teacher_or_admin_and_csrf_guard"],
+  ]);
+  const pattern = /\.merge\(\s*ebpf_teaching::(\w+)\(\)\s*\)/g;
+  // Each contribution is the final merge, immediately followed by its host guard.
+  const hostGuard = /^\s*\.layer\(\s*middleware::from_fn_with_state\(\s*state\s*,\s*routes::auth::(\w+)\s*,?\s*\)\s*\)\s*$/;
+  if (pack.size !== mounts.size || [...application.matchAll(pattern)].length !== mounts.size)
+    throw new Error("unexpected teaching router layout");
+  for (const [name, guard] of mounts) {
+    const body = host.get(name) ?? "";
+    const fragment = pack.get(name);
+    const [mount, extra] = body.matchAll(pattern);
+    const tail = mount && body.slice(mount.index + mount[0].length);
+    if (!fragment || !extractEngineOperations(fragment).length || !mount || extra || mount[1] !== name
+      || hostGuard.exec(tail)?.[1] !== guard) {
+      throw new Error("missing or unguarded teaching router " + name);
+    }
+  }
+  return application.replace(pattern, (_, name) => ".merge(" + pack.get(name) + ")");
+}
+
+export async function readEngineApplication(projectRoot) {
+  const [application, teaching] = await Promise.all([
+    readFile(path.join(projectRoot, "engine/src/application.rs"), "utf8"),
+    readFile(path.join(projectRoot, "engine/src/application/ebpf_teaching.rs"), "utf8"),
+  ]);
+  return composeTeachingRoutes(application, teaching);
+}
+
 export async function checkRepositoryContract(projectRoot = defaultProjectRoot()) {
   const [application, sdk, rawDocument, cargo] = await Promise.all([
-    readFile(path.join(projectRoot, "engine/src/application.rs"), "utf8"),
+    readEngineApplication(projectRoot),
     readFile(path.join(projectRoot, "sdk-js/src/index.ts"), "utf8"),
     readFile(path.join(projectRoot, "engine/openapi/openapi.json"), "utf8"),
     readFile(path.join(projectRoot, "engine/Cargo.toml"), "utf8"),

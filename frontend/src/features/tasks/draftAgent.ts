@@ -4,6 +4,7 @@ import { AgentSession, createRegisteredAgentHost, createRegisteredApplication, c
 import { createWasmTransport } from "@leselang/bridge/wasm";
 import pin from "../../../vendor/lese/pin.json";
 import { draftAgentCatalog } from "./draftAgentCatalog";
+import { draftAgentTask } from "./draftAgentTask";
 import { MAX_TASK_PAYLOAD_ITEMS, type TaskDraft } from "./taskDraft";
 
 export interface DraftAgentControls {
@@ -79,7 +80,7 @@ export async function openDraftAgent(controls: DraftAgentControls, signal: Abort
       const draft = current();
       if (draft.payload.length >= MAX_TASK_PAYLOAD_ITEMS) throw new Error("taskDraft.tooMany");
       expected = draft;
-      try { return await session.submit("task prepare_draft:" + title); }
+      try { return await session.submit("task " + draftAgentTask.id + ":" + title); }
       finally { expected = undefined; }
     },
   };

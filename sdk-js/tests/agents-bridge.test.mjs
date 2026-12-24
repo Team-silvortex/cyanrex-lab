@@ -37,6 +37,34 @@ test("provider definitions preserve explicit selection, schemas and non-strict O
   assert.equal(bridge.tools("custom")[0].inputSchema.additionalProperties, false);
 });
 
+test("the model introduction describes just this bridge's read and approval scope without invoking anything", () => {
+  const { client, calls } = fake();
+  let approvals = 0;
+  const options = { operations: ["postScriptsDelete", "getHealth"], allowMutations: true,
+    approveMutation() { approvals++; return false; } };
+  const mixed = createAgentBridge(client, options);
+  const read = createAgentBridge(client, { operations: ["getEvents"] });
+  const empty = createAgentBridge(client, { operations: [] });
+  options.operations.push("getEvents");
+  mixed.tools("custom")[0].name = "untrusted";
+  const guide = mixed.instructions();
+  assert.match(guide, /Read-only.*getHealth/);
+  assert.match(guide, /approval.*postScriptsDelete/i);
+  assert.match(guide, /unconfirmed/);
+  assert.match(guide, /not_attempted/);
+  assert.doesNotMatch(guide, /untrusted|getEvents|https?:|Bearer/);
+  assert.match(read.instructions(), /Read-only.*getEvents/);
+  assert.doesNotMatch(read.instructions(), /postScriptsDelete|getHealth/);
+  assert.match(empty.instructions(), /no tools/i);
+  assert.equal(approvals, 0);
+  assert.deepEqual(calls, []);
+  for (const bridge of [mixed, read, empty]) {
+    const visible = bridge.tools("custom").map(tool => tool.name);
+    const described = Object.keys(agentToolCatalog).filter(name => new RegExp("\\b" + name + "\\b").test(bridge.instructions()));
+    assert.deepEqual(described.sort(), visible.sort());
+  }
+});
+
 test("whole batch validation occurs before any network call or approval", async () => {
   const f = fake(); let approved = 0;
   const bridge = createAgentBridge(f.client, { operations: ["getEvents", "postScriptsDelete"], allowMutations: true, approveMutation: () => { approved++; return true; } });

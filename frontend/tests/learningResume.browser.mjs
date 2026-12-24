@@ -63,6 +63,16 @@ async function setup() {
   return { browser, page, errors, runs, reads, state, code };
 }
 
+async function assertRenderedSource(f, expected, marker) {
+  // At first layout Monaco can paint just one character. Applying a submission also
+  // updates its model and the session before the visible lines are repainted.
+  const lines = f.page.locator(".monaco-editor .view-lines");
+  await lines.filter({ hasText: marker }).waitFor({ state: "visible", timeout: 5000 });
+  assert.match(await lines.innerText(), marker);
+  assert.deepEqual(await f.page.evaluate(() => window.monaco.editor.getEditors().map(editor => editor.getValue())), [expected]);
+  assert.equal(await f.code(), expected);
+}
+
 test("resume previews feedback, preserves the draft, and restores source only after confirmation", { timeout: 45000 }, async () => {
   const f = await setup();
   try {
@@ -74,7 +84,7 @@ test("resume previews feedback, preserves the draft, and restores source only af
     await f.page.getByRole("heading", { name: "继续历史提交", exact: true }).waitFor();
     await f.page.getByText("检查边界再运行", { exact: true }).waitFor();
     await f.page.locator(".monaco-editor").waitFor();
-    assert.match(await f.page.locator(".monaco-editor .view-lines").innerText(), /keep_me/);
+    await assertRenderedSource(f, draft, /keep_me/);
     if (process.env.CYANREX_UI_SCREENSHOT) {
       await f.page.screenshot({ path: `${process.env.CYANREX_UI_SCREENSHOT}.before.png`, fullPage: false });
       await f.page.setViewportSize({ width: 390, height: 844 });
@@ -92,7 +102,7 @@ test("resume previews feedback, preserves the draft, and restores source only af
     assert.equal(f.runs.length, 0);
     await f.page.getByRole("button", { name: "替换当前草稿并继续", exact: true }).click();
     await f.page.waitForFunction(source => JSON.parse(sessionStorage.getItem("ebpf_code_v1")) === source, source);
-    assert.match(await f.page.locator(".monaco-editor .view-lines").innerText(), /revision/);
+    await assertRenderedSource(f, source, /revision/);
     assert.equal(f.runs.length, 0, "confirmation must not run code");
     assert.equal(await f.page.getByRole("button", { name: "编译并运行", exact: true }).isEnabled(), true);
     if (process.env.CYANREX_UI_SCREENSHOT) await f.page.screenshot({ path: process.env.CYANREX_UI_SCREENSHOT, fullPage: false });

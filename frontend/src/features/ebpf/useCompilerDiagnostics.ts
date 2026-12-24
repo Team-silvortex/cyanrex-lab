@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import type { CDiagnostic } from "../../utils/cAnalyzer";
+import type { CDiagnostic } from "./cAnalyzer";
 import type { EbpfCompilerTarget } from "./models";
 import { MAX_UPLOAD_BYTES } from "./models";
 import { runCompilerCheck } from "./compilerCheck";

@@ -178,6 +178,18 @@ local-only task editor. Code is one optional kind of task payload; neither a tas
 requires code. The important unfinished work is connecting these areas without transferring the
 legacy teacher role or browser-supplied identities into generic permissions.
 
+The [built-in teaching pack](task-domain-boundary.md#built-in-ebpf-teaching-pack) connects the two
+editors through [local lesson exchange](task-draft-publication.md#ebpf-lessons). A user reviews and
+downloads source and notes on `/ebpf`, then previews the file on `/tasks/new`. The task editor also
+offers a standalone example and a checked round trip. Runtime settings, assessments and sessions stay
+with the teaching host.
+
+**Client paths in 0.8.4.** The [plugin catalog](task-draft-publication.md#plugin-os-compatibility)
+checks the current browser before granting or using a restricted mapping. A separate
+[model exchange](ai-agent-integration.md#use-your-own-model-for-text) takes one reviewed text file to
+a user-selected host. A matching result, once reviewed, adds a plain-text item. Neither path creates
+a remote task, authorizes a runtime or dispatches tools.
+
 0.5.3 [AI Agent integration](ai-agent-integration.md) connects a separate Settings panel to
 teacher-only, revision-fenced profile metadata storage. A caller-owned SDK bridge adapts explicitly
 selected existing tools; the host owns provider transport, secrets and approval. This adds neither

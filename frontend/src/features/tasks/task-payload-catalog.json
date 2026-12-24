@@ -28,6 +28,18 @@
       "outputs": [
         { "id": "release-gate", "filename": "gewyvern-release-gate.txt", "optional": false }
       ]
+    },
+    {
+      "id": "ebpf",
+      "name": "cyanrex.ebpf-lesson",
+      "version": 1,
+      "maxInputBytes": 2097152,
+      "titleKey": "taskDraft.payloadEbpf",
+      "hintKey": "taskDraft.payloadEbpfHint",
+      "outputs": [
+        { "id": "source", "filename": "lesson.bpf.c", "language": "c", "optional": false },
+        { "id": "notes", "filename": "lesson-notes.txt", "optional": true }
+      ]
     }
   ]
 }

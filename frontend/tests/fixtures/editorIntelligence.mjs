@@ -1,7 +1,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { registerEbpfIntelligence } from "../../src/utils/cEbpfIntelligence.ts";
+import { registerEbpfIntelligence } from "../../src/features/ebpf/cEbpfIntelligence.ts";
 import { useEbpfPageController } from "../../src/features/ebpf/useEbpfPageController.ts";
 
 function event() {

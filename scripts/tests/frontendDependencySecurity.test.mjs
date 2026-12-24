@@ -45,9 +45,10 @@ test("frontend dependencies retain the Next, DOMPurify, sharp and source-map-js 
   }
 });
 
-test("every locked Next, DOMPurify, sharp and source-map-js copy includes its named advisory fix", async () => {
+test("every locked Next, DOMPurify, sharp, semver and source-map-js copy includes its named advisory fix", async () => {
   const lock = await readJson("../../frontend/package-lock.json");
-  for (const [name, floor] of Object.entries({ ...floors, next: nextFloor })) {
+  // sharp already accepts the 7.x fix for GHSA-rfgr-cjwv-66j6 without a package override.
+  for (const [name, floor] of Object.entries({ ...floors, next: nextFloor, semver: "7.8.6" })) {
     const copies = Object.entries(lock.packages).filter(([file]) => file.endsWith(`node_modules/${name}`));
     assert.ok(copies.length > 0, `expected locked ${name}`);
     for (const [file, value] of copies) {

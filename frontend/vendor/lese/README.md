@@ -1,20 +1,22 @@
 # Lese runtime for the task draft
 
-The browser Consumer uses the public JavaScript SDK and registered Rust/Wasm
-module from LeseLang project **0.2.4**, revision
-[`6de947fbf8558206babe231a6a9858ecbd407575`](https://github.com/Team-silvortex/leselang/tree/6de947fbf8558206babe231a6a9858ecbd407575).
-The SDK's package version at this revision is `0.1.0`. Cyanrex installs the
-local tarball through `npm ci`. The page fetches the same-origin
+The draft assistant uses the public JavaScript bridge and registered Rust/Wasm
+module from LeseLang **0.5.1**, both built from revision
+[`4b6811bfbfe26633be40aa3574d4f8f59c853f05`](https://github.com/Team-silvortex/leselang/tree/4b6811bfbfe26633be40aa3574d4f8f59c853f05).
+Cyanrex installs the local bridge tarball through `npm ci`. The page fetches the same-origin
 `/lese/registered.wasm` on grant and checks its digest against `pin.json`.
+The application uses the offline semantic provider with one registered task.
+Opening the guide requires neither a grant nor a model connection.
 
 | Included artifact | SHA-256 |
 | --- | --- |
-| `vendor/lese/leselang-bridge-0.1.0.tgz` | `a5e36c6695ad631f1afd8454b0b4edeb6800d49a1777f2f68f1d97f5937a8f71` |
-| `public/lese/registered.wasm` | `b02d42b809422e6c717c5043a4d5bb3a9d01f364fb1b151cc0be466c4306bc07` |
+| `vendor/lese/leselang-bridge-0.5.1.tgz` | `c644f15039ab750c55650bfb1b8ae5b022a696648321f5d880d3a960d8feec58` |
+| `public/lese/registered.wasm` | `0c6147a67d227c0f8257e5935b91d116fc1893df8127725a231a8d73bd8a33e9` |
 
 To rebuild, check out the source revision in a clean directory, install the
 Rust toolchain in its `rust-toolchain.toml` and its `wasm32-unknown-unknown`
-target, then run from that checkout:
+target. This build used Rust 1.98.0, Node 24.21.0 and npm 11.19.0.
+Run these commands in the LeseLang checkout.
 
 ```sh
 npm ci --prefix packages/javascript --ignore-scripts
@@ -27,7 +29,8 @@ RUSTFLAGS="--remap-path-prefix=$PWD=/leselang --remap-path-prefix=${CARGO_HOME:-
 
 The module is `target/wasm32-unknown-unknown/release/leselang_registered_wasm.wasm`.
 Compiler metadata can change its binary hash across build directories. When
-updating, review both artifacts together, update `pin.json` and the npm lockfile,
-and run the production-page `test:lese-task-browser` check. The
+updating, review both artifacts together, update `pin.json`, the frontend Dockerfile,
+the npm manifest and lockfile and `scripts/tests/leseRuntime.test.mjs`, and run the production-page
+`test:lese-task-browser` check. The
 [upstream MIT notice](../../public/lese/LICENSE.txt) accompanies the module.
 The SDK tarball also contains the notice.

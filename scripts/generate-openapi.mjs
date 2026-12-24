@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { extractEngineAccess, extractEngineOperations } from "./openapi-contract.mjs";
+import { extractEngineAccess, extractEngineOperations, readEngineApplication } from "./openapi-contract.mjs";
 import { array, ref, schemas } from "./openapi-schemas.mjs";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -167,7 +167,7 @@ const createdOperations = new Set([
 
 async function buildDocument() {
   const [application, cargo] = await Promise.all([
-    readFile(path.join(projectRoot, "engine/src/application.rs"), "utf8"),
+    readEngineApplication(projectRoot),
     readFile(path.join(projectRoot, "engine/Cargo.toml"), "utf8"),
   ]);
   const version = cargo.match(/^version\s*=\s*"([^"]+)"/m)?.[1];

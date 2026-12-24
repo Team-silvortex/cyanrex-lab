@@ -70,15 +70,26 @@ R4b6（0.7.7）为组合路由增加三项名单测试，覆盖 1 至 8 名审�
 
 `gewyvern::postgres_platform_review_gewyvern_report` 通过所有者会话发布一份[离线摘要](review-http.md#审阅-gewyvern-报告)，
 核对精确正文、拒绝代审，验证接纳前撤销的效果。无需数据库即可单独运行
-`cargo test --manifest-path engine/Cargo.toml --locked --test gewyvern_review_tdd --test task_payload_adapter_tdd`
-检查格式与版本选择、输入上限、输出脱敏和两份[示例草稿](task-draft-publication.md#内置负载适配器)。
-`cargo test --manifest-path engine/Cargo.toml --locked --lib domain_packs::payload_catalog`
-检查清单重排、重复条目、错误版本和不兼容的输出声明。前端 `test:editor-languages` 使用相同的输入和预期草稿，
+`cargo test --manifest-path engine/Cargo.toml --locked --test gewyvern_review_tdd --test task_payload_adapter_tdd --test teaching_task_adapter_tdd`
+检查格式与版本选择、输入上限、输出脱敏、三份[示例草稿](task-draft-publication.md#内置负载适配器)和全部模板的文本往返。
+`cargo test --manifest-path engine/Cargo.toml --locked --lib domain_packs::`
+检查清单重排、重复条目、错误版本、输出约束和模板顺序指纹。
+`test:task-payload-browser` 包含[教学包浏览器测试](../../frontend/tests/ebpfTeachingPayload.browser.mjs)，
+覆盖教学页导出、任务草稿重开、编辑和再次导出。[边界测试](../../scripts/tests/ebpfTeachingBoundary.test.mjs)
+检查依赖方向。用例使用样例和模拟账号，不执行真实内核操作。
+
+两套路由共用[迁移前的 27 个操作](../../engine/tests/fixtures/teaching-routes.json)。
+[教学宿主测试](../../engine/tests/routes_tdd/teacher_authority.inc.rs)核对匿名请求、学生角色限制和跨来源写入。
+[独立工作区测试](../../engine/src/platform_http/workspace_router/tests.rs)要求每个操作在读取正文前返回 404。
+[接口契约测试](../../scripts/tests/openapiContract.test.mjs)按方法、路径和权限组逐项比对教学路由。
+
+前端 `test:editor-languages` 的[教学包转换用例](../../frontend/tests/ebpfTeachingPayload.test.mjs)使用相同的输入和预期草稿，
 并逐项核对目录文案和输出文件。`test:task-payload-browser` 使用模拟账号，检查窄屏目录搜索、选择文件、
 取消预览、读取时改稿、重置助手授权、触屏操作、导出和重开。
-针对[第三方文本映射](task-draft-publication.md#第三方文本映射)，`test:editor-languages` 检查清单和输入上限。
-[浏览器用例](../../frontend/tests/taskPayloadImport.browser.mjs)覆盖初始停用、仅预览、同名拒绝、读取中撤权、
-移除与替换确认，以及替换整份草稿后清除授权。
+针对[第三方文本映射](task-draft-publication.md#第三方文本映射)，`test:editor-languages` 检查清单和输入上限、
+文件指纹和目录满额时的升级与撤权。[浏览器用例](../../frontend/tests/taskPayloadImport.browser.mjs)
+覆盖初始停用、仅预览、同名拒绝、读取或计算指纹时撤权、移除与替换确认，以及替换整份草稿后清除授权。
+还检查手机上指纹提示的可见性、Web Crypto 不可用、同版冲突、降级拒绝和[升级后重新授权](task-draft-publication.md#核对和升级插件)。
 
 `sync::postgres_platform_review_replica_source` 检查 21 条双向文字的来源及撤销后拒绝读取。
 Linux 下的[设备同步](review-http.md#已配对设备间的只读消息同步)使用两个临时身份目录，各自保存配对，
@@ -878,6 +889,25 @@ bash scripts/test-session-task-revisions.sh
 
 ## 浏览器与传输套件
 
+### 插件适配和模型文本交换
+
+使用锁定依赖运行 `npm --prefix frontend run test:editor-languages` 和 `npm --prefix sdk-js test`。
+构建生产前端后，`bash scripts/test-frontend-task-browser-ci.sh` 包含 `taskPluginPlatform.browser.mjs`
+及 `textJob.browser.mjs`。使用相同的 Chrome 和 Playwright 环境运行
+`npm --prefix frontend run test:ai-agents-browser`，核对已启用配置下载和导航取消。
+
+跨内核复测时，先启动受测的本机生产前端，将 `CYANREX_UI_BASE_URL` 指向该页面的源地址。
+在已安装对应浏览器的 Playwright 环境中取消设置 `CYANREX_CHROMIUM_PATH`，分别运行
+`CYANREX_TASK_TEST_BROWSER=webkit npm --prefix frontend run test:task-client-browser` 和
+`CYANREX_TASK_TEST_BROWSER=firefox npm --prefix frontend run test:task-client-browser`。
+两者都检查设置页、插件目录和文本交换，覆盖触控和 320 像素窄屏。Firefox 不使用移动视口标志。
+替换草稿的第一轮渲染就必须移除旧请求编号和文件选择器。
+
+目录测试模拟桌面、移动、ChromeOS 和未知环境，包括确认中途系统信号变化。编辑器测试覆盖单份正文导出、
+畸形与错配结果、读取期间编辑、页面退出、取消和确认追加。SDK 测试使用模拟传输。
+这些测试不需要服务商密钥，不会产生模型账单。如需独立验证实际推理，请按
+[本机示例](ai-agent-integration.md#先试本机示例)使用合成文字，区分实机、模拟环境和实际服务商。
+
 ### Android 触屏和键盘
 
 针对本地生产构建运行 `npm --prefix frontend run test:layout-browser` 和
@@ -1139,8 +1169,10 @@ npm --prefix frontend run test:multi-language-editor-browser
 npm --prefix frontend run test:editor-intelligence-browser
 ```
 
-用 `npm --prefix frontend run test:lese-task-browser` 可单独运行 Lese 验收，
-需要支持 Wasm JSPI 的浏览器。测试对照页面与下载的草稿 JSON，在实际 Wasm Effect
+`node --test scripts/tests/leseRuntime.test.mjs` 离线核对 Lese 源码修订、包锁、摘要和 Wasm 接口。
+用 `npm --prefix frontend run test:lese-task-browser` 可单独运行 Lese 验收，需要支持 Wasm JSPI 的浏览器。
+测试在六种语言下展开引导，确认授权前不加载模块，并验证摘要不符或缺失 JSPI 时拒绝编辑。
+还会用含特殊字符的标题核对 256 字节边界，对照页面与下载的草稿 JSON，在实际 Wasm Effect
 交付前切换路由。返回页面并重新授权后释放旧调用，先检查新草稿，再提交新任务。
 
 前端 CI 在生产构建后通过 `bash scripts/test-frontend-task-browser-ci.sh` 执行完整 Task payload

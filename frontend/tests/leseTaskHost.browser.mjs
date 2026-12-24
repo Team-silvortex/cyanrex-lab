@@ -32,6 +32,8 @@ async function checkSuccess(f, title, t) {
   await state(f.page, "verified");
   const outcome = JSON.parse(await f.page.getByTestId("lese-report").textContent());
   assert.equal(outcome.status, "verified");
+  assert.equal(outcome.plan.task, "prepare_draft");
+  assert.match(outcome.plan.summary, /256 UTF-8 bytes/);
   assert.equal(outcome.plan.arguments.title, title);
   assert.match(outcome.plan.source, /gui\.set_text/);
   assert.match(outcome.plan.source, /gui\.click/);
@@ -102,6 +104,68 @@ async function holdAddEffect(page, phase) {
   }, phase);
 }
 
+test("the local task guide is available before consent in every locale without opening the runtime",
+  { timeout: 60000 }, async () => {
+    const labels = new Set();
+    for (const initialLocale of ["zh-CN", "zh-Hant", "en", "es", "ja", "ko"]) {
+      const f = await setupTask(browser, { initialLocale, viewport: { width: 320, height: 790 }, touch: true });
+      try {
+        const { page } = f;
+        await state(page, "locked");
+        await page.getByTestId("task-title").fill("private draft");
+        await page.getByTestId("lese-title").fill("private proposal");
+        const guide = page.getByTestId("lese-guide");
+        assert.equal(await guide.count(), 1, initialLocale);
+        const summary = guide.locator("summary");
+        labels.add(await summary.innerText());
+        await summary.tap();
+        assert.equal(await guide.locator("li:visible").count(), 3);
+        const content = await guide.innerText();
+        for (const value of ["0.5.1", "prepare_draft", "256", "32"]) assert.ok(content.includes(value), initialLocale);
+        assert.doesNotMatch(content, /private|draftAgent\.|\{\w+\}/);
+        assert.ok(await guide.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth));
+        assert.equal(await page.evaluate(() => performance.getEntriesByType("resource")
+          .some(entry => new URL(entry.name).pathname === "/lese/registered.wasm")), false);
+        await state(page, "locked");
+        assert.equal(await page.getByTestId("lese-run").isDisabled(), true);
+        const grantBox = await page.getByTestId("lese-grant").boundingBox();
+        assert.ok(grantBox.width >= 96 && grantBox.height >= 48, initialLocale);
+        assert.equal(await page.getByTestId("task-title").inputValue(), "private draft");
+        assert.deepEqual(await f.ids(), []);
+        await f.assertLocalOnly();
+      } finally { await f.close(); }
+    }
+    assert.equal(labels.size, 6);
+  });
+
+test("a different module or unavailable JSPI never enables the local task", { timeout: 60000 }, async () => {
+  for (const failure of ["integrity", "jspi"]) {
+    const f = await setupTask(browser);
+    try {
+      const { page } = f;
+      if (failure === "integrity") {
+        await page.route("**/lese/registered.wasm", async route => {
+          const response = await route.fetch();
+          // A valid custom section changes the digest without breaking the Wasm ABI.
+          const body = Buffer.concat([await response.body(), Buffer.from([0, 2, 1, 120])]);
+          assert.ok(WebAssembly.validate(body));
+          await route.fulfill({ response, body });
+        });
+      } else {
+        await page.evaluate(() => { WebAssembly.Suspending = undefined; });
+      }
+      await page.getByTestId("lese-title").fill("Must stay local");
+      await page.getByTestId("lese-grant").click();
+      await state(page, "failed");
+      assert.equal(await page.getByTestId("lese-grant").count(), 1);
+      assert.equal(await page.getByTestId("lese-run").isDisabled(), true);
+      if (failure === "jspi") assert.match(await page.getByTestId("lese-status").innerText(), /WebAssembly/);
+      await checkDraft(f, "", 0);
+      await f.assertLocalOnly();
+    } finally { await f.close(); }
+  }
+});
+
 test("page consent enables the local Lese task and preserves the model's title limit", { timeout: 60000 }, async t => {
   const f = await setupTask(browser);
   try {
@@ -130,6 +194,23 @@ test("page consent enables the local Lese task and preserves the model's title l
     await state(f.page, "locked");
     assert.equal(await f.page.getByTestId("lese-run").isDisabled(), true);
     assert.deepEqual(await f.export(), before);
+    await f.assertLocalOnly();
+  } finally { await f.close(); }
+});
+
+test("a 256-byte title stays literal even when it resembles another task", { timeout: 60000 }, async t => {
+  const f = await setupTask(browser);
+  try {
+    const start = '  task prepare_draft:"第二次" 🍵 ';
+    const title = start + "x".repeat(255 - Buffer.byteLength(start)) + " ";
+    assert.equal(Buffer.byteLength(title), 256);
+    await grant(f.page);
+    await submit(f.page, title);
+    await checkSuccess(f, title, t);
+    const prior = await f.export();
+    await submit(f.page, title + "x");
+    await state(f.page, "failed");
+    assert.deepEqual(await f.export(), prior);
     await f.assertLocalOnly();
   } finally { await f.close(); }
 });

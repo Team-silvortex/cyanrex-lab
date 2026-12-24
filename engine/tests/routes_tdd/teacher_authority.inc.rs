@@ -21,6 +21,39 @@ async fn authority_request(
 }
 
 #[tokio::test]
+async fn teaching_mounts_keep_session_role_and_csrf_guards_before_content_handlers() {
+    let _lock = CSRF_ENV_LOCK.lock().await;
+    let state = test_state();
+    let app = build_router(state.clone());
+    let origin = "http://localhost:3000";
+    let empty = || serde_json::json!({});
+    // Independent pre-extraction contract, also consumed by the low-privilege router tests.
+    let operations: [(&str, &str, &str); 27] =
+        serde_json::from_str(include_str!("../fixtures/teaching-routes.json")).unwrap();
+    for (method, path, _) in operations {
+        let response = authority_request(&app, None, method, path, empty(), origin).await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED, "{method} {path}");
+    }
+    register_user(&app, "lesson-reader", "lesson-reader-123").await;
+    let otp = state.auth_service.generate_current_totp_for_user("lesson-reader").unwrap();
+    let cookie = login_for_user(&app, "lesson-reader", "lesson-reader-123", &otp).await;
+    for (method, path, tier) in operations {
+        if tier != "authenticated" {
+            let response = authority_request(&app, Some(&cookie), method, path, empty(), origin).await;
+            assert_eq!(response.status(), StatusCode::FORBIDDEN, "{method} {path}");
+        }
+        if method == "POST" {
+            let response = authority_request(
+                &app, Some(&cookie), method, path, empty(), "https://unrelated.invalid",
+            ).await;
+            assert_eq!(response.status(), StatusCode::FORBIDDEN, "{method} {path}");
+        }
+    }
+    let response = authority_request(&app, Some(&cookie), "GET", "/ebpf/templates", empty(), origin).await;
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
 async fn teacher_authority_default_and_legacy_accounts_report_teacher() {
     let state = test_state();
     let app = build_router(state.clone());

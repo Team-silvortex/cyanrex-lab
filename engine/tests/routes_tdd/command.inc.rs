@@ -167,6 +167,11 @@ async fn post_command_should_validate_module_name_and_describe_experiment_handof
     assert_eq!(experiment_json["ok"], true);
     assert_eq!(experiment_json["commandType"], "RunExperiment");
     assert_eq!(experiment_json["nextPath"], "/ebpf");
+    assert_eq!(
+        experiment_json["message"],
+        "open the eBPF workspace to configure and run an experiment"
+    );
+    assert_eq!(experiment_json.as_object().unwrap().len(), 4);
 }
 
 #[tokio::test]

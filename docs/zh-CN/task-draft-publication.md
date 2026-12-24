@@ -7,12 +7,13 @@
 
 ## 内置负载适配器
 
-进入**任务草稿**。要保留现有草稿，请先下载。根据手里的文件选择入口，两种操作都在本机完成。
+进入**任务草稿**。要保留现有草稿，请先下载。根据手里的文件选择入口，文件预览与草稿导入都在本机完成。
 
 | 文件 | 操作 |
 |---|---|
 | [原始纪要](../../engine/tests/fixtures/meeting-minutes.json)或[原始报告](../../engine/tests/fixtures/gewyvern/release-gate.json) | 打开**插件目录**，在**会议纪要**或 **Gewyvern 发布报告**卡片上点**选择文件预览**。选择一个不超过 256 KiB 的 JSON 文件，核对新标题和每一项正文后，确认**替换草稿**。 |
-| [会议纪要草稿](../../examples/meeting-minutes.json)或 [Gewyvern 审阅草稿](../../examples/gewyvern-review.json) | **打开任务草稿** → 选择已转换的文件并确认。收件人重开下载的草稿时无需安装原工具。 |
+| [原始 eBPF 教学包](../../engine/tests/fixtures/ebpf-lesson.json) | 在**插件目录**选择 **eBPF 教学包**，预览不超过 2 MiB 的 JSON 文件。手里没有文件时可选**预览示例**。 |
+| [eBPF 教学草稿](../../examples/ebpf-lesson.json)、[会议纪要草稿](../../examples/meeting-minutes.json)或 [Gewyvern 审阅草稿](../../examples/gewyvern-review.json) | **打开任务草稿** → 选择已转换的文件并确认。收件人重开下载的草稿时无需安装原工具。 |
 
 可以按名称、说明、格式标识或输出文件名搜索。比如搜索 `actions.txt` 会找到会议纪要插件。
 卡片中的“可选”表示只有原文含有待办时才会生成这个文件。浏览目录和搜索都不会读取文件。
@@ -28,11 +29,14 @@ cargo run --locked --manifest-path engine/Cargo.toml --example task_payload -- -
 cargo run --locked --manifest-path engine/Cargo.toml --example task_payload -- --list-json
 cargo run --locked --manifest-path engine/Cargo.toml --example task_payload -- cyanrex.meeting-minutes 1 \
   < engine/tests/fixtures/meeting-minutes.json > meeting-draft.json
+cargo run --locked --manifest-path engine/Cargo.toml --example task_payload -- cyanrex.ebpf-lesson 1 \
+  < engine/tests/fixtures/ebpf-lesson.json > lesson-draft.json
 ```
 
 | 输入格式 | 转换规则 |
 |---|---|
 | `cyanrex.meeting-minutes` 版本 1 | [原始纪要](../../engine/tests/fixtures/meeting-minutes.json)必须包含非空的 `title` 和 `minutes` 字符串。可选的 `actions` 有内容时成为第二项文本。待办只供阅读和编辑。 |
+| `cyanrex.ebpf-lesson` 版本 1 | 源码成为 `lesson.bpf.c`（C），非空白的讲义成为 `lesson-notes.txt`（纯文本）。 |
 | `gewyvern.release-gate` 版本 1 | [发布检查报告](review-http.md#审阅-gewyvern-报告)只保留规定的状态字段与阶段计数，供人工核对。 |
 
 [插件描述清单](../../engine/src/domain_packs/task-payload-catalog.json)统一定义输入格式、版本、字节上限、
@@ -45,6 +49,22 @@ cargo run --locked --manifest-path engine/Cargo.toml --example task_payload -- c
 再用下方的严格导入器校验实际输出。由此得到的 `PreparedTaskDraft` 可通过 `as_bytes()` 下载，
 或通过 `into_publication_plan()` 交给[会话发布流程](session-task-draft-publication.md)。
 草稿不携带插件绑定、授权或审阅结论。转换不会创建任务、发出邀请或启动执行器。
+
+### eBPF 教学包
+
+1. 在教学工作区（`/ebpf`）填写脚本标题和源码，展开运行设置下方的 **eBPF 教学包**。可选讲义仅保留在本页。
+   选择**预览教学包**，核对全部文本后点**下载教学包**。离开前请确认浏览器已保存 `cyanrex-ebpf-lesson.json`。
+   导出在本地完成，工作区原有的授权诊断流程保持独立。
+2. 在**任务草稿**（`/tasks/new`）的 **eBPF 教学包**卡片预览该文件，也可用以 C 注释绘制数据流图、附带审阅提示的示例。
+   确认替换后可分别编辑源码和讲义。这一步不需要 Linux 执行器。
+3. 如需把编辑结果再交给使用教学包格式的同伴，在同一卡片选择**按此格式下载**并确认预览。
+   文件槽位、顺序、文件名和语言必须仍与原格式一致。转换器重新导入结果，逐项核对标题和文本。
+   如果新增了文件或清空了单独的讲义项，改用完整任务草稿下载，以免丢失内容。本地修订号只在草稿里保留。
+
+原始文件必须包含固定的 `format` 值 `cyanrex.ebpf-lesson`、整数 `version` 值 1、非空白的 `title`
+（最多 256 字节 UTF-8）和非空白的 `source`。可选的 `notes` 也必须是字符串。源码和讲义解码后各限
+256 KiB UTF-8。重复字段和额外字段一律拒绝，包括运行设置、身份和成绩。两种下载都含有私人文本，
+分享前请先核对。交换文本不会执行代码、恢复实验记录或授予运行权限。
 
 ## 第三方文本映射
 
@@ -63,9 +83,58 @@ cargo run --locked --manifest-path engine/Cargo.toml --example task_payload -- c
 自定义映射时，用 `titleField` 指定标题字段，用 `outputs` 定义 1 到 8 个不同名的 `.txt` 文件，
 至少一项必填。输入文件只能包含清单声明的顶层字符串字段。
 
-**撤销授权**会立即中止未完成的读取。**移除插件**需要确认。两者都不会改变草稿正文。
-同名插件即使版本不同，也要先移除旧版，再添加并重新授权。每份草稿最多添加 8 个第三方插件。
+**仅保留预览**会撤回替换权限。**撤销授权**会同时关闭预览。两者都会立即中止未完成的读取，
+即使重新授权也需重新选择文件。**移除插件**需要确认。这些操作都不会改变草稿正文。
+每份草稿最多添加 8 个第三方插件。**添加插件**会拒绝重复的 `name`，更新时请用卡片上的**核对版本**。
 插件和授权只保留在当前草稿的内存中，替换或清空草稿、离开页面时一并清除。
+
+### 插件的系统兼容性
+
+Cyanrex 的客户端面向所有平台，插件按**当前操作所在的环境**判断兼容性。手机可以整理 eBPF
+教学材料或阅读已有的 Gewyvern 报告，这些操作只转换文件。Linux 上的内核功能由相应的受控宿主负责。
+插件卡片上的系统标记不代表客户端具备内核能力。
+
+传统文本映射 `version: 1` 跨系统工作，不能附带系统限制。需要限制时请改用
+[版本 2 清单示例](../../examples/restricted-worklog-plugin.json)。`version` 表示清单格式，
+`pluginVersion` 表示插件自己的版本，更新现有插件仍须提高后者。
+
+```json
+{
+  "platforms": {
+    "supported": ["linux", "macos", "windows", "android", "ios"],
+    "blocked": ["android", "ios"]
+  }
+}
+```
+
+`supported` 声明技术兼容范围，至少列出一个系统。`blocked` 是其中按插件策略禁用的子集，
+即使为空也要声明。两者都不能有重复值，只接受上面的五个标识与 `chromeos`，`ios` 涵盖 iPadOS。
+在目录添加上述示例后，可用同一份 [输入文件](../../examples/worklog-input.json) 验证表现。
+
+| 当前浏览器报告的系统 | 示例插件的行为 |
+|---|---|
+| Linux、macOS、Windows | 可申请预览，仍须授权 |
+| Android、iOS、iPadOS | 策略禁用 |
+| ChromeOS | 不受支持 |
+| 未知或信号冲突 | 停用此插件，跨系统插件仍可用 |
+
+目录允许查看、核对更新、撤销和移除。系统不符时不能授权或选取输入文件。实际转换和确认替换时也会
+重新检查。浏览器报告的系统只能帮助兼容性判断，不能证明设备身份、授予原生权限或取代服务端策略。
+只要操作发生在浏览器里，就不应根据运行 Engine 的操作系统推断它可用。
+
+### 核对和升级插件
+
+1. 在 `example.worklog` 卡片上点**核对版本**，选择 [worklog-plugin-v2.json](../../examples/worklog-plugin-v2.json)。
+   对照两份清单。新版将 `next` 映射到 `follow-up.txt`，并移除了 `draft.replace`。加减号标出变化。
+2. 如果有从其他渠道获得或上次审阅时自行保留的指纹，点**核对已知的 SHA-256**，粘贴所选文件的
+   64 位十六进制指纹。启用核对后，只有匹配才能确认。取消会保留原插件和授权。
+3. 确认**升级插件**。新版沿用原卡片的位置，权限重置为**未授权**。其他插件和草稿正文保持不变。
+   再次允许预览，选择同一份 [worklog-input.json](../../examples/worklog-input.json)，即可查看新文件。
+   这个版本只申请预览权限。
+
+只有同一 `name` 下更高的 `pluginVersion` 才能升级。旧版和同版本只能查看，即使只是换行变化也会改变指纹。
+指纹按清单原文件逐字节计算，只能核对文件是否一致，无法验证发布者身份。浏览器缺少 Web Crypto 时会显示
+**无法获取指纹**，此时无法确认同一版本的文件是否一致。重新打开页面后，仍需手动添加清单并授权。
 
 ## 导入契约与兼容范围
 

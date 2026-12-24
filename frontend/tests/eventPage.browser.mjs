@@ -33,6 +33,27 @@ async function run(callback) {
   try { await callback(f); await f.advance(1); assert.deepEqual(f.errors, []); } finally { await f.close(); }
 }
 
+test("the teaching pack supplies localized safety badges only for matching events", () => run(async f => {
+  const payload = { clean: false, safety_notes: [
+    "still exists after detach", "still tracked in attachment set", "detach all requested but incomplete",
+    null, { clean: true }, "<em>unknown note</em>",
+  ] };
+  await f.ready([
+    { ...row(), event_type: "ebpf.detached", payload },
+    { ...row(), event_type: "ebpf.detached", payload: { clean: true } },
+    { ...row(), event_type: "ebpf.detached", payload: { clean: "true", safety_notes: {} } },
+    { ...row(), event_type: "other.detached", payload },
+    { ...row(), event_type: "constructor", payload },
+  ]);
+  const events = f.page.getByTestId("events-list");
+  assert.equal(await events.getByRole("article").count(), 5);
+  assert.deepEqual(await events.locator(".safety-tag.ok").allTextContents(), ["Detach Clean"]);
+  assert.deepEqual(await events.locator(".safety-tag.warn").allTextContents(), [
+    "Detach With Risk", "Residual Pin Path", "Attachment Tracking Residue", "Detach-All Incomplete", "<em>unknown note</em>",
+  ]);
+  assert.equal(await events.locator("em").count(), 0);
+}));
+
 test("filter changes never commit previous-scope rows under the new selection", () => run(async f => {
   await f.ready(); await f.act(() => { fixture.renders = []; });
   await f.page.locator("main.content select").first().selectOption("platform");

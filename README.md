@@ -2,8 +2,9 @@
 
 **Share one version of a task. Talk it through. Record what you agreed on.**
 
-Cyanrex is a self-hosted collaboration and teaching platform. A task can be a field trip plan,
-meeting notes or a programming exercise. Code and execution are optional.
+Cyanrex is a self-hosted collaboration and teaching platform. In a browser on a phone,
+tablet or computer, you can plan a field trip, take meeting notes or write a programming exercise.
+Code and execution are optional. Plugin compatibility depends on where the operation runs.
 
 **[Try the sample draft](#try-the-sample-draft)** · [Review together](#review-together) · [Documentation](docs/en/README.md) · [简体中文](README.zh-CN.md)
 
@@ -16,7 +17,7 @@ meeting notes or a programming exercise. Code and execution are optional.
 
 [Replay 13s](.github/media/stargazing-en.webp) · [Still image](.github/media/stargazing-en.png) · [Sample JSON](examples/stargazing-en.json)
 
-Version: `0.8.3`
+Version: `0.8.4`
 
 The demo uses the review UI with sample data offline. **Conversations require a host with messaging enabled.**
 The default Docker setup gives you the local draft editor and the teaching app.
@@ -26,7 +27,8 @@ The default Docker setup gives you the local draft editor and the teaching app.
 Already signed in? Open **Task draft** (`/tasks/new`) and jump to [the exercise](#change-the-meeting-time).
 If your teacher sent you a [classroom link](docs/en/classroom-connection.md), use your own account there.
 
-For a personal instance, use a trusted Linux or WSL2 machine with Docker Compose.
+The teaching app below runs on a trusted Linux or WSL2 host with Docker Compose.
+You can access it from a browser on another operating system.
 Read the [security guide](docs/en/security.md) first. The teaching Engine has privileged access
 to the Linux kernel. Keep it off untrusted networks and give untrusted learners separate environments.
 
@@ -50,6 +52,8 @@ On a personal instance you are the teacher. Registration starts closed.
 4. Reopen the downloaded copy. You should see **19:15** and the original checklist.
 
 Drafts live in page memory until you download a copy. Editing here never uploads or runs your content.
+Check the [plugin catalog](docs/en/task-draft-publication.md#plugin-os-compatibility) for OS compatibility.
+You can also [use your own model](docs/en/ai-agent-integration.md#use-your-own-model-for-text) to process one selected text item and review the result before appending it.
 See the [editor guide](docs/en/editor.md) for text imports, Android and 14 language profiles.
 
 Stop your personal instance with `./start.sh stop`. If startup fails, try `./start.sh diagnose` and the
@@ -79,7 +83,7 @@ Neither the teaching app nor the default platform host mounts these pages.
 Each share has its own conversation. Only you see your unread markers. The owner can
 [revoke one share](docs/en/review-http.md#owner-outbox) without closing the others.
 
-**In development** · The [message center](docs/en/review-http.md#message-center) finds unread conversations.
+**New in 0.8.4** · The [message center](docs/en/review-http.md#message-center) finds unread conversations.
 The Linux [paired-device library](docs/en/review-http.md#read-only-message-sync-between-paired-devices)
 lets a participant pull a read-only copy of one conversation onto a second authorized device.
 This needs a native integration and has no browser controls yet.

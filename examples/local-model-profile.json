@@ -1,0 +1,9 @@
+{
+  "id": "local-text",
+  "name": "Local text example",
+  "protocol": "openai_responses",
+  "base_url": "http://127.0.0.1:11434/v1",
+  "model": "llama3.2:3b",
+  "credential_ref": null,
+  "enabled": true
+}

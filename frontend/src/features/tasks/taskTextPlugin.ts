@@ -1,6 +1,7 @@
 import { decodePayloadJson, invalid, object } from "./payloadJson";
 import { addPayloadItem, createTaskDraft, serializeTaskDraft, updateTaskTitle, type TaskDraft } from "./taskDraft";
-import { TASK_PAYLOAD_ADAPTERS } from "./taskPayloadAdapters";
+import { isBuiltinName } from "../../domainPacks/builtins";
+import { isCompatible, parsePlatformRules, type PlatformRules } from "./pluginPlatform";
 
 export const MAX_PLUGIN_MANIFEST_BYTES = 16 * 1024;
 const MAX_INPUT_BYTES = 256 * 1024;
@@ -12,6 +13,7 @@ export type TaskTextPlugin = Readonly<{
   name: string;
   version: number;
   title: string;
+  platforms?: PlatformRules;
   permissions: readonly Permission[];
   titleField: string;
   maxInputBytes: number;
@@ -19,10 +21,16 @@ export type TaskTextPlugin = Readonly<{
 }>;
 
 // Only use immutable copies produced here. A caller's lookalike may have getters or custom iterators.
-const parsed = new WeakSet<TaskTextPlugin>();
+// File fingerprints stay outside the portable plugin and draft. A parsed descriptor alone
+// has no evidence of a file match, even when its fields equal a reviewed descriptor's.
+const parsed = new WeakMap<TaskTextPlugin, string | null>();
 
 export function isParsedTaskTextPlugin(plugin: TaskTextPlugin): boolean {
   return parsed.has(plugin);
+}
+
+export function taskTextPluginSha256(plugin: TaskTextPlugin): string | null {
+  return parsed.get(plugin) ?? null;
 }
 
 function fieldName(value: unknown): string {
@@ -57,23 +65,26 @@ function outputMappings(value: unknown, titleField: string): readonly Output[] {
 export function parseTaskTextPlugin(bytes: Uint8Array): TaskTextPlugin {
   try {
     if (!(bytes instanceof Uint8Array) || bytes.byteLength > MAX_PLUGIN_MANIFEST_BYTES) invalid();
-    const manifest = object(decodePayloadJson(bytes, ["version", "pluginVersion"]),
-      ["format", "version", "name", "pluginVersion", "title", "permissions", "titleField", "outputs"], []);
+    const manifest = object(decodePayloadJson(bytes, ["version", "pluginVersion"]));
+    const restricted = manifest.version === 2;
+    object(manifest, ["format", "version", "name", "pluginVersion", "title", "permissions", "titleField",
+      "outputs", ...(restricted ? ["platforms"] : [])], []);
     const { name, pluginVersion, permissions } = manifest;
-    if (manifest.format !== "cyanrex.text-plugin" || manifest.version !== 1 || typeof pluginVersion !== "number"
+    if (manifest.format !== "cyanrex.text-plugin" || (!restricted && manifest.version !== 1) || typeof pluginVersion !== "number"
       || typeof name !== "string" || name.length > 128 || !name.includes(".")
       || name.split(".").some(part => !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(part))
-      || /^(cyanrex|gewyvern)\./.test(name) || TASK_PAYLOAD_ADAPTERS.some(adapter => adapter.name === name)) invalid();
+      || isBuiltinName(name)) invalid();
     if (!Array.isArray(permissions) || !permissions.includes("selected-json.preview")
       || permissions.some(item => item !== "selected-json.preview" && item !== "draft.replace")
       || new Set(permissions).size !== permissions.length) invalid();
     const titleField = fieldName(manifest.titleField);
     const plugin: TaskTextPlugin = Object.freeze({
       kind: "external", id: "external-" + name, name, version: pluginVersion,
+      ...(restricted ? { platforms: parsePlatformRules(manifest.platforms) } : {}),
       title: titledDraft(manifest.title).title, permissions: Object.freeze(permissions),
       titleField, maxInputBytes: MAX_INPUT_BYTES, outputs: outputMappings(manifest.outputs, titleField),
     });
-    parsed.add(plugin);
+    parsed.set(plugin, null);
     return plugin;
   } catch {
     // Never surface JSON excerpts or the raw manifest in diagnostics.
@@ -81,10 +92,40 @@ export function parseTaskTextPlugin(bytes: Uint8Array): TaskTextPlugin {
   }
 }
 
+/** Parse and fingerprint one snapshot. No filename, grant, input document or reserialization enters the digest. */
+export async function reviewTaskTextPlugin(bytes: Uint8Array, reading: AbortSignal, lifetime: AbortSignal): Promise<TaskTextPlugin> {
+  if (!(bytes instanceof Uint8Array) || bytes.byteLength > MAX_PLUGIN_MANIFEST_BYTES) invalid();
+  const snapshot = new Uint8Array(bytes);
+  const plugin = parseTaskTextPlugin(snapshot);
+  const failure = () => new Error("taskDraft.readFailed");
+  if (reading.aborted || lifetime.aborted) throw failure();
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) return plugin;
+  // Web Crypto has no cancellation parameter. Stop waiting on retirement and ignore late completion.
+  let stop!: () => void;
+  const interrupted = new Promise<never>((_, reject) => { stop = () => reject(failure()); });
+  const timer = setTimeout(stop, 10_000);
+  reading.addEventListener("abort", stop, { once: true });
+  lifetime.addEventListener("abort", stop, { once: true });
+  try {
+    const digest = await Promise.race([subtle.digest("SHA-256", snapshot), interrupted]);
+    if (reading.aborted || lifetime.aborted || !(digest instanceof ArrayBuffer) || digest.byteLength !== 32) throw failure();
+    parsed.set(plugin, Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join(""));
+    return plugin;
+  } catch {
+    throw failure();
+  } finally {
+    clearTimeout(timer);
+    reading.removeEventListener("abort", stop);
+    lifetime.removeEventListener("abort", stop);
+  }
+}
+
 /** Prepare a preview without applying it to any workspace. Every output is inert plain text. */
 export function prepareTextPluginDraft(plugin: TaskTextPlugin, bytes: Uint8Array): TaskDraft {
   try {
-    if (!parsed.has(plugin) || !(bytes instanceof Uint8Array) || bytes.byteLength > plugin.maxInputBytes) invalid();
+    if (!parsed.has(plugin) || !isCompatible(plugin.platforms)
+      || !(bytes instanceof Uint8Array) || bytes.byteLength > plugin.maxInputBytes) invalid();
     const fields = object(decodePayloadJson(bytes), [plugin.titleField], plugin.outputs.map(item => item.field));
     let draft = titledDraft(fields[plugin.titleField]);
     for (const { field, id, filename, optional } of plugin.outputs) {

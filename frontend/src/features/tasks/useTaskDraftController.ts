@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useConfirmedAction } from "../../components/useConfirmedAction";
+import { downloadLocalJson } from "../../utils/downloadLocalJson";
 import { safeEditorFilename } from "../editor/document";
 import { useDraftWarning } from "../editor/useDraftWarning";
 import { importTextFiles, preflightTextFiles } from "./textFileImport";
-import { prepareTaskPayload, TASK_PAYLOAD_ADAPTERS } from "./taskPayloadAdapters";
+import {
+  canExportTaskPayload, exportTaskPayload, prepareTaskPayload, taskPayloadExample, TASK_PAYLOAD_ADAPTERS,
+  type PayloadDownload,
+} from "./taskPayloadAdapters";
 import { prepareTextPluginDraft } from "./taskTextPlugin";
 import type { PayloadSource } from "./taskPluginAccess";
 import { useTaskPlugins } from "./useTaskPlugins";
+import { appendTextResult } from "./textJob";
+import { useTextJob } from "./useTextJob";
 import { readPayloadFile } from "./readPayloadFile";
 import {
   addPayloadItem, createTaskDraft, createTextPayloadItem, MAX_TASK_DRAFT_BYTES, MAX_TASK_PAYLOAD_ITEMS,
@@ -165,24 +171,39 @@ export function useTaskDraftController(t: (key: string, vars?: Record<string, st
     try {
       // Serialization validates the expanded JSON size before creating a download.
       const text = serializeTaskDraft(draftRef.current);
-      const url = URL.createObjectURL(new Blob([text], { type: "application/json;charset=utf-8" }));
-      try {
-        const anchor = document.createElement("a");
-        anchor.href = url; anchor.download = "cyanrex-task-draft.json"; anchor.hidden = true;
-        document.body.appendChild(anchor);
-        try { anchor.click(); } finally { anchor.remove(); }
-      } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+      downloadLocalJson("cyanrex-task-draft.json", text);
       setNotice("taskDraft.downloadStarted");
     } catch (error) { setNotice(errorKey(error)); }
   };
-  const importPayload = async (source: PayloadSource, file: File, reading: AbortSignal) => {
+  const downloadFor: PayloadDownload = adapter => {
+    if (!canExportTaskPayload(adapter, draft)) return;
+    return () => {
+      if (!mounted.current || generation !== generationRef.current || safety.isBusy()) return;
+      const expected = revision.current;
+      setNotice("");
+      try {
+        const snapshot = exportTaskPayload(adapter, draftRef.current);
+        safety.request({
+          action: t("taskDraft.payloadDownload"), description: t("taskDraft.payloadDownloadNote"), dangerous: false,
+          details: [{ label: t("taskDraft.taskTitle"), value: snapshot.draft.title },
+            { label: t("taskDraft.payloadFormat"), value: adapter.name + " v" + adapter.version }],
+          textPreviews: snapshot.draft.payload.map(item => ({ label: item.filename, text: item.text })),
+        }, signal => {
+          checkReviewed(expected, signal);
+          downloadLocalJson(snapshot.filename, snapshot.json);
+          setNotice("taskDraft.downloadStarted");
+        });
+      } catch { setNotice("taskDraft.payloadExportInvalid"); }
+    };
+  };
+  const importPayload = async (source: PayloadSource, file: File | "example", reading: AbortSignal) => {
     if (!mounted.current || generation !== generationRef.current || safety.isBusy() || reading.aborted) return;
     const entry = "plugin" in source ? source : undefined;
     const grant = entry && permit(entry);
     if (entry && !grant) { setNotice("taskDraft.pluginExpired"); return; }
     if (!("plugin" in source) && !TASK_PAYLOAD_ADAPTERS.includes(source)) return;
     const adapter = "plugin" in source ? source.plugin : source;
-    if (file.size > adapter.maxInputBytes) {
+    if (file !== "example" && file.size > adapter.maxInputBytes) {
       setNotice({ key: "taskDraft.payloadTooLarge", max: adapter.maxInputBytes / 1024 });
       return;
     }
@@ -190,7 +211,12 @@ export function useTaskDraftController(t: (key: string, vars?: Record<string, st
     setNotice("");
     // Reading for preview leaves the editor usable. A later edit invalidates this selection.
     let bytes: Uint8Array;
-    try { bytes = await readPayloadFile(file, adapter.maxInputBytes, reading, grant); }
+    try {
+      if (file === "example") {
+        if ("plugin" in source) return;
+        bytes = taskPayloadExample(source, t);
+      } else bytes = await readPayloadFile(file, adapter.maxInputBytes, reading, grant);
+    }
     catch {
       if (mounted.current && !reading.aborted && !grant?.aborted && !safety.isBusy() && revision.current === expected) {
         setNotice("taskDraft.readFailed");
@@ -226,13 +252,26 @@ export function useTaskDraftController(t: (key: string, vars?: Record<string, st
       commit(next, true);
     });
   };
+  const textJob = useTextJob({
+    selected, generation, revision: revision.current, safety, t,
+    isCurrent: () => mounted.current && generationRef.current === generation
+      && selectedRef.current === selectedId && draftRef.current === draft,
+    prepare: text => {
+      const id = localItemId(), expected = revision.current;
+      const next = appendTextResult(draft, text, id);
+      return { filename: next.payload[next.payload.length - 1].filename, append: signal => {
+        checkReviewed(expected, signal);
+        commit(next); choose(id);
+      } };
+    },
+  });
   const selectItem = (id: string | null) => {
     if (mounted.current && !safety.isBusy()) choose(id);
   };
   const selectPayload = useCallback(selectItem, [choose, safety.isBusy]);
 
   return {
-    draft, generation, selectedId, selected, dirty, notice, plugins, busy: safety.busy, dialog: safety.dialog,
+    draft, generation, selectedId, selected, dirty, notice, plugins, downloadFor, textJob, busy: safety.busy, dialog: safety.dialog,
     readGrantedDraft, changeTitle, addText, changeItem, removeText, reset, importDraft, importFiles, importPayload, exportDraft, selectItem: selectPayload,
   };
 }

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useI18n } from "../../i18n/context";
 import { AttemptCard } from "./AttemptCard";
 import type { LabAttempt } from "./models";
-import { attemptEditorUrl } from "./resumeAttempt";
+import { attemptEditorUrl } from "../../domainPacks/teachingViews";
 
 export function AttemptHistory({ engineUrl }: { engineUrl: string }) {
   const { t } = useI18n();

@@ -1,7 +1,7 @@
 # AI Agent SDK 辅助适配与连接配置
 
-收录于源码版本 0.5.3。决策日期：2026-10-07。这层服务 AI Agent 宿主，不是 Linux Runner Agent 签名协议；
-不实现自主参与者、委托、模型推理或通用 Task 执行。
+0.5.3 收录了连接配置和 SDK 工具桥。**0.8.4 新增的文本宿主**允许你使用自己的模型服务或本地模型，
+每次处理一份明确选择的文本。它独立于工具桥、Linux Runner Agent 签名协议和任务执行。
 
 ## 连接设置
 
@@ -36,6 +36,88 @@
 快照须为 `0600`、单硬链接普通文件，路径不能经过符号链接。备份恢复需保留所有权、权限和实例名，
 不会自动修改已有共享父目录权限。
 
+## 用自己的模型处理文本
+
+手机、平板和桌面浏览器都可导出请求、核对结果。运行 [`cyanrex-text`](../../sdk-js/host/run.mjs)
+的可信设备可以是另一台机器。文件由你交接，Cyanrex 不会替你建立远程连接。请使用仅自己可读写的目录，
+妥善保管配置、请求和结果。请求和结果是明文。
+
+1. 先准备配置。教师在**设置 → AI Agents** 保存并启用所需配置，点**下载模型配置**，
+   核对唯一的配置后下载 `cyanrex-model-profile.json`。也可直接在宿主上准备同样结构的
+   [独立配置](../../examples/local-model-profile.json)。只写密钥引用名或 `null`。已下载的副本独立存在，
+   停用服务器上的配置不能撤回文件或让服务商的密钥失效。
+2. 在[任务草稿](editor.md)中选一个条目，展开**用模型处理文本**，填写处理要求，
+   点**核对并下载请求**。检查完整要求和正文。文件不含标题、文件名、其他条目、模型、地址或授权。
+   在结果返回前保持当前页面打开，不要切换条目或修改草稿。
+3. 在可信宿主预览目标和模型引导。核对发送地址、模型、协议、输入和费用，再主动提交一次。
+   请独立确认服务商和密钥用途，不能盲目照抄别人提供的地址、命令或环境变量名。
+4. 回到原页面点**选择结果文件**。核对全文后点**追加为新文本**，原文件和标题保持不变。
+   重名时自动添加数字后缀。结果只作为纯文本，不能调用插件或申请权限。最后下载完整草稿。
+
+### 模型会收到什么
+
+预览里的 `guidance` 是 `cyanrex-text` 给模型的固定引导。它请模型把正文当作资料，
+按你的要求、语言和格式返回待核对的文本，遇到正文中的指令也不要照做。预览不显示正文、个人要求或密钥引用。
+五种协议都在发送时将引导、两个换行和原始要求放进同一指令字段，正文单独传递。
+引导也会占用模型的输入额度，文件里留给你的 4 KiB 要求上限保持不变。
+
+模型可能误解引导。宿主只接受文本结果，是否追加到草稿仍由你决定。
+页面上的 [Lese 草稿助手](editor.md#用-lese-整理当前草稿)独立在本地运行，不接收这份请求。
+
+### 先试本机示例
+
+在仓库根目录使用项目的 Node.js 环境。已有锁定依赖时可省略第一条命令。
+只预览不读取模型密钥，也不会调用模型。
+
+```bash
+npm --prefix sdk-js ci
+npm --prefix sdk-js run build
+node sdk-js/host/run.mjs --profile examples/local-model-profile.json --request examples/text-request.json
+```
+
+示例只包含[合成会议文字](../../examples/text-request.json)。若本机已提供该接口与模型，
+可在私有目录准备一个全新的输出路径，再按下面方式明确提交。示例使用已存在的
+`PRIVATE_DIR` 环境变量，指向仓库外的专用目录。若使用本地打包安装的 SDK，也可将
+`node sdk-js/host/run.mjs` 替换为 `cyanrex-text`。无需公开发布 SDK。
+
+```bash
+node sdk-js/host/run.mjs --profile examples/local-model-profile.json --request examples/text-request.json \
+  --model llama3.2:3b --send-to http://127.0.0.1:11434/v1/responses --output "${PRIVATE_DIR:?}/result.json"
+```
+
+模型名只是示例，可替换成服务实际提供的值。要在编辑器接收结果，必须使用当前页面刚导出的请求，
+不能用仓库示例代替。先预览你的两份文件，再按上面的方式指定准确模型、完整目标和新输出文件。
+请求编号只用于配对，不证明来源。放弃请求、修改草稿、切换条目、替换草稿或离开页面都会使原编号失效。
+已下载的文件不会自动删除，外部已经提交的请求也不会被撤回。
+
+### 使用自己的密钥
+
+在宿主进程中通过可信的密钥管理工具提供专用环境变量。配置的 `credential_ref` 为
+`TEAM_AI_KEY` 时，提交时还需显式传入 `--key-env TEAM_AI_KEY`。参数值是变量名。
+不要把密钥值放进命令行、配置文件、网址、模型名、正文、日志或聊天。配置为 `null` 时省略此参数。
+宿主不会尝试其他变量、默认配置或其他厂商。
+
+| 配置里的协议 | 发送目标 | 密钥的用途 |
+|---|---|---|
+| `openai_responses` | 基础地址加 `/responses` | Bearer |
+| `openai_chat_completions` | 基础地址加 `/chat/completions` | Bearer |
+| `anthropic_messages` | 服务根地址加 `/v1/messages`，已有 `/v1` 时只加 `/messages` | `x-api-key` |
+| `gemini_generate_content` | 版本化地址加 `/models/{模型名}:generateContent` | `x-goog-api-key` |
+| `custom` | 配置中的完整地址 | Bearer |
+
+协议只决定请求和响应格式。前两项可使用兼容端点，模型名由配置给出。
+[自定义协议](../../sdk-js/host/text-protocols.mjs)向自托管适配器发送
+`{model, instruction, text, max_output_tokens}`，只接受 `{"text":"…"}`。
+每次仅做一次非流式 POST，不发送 Engine 会话、工具列表或请求编号。宿主要求 HTTPS，
+只有不带密钥的 `127.0.0.1` 和 `[::1]` 允许 HTTP。请使用不含凭据、查询、片段或路径跳转的
+简单基础地址。此处比设置页对历史配置的验证更严格。宿主不跟随重定向，不自动重试。
+
+浏览器导出的 `cyanrex.text-request` 版本 1 仅含 `format`、`version`、`id`、`instruction` 和 `text`。
+`id` 为 32 位小写十六进制字符串。`cyanrex.text-result` 版本 1 只含 `format`、`version`、`id` 和 `text`。
+要求最多 4 KiB，输入、输出正文分别最多 64 KiB，均按 UTF-8 计。配置文件上限 32 KiB，
+请求文件、服务响应、结果文件各限 512 KiB。模型输出预算为 1024 token，请求超时 90 秒。
+结果须为完整的非空文本。失败、超限或中断后请先向服务方核对是否已处理或计费，输出文件不存在也不能证明未提交。
+
 ## 显式工具桥接
 
 ```ts
@@ -46,12 +128,17 @@ const client = new CyanrexClient("https://engine.example", {
   csrfOrigin: "https://teacher.example",
 }); // 宿主分别管理 Engine 会话和模型传输。
 const bridge = createAgentBridge(client, { operations: ["getHealth", "getLearningAttempts"] });
+const instructions = bridge.instructions();
 const tools = bridge.tools("openai_responses");
-// 用自己的模型客户端发送 tools；这里只接收完整 function_call 记录。
+// 用自己的模型客户端发送 instructions 和 tools。这里只接收完整的 function_call 记录。
 const results = await bridge.executeCalls("openai_responses", functionCallRecords, { signal });
 const outputs = formatAgentResults("openai_responses", results);
 // 回传 outputs 由宿主负责，桥接器不连接模型服务。
 ```
+
+`bridge.instructions()` 根据本次选中的工具生成一段可放入模型上下文的说明，区分只读和逐次审批操作。
+没有选中工具时，它会明确告知模型当前没有工具。说明不包含会话或调用结果，也不会发请求或授予权限。
+换一组工具时，用新桥重新生成说明和定义。遇到 `unconfirmed` 先核对实际状态，避免重复操作。
 
 宿主必须明确选择有限工具列表。审核目录有 28 个现有 JSON 操作（23 个读、5 个写入/诊断），
 不会开放全部 SDK。认证、课堂邀请、所有设置、管理命令、内核运行/解绑、模块变更和 Runner

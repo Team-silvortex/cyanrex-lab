@@ -2,17 +2,19 @@
 
 [简体中文](README.zh-CN.md)
 
-This directory is one of three distinct catalogues in the project:
+Each catalogue has a specific owner and purpose.
 
 | Catalogue | Owner | What registration means |
 |---|---|---|
 | Module manifests | `ModuleManager` and this directory | Discover bounded metadata and control in-memory lifecycle state |
 | Task definitions | `TaskCatalog` and `engine/src/domain_packs/` | Resolve exact domain definitions and explicit typed assessment dispatch |
 | Editor languages | `frontend/src/features/editor/languages.ts` | Advertise configured local editing capabilities |
+| [Task editor plugins](../docs/en/task-draft-publication.md#plugin-os-compatibility) | Browser draft workspace | Show portable converters and eligible local text mappings. Request preview and replacement separately |
 
 None is an automatic executable-plugin installer, AI Agent runtime or permission grant. The eBPF
 teaching domain package is not created by starting `module-ebpf`. See the
 [platform architecture](../docs/en/architecture.md) and [domain boundary](../docs/en/task-domain-boundary.md).
+The OS lists on a text mapping apply to its browser operation only. They cannot enable or disable a module in the Engine.
 
 Direct child directories opt into the Engine catalog by providing a `module.json` manifest that
 conforms to [`module.schema.json`](module.schema.json). Manifest schema version 1 declares a stable

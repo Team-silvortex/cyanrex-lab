@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 
 const REPORT: &[u8] = include_bytes!("fixtures/gewyvern/release-gate.json");
 const NOTES: &[u8] = include_bytes!("fixtures/meeting-minutes.json");
+const LESSON: &[u8] = include_bytes!("fixtures/ebpf-lesson.json");
 
 fn schema(name: &str, version: u64) -> VersionedName {
     VersionedName {
@@ -36,6 +37,7 @@ fn the_embedded_listing_matches_real_conversion_limits_and_output_labels() {
         let input = match plugin["id"].as_str().unwrap() {
             "minutes" => NOTES,
             "gewyvern" => REPORT,
+            "ebpf" => LESSON,
             _ => panic!("missing payload fixture"),
         };
         let prepared = adapter.prepare(input).unwrap();
@@ -48,8 +50,156 @@ fn the_embedded_listing_matches_real_conversion_limits_and_output_labels() {
         for (item, output) in payload.iter().zip(outputs) {
             assert_eq!(item["id"], output["id"]);
             assert_eq!(item["filename"], output["filename"]);
-            assert_eq!(item["language"], catalog["language"]);
+            assert_eq!(
+                item["language"],
+                *output.get("language").unwrap_or(&catalog["language"])
+            );
         }
+    }
+}
+
+#[test]
+fn teaching_content_is_portable_text_without_runtime_or_assessment_fields() {
+    let adapters = task_payload_adapters();
+    let pin = schema("cyanrex.ebpf-lesson", 1);
+    let adapter = TaskPayloadAdapter::select(&adapters, &pin).unwrap();
+    assert!(TaskPayloadAdapter::select(&adapters, &schema("cyanrex.ebpf-lesson", 2)).is_err());
+    let draft = adapter.prepare(LESSON).unwrap();
+    assert_eq!(
+        draft.as_bytes(),
+        include_bytes!("../../examples/ebpf-lesson.json")
+    );
+    assert!(adapter.prepare(draft.as_bytes()).is_err());
+    for other in &adapters {
+        if other.input_schema() != &pin {
+            assert!(other.prepare(LESSON).is_err());
+        }
+    }
+    let mut input: Value = serde_json::from_slice(LESSON).unwrap();
+    for blank in [None, Some("\t\r\n　")] {
+        input.as_object_mut().unwrap().remove("notes");
+        if let Some(text) = blank {
+            input["notes"] = json!(text);
+        }
+        let draft = adapter
+            .prepare(&serde_json::to_vec(&input).unwrap())
+            .unwrap();
+        let parsed: Value = serde_json::from_slice(draft.as_bytes()).unwrap();
+        assert_eq!(parsed["payload"].as_array().unwrap().len(), 1);
+        assert_eq!(parsed["payload"][0]["text"], input["source"]);
+        assert_eq!(parsed["payload"][0]["language"], "c");
+    }
+}
+
+#[test]
+fn every_bundled_template_round_trips_as_content_without_inheriting_runtime_metadata() {
+    use cyanrex_engine::domain_packs::ebpf_teaching::EbpfTeachingPack;
+    let adapters = task_payload_adapters();
+    let adapter = TaskPayloadAdapter::select(&adapters, &schema("cyanrex.ebpf-lesson", 1)).unwrap();
+    let templates = EbpfTeachingPack::templates();
+    assert_eq!(templates.len(), 48);
+    for template in templates {
+        let lesson = json!({
+            "format":"cyanrex.ebpf-lesson", "version":1,
+            "title":template.name, "source":template.code, "notes":template.description,
+        });
+        let draft = adapter
+            .prepare(&serde_json::to_vec(&lesson).unwrap())
+            .unwrap();
+        let result: Value = serde_json::from_slice(draft.as_bytes()).unwrap();
+        let expected = json!({
+            "format":"cyanrex.task-draft", "version":1, "title":template.name,
+            "payload":[
+                {"id":"source", "kind":"text", "filename":"lesson.bpf.c", "language":"c",
+                    "revision":1, "text":template.code},
+                {"id":"notes", "kind":"text", "filename":"lesson-notes.txt", "language":"plaintext",
+                    "revision":1, "text":template.description}
+            ]
+        });
+        assert!(result == expected, "content drift in {}", template.id);
+    }
+}
+
+#[test]
+fn teaching_input_requires_exact_schema_and_rejects_extra_authority_or_unsafe_text() {
+    let adapters = task_payload_adapters();
+    let adapter = TaskPayloadAdapter::select(&adapters, &schema("cyanrex.ebpf-lesson", 1)).unwrap();
+    for key in [
+        "lab_id",
+        "template_id",
+        "permissions",
+        "owner",
+        "run",
+        "backend",
+        "attach",
+        "evidence",
+        "completed",
+        "assessment",
+        "filename",
+        "language",
+        "plugin",
+    ] {
+        let mut input: Value = serde_json::from_slice(LESSON).unwrap();
+        input[key] = json!("private value");
+        let result = adapter.prepare(&serde_json::to_vec(&input).unwrap());
+        let error = result.err().expect("unexpected field accepted");
+        assert!(!error.to_string().contains("private value"));
+    }
+    for (key, value) in [
+        ("format", json!("cyanrex.ebpf_teaching")),
+        ("version", json!(1.0)),
+        ("version", json!(2)),
+        ("version", json!("1")),
+        ("title", json!("　")),
+        ("source", json!(" \r\n")),
+        ("source", json!(false)),
+        ("source", json!("x\0")),
+        ("notes", json!(null)),
+        ("notes", json!("\u{85}")),
+        ("notes", json!(" ".repeat(256 * 1024 + 1))),
+    ] {
+        let mut input: Value = serde_json::from_slice(LESSON).unwrap();
+        input[key] = value;
+        assert!(
+            adapter
+                .prepare(&serde_json::to_vec(&input).unwrap())
+                .is_err(),
+            "{key}"
+        );
+    }
+    let text = std::str::from_utf8(LESSON).unwrap();
+    for bad in [
+        text.replace("\"source\":", r#""sour\u0063e":"private","source":"#),
+        text.replace("\"version\": 1", "\"version\": 1e0"),
+        format!("\u{feff}{text}"),
+        format!("{text}{{}}"),
+    ] {
+        assert!(adapter.prepare(bad.as_bytes()).is_err());
+    }
+    for wrong in [NOTES, REPORT, &b"[]"[..], &b"\xff"[..]] {
+        assert!(adapter.prepare(wrong).is_err());
+    }
+}
+
+#[test]
+fn teaching_json_budget_preserves_full_escaped_source_and_checks_each_decoded_text() {
+    let adapters = task_payload_adapters();
+    let adapter = TaskPayloadAdapter::select(&adapters, &schema("cyanrex.ebpf-lesson", 1)).unwrap();
+    assert_eq!(adapter.max_input_bytes(), 2 * 1024 * 1024);
+    let mut input: Value = serde_json::from_slice(LESSON).unwrap();
+    input["source"] = json!("\"".repeat(256 * 1024));
+    input["notes"] = json!("é".repeat(128 * 1024));
+    let mut encoded = serde_json::to_vec(&input).unwrap();
+    encoded.resize(adapter.max_input_bytes(), b' ');
+    assert!(adapter.prepare(&encoded).is_ok());
+    encoded.push(b' ');
+    assert!(adapter.prepare(&encoded).is_err());
+    for key in ["source", "notes"] {
+        let mut too_large = input.clone();
+        too_large[key] = json!(format!("{}x", input[key].as_str().unwrap()));
+        assert!(adapter
+            .prepare(&serde_json::to_vec(&too_large).unwrap())
+            .is_err());
     }
 }
 

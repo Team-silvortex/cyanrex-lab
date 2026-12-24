@@ -82,18 +82,33 @@ Including device sync and report review, the runner selects **33 SQL cases**
 
 `gewyvern::postgres_platform_review_gewyvern_report` publishes one [offline summary](review-http.md#review-a-gewyvern-report)
 with the owner's Session, checks the exact text, rejects substitute reviewers and verifies revocation before acceptance.
-Run `cargo test --manifest-path engine/Cargo.toml --locked --test gewyvern_review_tdd --test task_payload_adapter_tdd`
-without a database to check exact input format selection, byte limits, report minimization and both
-[sample drafts](task-draft-publication.md#built-in-payload-adapters).
-Run `cargo test --manifest-path engine/Cargo.toml --locked --lib domain_packs::payload_catalog`
-to check reordered entries, duplicates, wrong versions and incompatible outputs.
-The frontend checks catalog translations, output files and the same fixtures in `test:editor-languages`.
+Run `cargo test --manifest-path engine/Cargo.toml --locked --test gewyvern_review_tdd --test task_payload_adapter_tdd --test teaching_task_adapter_tdd`
+without a database to check exact input format selection, byte limits, report minimization, all three
+[sample drafts](task-draft-publication.md#built-in-payload-adapters) and a text round trip for every template.
+Run `cargo test --manifest-path engine/Cargo.toml --locked --lib domain_packs::`
+to check reordered entries, duplicates, wrong versions, incompatible outputs and the ordered template
+fingerprint. [Browser tests](../../frontend/tests/ebpfTeachingPayload.browser.mjs)
+in `test:task-payload-browser` export from the teaching page, reopen the result in Task draft, edit and
+export again. [Boundary tests](../../scripts/tests/ebpfTeachingBoundary.test.mjs) check the dependency
+direction. These cases use fixtures and mocked browser accounts, with no kernel execution.
+
+Both routers use the same [27-operation baseline](../../engine/tests/fixtures/teaching-routes.json).
+The [teaching host tests](../../engine/tests/routes_tdd/teacher_authority.inc.rs) check anonymous requests,
+student restrictions and cross-origin writes. The [independent workspace tests](../../engine/src/platform_http/workspace_router/tests.rs)
+require a 404 for every operation before reading the body. The [API contract tests](../../scripts/tests/openapiContract.test.mjs)
+compare method, path and tier against every teaching route.
+
+The frontend checks catalog translations, output files and [lesson conversion](../../frontend/tests/ebpfTeachingPayload.test.mjs)
+against the same fixtures in `test:editor-languages`.
 `test:task-payload-browser` covers narrow-screen catalog search, file selection, preview cancellation, changes during reads,
 assistant grant reset, touch input, export and reopening with a simulated account.
 For [third-party mappings](task-draft-publication.md#third-party-text-mappings), `test:editor-languages`
-checks manifest and input limits. The [browser cases](../../frontend/tests/taskPayloadImport.browser.mjs)
-cover disabled defaults, preview-only access, duplicate names, revocation during a read, confirmed
-removal and replacement, and clearing permissions after a whole-draft replacement.
+checks manifest and input limits, file fingerprints and permission resets in a full catalog.
+The [browser cases](../../frontend/tests/taskPayloadImport.browser.mjs) cover disabled defaults,
+preview-only access, duplicate names, revocation during a read or fingerprint calculation, confirmed
+removal and replacement, and clearing permissions after a whole-draft replacement. They also check
+mobile checksum feedback, unavailable Web Crypto, version conflicts, downgrades and renewed consent
+after [an update](task-draft-publication.md#check-and-update-a-plugin).
 
 `sync::postgres_platform_review_replica_source` checks a source with 21 messages from both
 participants and denial after revocation. On Linux the [device sync](review-http.md#read-only-message-sync-between-paired-devices)
@@ -1044,6 +1059,28 @@ Artifact publication or Task replacement is not permission to delete retained co
 
 ## Browser and transport suites
 
+### Plugin eligibility and text exchange
+
+Run `npm --prefix frontend run test:editor-languages` and `npm --prefix sdk-js test` with locked dependencies.
+After the production frontend build, `bash scripts/test-frontend-task-browser-ci.sh` includes
+`taskPluginPlatform.browser.mjs` and `textJob.browser.mjs`. With the same Chrome and Playwright environment,
+`npm --prefix frontend run test:ai-agents-browser` checks enabled-profile download and navigation cancellation.
+
+For other engines, start the local production frontend and set `CYANREX_UI_BASE_URL` to its origin.
+With the corresponding Playwright browsers installed, unset `CYANREX_CHROMIUM_PATH` and run
+`CYANREX_TASK_TEST_BROWSER=webkit npm --prefix frontend run test:task-client-browser` and
+`CYANREX_TASK_TEST_BROWSER=firefox npm --prefix frontend run test:task-client-browser`.
+Both cover settings, the plugin catalog and text exchange, including touch input at 320 pixels wide.
+Firefox omits the mobile viewport flag.
+The first render of a replacement draft must be free of the previous request ID and result picker.
+
+The catalog suite supplies synthetic desktop, mobile, ChromeOS and unknown platform hints, including
+a change during confirmation. The draft suite checks one-file disclosure, malformed and mismatched results,
+mid-read changes, page exit, cancellation and append-only confirmation. SDK tests use simulated transports.
+None require provider keys or authorize billable requests. To exercise an actual service separately,
+use the [opt-in example](ai-agent-integration.md#try-the-local-example) with synthetic text.
+Record actual hardware and provider separately from emulation.
+
 ### Android touch and keyboard
 
 Run `npm --prefix frontend run test:layout-browser` and `npm --prefix frontend run test:safety-browser`
@@ -1352,8 +1389,11 @@ npm --prefix frontend run test:multi-language-editor-browser
 npm --prefix frontend run test:editor-intelligence-browser
 ```
 
-Run `npm --prefix frontend run test:lese-task-browser` to isolate the Lese
-cases. Use a browser with Wasm JSPI. The tests compare the page with its
+Run `node --test scripts/tests/leseRuntime.test.mjs` for the offline revision, package lock,
+digest and Wasm interface checks. Run `npm --prefix frontend run test:lese-task-browser` to
+isolate the Lese cases using a browser with Wasm JSPI. These check all six locales before
+consent, refusal on a digest mismatch or missing JSPI, and the 256-byte title limit
+with multibyte text. The tests compare the page with its
 downloaded draft JSON and delay an actual Wasm Effect while navigating
 away and returning. After a new grant, they release the old call and
 inspect the replacement draft before submitting a fresh task.

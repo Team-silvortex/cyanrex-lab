@@ -256,7 +256,7 @@ Chain: Monaco cursor/source → completion permit/driver → clang suggestions �
 
 Boundary / failure branch: Separate bounded completion capacity; remote diagnostics selection does not relocate semantic completion.
 
-Source: [utils/cEbpfIntelligence.ts](../../frontend/src/utils/cEbpfIntelligence.ts) · [ebpf/completion.inc.rs](../../engine/src/routes/ebpf/completion.inc.rs) · [ebpf_loader/completion.inc.rs](../../engine/src/services/ebpf_loader/completion.inc.rs)
+Source: [ebpf/cEbpfIntelligence.ts](../../frontend/src/features/ebpf/cEbpfIntelligence.ts) · [ebpf/completion.inc.rs](../../engine/src/routes/ebpf/completion.inc.rs) · [ebpf_loader/completion.inc.rs](../../engine/src/services/ebpf_loader/completion.inc.rs)
 
 #### F20 · Local kernel execution
 

@@ -18,10 +18,32 @@ fn order_does_not_bind_converters_and_safe_per_format_labels_and_limits_can_chan
     minutes["maxInputBytes"] = json!(512);
     minutes["outputs"][0]["filename"] = json!("session-1.txt");
     let packs = validate(&catalog.to_string()).unwrap();
-    assert_eq!(packs.minutes.name, "cyanrex.meeting-minutes");
-    assert_eq!(packs.minutes.max_input_bytes, 512);
-    assert_eq!(packs.minutes.outputs[0].0.filename, "session-1.txt");
-    assert_eq!(packs.gewyvern.name, "gewyvern.release-gate");
+    assert_eq!(packs[0].name, "gewyvern.release-gate");
+    assert_eq!(packs[1].name, "cyanrex.meeting-minutes");
+    assert_eq!(packs[1].max_input_bytes, 512);
+    assert_eq!(packs[1].outputs[0].0.filename, "session-1.txt");
+    assert_eq!(packs[2].name, "cyanrex.ebpf-lesson");
+}
+
+#[test]
+fn language_slots_and_input_budgets_are_pinned_per_converter() {
+    for (plugin, output, field, value) in [
+        (0, 0, "language", json!("c")),
+        (1, 0, "filename", json!("lesson.bpf.c")),
+        (2, 0, "language", json!("plaintext")),
+        (2, 0, "language", json!(null)),
+        (2, 0, "language", json!("rust")),
+        (2, 0, "filename", json!("../example.bpf.c")),
+        (2, 0, "filename", json!("lesson.txt")),
+        (2, 1, "language", json!("c")),
+    ] {
+        let mut catalog = source();
+        catalog["plugins"][plugin]["outputs"][output][field] = value;
+        reject(catalog);
+    }
+    let mut catalog = source();
+    catalog["plugins"][2]["maxInputBytes"] = json!(2_097_153);
+    reject(catalog);
 }
 
 #[test]

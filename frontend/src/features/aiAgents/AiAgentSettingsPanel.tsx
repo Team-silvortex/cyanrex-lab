@@ -1,6 +1,7 @@
 import { useRouter } from "next/router";
 import { useConfirmedAction } from "../../components/useConfirmedAction";
 import { useI18n } from "../../i18n/context";
+import { downloadLocalJson } from "../../utils/downloadLocalJson";
 import { useDraftWarning } from "../editor/useDraftWarning";
 import { AI_AGENT_PROTOCOLS, MAX_AI_AGENT_PROFILES, type AiAgentProfile, type AiAgentProtocol } from "./aiAgentSettings";
 import { useAiAgentSettings } from "./useAiAgentSettings";
@@ -36,6 +37,21 @@ function AiAgentSettings({ engineUrl }: { engineUrl: string }) {
       ],
     }, signal => form.save(snapshot, signal));
   };
+  const download = (index: number) => {
+    if (!form.ready || form.dirty || safety.isBusy()) return;
+    const snapshot = form.review(), saved = form.settings?.profiles[index];
+    if (!snapshot || !saved?.enabled || JSON.stringify(snapshot.body.profiles[index]) !== JSON.stringify(saved)) return;
+    const json = JSON.stringify(saved, null, 2);
+    safety.request({
+      lifetime: snapshot.generation.signal, action: t("textJob.profile"), description: t("textJob.profileNote"),
+      dangerous: false, textPreviews: [{ label: "cyanrex-model-profile.json", text: json }],
+    }, signal => {
+      const current = form.review();
+      if (signal.aborted || snapshot.generation.signal.aborted || current?.generation !== snapshot.generation
+        || JSON.stringify(snapshot.body) !== JSON.stringify(current.body)) throw new Error(t("aiAgents.reviewChanged"));
+      downloadLocalJson("cyanrex-model-profile.json", json);
+    });
+  };
   const reload = () => {
     if (safety.isBusy()) return;
     if (form.dirty) safety.request({ action: t("aiAgents.reload"), description: t("aiAgents.reloadReview"),
@@ -54,6 +70,7 @@ function AiAgentSettings({ engineUrl }: { engineUrl: string }) {
     <h3>{t("aiAgents.title")}</h3>
     <p className="meta">{t("aiAgents.subtitle")}</p>
     <p className="meta">{t("aiAgents.secretHint")}</p>
+    <p className="meta">{t("textJob.profileNote")}</p>
     {form.loading && <p role="status">{t("aiAgents.loading")}</p>}
     {form.errorKey && <p className="error" role="alert">{t(form.errorKey)}</p>}
     {form.stale && form.draft && <p role="status" className="meta">{t("aiAgents.stale")}</p>}
@@ -93,6 +110,8 @@ function AiAgentSettings({ engineUrl }: { engineUrl: string }) {
           <label className="checkbox-field"><input type="checkbox" checked={profile.enabled} onChange={event => edit(draft => ({ ...draft,
             default_profile_id: !event.target.checked && draft.default_profile_id === profile.id ? null : draft.default_profile_id,
             profiles: draft.profiles.map((item, position) => position === index ? { ...item, enabled: event.target.checked } : item) }))} /> {t("aiAgents.enabled")}</label>
+          <button type="button" className="button-secondary" data-testid="agent-profile-download"
+            disabled={disabled || form.dirty || !profile.enabled} onClick={() => download(index)}>{t("textJob.profile")}</button>
           <button type="button" className="button-danger" style={{ marginLeft: 12 }} onClick={() => edit(draft => ({ ...draft,
             default_profile_id: draft.default_profile_id === profile.id ? null : draft.default_profile_id,
             profiles: draft.profiles.filter((_item, position) => position !== index) }))}>{t("aiAgents.remove")}</button>

@@ -91,7 +91,7 @@ eBPF 始终运行于 Linux 内核。Docker Desktop 和 WSL2 使用 Linux 虚拟�
 本地文件名、标识和语言提示不是服务端引用或权限。
 
 [JavaScript SDK](../../sdk-js/README.md)覆盖其受支持的 Engine 契约；
-[AI Agent 接入指南](ai-agent-integration.md)说明连接配置与明确选出的工具适配。
+[AI Agent 接入指南](ai-agent-integration.md)说明连接配置、自备密钥的文本处理与明确选出的工具适配。
 这些辅助能力不提供自主编排，也不是通用平台保存 API。
 
 [模块目录](../../modules/README.md)包含声明式领域元数据。

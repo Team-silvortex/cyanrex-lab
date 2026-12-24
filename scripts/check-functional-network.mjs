@@ -6,7 +6,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { checkRepositoryContract, extractEngineAccess, extractEngineOperations } from "./openapi-contract.mjs";
+import { checkRepositoryContract, extractEngineAccess, extractEngineOperations, readEngineApplication } from "./openapi-contract.mjs";
 
 export function validateNetwork(network, inputs) {
   const errors = [];
@@ -102,16 +102,20 @@ export async function teachingLabIds(root) {
   return [...source.matchAll(/^\s+id: "([^"]+)"/gm)].map(match => match[1]);
 }
 
+export async function teachingTemplateIds(root) {
+  const sources = (await filesUnder(root, "engine/src/domain_packs/ebpf_teaching/templates"))
+    .filter(source => /\/templates[^/]*\.inc\.rs$/.test(source));
+  return (await Promise.all(sources.map(async source =>
+    [...(await readFile(path.join(root, source), "utf8")).matchAll(/id: "([^"]+)"/g)].map(match => match[1]),
+  ))).flat();
+}
+
 export async function checkFunctionalNetwork(root) {
   const network = JSON.parse(await readFile(path.join(root, "docs/functional-network.json"), "utf8"));
   const contract = await checkRepositoryContract(root);
-  const application = await readFile(path.join(root, "engine/src/application.rs"), "utf8");
+  const application = await readEngineApplication(root);
   const pages = frontendPageEntries(await filesUnder(root, "frontend/pages"));
-  const templateSources = (await filesUnder(root, "engine/src/routes/ebpf"))
-    .filter(source => /\/templates[^/]*\.inc\.rs$/.test(source));
-  const templates = (await Promise.all(templateSources.map(async source =>
-    [...(await readFile(path.join(root, source), "utf8")).matchAll(/id: "([^"]+)"/g)].map(match => match[1]),
-  ))).flat();
+  const templates = await teachingTemplateIds(root);
   const labs = await teachingLabIds(root);
   const moduleSources = (await filesUnder(root, "modules"))
     .filter(source => /^modules\/[^/]+\/module\.json$/.test(source));

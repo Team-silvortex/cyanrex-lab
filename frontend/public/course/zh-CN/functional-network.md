@@ -253,7 +253,7 @@ flowchart TD
 
 边界 / 失败分支: 独立且有界的补全容量；选择远程诊断不会迁移语义补全。
 
-源码: [utils/cEbpfIntelligence.ts](../../frontend/src/utils/cEbpfIntelligence.ts) · [ebpf/completion.inc.rs](../../engine/src/routes/ebpf/completion.inc.rs) · [ebpf_loader/completion.inc.rs](../../engine/src/services/ebpf_loader/completion.inc.rs)
+源码: [ebpf/cEbpfIntelligence.ts](../../frontend/src/features/ebpf/cEbpfIntelligence.ts) · [ebpf/completion.inc.rs](../../engine/src/routes/ebpf/completion.inc.rs) · [ebpf_loader/completion.inc.rs](../../engine/src/services/ebpf_loader/completion.inc.rs)
 
 #### F20 · 本地内核执行
 

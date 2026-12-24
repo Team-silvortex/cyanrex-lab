@@ -1,10 +1,13 @@
 {
   "name": "@cyanrex/sdk-js",
-  "version": "0.8.3",
+  "version": "0.8.4",
   "description": "Typed browser and Node.js client for the Cyanrex Lab API",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "bin": {
+    "cyanrex-text": "host/run.mjs"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -25,6 +28,9 @@
   },
   "files": [
     "dist",
+    "host/run.mjs",
+    "host/text-host.mjs",
+    "host/text-protocols.mjs",
     "README.md",
     "STABILITY.md"
   ],

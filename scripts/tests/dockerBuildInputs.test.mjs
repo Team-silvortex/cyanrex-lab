@@ -32,6 +32,18 @@ test("Engine Docker builder copies compile-time assets before compiling", async 
   }
 });
 
+test("frontend Docker stages the exact local Lese bridge before npm ci", async () => {
+  const frontend = path.join(root, "frontend");
+  const manifest = JSON.parse(await readFile(path.join(frontend, "package.json"), "utf8"));
+  const reference = manifest.dependencies["@leselang/bridge"];
+  assert.match(reference, /^file:vendor\/lese\/leselang-bridge-\d+\.\d+\.\d+\.tgz$/);
+  const archive = reference.slice("file:".length);
+  const dockerfile = await readFile(path.join(frontend, "Dockerfile"), "utf8");
+  const deps = dockerfile.split(/^FROM .* AS deps$/m)[1].split(/^FROM /m)[0];
+  const copy = deps.indexOf(`COPY ${archive} ./vendor/lese/`);
+  assert.ok(copy >= 0 && copy < deps.indexOf("npm ci"), `missing ${archive} before npm ci`);
+});
+
 test("frontend Docker builds carry verified postinstall Monaco assets past checkout copies", async () => {
   const dockerfile = await readFile(path.join(root, "frontend/Dockerfile"), "utf8");
   const builder = dockerfile.split(/^FROM .* AS builder$/m)[1]?.split(/^FROM .* AS runner$/m)[0] ?? "";

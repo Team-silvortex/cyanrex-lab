@@ -1,4 +1,5 @@
 import { defineRegisteredTask, type SemanticDescriptionV2, type SemanticReportSegment } from "@leselang/bridge";
+import { draftAgentTask } from "./draftAgentTask";
 
 function field(phase: string, control: string, name: string): SemanticReportSegment[] {
   return [{ kind: "field", name: phase }, { kind: "match", field: "identifier", value: control }, { kind: "field", name }];
@@ -15,7 +16,7 @@ export const draftAgentCatalog: SemanticDescriptionV2 = {
     { operation: "gui.click", summary: "Append one blank text item.", effect: "write", completion: "submission" },
   ],
   tasks: [defineRegisteredTask({
-    id: "prepare_draft", summary: "Set the draft title and append one blank text item. Check the rendered page and the draft model.",
+    ...draftAgentTask,
     inputs: [{ name: "title", scalar_type: "string" }], execution: "named_text", failure: { kind: "string", value: "" },
     steps: [
       { kind: "set_control_text", control: "title", binding: "edited", text: title },

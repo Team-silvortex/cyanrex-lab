@@ -403,6 +403,8 @@ async fn get_ebpf_templates_should_return_template_catalog() {
     let json: Value = serde_json::from_slice(&payload).unwrap();
     let templates = json.as_array().expect("templates should be array");
     assert!(!templates.is_empty());
+    let pack = cyanrex_engine::domain_packs::ebpf_teaching::EbpfTeachingPack::templates();
+    assert_eq!(payload.as_ref(), serde_json::to_vec(&pack).unwrap());
 }
 
 #[tokio::test]

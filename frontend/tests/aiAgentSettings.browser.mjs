@@ -1,17 +1,18 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { launchClientBrowser } from "./helpers/clientBrowser.mjs";
 import { buildFixture, setupFixture } from "./helpers/compilerDiagnosticsBrowser.mjs";
 
 let browser, bundle;
 before(async () => {
-  const { chromium } = await import(process.env.CYANREX_PLAYWRIGHT_MODULE || "playwright");
   const stub = fileURLToPath(new URL("./fixtures/eventPageStubs.mjs", import.meta.url));
   bundle = await buildFixture(new URL("./fixtures/aiAgentSettings.mjs", import.meta.url), {
     "next/router$": stub, "next/link$": stub, "next/head$": stub,
     [fileURLToPath(new URL("../src/utils/pageState.ts", import.meta.url))]: stub,
   });
-  browser = await chromium.launch({ executablePath: process.env.CYANREX_CHROMIUM_PATH });
+  browser = await launchClientBrowser();
 });
 after(async () => { await browser?.close(); });
 const profile = (extra = {}) => ({ id: "primary", name: "Team assistant", protocol: "openai_responses",
@@ -40,6 +41,47 @@ async function run(callback) {
   f.save = async () => { await f.button("Save AI configurations").click(); await f.confirm().click(); await f.advance(1); return f.latest("POST"); };
   try { await callback(f); await f.advance(1); assert.deepEqual(f.errors, []); } finally { await f.close(); }
 }
+
+test("only an enabled, saved profile can leave Settings after a single-profile review", () => run(async f => {
+  const disabled = profile({ id: "private", name: "Other model", enabled: false, credential_ref: "OTHER_KEY" });
+  await f.ready(settings({ profiles: [profile(), disabled] }));
+  const buttons = f.page.getByTestId("agent-profile-download");
+  assert.equal(await buttons.count(), 2);
+  assert.equal(await buttons.last().isDisabled(), true);
+  await buttons.first().click();
+  const dialog = f.page.getByRole("dialog");
+  assert.deepEqual(JSON.parse(await dialog.locator("pre").textContent()), profile());
+  assert.match(await dialog.innerText(), /cyanrex-text.*HTTPS.*127\.0\.0\.1.*\[::1\]/);
+  assert.doesNotMatch(await dialog.textContent(), /OTHER_KEY|Other model/);
+  await f.page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "detached" });
+  await buttons.first().click();
+  const [file] = await Promise.all([f.page.waitForEvent("download"), f.confirm().click()]);
+  assert.equal(file.suggestedFilename(), "cyanrex-model-profile.json");
+  assert.deepEqual(JSON.parse(await readFile(await file.path(), "utf8")), profile());
+  await dialog.waitFor({ state: "detached" });
+  await f.input("Display name").first().fill("Unsaved");
+  assert.equal(await buttons.first().isDisabled(), true);
+  assert.equal((await f.ids("POST")).length, 0);
+}));
+
+test("navigation clears an outstanding profile download without a write or accidental download", () => run(async f => {
+  let downloads = 0;
+  f.page.on("download", () => downloads++);
+  await f.ready();
+  const download = f.page.getByTestId("agent-profile-download");
+  await download.click();
+  await f.page.getByRole("dialog").waitFor();
+  const count = (await f.ids()).length;
+  await f.mount({ navigation: "/settings?scope=next" });
+  await f.page.getByRole("dialog").waitFor({ state: "detached" });
+  await f.waitReads(count + 1);
+  await f.respond(await f.latest(), settings({ profiles: [profile({ model: "new" })] }));
+  assert.equal(downloads, 0);
+  assert.equal((await f.ids("POST")).length, 0);
+  await download.click();
+  assert.equal(JSON.parse(await f.page.getByRole("dialog").locator("pre").textContent()).model, "new");
+}));
 
 test("invalid initial read stays blocked and does not affect neighboring Settings", () => run(async f => {
   await f.mount({ mode: "page" }); await f.respond(await f.latest(), settings({ profiles: [profile({ enabled: false })] }));
