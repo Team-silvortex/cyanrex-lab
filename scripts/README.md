@@ -79,6 +79,9 @@ fixtures or build-cache cleanup targets. The script catalogue below retains indi
   selections. Requires explicit `CYANREX_TEST_DATABASE_URL` and OpenSSL only for synthetic test identity
   generation; verifies Secure Cookie flow, peer refusal, original bindings, signal drain and optional
   plain/TLS service notifications, not installed supervision or LAN/browser deployment.
+- Run `node scripts/inspect-test-builds.mjs` to count distinct test binaries under
+  `engine/target/debug/deps`. Hard links count once. The check is read-only and skips linked directories.
+  See [local build disk usage](../CONTRIBUTING.md#local-build-disk-usage) for cleanup instructions.
 - `quality-gate.sh`: single-command quality gate for submit/CI checks.
   - every mode also checks file length, version/OpenAPI drift, and repository tooling
   - default: run backend + frontend + JavaScript SDK checks
@@ -90,6 +93,7 @@ fixtures or build-cache cleanup targets. The script catalogue below retains indi
   - `--security`: add the security audit to the default backend/frontend/SDK checks
   - `--security-only`: run common preflight + security audit check
   - `--no-npm-install`: skip `npm ci` during frontend and SDK checks
+  - `--compact` keeps every check and minimizes Rust test output. Use the regular gate for debugging.
 - `test-prepared-resource-sql.sh`: runs two exact shared-resource SQL helper cases against an explicit
   disposable `CYANREX_TEST_DATABASE_URL`. Checks ordinary-table predicate/decoding order and
   transaction-local isolation/timeouts with single-connection rollback/drop recovery. It does not
@@ -416,11 +420,12 @@ fixtures or build-cache cleanup targets. The script catalogue below retains indi
   mistaken for source files by Next.js after copying the repository through a macOS filesystem.
   The repository-wide CLI wraps `frontend/scripts/clean-macos-metadata.mjs`; frontend build/dev hooks
   use that context-local implementation so Docker builds do not require parent-directory scripts.
-- `tests/dockerBuildInputs.test.mjs`: checks Engine compile-time asset allowances/copies and runs the
-  frontend prebuild hook in an isolated frontend-only context; included in every quality-gate mode.
-- `frontend/scripts/sync-course-docs.mjs`: replaces the frontend's committed course copy from the
-  authoritative `docs/` tree; `--check` rejects missing, changed, and unexpected mirrored files and is
-  included in every quality-gate mode.
+- `tests/dockerBuildInputs.test.mjs` checks the Engine build inputs and verifies that Cargo builds
+  exactly the binaries copied into the runtime image. It also exercises the frontend prebuild hook
+  with only the frontend context. Both builders discard intermediate cache files in the build layer.
+- `frontend/scripts/sync-course-docs.mjs` updates the committed course copy from `docs/`. It stages
+  changed files, removes obsolete entries and preserves unchanged files. Every quality gate uses
+  `--check` to flag missing, changed and unexpected files without writing.
 - `debug-system.sh`: collect environment/runtime diagnostics for local troubleshooting.
   - prints toolchain versions, kernel capability status, compose backend status, and port checks
   - intended for `./start.sh diagnose`

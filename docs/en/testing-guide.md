@@ -1404,6 +1404,13 @@ Tests also take over on both sides of the append. Before the write, focus return
 and the previous item stays intact. After the write, typing on touch must survive a delayed
 reply. The exported draft must contain the original item ID and the exact manual text.
 
+For [local drafts](editor.md#local-draft), `frontend/tests/localDraft.test.mjs` and `personalEntry.test.mjs`
+check the coordinator, storage receipts and offline URL limits. The browser suite below includes
+`personalEntry.browser.mjs`, `localDraftPreview.browser.mjs` and `localDraftStore.browser.mjs`.
+Temporary Chrome profiles exercise the production page, standalone file and storage. Web cases switch simulated workspace
+accounts, stop a loopback file server and pause a candidate before confirmation across an offline browser restart.
+Mock accounts establish UI separation only. Exiting Chrome cannot establish disk durability under system power loss.
+
 The frontend CI job runs the complete Task payload browser suite after its production build through
 `bash scripts/test-frontend-task-browser-ci.sh`. The wrapper requires an existing Chrome with JSPI,
 pins official Playwright 1.62.1 in an exclusive temporary directory and starts only its own loopback

@@ -15,7 +15,7 @@ const resolver = registerHooks({ resolve(specifier, context, nextResolve) {
 let api;
 try { api = await import(draftUrl); } finally { resolver.deregister(); }
 const { createTaskDraft, createTextPayloadItem, updateTaskTitle, addPayloadItem, updatePayloadItem,
-  removePayloadItem, serializeTaskDraft, parseTaskDraft, MAX_TASK_PAYLOAD_ITEMS, MAX_TASK_DRAFT_BYTES } = api;
+  removePayloadItem, snapshotTaskDraft, serializeTaskDraft, parseTaskDraft, MAX_TASK_PAYLOAD_ITEMS, MAX_TASK_DRAFT_BYTES } = api;
 const encoder = new TextEncoder();
 const item = (patch = {}) => ({ id: "local_1", revision: 1, kind: "text", filename: "untitled.txt",
   language: "plaintext", text: "", ...patch });
@@ -52,6 +52,64 @@ test("adding content preserves order and owns an immutable copy of caller data",
   added.text = "changed outside"; source.payload[0].text = "also changed";
   assert.equal(next.payload[1].text, "fn main() {}"); assert.equal(next.payload[0].text, ""); frozen(next);
   assert.throws(() => { next.payload[0].text = "not allowed"; }, TypeError);
+});
+
+test("snapshots isolate mutable callers and share only validated immutable items", () => {
+  const source = draft([item({ text: "original 😀" })], { title: "initial" });
+  const first = snapshotTaskDraft(source);
+  source.title = "changed"; source.payload[0].text = "different"; source.payload.length = 0;
+  assert.equal(first.title, "initial"); assert.equal(first.payload[0].text, "original 😀");
+  frozen(first);
+  const next = snapshotTaskDraft(first);
+  assert.equal(next.payload[0], first.payload[0]); frozen(next);
+  const copy = Object.freeze({ ...first.payload[0], text: "other" });
+  const external = snapshotTaskDraft(draft([copy]));
+  assert.notEqual(external.payload[0], copy); assert.equal(external.payload[0].text, "other");
+  fails(() => snapshotTaskDraft(draft([first.payload[0], copy])));
+  const getter = Object.defineProperty({ ...copy }, "text", { get() { throw Error("unexpected getter"); } });
+  fails(() => snapshotTaskDraft(draft([Object.freeze(getter)])));
+  fails(() => snapshotTaskDraft(draft([Object.freeze({ ...copy, text: "\0" })])));
+});
+
+test("snapshot and portable JSON limits agree at the last byte including escaping and UTF-8", () => {
+  const source = draft(Array.from({ length: 32 }, (_, i) => item({
+    id: "part_" + i, filename: '章"😀.txt', revision: 9,
+    text: i < 31 ? "x".repeat(256 * 1024) : '😀"\\\t\r\n中文',
+  })), { title: '💡"\\' });
+  const padding = MAX_TASK_DRAFT_BYTES - bytes(source).length;
+  assert.ok(padding > 0 && padding < 256 * 1024);
+  source.payload[31].text += "y".repeat(padding);
+  const exact = snapshotTaskDraft(source);
+  assert.equal(bytes(exact).length, MAX_TASK_DRAFT_BYTES);
+  assert.equal(serializeTaskDraft(exact), JSON.stringify(source));
+  const shorter = updateTaskTitle(exact, exact.title.slice(0, -1));
+  assert.equal(bytes(snapshotTaskDraft(shorter)).length, MAX_TASK_DRAFT_BYTES - 2);
+  for (const over of [
+    updateTaskTitle(exact, exact.title + "x"),
+    updatePayloadItem(exact, "part_0", 9, { text: exact.payload[0].text }),
+    draft([...exact.payload.slice(0, 31), Object.freeze({ ...exact.payload[31], text: exact.payload[31].text + "\t" })],
+      { title: exact.title }),
+  ]) {
+    fails(() => snapshotTaskDraft(over), "tooLarge");
+    fails(() => serializeTaskDraft(over), "tooLarge");
+  }
+});
+
+test("repeated snapshots never stringify the entire draft or remeasure unchanged text", t => {
+  const original = parse(draft([item({ text: "first body" }), item({ id: "other", text: "second body" })]));
+  const stringify = JSON.stringify;
+  const measured = [];
+  const observed = t.mock.method(JSON, "stringify", (value, ...args) => {
+    if (value?.payload?.length) measured.push("whole draft");
+    if (value?.kind === "text") measured.push(value.text);
+    return stringify(value, ...args);
+  });
+  try {
+    const first = snapshotTaskDraft(original);
+    snapshotTaskDraft(updateTaskTitle(first, "new title"));
+    snapshotTaskDraft(updatePayloadItem(first, "other", 1, { text: "new body" }));
+  } finally { observed.mock.restore(); }
+  assert.deepEqual(measured, ["first body", "second body", "new body"]);
 });
 
 test("editing reuses unchanged validated items and replaces only the selected revision", () => {

@@ -3,10 +3,23 @@
 源码 **0.6.0**（**2026-10-15**）收录下列布局，见[发布验证](../reports/releases/0.6.0/README.md)。
 此前分日期的浏览器数量保留原实施范围。
 
-用于 Cyanrex eBPF 实验的 Next.js 控制界面。
+用于 Cyanrex 协作的 Next.js 工作区，支持 eBPF 教学等场景。
 
 页面组合共享组件和功能控制器；运行时端点位于 `src/config/`，特权行为仍留在 Engine。
 完整前端／Engine 边界见[系统架构](../docs/zh-CN/architecture.md)。
+
+## 本机草稿
+
+从 `/login` 或 `/dashboard` 选择[本机草稿](../docs/zh-CN/editor.md#本机草稿)。
+`/personal/draft.html` 独立于工作区会话。网页与站点同源。它不读取工作区账号或调用 Engine。
+[本地协调器](src/features/tasks/localDraft/coordinator.ts)绑定一次打开的修订，页面只获取可展示的快照。
+
+- `npm run dev` 启动前和 `npm run build` 完成后生成 `public/personal/`。开发中改动入口后运行 `npm run build:personal`。
+  仅打开编辑器才注册离线组件。它只返回构建时打包的编辑器文档，允许已支持的语言片段，不缓存登录响应或用户内容。
+- 从 `frontend/` 运行 `node scripts/build-local-draft-preview.mjs` 另行生成 `../out/cyanrex-local-draft.html`。
+  该单文件无需服务器或离线组件。网页和文件使用不同的存储区。
+- 运行 `npm run test:editor-languages` 检查存储、协调器、离线组件和翻译。构建后从仓库根目录运行
+  `bash scripts/test-frontend-task-browser-ci.sh`，用临时 Chrome 配置核对登录页、工作台、离线重启、换账号与中断恢复。
 
 ## 已实现页面
 
@@ -66,8 +79,14 @@ npm run build
 ## 本地性能检查
 
 在 `frontend/` 下用 Node 22.23+ 或 24 运行 `node scripts/bench-task-draft.mjs`，
-分别测量单项和 32 项草稿的标题与正文更新。大草稿中有 31 项各 256 KiB 的正文保持不变。
-仅复用由草稿模块验证并冻结的内容项。导入项、重复 ID、修订号和序列化大小仍会经过检查。
+分别测量单项和 32 项草稿的标题修改、正文更新、首次快照和重复快照。大草稿中有 31 项
+各 256 KiB 的正文保持不变。快照计时不含文件解析。
+
+异步读文件和准备保存前，调用 `snapshotTaskDraft` 隔离外部输入。它仅复用草稿模块验证并冻结的
+内容项，弱映射只保存字节数。8 MiB 上限包含 UTF-8 元数据、JSON 转义和分隔符。
+实际导入和导出草稿文件仍使用 `parseTaskDraft` 与 `serializeTaskDraft`。修改共享的保存逻辑后，
+在仓库根目录运行 `node scripts/generate-platform-task-save-assets.mjs`，它只更新 Rust 平台宿主
+内嵌资源中内容变化的文件。
 
 执行 `npm run build` 后运行 `node scripts/bench-web-start.mjs`，可查看各路由的首屏脚本体积。
 每个路由内的共享文件只计一次，逐文件计算 gzip 大小。生产构建使用一份键表和六列译文，

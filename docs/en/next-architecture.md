@@ -1,10 +1,222 @@
 # Cyanrex Next Generation Architecture
 
-Long-term architecture proposal v0.5 · Initial draft 2026-09-27 · Historical comparison 2026-10-03 · Network review **2026-12-24**
+Long-term architecture proposal v0.5 · Initial draft 2026-09-27 · Historical comparison 2026-10-03 · Network review **2026-12-26**
 
 Target repository: `Team-silvortex/cyanrex-lab` · This work does not reset the Cyanrex software version line.
 
-Product position: collaboration software for humans, AI Agents and compute resources, preceding the Nuis OS work collaboration environment.
+**Cyanrex is a local-first, decentralized collaboration platform.** People can work independently or form workspaces, meeting rooms and autonomous organizations with others. Each organization can choose its own terminology. The teaching example retains teachers, students and eBPF courses.
+
+## 2026-12-26 Common membership, autonomous organizations and LeseLang
+
+The [Space design book](https://chatgpt.com/space/page_df9d171ac64c819198eda0399c8929ed) records the decisions on member autonomy, group self-hosting and optional Cloud Twins. The [fourth capability review](current-capability-network.md) separates v0.8.5 tag evidence, local personal draft checks and proposed work. The original vision of a precursor to the Nuis OS collaboration environment remains historical context.
+
+| User question | Coordinates and current boundary |
+|---|---|
+| Can a group collaborate without product accounts? | OP05 self-hosting, ID08 work identity and WK12 local coordination await acceptance. ID07 covers optional product entitlements only |
+| Who can recover the identity after all devices are lost? | ID09 defaults to the owner alone. The owner may separately enable ID10 independent helper recovery in advance |
+| Which versions remain readable after recovery? | WK13 personal custody and WK14 version-level readability distinguish permanent loss of identity from permanent loss of data |
+| Who can read archives after a handover? | OR05 names individual administrators. OR06 previews handover and verifies a read. Organizations choose their own succession rules |
+| What can a Cloud Twin access? | CT01 replaceable hosting, CT02 optional Pro links and CT03 asset grants. Test CT04 backup, CT05 sync and CT06 migration independently |
+
+These 16 coordinates have design evidence only. The handover and failure exercises below are proposed acceptance checks.
+
+### Groups run their own collaboration services
+
+**Design goal.** A group should be able to establish and operate an organization on the devices and servers it chooses. Even if nobody has a Silvortex account, the group can admit members, set rules, hold meetings, deliver work, revoke permissions and hand over archives. Individuals, organizations and alliances choose their own deployment arrangements.
+
+| Where work happens | Who decides the rules | When Silvortex is unavailable |
+|---|---|---|
+| Personal device | The holder chooses a work identity and looks after private records | Local work continues. Material already on the device requires no product sign-in or renewal |
+| Self-hosted organization | The group manages membership, roles, meetings, tasks and storage | Members who can reach the group's services can collaborate, including inviting new members and changing who is in charge |
+| Several organizations working together | Each party confirms representatives, scope, custody and exit terms | The parties use connections they choose without requiring an official directory, central approval or common subscription |
+
+**As a group grows**, it can add capacity, distribute administrative responsibilities or federate with independent deployments. Participants retain control of rosters, authorization decisions, shared records and recovery. [Cloud Twins](#cloud-twins-and-replaceable-hosting-services) can be self-hosted. Silvortex Pro slots apply only to that hosting offer. They place no limit on group size, membership or collaborations in self-hosted deployments.
+
+**Proposed first acceptance exercise.** Keep the LAN connected and block external access on a fresh deployment that has never signed in to Silvortex. Create an organization, invite two members, discuss minutes, deliver a chosen revision, transfer responsibility, revoke the prior mandate, restart and check records and permissions. Require no official account, online activation, official relay or model service.
+Separately disconnect the client from the group's own services. Private writing continues and unconfirmed shared outcomes remain pending. Check original receipts and current grants on reconnection. This tests independence. Capacity at scale and recovery from failures require separate trials.
+
+### Start with personal work
+
+**Verified WK11 scope.** Open the [local draft](editor.md#local-draft) from the sign-in page and prepare the offline entry. Write minutes without signing in or configuring a model, save and restart offline. The same browser profile unlocks the confirmed revision. An interrupted candidate requires a separate decision. This is E120.
+Moving from the regular editor requires an export, a reviewed import and a separate save (E100). E101 still needs explicit version selection and an independent workspace receipt.
+During a disconnection, private work should continue. Distinguish local edits, the last confirmed shared state and unknown outcomes. Reconcile the original record on reconnection. Long-term reliability requires power loss, network interruption, restore and revocation exercises.
+
+### Product entitlement and work identity
+
+Someone using one client can write private notes, review a document on behalf of organization A and join a meeting independently in B. At each change of context the client should make it clear **who is acting, whom they represent, which task they are working on and which grant covers the action**.
+
+| Question | Who answers it | Boundary |
+|---|---|---|
+| Which product services are available? | A future Silvortex product entitlement, similar to a serial number | A subscription alone conveys no data or task access. A separate [Pro Cloud Twin link](#silvortex-pro-cloud-twin) can grant access to and decryption of specific material |
+| In what capacity am I participating? | A work identity held by an individual or organization, with a mandate when representing another party | Proof can be presented to the task independently of a product account. Selecting an identity confers no membership |
+| May this change take effect? | The membership, resource and action rules accepted by that task | Check the target organization, task, revision and current grant. A role in A conveys no authority in B |
+
+**Local unlock** opens a private copy only. Product and work authentication are independent. A draft passphrase serves neither purpose.
+The existing `/auth/login` still serves the current deployment. The [membership model](../../engine/src/models/collaboration/identity.rs) and [session commands](collaboration-session-commands.md) are useful starting points. Independent work identities across organizations remain a design goal.
+
+### Local coordinator
+
+The proposed coordinator keeps the context of each piece of work on the device. Private writing works offline. When the user chooses to share, show the acting identity, represented party, target workspace, task and exact revision. A change to any of these requires another review. Offline clients can report the last confirmed shared state. A local receipt cannot establish remote acceptance. On reconnection, check the original outcome and current permissions first.
+
+The [first implementation](../../frontend/src/features/tasks/localDraft/coordinator.ts) manages one open personal draft. The page handles editing and confirmation. The coordinator handles locking, unlocking and revision transitions. Storage compares the prior record inside the transaction. Locking cancels the active operation. An old result cannot replace the state after reopening. No daemon, work credentials or cross-node writes are involved.
+
+Relevant precedents include [Holochain Conductor](https://developer.holochain.org/resources/glossary/#conductor) for coordinating application and identity contexts on a device,
+[W3C DID](https://www.w3.org/TR/did-core/#authentication) for authentication and [Verifiable Credentials](https://www.w3.org/TR/vc-data-model-2.0/) for presenting claims.
+[Matrix room rules](https://spec.matrix.org/latest/rooms/v12/#authorisation-rules) illustrate local authorization and [Fabric endorsement policies](https://hyperledger-fabric.readthedocs.io/en/latest/endorsement-policies.html) illustrate joint approval. These are references only. Personal writing requires no global ledger.
+
+### Establishing and recovering a work identity
+
+**Design decisions, pending implementation.** A work identity is a persistent virtual identity for collaboration. Its holder can change devices, and one device can serve multiple identities.
+The identity proves who is acting. Private data, organizational records and device pairings have separate controls. Recovering an identity does not automatically restore the ability to decrypt any of those records.
+
+**The holder chooses a recovery policy before losing all devices.**
+
+| Prior choice | Available recovery paths | Insufficient evidence |
+|---|---|---|
+| Holder only, the default | The holder uses a separately stored offline recovery credential | Access to the product account cannot replace a lost recovery credential |
+| Holder opts into independent group recovery | The holder retains the original path. Even if the credential is lost, the agreed number of preselected helpers can recover the identity together | Too few approvals, a superseded roster, counting one helper twice or combining approvals for different requests |
+
+Before enabling the second path, show the helpers and required count. Make clear that **enough helpers acting together can take control of the identity**. Nobody can appoint new helpers after losing access.
+Being a helper confers no right to read content. Someone who takes control may request access as the recovered identity. Each custodian still needs to check the new device and current permissions.
+
+**Proposed flow.** A locally created identity can start working independently. On joining an organization, the organization verifies the identity and establishes a local membership. The existing [PrincipalRef](../../engine/src/models/collaboration/references.rs) includes both an authority and a principal ID. Matching names, a shared product account or [device pairing](federation-node-identity.md) cannot merge records across authorities.
+When an old device is available, confirm the new device and retirement of the old one separately. After total loss, use the preselected recovery policy and replace the lost device authorizations. Show each party's confirmation separately, marking outstanding checks as pending. If continuity cannot be proved, create a new identity and request fresh invitations. Preserve prior attribution and receipts.
+
+### Who looks after the data
+
+**Design decisions, pending implementation.** The author, represented party and custodian may differ. Individuals manage encryption and backups of private material. The organization determines custody, succession and recovery of its records.
+**The organization retains its assets. Encryption and decryption rights bind to individual administrators' work identities.** Each grant identifies the administrator, represented organization, assets and permitted actions. The same person managing A and B needs separate grants. A job title, shared account or server alone cannot stand in for an individual holder.
+
+| Material | Who can read it | When people or roles change |
+|---|---|---|
+| Personal notes on a device | The individual decides. Organizational roles and product entitlements confer no access | A usable copy and its unlock material are still necessary. The current [local draft](editor.md#local-draft) passphrase cannot be reset |
+| Records held by A, including confidential meeting archives | A's current highest administrator can read all records in A's custody. Other members need applicable grants. Ordinary administration alone confers no blanket reading rights | A can hand over records after the author leaves. On succession, make retained archives available to the new highest administrator and stop granting fresh access to the predecessor |
+| A joint task between A and B | Identify the custodian and the exact revision each party will receive before delivery. If each retains a copy, each highest administrator can read the copy in their own organization's custody | Ending the collaboration does not erase copies legitimately received by the other party. A parent organization or alliance gains no access to a member's archives through affiliation alone |
+
+The highest administrator's reading authority covers only material in that organization's custody. It confers no right to sign as the author, take over a member's identity or unlock a private copy. Reading still requires a working decryption path. Appointing a new administrator cannot recreate lost decryption material. Revocation cannot recall plaintext already read or copies already exported.
+We propose recording access for organizational review. If the predecessor later recovers their work identity on a new device, the organization still checks current grants. Mutual recognition, key custody and offline revocation mechanisms remain open design questions.
+
+### Organizations set their own handover rules
+
+**The organization chooses the holders, approval requirements, succession arrangements and risks it accepts.** Policy options could include a single custodian, several independent holders or joint approval. The platform imposes no universal headcount, appoints no automatic successor and retains no universal credential to decrypt an organization's records.
+
+**Proposed first tool.** A handover preview lets a person using the GUI or Lese ask “If we revoke Lin's grant now, who can still open these records?” The read-only preview lists affected assets and revisions within the operator's scope without reading the content. Each organization decides which risks warrant a warning or an additional approval.
+
+| Known facts | What to show | Organizational options |
+|---|---|---|
+| No other known holder after revocation | List the records that could become inaccessible | Grant access separately, proceed under local policy or make other arrangements |
+| Zhou is authorized but untested | Authorized, recovery unverified | Zhou can use their own identity to test reading a specific revision in the self-hosted environment |
+| Successful test read | Record the verified revision, time and accountable individual | Keep the receipt. Check other revisions, attachments and backups separately |
+| Group services unreachable or grants changed | Pending verification, previous conclusions no longer current | Recheck grants and original receipts |
+
+A warning conveys no rights and should not interfere with emergency revocation permitted by the organization. Losing the last known grant signals risk. It does not establish permanent loss.
+
+### Permanent loss is possible
+
+**People and organizations may decline additional recovery paths and accept the consequences.** When creating an identity, archiving encrypted material or removing the last known path, show which identities, revisions and attachments could be permanently lost. Never keep a hidden universal unlock mechanism for the platform, highest administrator or provider.
+
+| Situation | What to communicate |
+|---|---|
+| A service is offline, too few helpers are available or an unlock attempt failed | Verification or unlock is currently unavailable. Keep the original record and avoid declaring permanent loss |
+| A separately authorized path remains | Show its exact scope. For example, a Cloud Twin may still read revision 4's text without access to attachments or control of the work identity |
+| Work credentials are permanently lost and every identity recovery path has failed permanently | The original work identity cannot be recovered. A new identity can seek new invitations without inheriting grants or rewriting attribution |
+| Only ciphertext remains and all decryption and recovery paths are confirmed permanently lost | This revision cannot be decrypted. Resetting a product account, appointing a new administrator or changing providers cannot restore its contents |
+
+Assess identity and data separately. A holder might recover the identity and lose the original document, or lose the identity yet retain an independent copy. If external backups cannot be inventoried, report only the verified scope. Irrecoverability triggers no automatic deletion or overwrite.
+
+### Impact of losing a credential
+
+**The easier a credential is to lose, the less important the data that depends on it alone should be.** Custodians assess importance by the consequences of loss. A public charter may require permanent retention, while a temporary note may be confidential. Evaluate both recovery after loss and what someone who finds the credential could read.
+
+| Example | Credential lost | Credential in someone else's hands |
+|---|---|---|
+| A temporary session and reproducible preferences | Start again with at most the current session's progress lost | Limit exposure to the session's narrow scope. The credential alone cannot change recovery settings or open important archives |
+| A personal original intended for long-term use | The owner can verify a backup and its unlock path away from the original device | Losing control of a cloud account authorized to decrypt backups puts the authorized material at risk. Originals outside the link must stay isolated |
+| Official organizational records | Rehearse handover using the organization's planned recovery path with both the author's and the former administrator's devices unavailable | Confirm the actor and current authority again for sensitive reads. Neither a former administrator's stale session nor a personal recovery credential alone can retrieve the archive |
+
+**Proposed check.** Take the original device out of service and restore a specific revision. Then provide only one lost everyday credential and check the limits of its authority. Storing the only copy and its only unlock material on one device risks losing both together. The current single-slot draft confirms only a local write. A remembered passphrase cannot reconstruct a lost sole copy. See [NIST SP 800-57 Part 1, Appendix B](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-57pt1r5.pdf#page=148) for recovery considerations.
+
+**Example delivery.** The author has written revision 4 of private minutes and chooses to send only revision 3. Both the UI and Lese should first disclose “Organization A will hold revision 3. Its highest administrator can read it.” Check A's receipt after delivery. Revision 4, private history and unlock material stay personal. A meeting recorded for organizational custody should disclose its audience before recording starts.
+
+**Joint acceptance scenario.** While all devices are lost, A withdraws the review mandate and B retains the independent meeting membership. After recovery, check the original submission receipt first. Refuse a resubmission under the old mandate. Participation in B resumes after B's own check. A's highest administrator can still read archived revision 3 and cannot retrieve private revision 4. Without a personal backup, recovering the identity cannot reconstruct revision 4.
+
+See [W3C DID recovery](https://www.w3.org/TR/did-core/#did-recovery), [verification relationships](https://www.w3.org/TR/did-core/#verification-relationships) and [IETF group access control](https://www.rfc-editor.org/rfc/rfc9750.html#section-6.4) for technical context. Cyanrex sets its own recovery defaults and highest administrator reading policy.
+
+### Membership and representation
+
+- **ID06** gives people, AI and organizations a common membership model. One roster, roles and resource policies determine participation. Preserve provenance and accountability. Display names and model choices confer no rights.
+- **OR01 and OR02** let organizations join several others while keeping internal autonomy. Each defines its own hierarchy, terms, roles, resource scopes and actions. Membership grants do not propagate by default. Cycles add no rights. Leaving one association should preserve other independent memberships.
+- **AI07 and MS05** distinguish a personal mandate from participation in one's own capacity. A Copilot can be bound to an account or an explicitly authorized application. The goal is for users to choose whether to delegate almost any application action through Lese on an ongoing basis and to take over at any time. An independent participant uses their own role. Automated actions also require host permission. Record the actor, the represented party and the applicable grant.
+
+For example, the same assistant may prepare private notes and participate in a meeting. A room request for minutes gives no access to those notes. Revoking the mandate leaves the independent membership intact. Copies already disclosed need separate handling.
+
+**Open decisions.** OR03 proposes versioned charters with change previews. OR04 concerns representative terms, replacement and decision rights in a joint workspace. Voting, co-approval and the conditions for sharing memory across rooms remain open.
+
+### Lese as a native interaction protocol
+
+LeseLang is shared Silvortex infrastructure. Cyanrex should design GUI and Lese actions together, with explicit descriptions, authorization, observable results and takeover (**UI08**). The application owns collaboration policy. Shared requirements for describing, verifying and handing over actions can inform Lese. Users choose their model and provider.
+
+**UI09** starts with templates and lets users inspect roles, actions, scopes and expiry on demand. Copilot may preview changes based on settings it can read. Manual configuration remains available without a model. Manual and delegated edits should follow the same rules. An authorized party must decide any expansion of scope. Stale previews must preserve intervening edits.
+
+The longer-term test is for a client with no Cyanrex-specific adapter to use the published Lese contract and application descriptions alone to complete the same bounded edit in two locales, recognize a refusal and hand back control. Kyuubiki, Viento Studio, Gewyvern, Suzaku-map and the future ns-nova integration each need independent checks. Cross-product acceptance is separate.
+
+### Cloud Twins and replaceable hosting services
+
+**Design decisions, pending implementation. A Cloud Twin extends an individual's presence to the cloud. Responsibility stays with that individual.** An organization recognizes one membership for the same work identity across desktop, mobile and the Cloud Twin. Enabling it creates no extra meeting seat or independent bot identity. Work accounts and self-hosted collaboration continue when it is disabled.
+
+People and groups can build, extend or replace their hosting services. For example, Lin can run a compatible service on a home NAS, and A can provide hosting exclusively on its LAN. Even if collaboration and the twin share a server, disabling the twin should leave membership intact. Self-hosting requires no Silvortex account, official registry or Pro license.
+
+**An active link also gives the holder's cloud account the right to access and decrypt authorized material.** The personal account, linked identity list and personal data are private. Providing storage or operating the service confers no decryption rights. Each organization can verify only the identity and grants relevant to its own collaboration.
+
+#### Extending hosting services
+
+**We propose a public, versioned hosting interface with compatibility examples.** The local coordinator checks work identities, mandates, asset scope and receipts. Providers advertise supported operations and capacity. The GUI and Lese configure the same interface so collaboration logic stays independent of vendor choice.
+
+| Capability to verify | Requirements for adoption and exit |
+|---|---|
+| Connect a self-hosted service | Allow manual selection and verify service identity, interface version, capacity and supported operations. A backup-only service exposes only backup. Never silently switch providers |
+| Backup and restore | Store and retrieve selected content and manifests by revision. Verify receipts. Offer a portable export readable outside the original service, identifying unlock requirements and missing items |
+| Incremental sync | Distinguish additions, changes and deletions. Check grants by individual and asset. When unavailable, keep local changes without silently sending them elsewhere |
+| Migration and revocation | Confirm destination and scope separately. Move selected revisions, verify their content at the destination, then handle the old link. Do not transfer live grants, sessions or queued actions |
+
+**Proposed acceptance exercise.** With Silvortex unreachable, use two independent implementations to back up, migrate and restore the same minutes on a replacement device. Turn off the old service and verify the destination copy, attachment manifest and original attribution. Stop all twin hosting and confirm that the self-hosted organization can still admit members, revoke grants and continue working. If migration is interrupted, retain the last confirmed copy and show incomplete items.
+
+#### Grants for personal and organizational assets
+
+**Personal device replacement.** The owner authorizes the cloud account to back up and decrypt the text of revision 4 of private minutes, excluding recordings, attachments and later revisions. Even after losing all previous devices, the holder can retrieve the backed-up text by proving control of the cloud account on a new device while the link and grant remain valid. Control of the work identity follows its own recovery policy. Access to data conveys no authority to sign a review.
+
+**Organizational assets in a Cloud Twin.** Administrators enable their own twins for authorized organizational assets. Even when using an enterprise account, the organization grants rights to individuals. Check the administrator's encryption and decryption rights, the organization's permitted sync scope and the individual's selection. Only the intersection enters that administrator's twin. Custody and ownership stay unchanged.
+Each operation identifies the accountable individual, represented organization, actual actor, grant and scope of data. When an assistant acts through Lese, preserve the delegation as well. Use a locally recognized member reference for accountability without exposing the personal cloud account, unrelated affiliations or unrelated content.
+
+**Handover example.** A transfers responsibility for revision 3 from Lin to Zhou. In a routine handover A can authorize Zhou personally, verify that Zhou can read revision 3 through the group's services, then revoke Lin's grant and future access through Lin's twin. Zhou can optionally enable a twin under Zhou's own link and grant. Zhou gains no access to Lin's account, private revision 4 or identity in B. Existing receipts retain the responsible individual at the time.
+
+**Proposed linking rules**
+
+| Stage | Operation and boundary |
+|---|---|
+| Link | Verify the hosting service, the individual who controls the twin, the work account and scope. Each linked identity retains its own memberships, roles and mandates |
+| Choose assets | Refine by account, organization, task, asset, revision, attachment, duration and action. Show which material the cloud account can decrypt and which changes will keep syncing. Organizational policy must also authorize material in its custody. The highest administrator's reading rights alone do not authorize copying to a personal cloud space |
+| Delegate management | The GUI and Lese follow the same rules. A personal assistant with a standing mandate can preview changes, apply them and verify results. For example, “Back up the text of my meeting minutes, exclude attachments and stop at month end.” Check permission to manage rules, disclose content to a model and expand authority separately |
+| Revoke and replace | Once revocation takes effect, stop new transfers and decryptions under the link. A new account occupying that slot cannot inherit the old queue, grants or receipts. Distinguish revoking access, purging cloud copies and deleting local files. Plaintext already exported cannot be recalled |
+
+We propose syncing only necessary identity information and evidence of the link. A data grant does not transfer the work credentials used to establish the link, identity recovery powers, signing authority or organizational roles. When long-term recovery matters, consider an independent recovery path outside the cloud service. Key custody, minimum service-visible metadata and checks after cloud account recovery remain open decisions.
+
+**We propose separate controls for two capabilities.**
+
+| Choice | What it provides | What needs confirmation |
+|---|---|---|
+| Backup | Retrieve a chosen revision during its retention period | Confirm storage of every selected component of that revision. Restore to a separate copy for review before replacing an original |
+| Sync | Continue working across devices | Track the last revision both sides acknowledged. Keep both changes if two devices edited offline or one deleted while the other edited. Device clocks cannot resolve a conflict |
+
+A local write, a completed cloud backup, receipt by another device and acceptance by a workspace each require separate evidence. A synchronized deletion must preserve backups within retention. Stopping sync, purging cloud history and deleting a local copy require separate choices.
+On account switch, pause the original transfers and keep their queue bound to the original account. During an outage or quota exhaustion, continue local work and show the last confirmed cloud revision.
+The existing [local draft](editor.md#local-draft) still saves locally. Its JSON export contains plaintext and is unsuitable for direct cloud backup. [Syncthing's versioning guide](https://docs.syncthing.net/users/versioning.html) illustrates the distinction between sync and historical recovery.
+
+#### Silvortex Pro Cloud Twin
+
+Silvortex Pro is an optional hosting service. The holder controls their personal Silvortex account. They can use work credentials to link several work accounts to a Pro account up to its slot limit, choosing which identities and assets to sync. Subscription changes leave work identities, memberships and local copies intact.
+
+We propose counting each distinct work account once. Additional devices, more files and credential rotation for the same account use no extra slots. At capacity, preserve existing links and let the holder decide how to proceed. The slot limit, export window after subscription expiry, quotas and deletion policy remain open.
 
 ## 2026-12-24 From discussion to shared work
 
@@ -12,7 +224,7 @@ Product position: collaboration software for humans, AI Agents and compute resou
 People can discuss and deliver meeting minutes or choose code, lessons or reports. eBPF teaching remains a domain example.
 The platform manages identities, sessions, tasks, revisions and decisions. Clients target multiple systems. Each plugin declares eligibility in the environment that performs the action.
 
-The [recalibrated network](current-capability-network.md) covers v0.8.4 and separately identifies the local evidence for the Lese handoff included in v0.8.5.
+The [December 24 inventory](https://github.com/Team-silvortex/cyanrex-lab/blob/da100393fe6a9cb7c013aad6e40ec62fb62e4750/docs/current-capability-network.json) covers v0.8.4 and a separate local sample of the Lese handoff.
 The November federation proposal and the original design from section 0 onward retain their historical context.
 
 **Three starting points matter.** A normal draft lacks workspace saving at E014. The private Task page lacks an invitation entry at E083.

@@ -36,7 +36,7 @@ export const en: TranslationDict = {
       },
     },
     auth: {
-      login: "Login",
+      login: "Workspace sign-in",
       signIn: "Sign In",
       signingIn: "Signing in...",
       register: "Register",

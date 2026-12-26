@@ -4,6 +4,7 @@ import { useRouter } from "next/router";
 import Link from "next/link";
 
 import AuthHeader from "../src/components/AuthHeader";
+import PersonalDraftLink from "../src/components/PersonalDraftLink";
 import { getEngineUrl } from "../src/config/runtime";
 import { useI18n } from "../src/i18n/context";
 import { localizeLegacyText } from "../src/i18n/legacyText";
@@ -59,7 +60,7 @@ export default function LoginPage() {
     <div className="auth-shell">
       <Head><title>{`${title} · CYANREX`}</title></Head>
       <section className="auth-card sign-in">
-        <AuthHeader title={title} />
+        <AuthHeader title={title}><PersonalDraftLink login /></AuthHeader>
         <p className="meta">{t("auth.passwordOtpVerification")}</p>
 
         <form onSubmit={onSubmit} style={{ marginTop: 14 }}>

@@ -11,12 +11,15 @@ COPY engine/src ./src
 COPY engine/openapi ./openapi
 COPY engine/migrations ./migrations
 
+# Keep only the runtime tools and drop build objects before Docker snapshots this layer.
 RUN if [ -n "${CARGO_SOURCE_MIRROR}" ]; then \
       mkdir -p .cargo; \
       printf '[source.crates-io]\nreplace-with = "mirror"\n[source.mirror]\nregistry = "%s"\n' \
         "${CARGO_SOURCE_MIRROR}" > .cargo/config.toml; \
     fi \
-    && cargo build --release --locked --bins
+    && cargo build --release --locked \
+        --bin cyanrex-engine --bin cyanrex-runner-agent --bin cyanrex-release \
+    && rm -rf target/release/deps target/release/build
 
 FROM ${DEBIAN_IMAGE} AS runtime
 ARG APT_MIRROR=deb.debian.org

@@ -30,7 +30,7 @@ export const ko: TranslationDict = {
     },
   },
   auth: {
-    login: "로그인",
+    login: "워크스페이스 로그인",
     signIn: "로그인",
     signingIn: "로그인 중...",
     register: "가입",

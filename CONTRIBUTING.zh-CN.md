@@ -86,8 +86,12 @@ Rust 开发和测试构建保留行级调试信息，并关闭增量编译，以
 （测试则使用 `CARGO_PROFILE_TEST_DEBUG=2`）覆盖默认值。设置 `CARGO_INCREMENTAL=1`
 可重新启用增量编译，用更多磁盘空间换取更快的重复构建。
 
-先查看占用，并停止使用目标产物的构建／进程。优先只清理本项目 package，保留第三方依赖
-产物。在仓库根目录先预演准确 target，再执行同一条去掉 `--dry-run` 的命令：
+执行 `node scripts/inspect-test-builds.mjs` 可查看本地集成测试可执行文件的数量和总大小。
+完整门禁和后端门禁也会提示默认输出目录中有多少测试目标存在多份构建。不同配置或版本
+可能仍在使用。统计包含当前可执行文件，实际清理范围请以 Cargo 预演为准。
+
+清理前先停止使用目标产物的构建和进程。在仓库根目录预演仅清理本项目开发与测试产物的命令，
+确认下次构建可以重新链接后，再执行去掉 `--dry-run` 的命令。
 
 ```bash
 cargo clean --manifest-path engine/Cargo.toml --target-dir engine/target --profile dev --locked --offline -p cyanrex-engine --dry-run --verbose
@@ -103,9 +107,9 @@ cargo clean --manifest-path engine/Cargo.toml --target-dir engine/target --profi
 | 路径 | 所有者与清理边界 |
 |---|---|
 | `engine/target/` | 可重建 Cargo 输出；优先上述按 package 限定的预演 |
-| `frontend/.next/cache/` | 可重建 Next 缓存；确认没有构建／开发进程写入后才删除，保留已构建应用时不删其余 `.next/` |
+| `frontend/.next/cache/` | 生产构建用 gzip 压缩 Webpack 缓存。确认没有构建或开发服务在使用后才删除旧缓存，运行已构建的应用仍需保留其余 `.next/` 内容 |
 | `node_modules/`、`sdk-js/dist/`、`*.tsbuildinfo` | 已安装依赖／构建输出；不打算重新安装／构建时保留仍有用的依赖 |
-| `frontend/public/course/` | 保留在 Git 中，供仅含前端的 Docker 构建使用。根据 `docs/` 同步，目录与内容一致时跳过写入 |
+| `frontend/public/course/` | 保留在 Git 中，供仅含前端的 Docker 构建使用。同步时逐文件比对 `docs/` 内容，先暂存变更，再删除过时条目。未变文件保留原时间戳 |
 | `frontend/public/monaco/` | `vs/` 下为运行所需的离线资源。用 `npm ci --prefix frontend` 生成，运行 `npm --prefix frontend run check:monaco` 校验 |
 | `.git/`、`docs/`、`reports/` | 源码历史、维护文档及验证证据，不是构建缓存 |
 | 运行数据、`.env`、`.run/`、数据库卷、迁移备份、回滚镜像 | 持久／私有或恢复状态，排除在常规清理之外 |

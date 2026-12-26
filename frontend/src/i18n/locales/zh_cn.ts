@@ -36,7 +36,7 @@ export const zhCN: TranslationDict = {
       },
     },
     auth: {
-      login: "登录",
+      login: "登录工作区",
       signIn: "登录",
       signingIn: "登录中...",
       register: "注册账号",

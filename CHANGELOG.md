@@ -4,6 +4,13 @@ All notable changes to Cyanrex Lab are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.8.6] - 2026-12-26
+
+- Open [Local draft](docs/en/editor.md#local-draft) from the sign-in page or dashboard without a workspace account. Save an encrypted copy with a separate passphrase. After setup, reopen the bookmark offline in the same browser profile.
+- Review interrupted saves and protect newer revisions from stale tabs. Download a standalone editor or transfer a draft as plaintext JSON. Importing a file requires confirmation and a separate save.
+- Reduce [test build disk usage](CONTRIBUTING.md) with the compact Rust profile, check build footprints and sync only changed course files.
+- Trace 59 paths in the [capability network](docs/en/current-capability-network.md). The fourth review distinguishes local draft checks from the design goals for work identities, recovery and optional Cloud Twins.
+
 ## [0.8.5] - 2026-12-24
 
 - Open a lighter workspace with a direct path to drafts, on-demand event filters and operation details. The [local Lese assistant](docs/en/editor.md#use-lese-on-the-current-draft) shows its plan, progress and verification, then hands editing back without repeating the action.
@@ -119,34 +126,21 @@ This minor version collects the staged owned UTC timestamp boundary, compatible 
 ### Added
 
 - Prepare a UTC value boundary backed by `time 0.3.55` (`large-dates`, Rust 1.88+), with checked calendar/epoch constructors, legacy leap representation/order and AutoSi JSON output. Extend it with four distinct parsing grammars, serde and bounded `SignedDuration`-backed arithmetic, retaining raw leap behavior and fixed string errors. Migrate release archive/metadata parsing and evidence validation with original lexical gates/error labels. Add a checked SQLx TIMESTAMPTZ codec with pinned built-in OIDs/strict type checks, exact-width binary decoding, finite/range checks, old signed epoch-relative microsecond truncation and a separate SQL text grammar. Real disposable PostgreSQL checks have an exact CI selector. Add checked SystemTime conversion and a separate native clock preserving pre-epoch rejection, plus fixed-three-digit millis output without rounding.
-  Release evidence generation now uses them; release sources no longer call Chrono. Migrate `UserScript.created_at`/`updated_at` and its save clock to `UtcTimestamp`, a Rust source-type change
-  preserving successful HTTP JSON and SDK timestamp strings. Cold legacy JSON reads do not rewrite snapshots. Script SQL preserves BC/offset values, signed epoch-relative microsecond truncation and
-  leap folding; save returns sampled nanoseconds while a cold SQL reload reflects stored microseconds.
-  Migrate `ArtifactRevision.created_at` and native Artifact create/revise clocks to the same owned type. Its revision/outbox snapshots remain TEXT JSON: old lexical forms are read without rewriting,
-  retaining nanoseconds and independent leap claims rather than script SQL quantization/folding.
+  Release evidence generation now uses them; release sources no longer call Chrono. Migrate `UserScript.created_at`/`updated_at` and its save clock to `UtcTimestamp`, a Rust source-type change preserving successful HTTP JSON and SDK timestamp strings. Cold legacy JSON reads do not rewrite snapshots. Script SQL preserves BC/offset values, signed epoch-relative microsecond truncation and leap folding; save returns sampled nanoseconds while a cold SQL reload reflects stored microseconds.
+  Migrate `ArtifactRevision.created_at` and native Artifact create/revise clocks to the same owned type. Its revision/outbox snapshots remain TEXT JSON: old lexical forms are read without rewriting, retaining nanoseconds and independent leap claims rather than script SQL quantization/folding.
   Keep full revision/event equality, mismatch rejection, 16 KiB bounds, owner/digest and file checks.
   Migrate `ReviewRecord.created_at` and its create/amend clocks separately, retaining TEXT JSON nanoseconds/raw leaps without rewriting old snapshots or applying the TIMESTAMPTZ codec.
   Preserve exact history/supersedes, same-subject checks, full record/event equality, 64 KiB bounds, namespace/reviewer/evidence and current-Session boundaries; a Review is not Task acceptance.
   Migrate both `TaskSnapshot` times, the six existing Task clocks, content-index values/projection and Task-bound publication's map-only expected snapshot to the same owned type. Schema 2/3 snapshots/outboxes remain TEXT JSON with full nanoseconds/raw leaps and no read-time rewriting.
   Preserve whole expected/head/event equality, UUID paging with checked lookahead, required and duplicate-field rejection, revision/state guards and original current-Session transactions. Neither creation/update chronology nor a new freshness rule is introduced.
   Migrate prepared `EventEnvelope.occurred_at`/`recorded_at` to owned time values only: omitted/null occurrence stays `None` and serializes as null; recording time remains required, never defaulted to now. Preserve old JSON precision/raw leaps and whole-value equality. No EventBus, resource outbox, database, dispatcher or online-service connection is introduced by this envelope slice.
-  Migrate only `LegacyPolicyAuditEntry.recorded_at` and all six policy-audit range bindings to the checked owned SQL timestamp boundary. Preserve mandatory finite/max projection guards, database
-  `DEFAULT NOW()` and microseconds, sequence/state history, current-manager replay checks and exact
-  error classifications. Later value migrations retain their separate storage/authorization boundaries.
-  Separately migrate only `LegacyIdentityAuditEntry.recorded_at` and its six audit range bindings;
-  keep database recording time/precision and exact lifecycle history. Preserve command digests,
-  current-manager replay and final Session transactions through the later nullable-retirement step.
+  Migrate only `LegacyPolicyAuditEntry.recorded_at` and all six policy-audit range bindings to the checked owned SQL timestamp boundary. Preserve mandatory finite/max projection guards, database `DEFAULT NOW()` and microseconds, sequence/state history, current-manager replay checks and exact error classifications. Later value migrations retain their separate storage/authorization boundaries.
+  Separately migrate only `LegacyIdentityAuditEntry.recorded_at` and its six audit range bindings; keep database recording time/precision and exact lifecycle history. Preserve command digests, current-manager replay and final Session transactions through the later nullable-retirement step.
   Separately migrate nullable `StoredLegacyIdentity.retired_at`, its two guarded range bindings and the existing single database `statement_timestamp()` sample. Repeated retirement retains the old value. Preserve optional legacy JSON nanoseconds/raw leaps versus TIMESTAMPTZ microseconds, `valid_retired_at`, exact state/history checks and rejection of trigger-altered retirement values; no native clock, read-time rewrite, state adoption or Session-time cutover is added.
   Separately migrate read-only `AuthorityReconciliation.observed_at`, its original database `clock_timestamp()` result and source cutoff/range bindings to owned time. Keep the sample in the namespace query, READ ONLY REPEATABLE READ and SQL-only expiry booleans; live Session/OTP clocks are unchanged. The report remains Serialize-only with compatible output, not a new input contract.
-  Separately migrate `EnvironmentReport.generated_at` and its one native sample after the original
-  ordered checks/overall result. Keep the five-field Serialize-only report, direct helper JSON and
-  existing diagnostics; constructed time vectors and native-clock checks are not SQL, authorization
-  cutover or kernel/eBPF acceptance.
-  Rust consumers use checked `parse_wire`/`from_unix_parts` and `unix_seconds`/`subsec_nanoseconds`;
-  this is not Rust source-type compatibility, while successful JSON retains its existing contract.
-  No schema or authorization clock change is included; other service SQL paths remain separate.
-  Differential/Unicode mutation tests retain the old oracle. Chrono is still present in 0.7.0;
-  the dependency migration is not complete.
+  Separately migrate `EnvironmentReport.generated_at` and its one native sample after the original ordered checks/overall result. Keep the five-field Serialize-only report, direct helper JSON and existing diagnostics; constructed time vectors and native-clock checks are not SQL, authorization cutover or kernel/eBPF acceptance.
+  Rust consumers use checked `parse_wire`/`from_unix_parts` and `unix_seconds`/`subsec_nanoseconds`; this is not Rust source-type compatibility, while successful JSON retains its existing contract. No schema or authorization clock change is included; other service SQL paths remain separate.
+  Differential/Unicode mutation tests retain the old oracle. Chrono is still present in 0.7.0; the dependency migration is not complete.
 - Add an explicit Linux-only local federation signing identity and `cyanrex-node` init/show CLI.
   Persist checked Ed25519 PKCS#8 v2 with exclusive pending/no-replace publication, private inode
   checks, bounded public metadata and conservative uncertain writes. Keep discovery unverified;
@@ -1940,7 +1934,8 @@ cross-user collaboration. The frozen public API compatibility baseline remains 0
 The canonical package metadata advanced directly from `0.2.9` to `0.3.1`. Version `0.3.0` identifies
 the frozen API compatibility snapshot only; it was not a package release and must not be tagged.
 
-[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.5...HEAD
+[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.6...HEAD
+[0.8.6]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.5...v0.8.6
 [0.8.5]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.4...v0.8.5
 [0.8.4]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.2...v0.8.3

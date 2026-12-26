@@ -1,6 +1,6 @@
 # Current platform feature and module network
 
-Start with the [v0.8.4 capability network and local changes](current-capability-network.md) for the
+Start with the [v0.8.5 capability network and design targets](current-capability-network.md) for the
 source-scoped census and explicit missing edges. This detailed guide retains dated component stages;
 its 0.5.4 tensor counts below are historical, not the current network's totals.
 

@@ -42,6 +42,7 @@
 .home-shortcut strong { font-size: 16px; font-weight: 620; }
 .home-shortcut .meta { display: block; margin-top: 3px; font-size: 14px; }
 .home-shortcut > .workspace-icon { color: var(--muted); }
+.personal-entry > .workspace-icon { transform: rotate(-45deg); }
 .shortcut-icon {
   display: grid;
   width: 44px;
@@ -51,8 +52,8 @@
   background: var(--accent-soft);
   color: var(--accent);
 }
-.home-shortcut:nth-of-type(2) .shortcut-icon { background: #eaf2fa; color: #366688; }
-.home-shortcut:nth-of-type(3) .shortcut-icon { background: var(--warning-soft); color: var(--warning); }
+.home-shortcut[href="/events"] .shortcut-icon { background: #eaf2fa; color: #366688; }
+.home-shortcut[href="/learn"] .shortcut-icon { background: var(--warning-soft); color: var(--warning); }
 
 .account-workspace { display: grid; gap: 18px; width: min(100%, 640px); margin-inline: auto; }
 .account-workspace .page-header, .account-removal h3 { margin-bottom: 0; }
@@ -112,6 +113,21 @@
 .auth-help p { margin: 6px 0 14px; }
 .auth-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; margin-top: 16px; }
 .auth-card .auth-otp-cta { display: flex; margin-top: 16px; border-top: 1px solid var(--line); padding-top: 16px; gap: 6px; }
+.sign-in .personal-entry {
+  display: grid;
+  margin-top: 18px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  border: 1px solid #cde4e2;
+  border-radius: 14px;
+  padding: 10px 14px;
+  background: #f0faf8;
+}
+.sign-in .personal-entry:hover, .sign-in .personal-entry:focus-visible { text-decoration: none; border-color: var(--accent); }
+.sign-in .personal-entry strong { font-size: 15px; }
+.sign-in .personal-entry .meta { color: #426268; font-size: 13px; display: block; margin-top: 2px; }
+.sign-in .personal-entry .shortcut-icon { width: 34px; height: 34px; }
 @media (min-width: 900px) {
   .auth-card.sign-in {
     position: relative;
@@ -124,6 +140,7 @@
   .sign-in .auth-header { justify-content: end; }
   .sign-in .brand { position: absolute; left: 42px; top: 42px; font-size: 26px; }
   .sign-in .brand-mark { width: 44px; height: 44px; }
+  .sign-in .personal-entry { position: absolute; top: 132px; left: 42px; width: 296px; margin-top: 0; padding: 16px; background: var(--panel); }
   .sign-in h1 { margin-top: -34px; margin-right: 120px; font-size: 24px; line-height: 1.3; }
 }
 @media (max-width: 700px) {

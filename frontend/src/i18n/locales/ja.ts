@@ -36,7 +36,7 @@ export const ja: TranslationDict = {
       },
     },
     auth: {
-      login: "ログイン",
+      login: "ワークスペースにログイン",
       signIn: "サインイン",
       signingIn: "サインイン中...",
       register: "アカウント登録",

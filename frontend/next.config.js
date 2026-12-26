@@ -13,6 +13,8 @@ const nextConfig = {
   env: { CYANREX_MONACO_CORE: monacoCore },
   webpack(config, { dev }) {
     if (!dev) {
+      // Compress reusable build artifacts only. Dev and the served files keep their defaults.
+      if (config.cache?.type === "filesystem") config.cache.compression = "gzip";
       config.module.rules.push({
         test: /[\\/]src[\\/]i18n[\\/]catalog\.ts$/,
         resourceQuery: /^$/,
@@ -41,6 +43,20 @@ const nextConfig = {
       {
         source: "/monaco/vs/" + monacoCore,
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+      {
+        source: "/personal/:file(draft\\.html|offline\\.js)",
+        headers: [
+          { key: "Cache-Control", value: "no-store" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      },
+      {
+        source: "/personal/offline.js",
+        headers: [
+          { key: "Content-Security-Policy", value: "default-src 'none'; base-uri 'none'; frame-ancestors 'none'" },
+          { key: "Service-Worker-Allowed", value: "/personal/draft.html" },
+        ],
       },
       {
         source: "/join",

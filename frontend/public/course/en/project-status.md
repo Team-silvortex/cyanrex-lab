@@ -1,12 +1,15 @@
 # Project status
 
-Reviewed **2026-12-24**. Source version is **0.8.5**. The API compatibility baseline remains **0.3.0**. Fixed-slot Session-page saving requires both default-off publication/UI flags.
+Reviewed **2026-12-26**. Source version is **0.8.6**. The API compatibility baseline remains **0.3.0**. Fixed-slot Session-page saving requires both default-off publication/UI flags.
 
 Version 0.8.5 opens a simpler workspace with direct access to drafts and the [Lese plan](editor.md#use-lese-on-the-current-draft). Users grant access and start the action separately. Taking over preserves completed edits. Event filters and operation details open on demand.
 
-Cyanrex is a self-hosted **collaboration and teaching platform**. A Task can contain notes, configuration or code. Users can edit text without running it or requesting assessment. The existing eBPF teaching workflow remains supported.
+Cyanrex is a local-first **collaboration platform** that can be self-hosted. A Task can contain notes, configuration or code. Users can edit text without running it or requesting assessment. The existing eBPF teaching workflow remains supported.
 
-The [schema 2 capability network](current-capability-network.md) records v0.8.4 and the Lese changes included in v0.8.5 separately. Its source scores and [archived 0.7.2 snapshot](../capability-network-2026-12-07.json) retain their original [verification scope](testing-guide.md).
+- **Local editing in 0.8.6.** Sign-in and dashboard pages open a [local draft](editor.md#local-draft). Once prepared, its bookmark opens offline and the owner decides how to handle unconfirmed revisions. The [local coordinator](next-architecture.md#local-coordinator) manages only the personal copy and makes no cloud uploads.
+- **Design goals.** [Group self-hosting](next-architecture.md#groups-run-their-own-collaboration-services) should work even if nobody has a Silvortex account. Individuals can opt into a [Cloud Twin](next-architecture.md#cloud-twins-and-replaceable-hosting-services), run their own hosting service or change providers. Both goals, cross-organization work identities and selected revision publication still require separate acceptance tests.
+
+The December 26 [fourth review of the schema 2 network](current-capability-network.md) separates v0.8.5 tag jobs from working-tree checks of the personal draft. Autonomous work identity, archive handover and Cloud Twins have design evidence only. The [0.7.2 snapshot](../capability-network-2026-12-07.json) retains its original [verification scope](testing-guide.md).
 
 The mainline has an explicit low-privilege private Task host; the normal browser still edits local drafts.
 The [federated direction](federation-discovery.md) includes F0/F1a–F1o in 0.6.8 and F1p/F1q in 0.7.8. Version 0.7.9 adds three opt-in Linux commands. Use `announce-lan` to announce, `presence-lan` for a final list of peers or `watch-lan` for live updates. The [F1u Linux desktop panel](federation-discovery.md#f1u-linux-desktop-panel) stays open between timed runs. Each run requires confirmation. Candidates remain unverified.

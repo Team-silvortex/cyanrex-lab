@@ -20,11 +20,22 @@ test("local content-save preparation adds no transport storage Cookie or teachin
 
 test("content-save snapshots all inputs before local hashing and exposes no checkpoint restoration", async () => {
   const source = code(await read("frontend/src/features/tasks/taskContentSave.ts"));
-  const hash = source.indexOf('await crypto.subtle.digest("SHA-256", bytes)');
-  assert.ok(hash > 0);
-  for (const value of ["serializeTaskDraft(draft)", "contract.baseline(baseline)", "contract.guard(guard)",
-    "contract.list(allocations).map(contract.allocation)"])
-    assert.ok(source.indexOf(value) >= 0 && source.indexOf(value) < hash, value);
+  assert.doesNotMatch(source, /\b(?:parse|serialize)TaskDraft\b/);
+  const capture = source.match(/function captureSaveInputs\([\s\S]*?\n}/)?.[0];
+  assert.ok(capture);
+  assert.doesNotMatch(capture, /\bawait\b|\.digest\(/);
+  for (const value of ["snapshotTaskDraft(draft)", "contract.baseline(baseline)", "contract.guard(guard)",
+    "contract.list(allocations).map(contract.allocation)"]) assert.ok(capture.includes(value), value);
+  assert.equal(source.match(/await crypto\.subtle\.digest\("SHA-256", bytes\)/g)?.length, 1);
+  for (const name of ["prepareAppend(", "prepare<P "]) {
+    const start = source.indexOf("async function " + name);
+    assert.ok(start >= 0, name);
+    const body = source.slice(start).split("\n}")[0];
+    const inputs = body.indexOf("captureSaveInputs(draft, baseline, guard, allocations)");
+    const limit = body.indexOf("checkPublication(");
+    assert.ok(inputs >= 0 && inputs < limit && limit < body.indexOf("await "), name);
+    assert.match(body, /await describeText\(/);
+  }
   assert.match(source, /if \(this\.#state === "pending"\) throw new Error\("taskSave\.busy"\)/);
   assert.match(source, /step !== this\.#step/);
   assert.match(source, /this\.#state = "pending";\s*return this\.#step/);

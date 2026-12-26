@@ -69,11 +69,11 @@ function text(value: unknown, maxBytes: number): string {
   return value;
 }
 
-// Only our own frozen, scalar-only copies have a trusted UTF-8 size. Keep no history of edits.
-const ownedBodyBytes = new WeakMap<object, number>();
+// Only our own frozen, scalar-only copies have trusted sizes. Never retain text or JSON here.
+const ownedSizes = new WeakMap<object, { body: number; portable?: number }>();
 
 function bodyBytes(next: string, previous?: TextPayloadItem): number {
-  const bytes = previous && ownedBodyBytes.get(previous);
+  const bytes = previous && ownedSizes.get(previous)?.body;
   if (!previous || bytes === undefined) return checkedBytes(next, MAX_TEXT_BYTES, true);
   const old = previous.text;
   if (old === next) return bytes;
@@ -102,7 +102,7 @@ function bodyBytes(next: string, previous?: TextPayloadItem): number {
 }
 
 function validateItem(value: unknown, previous?: TextPayloadItem): TextPayloadItem {
-  if (value && typeof value === "object" && ownedBodyBytes.has(value)) return value as TextPayloadItem;
+  if (value && typeof value === "object" && ownedSizes.has(value)) return value as TextPayloadItem;
   const input = record(value, itemKeys);
   const id = localId(input.id), version = revision(input.revision);
   const source = { language: input.language, filename: input.filename };
@@ -115,7 +115,7 @@ function validateItem(value: unknown, previous?: TextPayloadItem): TextPayloadIt
   const bytes = bodyBytes(body, previous);
   const item = Object.freeze({ id, revision: version, kind: "text", filename,
     language: source.language, text: body });
-  ownedBodyBytes.set(item, bytes);
+  ownedSizes.set(item, { body: bytes });
   return item;
 }
 
@@ -180,9 +180,24 @@ export function removePayloadItem(draft: TaskDraft, id: string, expectedRevision
   return validateDraft({ ...current, payload: current.payload.filter((_, position) => position !== index) });
 }
 
+/** Freeze caller data before asynchronous work, with the same byte limit as portable JSON. */
+export function snapshotTaskDraft(draft: TaskDraft): TaskDraft {
+  const current = validateDraft(draft);
+  // The empty array includes both brackets. Only item JSON and commas are missing.
+  let bytes = encoder.encode(JSON.stringify({ ...current, payload: [] })).byteLength;
+  for (const [index, item] of current.payload.entries()) {
+    const sizes = ownedSizes.get(item);
+    if (!sizes) return fail();
+    sizes.portable ??= encoder.encode(JSON.stringify(item)).byteLength;
+    bytes += sizes.portable + (index === 0 ? 0 : 1);
+    if (bytes > MAX_TASK_DRAFT_BYTES) return fail("tooLarge");
+  }
+  return current;
+}
+
 export function serializeTaskDraft(draft: TaskDraft): string {
   const serialized = JSON.stringify(validateDraft(draft));
-  // Escaping and metadata count too; raw text fitting is not a promise that JSON will fit.
+  // At the file boundary measure the actual output, including escapes and metadata.
   if (encoder.encode(serialized).byteLength > MAX_TASK_DRAFT_BYTES) return fail("tooLarge");
   return serialized;
 }

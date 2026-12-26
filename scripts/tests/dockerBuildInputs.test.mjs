@@ -32,6 +32,21 @@ test("Engine Docker builder copies compile-time assets before compiling", async 
   }
 });
 
+test("Engine Docker builds only the runtime binaries and discards intermediate objects in that layer", async () => {
+  const dockerfile = (await readFile(path.join(root, "engine/Dockerfile"), "utf8")).replace(/\\\r?\n\s*/g, " ");
+  const [builder, runtime] = dockerfile.split(/^FROM .* AS runtime$/m);
+  const copies = [...runtime.matchAll(/^COPY --from=builder \/app\/engine\/target\/release\/(\S+) \/usr\/local\/bin\/\1$/gm)]
+    .map(match => match[1]).sort();
+  assert.deepEqual(copies, ["cyanrex-engine", "cyanrex-release", "cyanrex-runner-agent"]);
+  const layer = builder.split("\n").find(line => line.startsWith("RUN ") && line.includes("cargo build"));
+  assert.ok(layer);
+  const build = layer.split("&&").find(step => step.includes("cargo build"));
+  assert.match(build, /cargo build --release --locked\b/);
+  assert.doesNotMatch(build, /--(?:bins|all-targets|tests|examples|benches)\b/);
+  assert.deepEqual([...build.matchAll(/--bin\s+(\S+)/g)].map(match => match[1]).sort(), copies);
+  assert.match(layer, /cargo build .*&& rm -rf target\/release\/deps target\/release\/build\b/);
+});
+
 test("frontend Docker stages the exact local Lese bridge before npm ci", async () => {
   const frontend = path.join(root, "frontend");
   const manifest = JSON.parse(await readFile(path.join(frontend, "package.json"), "utf8"));
@@ -55,6 +70,24 @@ test("frontend Docker builds carry verified postinstall Monaco assets past check
   const ignored = (await readFile(path.join(root, "frontend/.dockerignore"), "utf8"))
     .split(/\r?\n/).map(line => line.trim());
   assert.ok(ignored.includes("public/monaco"), "COPY merges directories; exclude all stale host Monaco chunks first");
+});
+
+test("production filesystem caches compress their contents without changing other Webpack caches", async () => {
+  const { default: config } = await import("../../frontend/next.config.js");
+  const configure = (cache, dev = false) => config.webpack({ module: { rules: [] }, cache }, { dev }).cache;
+  const disk = { type: "filesystem", name: "project", compression: false };
+  assert.deepEqual(configure({ ...disk }), { ...disk, compression: "gzip" });
+  assert.deepEqual(configure({ ...disk }, true), disk);
+  assert.deepEqual(configure({ type: "memory" }), { type: "memory" });
+  assert.equal(configure(false), false);
+});
+
+test("frontend Docker excludes local test outputs and drops its single-use build cache", async () => {
+  const ignored = (await readFile(path.join(root, "frontend/.dockerignore"), "utf8")).split(/\r?\n/);
+  for (const item of ["tests", "coverage", "*.tsbuildinfo", ".next", "node_modules"]) assert.ok(ignored.includes(item), item);
+  const dockerfile = await readFile(path.join(root, "frontend/Dockerfile"), "utf8");
+  const builder = dockerfile.split(/^FROM .* AS builder$/m)[1].split(/^FROM .* AS runner$/m)[0];
+  assert.match(builder, /^RUN npm run build && rm -rf \.next\/cache$/m);
 });
 
 test("frontend standalone output is opt-in and leaves local next start available", async () => {

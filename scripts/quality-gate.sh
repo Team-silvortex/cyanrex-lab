@@ -120,11 +120,16 @@ configure_test_build() {
 }
 
 # Keep the test environment local to each backend check.
-run_backend_checks() (
+run_backend_checks() {
   cargo fmt --manifest-path "$PROJECT_ROOT/engine/Cargo.toml" -- --check
-  configure_test_build
-  cargo test --manifest-path "$PROJECT_ROOT/engine/Cargo.toml" --locked
-)
+  (
+    configure_test_build
+    cargo test --manifest-path "$PROJECT_ROOT/engine/Cargo.toml" --locked
+  )
+  if [[ -z "${CARGO_TARGET_DIR:-}" ]]; then
+    node "$PROJECT_ROOT/scripts/inspect-test-builds.mjs" --if-multiple
+  fi
+}
 
 run_security_check() {
   "$PROJECT_ROOT/scripts/check-security-audit.sh"

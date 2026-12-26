@@ -99,9 +99,13 @@ override with `CARGO_PROFILE_DEV_DEBUG=2` (or `CARGO_PROFILE_TEST_DEBUG=2` for t
 You can opt back into incremental compilation with `CARGO_INCREMENTAL=1`; this
 trades more disk space for faster rebuilds.
 
-Inspect disk usage first and stop builds/processes using the selected output. Prefer cleaning only
-the project package, keeping third-party dependency artifacts. From the repository root, preview
-the exact target before applying the same command without `--dry-run`:
+Run `node scripts/inspect-test-builds.mjs` to count local integration test executables and their
+combined file sizes. The full and backend gates also flag multiple builds of a test target in the
+default output directory. Different profiles and versions can all be in use. The reported size
+includes current binaries, so use Cargo's preview to check what a cleanup would remove.
+
+Stop builds and processes using those outputs before cleaning. From the repository root, preview
+the package-scoped cleanup, then omit `--dry-run` only when ready to relink the tests.
 
 ```bash
 cargo clean --manifest-path engine/Cargo.toml --target-dir engine/target --profile dev --locked --offline -p cyanrex-engine --dry-run --verbose
@@ -120,9 +124,9 @@ of artifacts. The gate never cleans them automatically.
 | Path | Owner and cleanup boundary |
 |---|---|
 | `engine/target/` | Rebuildable Cargo output; prefer the package-scoped preview above |
-| `frontend/.next/cache/` | Rebuildable Next cache; remove only with no active build/dev writer, keeping the rest of `.next/` when preserving a built app |
+| `frontend/.next/cache/` | Production builds gzip the Webpack cache. Remove obsolete cache files only with no active build or dev server. Keep the rest of `.next/` for serving the built app |
 | `node_modules/`, `sdk-js/dist/`, `*.tsbuildinfo` | Installed dependencies/build outputs; keep useful installed dependencies unless reinstall/rebuild is intended |
-| `frontend/public/course/` | Tracked copy for the frontend-only Docker context. Sync from `docs/` only when content changes |
+| `frontend/public/course/` | Tracked copy for frontend-only Docker builds. Sync compares bytes, stages changed files and removes obsolete entries. Unchanged files retain their timestamps |
 | `frontend/public/monaco/` | Generated offline assets under `vs/`. Keep for serving. Install with `npm ci --prefix frontend` and verify with `npm --prefix frontend run check:monaco` |
 | `.git/`, `docs/`, `reports/` | Source history, maintained documentation and validation evidence; not build caches |
 | Runtime data, `.env`, `.run/`, database volumes, migration backups, rollback images | Persistent/private or recovery state; excluded from routine cleanup |

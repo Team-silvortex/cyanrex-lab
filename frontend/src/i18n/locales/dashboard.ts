@@ -1,12 +1,16 @@
 import type { Locale } from "../translations";
 
-type DashboardText = "title" | "start" | "subtitle" | "create" | "quickActions" | "guided" | "events" | "learn";
+type DashboardText = "title" | "start" | "subtitle" | "create" | "quickActions" | "guided" | "events" | "learn"
+  | "personal" | "personalHint" | "personalLogin";
 
 export const dashboardMessages = {
   "en": {
     title: "Workspace",
+    personal: "Local draft",
+    personalLogin: "Open in a new tab without signing in.",
+    personalHint: "Save an encrypted copy in this browser. Unlock it later in a new tab.",
     start: "Start with a draft",
-    subtitle: "Describe your goal and add notes, documents or code. Your draft lives on this page. Download it before leaving.",
+    subtitle: "Add notes, documents or code. A new task draft stays in the task editor until you leave. Download it first.",
     create: "New task draft",
     quickActions: "Shortcuts",
     guided: "Review the steps, then let Lese set a title and add a blank text item.",
@@ -15,8 +19,11 @@ export const dashboardMessages = {
   },
   "zh-CN": {
     title: "工作台",
+    personal: "本机草稿",
+    personalLogin: "无需登录，在新标签页打开。",
+    personalHint: "在此浏览器加密保存，随时在新标签页解锁续写。",
     start: "从草稿开始",
-    subtitle: "先写下目标，再加入笔记、文档或代码。草稿只保留在当前页面，离开前请下载。",
+    subtitle: "写下目标，加入笔记、文档或代码。新建的任务草稿只留在编辑页，离开前请下载。",
     create: "新建任务草稿",
     quickActions: "常用入口",
     guided: "先查看步骤，再授权助手填写标题、添加空白文本项。",
@@ -25,8 +32,11 @@ export const dashboardMessages = {
   },
   "zh-Hant": {
     title: "工作臺",
+    personal: "本機草稿",
+    personalLogin: "免登入，在新分頁開啟。",
+    personalHint: "在此瀏覽器加密儲存，隨時在新分頁解鎖續寫。",
     start: "從草稿開始",
-    subtitle: "先寫下目標，再加入筆記、文件或程式碼。草稿只保留在目前頁面，離開前請下載。",
+    subtitle: "寫下目標，加入筆記、文件或程式碼。新建的任務草稿只留在編輯頁，離開前請下載。",
     create: "新增任務草稿",
     quickActions: "常用入口",
     guided: "先查看步驟，再授權助手填入標題並新增空白文字項目。",
@@ -35,8 +45,11 @@ export const dashboardMessages = {
   },
   "es": {
     title: "Espacio de trabajo",
+    personal: "Borrador local",
+    personalLogin: "Se abre en otra pestaña sin iniciar sesión.",
+    personalHint: "Guárdalo cifrado en este navegador y desbloquéalo en otra pestaña para continuar.",
     start: "Empieza con un borrador",
-    subtitle: "Define el objetivo y añade notas, documentos o código. El borrador solo está en esta página. Descárgalo antes de salir.",
+    subtitle: "Añade notas, documentos o código. El nuevo borrador de tarea solo se conserva en el editor. Descárgalo antes de salir.",
     create: "Crear borrador",
     quickActions: "Accesos directos",
     guided: "Revisa los pasos y autoriza a Lese a poner un título y añadir un texto en blanco.",
@@ -45,8 +58,11 @@ export const dashboardMessages = {
   },
   "ja": {
     title: "ワークスペース",
+    personal: "ローカル下書き",
+    personalLogin: "ログインせずに新しいタブで開けます。",
+    personalHint: "このブラウザーで暗号化して保存し、新しいタブでロックを解除して再開できます。",
     start: "下書きから始める",
-    subtitle: "目標を書き、メモや文書、コードを追加できます。下書きはこのページだけに保持されます。離れる前にダウンロードしてください。",
+    subtitle: "メモや文書、コードを追加できます。新しいタスクの下書きは編集ページにだけ残ります。離れる前にダウンロードしてください。",
     create: "タスクの下書きを作成",
     quickActions: "ショートカット",
     guided: "手順を確認してから、タイトルの設定と空のテキスト項目の追加を Lese に任せます。",
@@ -55,8 +71,11 @@ export const dashboardMessages = {
   },
   "ko": {
     title: "작업 공간",
+    personal: "로컬 초안",
+    personalLogin: "로그인 없이 새 탭에서 엽니다.",
+    personalHint: "이 브라우저에 암호화하여 저장하고 새 탭에서 잠금을 풀어 이어 쓰세요.",
     start: "초안으로 시작하기",
-    subtitle: "목표를 적고 메모, 문서 또는 코드를 추가하세요. 초안은 이 페이지에만 남으므로 떠나기 전에 다운로드하세요.",
+    subtitle: "메모, 문서 또는 코드를 추가하세요. 새 작업 초안은 편집 페이지에만 남으므로 떠나기 전에 다운로드하세요.",
     create: "새 작업 초안",
     quickActions: "바로 가기",
     guided: "단계를 확인한 뒤 Lese에 제목 입력과 빈 텍스트 항목 추가를 허용하세요.",

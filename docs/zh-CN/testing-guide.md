@@ -1179,6 +1179,11 @@ npm --prefix frontend run test:editor-intelligence-browser
 测试也会在添加文本项前后分别接手。添加前确认光标回到标题，旧正文保持原样。添加后在触屏上直接输入，
 等先前的应答返回，再下载草稿核对条目编号和手写正文。
 
+[本机草稿](editor.md#本机草稿)由 `frontend/tests/localDraft.test.mjs` 和 `personalEntry.test.mjs` 核对协调器、存储回执和离线地址范围。
+下列浏览器套件还会运行 `personalEntry.browser.mjs`、`localDraftPreview.browser.mjs` 和 `localDraftStore.browser.mjs`。
+它们在临时 Chrome 配置中分别验证正式网页、独立文件和存储。网页场景包含切换模拟工作区账号、关闭回环文件服务、
+暂停候选版确认并在断网时重启浏览器。模拟账号只验证页面隔离。浏览器退出测试无法证明系统掉电后的磁盘持久性。
+
 前端 CI 在生产构建后通过 `bash scripts/test-frontend-task-browser-ci.sh` 执行完整 Task payload
 浏览器套件。包装器要求已有支持 JSPI 的 Chrome，在独占临时目录固定安装官方 Playwright 1.62.1，
 只启动并清理自己的回环 Next 服务，不重试测试，也不改变账号信任。本地可显式提供

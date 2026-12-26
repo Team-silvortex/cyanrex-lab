@@ -13,7 +13,7 @@ export async function buildFixture(entry = new URL("../fixtures/compilerDiagnost
     output: { path: directory, filename: "fixture.js" },
     resolve: { extensions: [".ts", ".tsx", ".js", ".mjs"], alias: aliases },
     plugins: [new nextWebpack.webpack.DefinePlugin({ "process.env.NEXT_PUBLIC_ENGINE_URL": JSON.stringify("https://engine-a.invalid") })],
-    module: { rules: [{ test: /\.tsx?$/, use: fileURLToPath(new URL("typescript-loader.cjs", import.meta.url)) }] },
+    module: { rules: [{ test: /\.tsx?$/, use: fileURLToPath(new URL("../../config/typescript-loader.cjs", import.meta.url)) }] },
   });
   try {
     await new Promise((resolve, reject) => compiler.run((error, stats) => {

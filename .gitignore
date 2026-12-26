@@ -25,6 +25,8 @@ node_modules/
 .next/
 # Recreated from locked frontend dependencies and verified against monaco-assets.sha256
 /frontend/public/monaco/vs/
+# Local editor shell and the tightly scoped offline worker are rebuilt with the frontend.
+/frontend/public/personal/
 /frontend/.monaco-assets-*/
 out/
 dist/

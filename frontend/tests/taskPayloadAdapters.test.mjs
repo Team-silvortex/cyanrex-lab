@@ -15,6 +15,10 @@ const report = await file("engine/tests/fixtures/gewyvern/release-gate.json");
 const lesson = "cyanrex.ebpf-lesson";
 const handout = await file("engine/tests/fixtures/ebpf-lesson.json");
 const lessonLimit = 2 * 1024 * 1024;
+// The test runner can start an earlier case while a later top-level await is suspended.
+const { parseTaskTextPlugin: parsePlugin, prepareTextPluginDraft: project, MAX_PLUGIN_MANIFEST_BYTES } = plugins;
+const manifest = await file("examples/worklog-plugin.json");
+const worklog = await file("examples/worklog-input.json");
 
 test("only a reviewed live entry can preview and then request replacement; regrant never revives an old read", async () => {
   const store = access.createTaskPluginAccess();
@@ -269,9 +273,6 @@ test("ready requires all local checks and remote evidence, and exposes only a su
   reject(gate, json(value));
 });
 
-const { parseTaskTextPlugin: parsePlugin, prepareTextPluginDraft: project, MAX_PLUGIN_MANIFEST_BYTES } = plugins;
-const manifest = await file("examples/worklog-plugin.json");
-const worklog = await file("examples/worklog-input.json");
 const pluginWith = changes => parsePlugin(json({ ...JSON.parse(manifest), ...changes }));
 
 const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");

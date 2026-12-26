@@ -62,6 +62,24 @@ test("legacy and whole-draft Task-bound factories retain their original publicat
   assert.equal(Object.hasOwn(old.body, "expected"), false);
 });
 
+test("append and replacement publish the same text against the same baseline but keep distinct manifests", async () => {
+  const f = fixture(["first", "第二项"]);
+  const tail = f.source.payload.at(-1);
+  tail.text = "새 항목 😀\r\n";
+  const append = await prepare(f);
+  const replace = await api.prepareTaskBoundContentSave(draft([tail]), f.original, f.selected, f.targets);
+  const appendStep = append.next(f.selected), replaceStep = replace.next(f.selected);
+  assert.deepEqual(appendStep, replaceStep);
+  assert.notEqual(appendStep, replaceStep);
+  const verified = receipt(appendStep);
+  assert.equal(append.confirm(appendStep, verified, f.selected), true);
+  assert.equal(replace.confirm(replaceStep, verified, f.selected), true);
+  const retained = append.next(f.selected).body.manifest.payload;
+  const replaced = replace.next(f.selected).body.manifest.payload;
+  assert.equal(replaced.length, 1);
+  assert.deepEqual(retained, [...f.original.manifest.payload, ...replaced]);
+});
+
 test("append requires a nonempty prefix, one tail item and exactly one new allocation", async () => {
   for (const change of [f => { f.original = baseline(); f.source = draft([item()]); },
     f => { f.source.payload.pop(); }, f => { f.source.payload.push(item({ id: "extra" })); },

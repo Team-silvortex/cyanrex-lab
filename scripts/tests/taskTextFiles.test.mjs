@@ -17,7 +17,10 @@ test("text-file import is a local UI adapter without a new backend or editor-dep
 
 test("selected text files use bounded preflight and one accepted whole-draft continuation", async () => {
   const helper = await read("frontend/src/features/tasks/textFileImport.ts");
-  for (const phrase of ["MAX_TEXT_FILE_BYTES", "TEXT_FILE_IMPORT_TIMEOUT_MS", "preflightTextFiles", "importTextFiles", "serializeTaskDraft", "arrayBuffer", "AbortSignal", "checkReviewed"]) assert.ok(helper.includes(phrase), phrase);
+  for (const phrase of ["MAX_TEXT_FILE_BYTES", "TEXT_FILE_IMPORT_TIMEOUT_MS", "preflightTextFiles", "importTextFiles", "arrayBuffer", "AbortSignal", "checkReviewed"]) assert.ok(helper.includes(phrase), phrase);
+  assert.doesNotMatch(helper, /\b(?:parse|serialize)TaskDraft\b/);
+  assert.match(helper, /metadata\(snapshotTaskDraft\(draft\), files\)/);
+  assert.match(helper, /const original = snapshotTaskDraft\(draft\)[\s\S]*?selected\.file\.arrayBuffer\(\)[\s\S]*?const ready = snapshotTaskDraft\(next\);\s*check\(\);\s*return ready;/);
   const workspace = await read("frontend/src/features/tasks/TaskDraftWorkspace.tsx");
   assert.match(workspace, /data-testid="task-text-import"[\s\S]*?\bmultiple\b/);
   assert.ok(workspace.includes('data-testid="task-text-import-open"'));

@@ -1,0 +1,363 @@
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { buildLocalDraftPreview } from "../scripts/build-local-draft-preview.mjs";
+import { interfaceLocales } from "./helpers/interfaceLocales.mjs";
+
+const phrase = "an offline test only 123";
+let chromium, directory, url;
+before(async () => {
+  ({ chromium } = await import(process.env.CYANREX_PLAYWRIGHT_MODULE || "playwright"));
+  directory = await mkdtemp(join(tmpdir(), "cyanrex-offline-preview-"));
+  url = pathToFileURL(await buildLocalDraftPreview(directory)).href;
+});
+after(async () => { if (directory) await rm(directory, { recursive: true, force: true }); });
+
+async function launch(t, mobile = false) {
+  const dir = await mkdtemp(join(directory, "profile-"));
+  const errors = [];
+  let context;
+  t.after(async () => {
+    await context?.close();
+    assert.deepEqual(errors, []);
+  });
+  async function tab() {
+    const page = await context.newPage();
+    page.setDefaultTimeout(8000);
+    page.on("pageerror", () => errors.push("page error"));
+    page.on("websocket", () => errors.push("network socket"));
+    page.on("request", r => { if (r.url() !== url && !r.url().startsWith("blob:")) errors.push("unexpected resource"); });
+    await page.goto(url);
+    assert.equal(await page.evaluate(() => navigator.onLine), false);
+    await page.getByTestId("personal-app").waitFor();
+    return page;
+  }
+  async function restart() {
+    await context?.close();
+    context = await chromium.launchPersistentContext(dir, { locale: "zh-CN", offline: true, headless: true,
+      executablePath: process.env.CYANREX_CHROMIUM_PATH, acceptDownloads: true,
+      viewport: mobile ? { width: 360, height: 740 } : { width: 1280, height: 800 },
+      hasTouch: mobile, isMobile: mobile });
+    return tab();
+  }
+  return { tab, restart };
+}
+
+const by = (page, name) => page.getByTestId("personal-" + name);
+async function unlock(page) {
+  await by(page, "key").fill(phrase);
+  await by(page, "unlock").click();
+}
+async function protect(page) {
+  await by(page, "save").click();
+  await by(page, "key").fill(phrase);
+  await by(page, "repeat").fill(phrase);
+  await by(page, "confirm").click();
+}
+async function firstSave(page) {
+  await protect(page);
+  await by(page, "saved").waitFor();
+}
+async function more(page, action) {
+  await by(page, "more").click();
+  await by(page, action).click();
+}
+
+test("offline minutes round-trip through the actual file after two browser restarts", { timeout: 45000 }, async t => {
+  const f = await launch(t);
+  const first = await f.restart();
+  await by(first, "title").fill("十二月纪要");
+  await by(first, "body").fill("保留一行\nsecond");
+  await by(first, "save").click();
+  await by(first, "key").fill(phrase);
+  await by(first, "repeat").fill("another test phrase");
+  await by(first, "confirm").click();
+  await first.getByRole("alert").waitFor();
+  await by(first, "cancel").click();
+  await first.keyboard.press("Control+s");
+  assert.equal(await by(first, "key").inputValue(), "");
+  await by(first, "cancel").click();
+  await firstSave(first);
+  const second = await f.restart();
+  await by(second, "key").waitFor();
+  assert.doesNotMatch(await second.locator("body").innerText(), /十二月|保留/);
+  assert.equal(await by(second, "body").count(), 0);
+  await by(second, "key").fill("wrong fixture only");
+  await by(second, "unlock").click();
+  await second.getByRole("alert").waitFor();
+  assert.equal(await by(second, "title").count(), 0);
+  await unlock(second);
+  assert.equal(await by(second, "title").inputValue(), "十二月纪要");
+  assert.equal(await by(second, "body").inputValue(), "保留一行\nsecond");
+  await by(second, "body").fill("second edition");
+  await by(second, "save").click();
+  await second.locator('[data-testid="personal-saved"][data-revision="2"]').waitFor();
+  await by(second, "lock").click();
+  await by(second, "key").waitFor();
+  assert.equal(await by(second, "body").count(), 0);
+  const third = await f.restart();
+  await unlock(third);
+  assert.equal(await by(third, "body").inputValue(), "second edition");
+  assert.equal(await by(third, "saved").getAttribute("data-revision"), "2");
+  await by(third, "title").fill("尚未确认的新标题");
+  await by(third, "more").click();
+  assert.equal(await by(third, "remove").isDisabled(), true);
+  await by(third, "more").click();
+  await by(third, "lock").click();
+  await by(third, "confirm").click();
+  await unlock(third);
+  assert.equal(await by(third, "title").inputValue(), "十二月纪要");
+  await more(third, "remove");
+  assert.match(await third.getByRole("dialog").innerText(), /十二月纪要/);
+  assert.match(await third.getByRole("dialog").innerText(), /2/);
+  assert.equal(await by(third, "cancel").evaluate(el => document.activeElement === el), true);
+  await by(third, "cancel").click();
+  assert.equal(await by(third, "body").inputValue(), "second edition");
+  await more(third, "remove");
+  await by(third, "confirm").click();
+  await by(third, "status").waitFor();
+  assert.equal(await by(third, "body").inputValue(), "");
+  const fresh = await f.tab();
+  assert.equal(await by(fresh, "title").inputValue(), "");
+});
+
+test("a stale tab keeps its unsaved edits and offers an explicit plaintext backup", { timeout: 30000 }, async t => {
+  const f = await launch(t), a = await f.restart();
+  await by(a, "title").fill("First");
+  await firstSave(a);
+  await by(a, "title").fill("Temporary edit");
+  await by(a, "title").fill("First");
+  await by(a, "save").click();
+  assert.equal(await by(a, "saved").getAttribute("data-revision"), "1");
+  assert.equal(await a.getByRole("alert").count(), 0, "a verified unchanged draft is not an error");
+  const b = await f.tab();
+  await unlock(b);
+  await by(b, "body").fill("old tab work");
+  await by(a, "title").fill("New accepted title");
+  await by(a, "save").click();
+  await a.locator('[data-testid="personal-saved"][data-revision="2"]').waitFor();
+  await by(b, "save").click();
+  await b.getByRole("alert").waitFor();
+  assert.equal(await by(b, "body").inputValue(), "old tab work");
+  assert.equal(await by(b, "save").isDisabled(), true);
+  await more(b, "export");
+  await by(b, "cancel").click();
+  await more(b, "export");
+  const downloading = b.waitForEvent("download");
+  await by(b, "confirm").click();
+  const file = await downloading;
+  const backup = JSON.parse(await readFile(await file.path(), "utf8"));
+  assert.equal(backup.title, "First");
+  assert.equal(backup.payload[0].text, "old tab work");
+  assert.deepEqual(Object.keys(backup).sort(), ["format", "payload", "title", "version"]);
+  await by(b, "lock").click();
+  await by(b, "cancel").click();
+  assert.equal(await by(b, "body").inputValue(), "old tab work");
+  const c = await f.tab();
+  await unlock(c);
+  assert.equal(await by(c, "title").inputValue(), "New accepted title");
+});
+
+async function interruptPromotion(page, revision) {
+  // Abort the transaction that would drop the previous edition, after staging succeeds.
+  await page.evaluate(revision => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (record, ...rest) {
+      const result = put.call(this, record, ...rest);
+      if (record.saved?.revision === revision && record.pending === null) this.transaction.abort();
+      return result;
+    };
+  }, revision);
+}
+
+test("the first interrupted save is never presented as confirmed or silently discarded", { timeout: 30000 }, async t => {
+  const f = await launch(t), a = await f.restart();
+  await by(a, "body").fill("unconfirmed only");
+  await interruptPromotion(a, 1);
+  await protect(a);
+  await a.getByRole("alert").waitFor();
+  assert.equal(await by(a, "saved").count(), 0);
+  assert.equal(await by(a, "save").isDisabled(), true);
+  const b = await f.restart();
+  await unlock(b);
+  await by(b, "recovery").waitFor();
+  assert.equal(await by(b, "keep-saved").count(), 0);
+  assert.equal(await by(b, "saved").count(), 0);
+  await by(b, "lock").click();
+  await unlock(b);
+  await by(b, "use-pending").click();
+  await by(b, "confirm").click();
+  assert.equal(await by(b, "saved").getAttribute("data-revision"), "1");
+  assert.equal(await by(b, "body").inputValue(), "unconfirmed only");
+});
+
+test("an interrupted promotion shows the saved and pending editions after offline restart", { timeout: 30000 }, async t => {
+  const f = await launch(t), a = await f.restart();
+  await by(a, "body").fill("confirmed text");
+  await firstSave(a);
+  await interruptPromotion(a, 2);
+  await by(a, "body").fill("interrupted text");
+  await by(a, "save").click();
+  await a.getByRole("alert").waitFor();
+  assert.equal(await by(a, "body").inputValue(), "interrupted text");
+  const b = await f.restart();
+  await unlock(b);
+  await by(b, "recovery").waitFor();
+  assert.match(await by(b, "recovery").innerText(), /confirmed text/);
+  assert.match(await by(b, "recovery").innerText(), /interrupted text/);
+  assert.equal(await by(b, "save").count(), 0);
+  for (const [index, expected] of ["confirmed text", "interrupted text"].entries()) {
+    const action = index ? "export-pending" : "export-saved";
+    await by(b, action).click();
+    assert.match(await b.getByRole("dialog").innerText(), new RegExp("第 " + (index + 1) + " 版"));
+    await by(b, "cancel").click();
+    await by(b, action).click();
+    const transfer = b.waitForEvent("download");
+    await by(b, "confirm").click();
+    const file = await transfer;
+    assert.equal(file.suggestedFilename(), "cyanrex-task-draft-r" + (index + 1) + ".json");
+    const copy = JSON.parse(await readFile(await file.path(), "utf8"));
+    assert.equal(copy.payload[0].text, expected);
+    assert.deepEqual(Object.keys(copy).sort(), ["format", "payload", "title", "version"]);
+    assert.equal(await by(b, "recovery").getByRole("article").count(), 2);
+  }
+  await by(b, "use-pending").click();
+  await by(b, "cancel").click();
+  await by(b, "use-pending").click();
+  await by(b, "confirm").click();
+  assert.equal(await by(b, "body").inputValue(), "interrupted text");
+  assert.equal(await by(b, "saved").getAttribute("data-revision"), "2");
+});
+
+test("history restoration clears private DOM before showing the page and requires a fresh unlock", { timeout: 30000 }, async t => {
+  const f = await launch(t), page = await f.restart();
+  await by(page, "body").fill("private page");
+  await firstSave(page);
+  assert.deepEqual(await page.evaluate(() => {
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+    const hidden = [document.documentElement.hidden, document.querySelectorAll("textarea,input").length];
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    return [...hidden, document.querySelectorAll("textarea").length];
+  }), [true, 0, 0]);
+  await by(page, "key").waitFor();
+  assert.equal(await by(page, "key").inputValue(), "");
+  await unlock(page);
+  assert.equal(await by(page, "body").inputValue(), "private page");
+  await page.goto("about:blank");
+  await page.goBack();
+  await by(page, "key").waitFor();
+  assert.equal(await by(page, "body").count(), 0);
+});
+
+test("storage denial or invalid data cannot open an empty editor or disclose error details", { timeout: 30000 }, async t => {
+  const f = await launch(t), page = await f.restart();
+  await by(page, "title").fill("local only");
+  await firstSave(page);
+  await page.evaluate(() => {
+    const original = window.indexedDB;
+    window.restoreStorage = () => Object.defineProperty(window, "indexedDB", { configurable: true, value: original });
+    Object.defineProperty(window, "indexedDB", { configurable: true, get() { throw new Error("internal detail"); } });
+  });
+  await by(page, "lock").click();
+  await page.getByRole("alert").waitFor();
+  assert.doesNotMatch(await page.locator("body").innerText(), /internal detail|local only/);
+  assert.equal(await by(page, "body").count(), 0);
+  await page.evaluate(() => { window.restoreStorage(); });
+  await by(page, "check").click();
+  await by(page, "key").waitFor();
+  await page.evaluate(async () => {
+    await new Promise((resolve, reject) => {
+      const db = indexedDB.open("cyanrex.personal-draft");
+      db.onerror = reject;
+      db.onsuccess = () => {
+        const tx = db.result.transaction("revisions", "readwrite");
+        tx.objectStore("revisions").put({ version: 55, arbitrary: "damaged record" }, "personal");
+        tx.oncomplete = resolve;
+        tx.onabort = reject;
+        db.result.close();
+      };
+    });
+  });
+  const reopened = await f.restart();
+  await reopened.getByRole("alert").waitFor();
+  assert.doesNotMatch(await reopened.locator("body").innerText(), /damaged record/);
+  assert.equal(await by(reopened, "save").count(), 0);
+  assert.equal(await by(reopened, "unlock").count(), 0);
+  assert.deepEqual(await reopened.evaluate(() => [localStorage.length, sessionStorage.length]), [0, 0]);
+});
+
+test("portable input is reviewed before replacement and survives native editing on a narrow viewport", { timeout: 35000 }, async t => {
+  const f = await launch(t, true), p = await f.restart();
+  const original = { format: "cyanrex.task-draft", version: 1, title: "Résumé", payload: [
+    { kind: "text", id: "alpha", revision: 2, filename: "notes.md", language: "markdown", text: "台北\r\n서울\r\nA" },
+    { kind: "text", id: "beta", revision: 9, filename: "future.txt", language: "future.v3", text: "保留" },
+  ] };
+  await by(p, "title").fill("new idea");
+  const upload = async item => {
+    await by(p, "more").click();
+    await by(p, "import").setInputFiles({ name: "sample.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(item)) });
+  };
+  await upload(original);
+  await by(p, "cancel").tap();
+  assert.equal(await by(p, "title").inputValue(), "new idea");
+  await upload({ ...original, extra: "rejected" });
+  await p.getByRole("alert").waitFor();
+  assert.equal(await by(p, "title").inputValue(), "new idea");
+  await upload({ ...original, payload: Array.from({ length: 33 }, (_, i) => ({ ...original.payload[0], id: String(i) })) });
+  await p.getByRole("alert").filter({ hasText: "32" }).waitFor();
+  assert.equal(await by(p, "title").inputValue(), "new idea");
+  await upload(original);
+  await by(p, "confirm").tap();
+  await by(p, "body").fill("台北\n서울\nB");
+  await firstSave(p);
+  await more(p, "export");
+  const transfer = p.waitForEvent("download");
+  await by(p, "confirm").tap();
+  const result = JSON.parse(await readFile(await (await transfer).path(), "utf8"));
+  original.payload[0].text = "台北\r\n서울\r\nB";
+  original.payload[0].revision++;
+  assert.deepEqual(result, original);
+  await by(p, "items").selectOption("beta");
+  assert.equal(await by(p, "body").inputValue(), "保留");
+  const labels = new Set();
+  await p.setViewportSize({ width: 320, height: 390 });
+  for (const locale of interfaceLocales) {
+    await by(p, "locale").selectOption(locale);
+    labels.add(await by(p, "save").innerText());
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.ok(await p.locator(".local-label").isVisible(), locale + " offline indicator");
+    assert.equal(await by(p, "body").inputValue(), "保留");
+    assert.ok(await by(p, "save").evaluate(el => el.getBoundingClientRect().height >= 40));
+    assert.ok(await by(p, "save").evaluate(el => {
+      const right = el.closest("main").getBoundingClientRect().right;
+      return Math.abs(el.getBoundingClientRect().right - right) <= 1;
+    }), locale + " save action stays on the right when the toolbar wraps");
+  }
+  assert.equal(labels.size, 6);
+});
+
+test("edits cannot strand a draft above the portable size limit", { timeout: 35000 }, async t => {
+  const f = await launch(t), page = await f.restart();
+  const payload = Array.from({ length: 32 }, (_, i) => ({
+    id: "part" + i, revision: 1, kind: "text", language: "plaintext", filename: "part.txt",
+    text: i ? "a".repeat(256 * 1024) : "before",
+  }));
+  const text = JSON.stringify({ format: "cyanrex.task-draft", version: 1, title: "Large", payload });
+  await by(page, "more").click();
+  await by(page, "import").setInputFiles({ name: "large.json", mimeType: "application/json", buffer: Buffer.from(text) });
+  await by(page, "confirm").click();
+  await by(page, "body").fill("b".repeat(256 * 1024));
+  await page.getByRole("alert").filter({ hasText: "8 MiB" }).waitFor();
+  assert.equal(await by(page, "body").inputValue(), "before");
+  await by(page, "body").fill("after");
+  await firstSave(page);
+  const next = await f.restart();
+  await unlock(next);
+  assert.equal(await by(next, "body").inputValue(), "after");
+  assert.equal(await by(next, "items").locator("option").count(), 32);
+  await by(next, "items").selectOption("part31");
+  assert.equal((await by(next, "body").inputValue()).length, 256 * 1024);
+});

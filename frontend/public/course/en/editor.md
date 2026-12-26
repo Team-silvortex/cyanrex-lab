@@ -1,5 +1,38 @@
 # Task payload editing
 
+## Local draft
+
+To write personal notes, choose **Local draft** on the sign-in page or workspace dashboard. The editor opens in a new tab
+without requiring a workspace account, organization or model. This is the [WK11](current-capability-network.md) entry
+from [proposal #8](https://github.com/Team-silvortex/cyanrex-lab/issues/8). **New task draft** still opens the signed-in
+`/tasks/new` editor and keeps changes in page memory.
+
+1. Open `/personal/draft.html` over HTTPS or loopback the first time. When you see **Available offline**, bookmark the page.
+   You can reopen that bookmark offline in the same browser profile. The sign-in page and dashboard still need the site.
+   If you see **Online access needed**, you can save locally but need the original site to reopen this page.
+2. Enter a title and some text. Choose **Save locally** or press Ctrl+S or ⌘S. Set a unique passphrase of at least 12 characters.
+   Wait for **Saved locally** and a revision number. Changes after that point need another save.
+3. Lock the draft or quit the browser. Reopen the bookmark, unlock the draft and check the saved revision and text.
+   If a save was interrupted, review the unconfirmed copy. You can download each available revision before deciding which to keep.
+4. If another tab has saved changes, the stale tab keeps your edits and blocks overwrites.
+   Use **More → Download JSON**, check the downloaded file, then reopen the local copy.
+
+**Use separate browser profiles on shared devices.** The site has one encrypted draft per browser storage area, shared across
+workspace accounts in the same profile. The passphrase unlocks the local copy only. Signing out or switching workspaces
+leaves open drafts unlocked. Lock or close every draft tab before handing over the device. Clearing site data can remove both
+offline access and the draft. There is no passphrase reset. The saved time, revision number and encrypted size remain visible in storage.
+
+**For a standalone file**, open the offline status at the top while you have access to the site and choose
+**Download the offline editor**. Open that HTML file in a regular desktop Chrome profile to use it offline.
+The file contains only the editor. It stores drafts separately from the web page. Keep a backup before moving the file
+or changing browser profiles or storage policies.
+
+**JSON downloads contain the full draft in plain text.** Protect them separately. To move work between editors, choose
+**More → Open JSON draft** in the destination, review the replacement and save it. Version 1 preserves item revisions
+and language labels. Each editor assigns its own local revision. Local saves never publish tasks, run plugins or contact assistants.
+
+## Workspace draft editor
+
 **Local plugin catalog (0.8.4).** In **Task draft**, open **Plugin catalog** and choose
 **eBPF lesson → Preview example** to try the [teaching pack](task-draft-publication.md#ebpf-lessons).
 Review the proposed replacement before confirming. Edit the diagram and class notes as separate
@@ -21,7 +54,7 @@ code and configuration. The multilingual editor edits one selected content item;
 content store. `/editor` remains a compatibility entry to the same task container. The task starts
 without code or other payload items and retains the existing sidebar login gate.
 
-This frontend, included in source release 0.4.9, does not yet create a server Task or save an Artifact. All drafts remain in
+This frontend, included in source release 0.4.9, does not yet create a server Task or save an Artifact. Drafts on this page remain in
 page memory until explicitly downloaded; editing never uploads, executes or assesses their contents.
 Source inclusion does not connect this local editor to the backend preparation layer.
 

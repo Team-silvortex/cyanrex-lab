@@ -1,5 +1,5 @@
 import { decodePayloadJson, invalid, object } from "./payloadJson";
-import { addPayloadItem, createTaskDraft, serializeTaskDraft, updateTaskTitle, type TaskDraft } from "./taskDraft";
+import { addPayloadItem, createTaskDraft, snapshotTaskDraft, updateTaskTitle, type TaskDraft } from "./taskDraft";
 import { isBuiltinName } from "../../domainPacks/builtins";
 import { isCompatible, parsePlatformRules, type PlatformRules } from "./pluginPlatform";
 
@@ -141,8 +141,7 @@ export function prepareTextPluginDraft(plugin: TaskTextPlugin, bytes: Uint8Array
       }
       draft = addPayloadItem(draft, { id, revision: 1, kind: "text", filename, language: "plaintext", text });
     }
-    serializeTaskDraft(draft);
-    return draft;
+    return snapshotTaskDraft(draft);
   } catch {
     return invalid();
   }

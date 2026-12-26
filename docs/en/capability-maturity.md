@@ -1,6 +1,6 @@
 # Platform capability tensor and maturity
 
-For v0.8.4 and the separately identified local changes, use the [current capability network](current-capability-network.md).
+The [current capability network](current-capability-network.md) separates the v0.8.5 tag, personal editor working tree and design targets.
 The 0.5.4 scores below and subsequent release-inclusion notes are historical, not the current network census.
 
 Source **0.6.4** includes explicit loopback/TLS hosting, limited Sessions, private Task commands,

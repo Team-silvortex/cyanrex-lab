@@ -1,4 +1,4 @@
-import { addPayloadItem, serializeTaskDraft, type TaskDraft } from "./taskDraft";
+import { addPayloadItem, snapshotTaskDraft, type TaskDraft } from "./taskDraft";
 import { decodePayloadJson, invalid, object } from "./payloadJson";
 
 export const MAX_RESULT_FILE = 512 * 1024;
@@ -32,6 +32,5 @@ export function appendTextResult(draft: TaskDraft, text: string, id: string) {
   for (let n = 2; names.has(filename); n++) filename = "model-result-" + n + ".txt";
   const next = addPayloadItem(draft, { id, revision: 1, kind: "text", filename,
     language: "plaintext", text: checked(text, bodyBytes) });
-  serializeTaskDraft(next);
-  return next;
+  return snapshotTaskDraft(next);
 }

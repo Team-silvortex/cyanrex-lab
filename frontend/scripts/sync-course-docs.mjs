@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 
-import { cp, lstat, mkdir, readdir, readFile, rm } from "node:fs/promises";
+import { constants, copyFile, lstat, mkdir, mkdtemp, readdir, readFile, rename, rm, rmdir, unlink } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { isDeepStrictEqual } from "node:util";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const frontendDir = path.resolve(scriptDir, "..");
@@ -12,7 +11,7 @@ const defaultDestination = path.resolve(frontendDir, "public", "course");
 
 async function collectTree(root, allowMissing = false) {
   const absolute = path.resolve(root);
-  const files = new Map();
+  const files = new Set();
   const directories = new Set();
 
   // Check each component before descending, including a potentially linked public/ directory.
@@ -36,7 +35,7 @@ async function collectTree(root, allowMissing = false) {
       const relative = path.posix.join(relativeDirectory, entry.name);
       const target = path.join(directory, entry.name);
       if (entry.isDirectory()) await visit(target, relative);
-      else if (entry.isFile()) files.set(relative, await readFile(target));
+      else if (entry.isFile()) files.add(relative);
       else throw new Error(`course documentation contains unsupported entry ${relative}`);
     }
   };
@@ -45,34 +44,71 @@ async function collectTree(root, allowMissing = false) {
   return { files, directories };
 }
 
+function contains(parent, child) {
+  const relative = path.relative(parent, child);
+  return !path.isAbsolute(relative) && relative !== ".." && !relative.startsWith(".." + path.sep);
+}
+
 async function inspectCourseDocs(source, destination) {
+  if (contains(source, destination) || contains(destination, source))
+    throw new Error("course documentation roots must not overlap");
   const { files: sourceFiles, directories } = await collectTree(source);
   const { files: destinationFiles, directories: mirrored } = await collectTree(destination, true);
-  const differences = [];
+  const differences = [], writes = [], removals = [];
 
-  for (const [relative, expected] of sourceFiles) {
-    const actual = destinationFiles.get(relative);
-    if (!actual) differences.push(`missing: ${relative}`);
-    else if (!actual.equals(expected)) differences.push(`changed: ${relative}`);
+  // Compare one pair at a time. Neither timestamps nor file lengths establish equality.
+  for (const relative of sourceFiles) {
+    if (destinationFiles.has(relative)) {
+      const [expected, actual] = await Promise.all([
+        readFile(path.join(source, relative)), readFile(path.join(destination, relative)),
+      ]);
+      if (expected.equals(actual)) continue;
+      differences.push(`changed: ${relative}`);
+    } else differences.push(`missing: ${relative}`);
+    writes.push(relative);
   }
-  for (const relative of destinationFiles.keys()) {
-    if (!sourceFiles.has(relative)) differences.push(`unexpected: ${relative}`);
+  for (const relative of destinationFiles) {
+    if (sourceFiles.has(relative)) continue;
+    differences.push(`unexpected: ${relative}`);
+    removals.push(relative);
   }
-  return { differences, directories, sameDirectories: isDeepStrictEqual(directories, mirrored) };
+  const createDirs = [...directories].filter(name => !mirrored.has(name));
+  const removeDirs = [...mirrored].reverse().filter(name => !directories.has(name));
+  return { differences, directories, writes, removals, createDirs, removeDirs };
 }
 
 export async function compareCourseDocs(source, destination) {
   return (await inspectCourseDocs(source, destination)).differences;
 }
 
-export async function syncCourseDocs(source, destination) {
-  const { differences, directories, sameDirectories } = await inspectCourseDocs(source, destination);
-  if (differences.length > 0 || !sameDirectories) {
-    await mkdir(path.dirname(path.resolve(destination)), { recursive: true });
-    await rm(destination, { recursive: true, force: true });
-    await cp(source, destination, { recursive: true, force: true });
+async function applyChanges(source, destination, { writes, removals, createDirs, removeDirs }) {
+  const parent = path.dirname(path.resolve(destination));
+  await mkdir(parent, { recursive: true });
+  const stage = await mkdtemp(path.join(parent, ".course-sync-"));
+  try {
+    // Stage every changed file before deleting anything. Rename replaces hard links safely.
+    for (const [index, name] of writes.entries()) {
+      await copyFile(path.join(source, name), path.join(stage, String(index)),
+        constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE);
+    }
+    // Inventory order is parent-first. Removing leaves first and creating parents
+    // first lets files and directories swap without recursively removing a tree.
+    for (const name of removals) await unlink(path.join(destination, name));
+    for (const name of removeDirs) await rmdir(path.join(destination, name));
+    for (const name of createDirs) await mkdir(path.join(destination, name));
+    for (const [index, name] of writes.entries()) {
+      await rename(path.join(stage, String(index)), path.join(destination, name));
+    }
+  } finally {
+    await rm(stage, { recursive: true, force: true });
   }
-  return [...directories]
+}
+
+export async function syncCourseDocs(source, destination) {
+  const plan = await inspectCourseDocs(source, destination);
+  if (plan.differences.length || plan.createDirs.length || plan.removeDirs.length)
+    await applyChanges(source, destination, plan);
+  return [...plan.directories]
     .filter(name => name && !name.includes("/") && !name.startsWith("."))
     .sort();
 }
@@ -80,7 +116,7 @@ export async function syncCourseDocs(source, destination) {
 function usage() {
   console.log(`Usage: node frontend/scripts/sync-course-docs.mjs [--check]
 
-With no arguments, replace frontend/public/course only if it differs from the authoritative docs tree.
+With no arguments, sync changed entries from docs into frontend/public/course and remove obsolete entries.
 Use --check to reject missing, changed, or unexpected files without modifying either tree.`);
 }
 

@@ -19,7 +19,7 @@ test("the workspace opens a manual or guided draft without granting access", { t
       const create = main.locator('a[href="/tasks/new"]');
       await create.waitFor();
       const links = await main.locator("a").evaluateAll(elements => elements.map(a => a.getAttribute("href")));
-      assert.deepEqual(links.sort(), ["/events", "/learn", "/tasks/new", "/tasks/new#lese"]);
+      assert.deepEqual(links.sort(), ["/events", "/learn", "/personal/draft.html#zh-CN", "/tasks/new", "/tasks/new#lese"]);
       assert.equal(await page.locator('nav a[href="/settings"], nav a[href="/terminal"]').count(), 0);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       const box = await create.boundingBox();

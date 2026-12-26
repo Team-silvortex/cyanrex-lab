@@ -43,7 +43,7 @@ test("Traditional Chinese is a distinct selectable locale with localized account
   assert.deepEqual(SUPPORTED_LOCALES.filter(item => item.code === "zh-Hant"), [{ code: "zh-Hant", label: "繁體中文" }]);
   const hant = dictionaries["zh-Hant"];
   assert.equal(hant["layout.language"], "語言");
-  assert.equal(hant["auth.login"], "登入");
+  assert.equal(hant["auth.login"], "登入工作區");
   assert.equal(hant["layout.logout"], "登出");
   assert.match(hant["learn.documentFallback"], /\{language\}/);
   assert.match(hant["taskDraft.importFilesConfirm"], /檔案/);

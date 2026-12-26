@@ -27,7 +27,7 @@ export const zhHantCore = {
     },
   },
   auth: {
-    login: "登入",
+    login: "登入工作區",
     signIn: "登入",
     signingIn: "登入中…",
     register: "註冊帳號",

@@ -58,6 +58,7 @@ test("text file batch appends selected Unicode and non-code texts without changi
   const next = await run(source, files, { id: ids() });
   assert.deepEqual(order, ["notes", "json", "readme"]);
   assert.equal(next.title, source.title); assert.deepEqual(next.payload[0], source.payload[0]);
+  assert.equal(next.payload[0], source.payload[0], "retain the validated immutable prefix without a JSON round trip");
   assert.deepEqual(next.payload.slice(1), [
     { id: "new_1", revision: 1, kind: "text", filename: "notes.md", language: "markdown", text: "# 中文 👩‍💻\r\n" },
     { id: "new_2", revision: 1, kind: "text", filename: "data.json", language: "json", text: '{"answer":42}\n' },
@@ -135,6 +136,19 @@ test("32 total items and exact per-file UTF-8 size are accepted but serialized e
   await rejected(run(source, escaped, { id: ids() }), "tooLarge"); unchanged(source, before);
   const ordinary = await run(source, Array.from({ length: 16 }, (_, index) => file(`text-${index}.txt`, "x".repeat(MAX_TEXT_FILE_BYTES))), { id: ids() });
   assert.ok(encoder.encode(serializeTaskDraft(ordinary)).byteLength < MAX_TASK_DRAFT_BYTES);
+});
+
+test("a pending read cannot observe caller mutations to the original draft", async () => {
+  const source = structuredClone(draft()), expected = structuredClone(source);
+  const first = held();
+  const pending = run(source, [first.file]); await started(pending, first);
+  source.title = "changed later"; source.payload[0].text = "different"; source.payload.length = 0;
+  first.resolve("x");
+  const next = await pending;
+  assert.equal(next.title, expected.title);
+  assert.deepEqual(next.payload[0], expected.payload[0]);
+  assert.equal(next.payload[1].text, "x");
+  frozen(next);
 });
 
 test("selection metadata is captured once before reads and asynchronous files stay ordered", { timeout: 3000 }, async () => {

@@ -25,6 +25,7 @@ function mockGate(t) {
 printf 'call\\t%s %s' "\${0##*/}" "$*"
 for name in "\${!CARGO_@}"; do printf '\\t%s=%s' "$name" "\${!name}"; done
 printf '\\n'
+if [[ "\${0##*/}" == cargo && "$1" == test && "$FAIL_TEST" == 1 ]]; then exit 42; fi
 `;
   for (const file of [
     "bin/cargo", "bin/node", "bin/npm", "bin/npx", "scripts/check-file-lengths.sh",
@@ -33,13 +34,13 @@ printf '\\n'
     "scripts/test-release-candidate.sh", "scripts/check-security-audit.sh",
   ]) writeFileSync(path.join(root, file), mock, { mode: 0o700 });
 
-  return (args, env = {}) => {
+  return (args, env = {}, expectedStatus = 0) => {
     const result = spawnSync("bash", [gate, ...args], {
       cwd: root, encoding: "utf8", timeout: 10_000,
       env: { PATH: `${root}/bin:/usr/bin:/bin`, ...env },
     });
     assert.ifError(result.error);
-    assert.equal(result.status, 0, result.stderr + result.stdout);
+    assert.equal(result.status, expectedStatus, result.stderr + result.stdout);
     return result.stdout.replaceAll(root, "<root>").split("\n")
       .filter(line => line.startsWith("call\t")).map(line => {
         const [, command, ...vars] = line.split("\t");
@@ -74,4 +75,18 @@ test("compact respects explicit Cargo settings and combines with permissions and
   const partial = run(["--compact", ...args], { CARGO_BUILD_JOBS: "3" });
   assert.deepEqual(partial.filter(call => call.command.startsWith("cargo ")),
     [{ command, env: { ...compact, CARGO_BUILD_JOBS: "3" } }]);
+});
+
+test("backend gates report multiple test builds without cleaning or inspecting custom targets", t => {
+  const run = mockGate(t);
+  const inspect = "node <root>/scripts/inspect-test-builds.mjs --if-multiple";
+  const calls = run(["--backend-only"]);
+  const index = calls.findIndex(call => call.command === inspect);
+  assert.ok(index > 0 && calls[index - 1].command.startsWith("cargo test "));
+  assert.ok(calls.every(call => !call.command.startsWith("cargo clean")));
+  assert.ok(run(["--backend-only"], { CARGO_TARGET_DIR: "/external" }).every(call => call.command !== inspect));
+  assert.ok(run(["--frontend-only"]).every(call => call.command !== inspect));
+  const failed = run(["--compact"], { FAIL_TEST: "1" }, 42);
+  assert.ok(failed.at(-1).command.startsWith("cargo test "));
+  assert.ok(failed.every(call => call.command !== inspect));
 });

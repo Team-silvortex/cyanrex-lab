@@ -1,3 +1,4 @@
+// Shared by the isolated editor build and the diagnostics browser fixture.
 const ts = require("typescript");
 
 module.exports = function transpile(source) {

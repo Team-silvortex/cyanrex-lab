@@ -1,4 +1,4 @@
-import { addPayloadItem, createTaskDraft, serializeTaskDraft, updateTaskTitle, type TaskDraft } from "./taskDraft";
+import { addPayloadItem, createTaskDraft, snapshotTaskDraft, updateTaskTitle, type TaskDraft } from "./taskDraft";
 import { decodePayloadJson, invalid } from "./payloadJson";
 import { bindPayloadCatalog } from "./payloadConverter";
 import { converters } from "../../domainPacks/builtins";
@@ -38,10 +38,11 @@ export function canExportTaskPayload(adapter: TaskPayloadAdapter, draft: TaskDra
 }
 
 /** Disallow lossy exports. Local revision counters belong only to the Task draft. */
-export function exportTaskPayload(adapter: TaskPayloadAdapter, draft: TaskDraft) {
+export function exportTaskPayload(adapter: TaskPayloadAdapter, source: TaskDraft) {
   const format = exchange(adapter);
-  if (!format || !canExportTaskPayload(adapter, draft)) invalid();
-  serializeTaskDraft(draft);
+  if (!format) invalid();
+  const draft = snapshotTaskDraft(source);
+  if (!canExportTaskPayload(adapter, draft)) invalid();
   const json = format.encode(draft.title, new Map(draft.payload.map(item => [item.id, item.text])));
   const check = prepareTaskPayload(adapter.name, adapter.version, new TextEncoder().encode(json));
   if (draft.title !== check.title || draft.payload.length !== check.payload.length
@@ -65,8 +66,7 @@ export function prepareTaskPayload(name: string, version: number, bytes: Uint8Ar
       draft = addPayloadItem(draft, { id, filename, text, revision: 1, kind: "text", language });
     }
     if (items.size) invalid();
-    serializeTaskDraft(draft);
-    return draft;
+    return snapshotTaskDraft(draft);
   } catch {
     // JSON syntax errors can contain excerpts of the original private input.
     return invalid();

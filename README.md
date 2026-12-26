@@ -17,7 +17,7 @@ Code and execution are optional. Plugin compatibility depends on where the opera
 
 [Replay 13s](.github/media/stargazing-en.webp) · [Still image](.github/media/stargazing-en.png) · [Sample JSON](examples/stargazing-en.json)
 
-Version: `0.8.5`
+Version: `0.8.6`
 
 The demo uses the review UI with sample data offline. **Conversations require a host with messaging enabled.**
 The default Docker setup gives you the local draft editor and the teaching app.
@@ -52,7 +52,8 @@ On a personal instance you are the teacher. Registration starts closed.
 3. In `plan.md`, change **19:30** to **19:15**. Choose **Download task draft** and check that your browser saved the JSON file.
 4. Reopen the downloaded copy. You should see **19:15** and the original checklist.
 
-Drafts live in page memory until you download a copy. Editing here never uploads or runs your content.
+The task editor keeps changes in page memory. Download a copy before leaving. Editing here never uploads or runs your content.
+For an encrypted copy you can reopen offline, choose [Local draft](docs/en/editor.md#local-draft) on the sign-in page or dashboard. Wait for **Available offline** and bookmark the editor. Keep your passphrase safe. Exported JSON is plaintext.
 To start from scratch, open the [Lese draft assistant](docs/en/editor.md#use-lese-on-the-current-draft) in the workspace. Review the steps and grant access to set the title and add a blank item. You can take over during the run.
 Check the [plugin catalog](docs/en/task-draft-publication.md#plugin-os-compatibility) for OS compatibility.
 You can also [use your own model](docs/en/ai-agent-integration.md#use-your-own-model-for-text) to process one selected text item and review the result before appending it.

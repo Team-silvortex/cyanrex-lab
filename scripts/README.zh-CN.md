@@ -72,6 +72,8 @@ Cyanrex 的开发、验证、运维和分发工具，覆盖现有教学运行时
   明文／TLS 服务状态通知，不证明已安装服务托管。
   须显式提供 `CYANREX_TEST_DATABASE_URL`；OpenSSL 仅生成合成测试身份，验证 Secure Cookie、
   对端拒绝、原绑定和信号排空，不证明局域网／浏览器部署。
+- 用 `node scripts/inspect-test-builds.mjs` 统计 `engine/target/debug/deps` 中的集成测试可执行文件。
+  硬链接只计一次，遇到符号链接目录会跳过。命令只读，清理步骤见[贡献指南](../CONTRIBUTING.zh-CN.md)。
 - `quality-gate.sh`：用于提交／CI 检查的单命令质量门禁。
   - 每种模式还检查文件行数、版本／OpenAPI 漂移及仓库工具
   - 默认：运行后端、前端和 JavaScript SDK 检查
@@ -83,6 +85,7 @@ Cyanrex 的开发、验证、运维和分发工具，覆盖现有教学运行时
   - `--security`：在默认后端／前端／SDK 检查中加入安全审计
   - `--security-only`：公共预检及安全审计检查
   - `--no-npm-install`：前端和 SDK 检查时跳过 `npm ci`
+  - `--compact` 保留全部检查并缩小 Rust 测试产物。需要调试信息时用普通模式。
 - `test-prepared-resource-sql.sh`：对显式可丢弃 `CYANREX_TEST_DATABASE_URL` 运行两条精确共享资源
   SQL helper 用例。检查普通表 predicate／解码顺序，以及事务本地隔离／期限和单连接
   rollback/drop 恢复。不安装 schema、不连接准备层存储到现用应用，也不代替各 store／Session 套件。
@@ -357,10 +360,10 @@ Cyanrex 的开发、验证、运维和分发工具，覆盖现有教学运行时
   文件系统复制仓库后被 Next.js 误当成源码。仓库级 CLI 包装
   `frontend/scripts/clean-macos-metadata.mjs`；frontend build/dev hook 使用上下文本地实现，
   因此 Docker 构建不要求父目录脚本。
-- `tests/dockerBuildInputs.test.mjs`：检查 Engine compile-time asset allowance/copy，在独立的
-  frontend-only 上下文运行 frontend prebuild hook；纳入每种质量门禁模式。
-- `frontend/scripts/sync-course-docs.mjs`：从权威 `docs/` 树替换前端已提交课程副本；`--check`
-  拒绝镜像副本中缺失、改变或多出的文件，纳入每种质量门禁模式。
+- `tests/dockerBuildInputs.test.mjs` 检查 Engine 构建输入，核对 Cargo 编译的程序与运行镜像复制的程序
+  一一对应，并在仅有前端文件的环境中运行预构建脚本。两端都在构建层内清除中间缓存。
+- `frontend/scripts/sync-course-docs.mjs` 根据 `docs/` 同步已提交的课程副本，先暂存变更文件，
+  再移除过时条目，保留未变文件。每种门禁均用 `--check` 只读检查副本中缺失、改变或多出的文件。
 - `debug-system.sh`：为本地故障排查收集环境／运行时诊断。
   - 输出工具链版本、kernel capability 状态、Compose backend 状态和端口检查
   - 用于 `./start.sh diagnose`

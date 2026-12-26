@@ -41,6 +41,8 @@ test("only the exact built-in card can start and re-export a lesson without losi
     invalid(() => api.taskPayloadExample(other, key => key));
     invalid(() => api.exportTaskPayload(other, edited));
   }
+  // An unrecognized descriptor must be rejected before processing any draft data.
+  invalid(() => api.exportTaskPayload({ ...adapter }, { ...edited, title: "x".repeat(257) }));
   const [source, notes] = edited.payload;
   for (const payload of [[], [notes], [notes, source], [source, notes, { ...notes, id: "private" }],
     [{ ...source, language: "rust" }], [{ ...source, filename: "renamed.c" }], [{ ...source, id: "other" }]]) {

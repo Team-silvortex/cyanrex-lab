@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { stripTypeScriptTypes } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -91,6 +91,22 @@ test("generation and --check are deterministic from any working directory and ch
   await assert.rejects(run(directory, ["--check"]), /taskDraft\.js/);
   assert.equal(await readFile(alteredPath, "utf8"), original[2]);
   await run(directory);
+  await run(directory, ["--check"]);
+});
+
+test("regeneration keeps unchanged embedded files intact so Cargo can reuse its build", async t => {
+  const directory = await isolated(t), output = path.join(directory, outputDirectory);
+  await run(directory);
+  const files = names.map(name => path.join(output, name + ".js"));
+  for (const file of files) await utimes(file, 1_000_000_000, 1_000_000_000);
+  const times = () => Promise.all(files.map(async file => (await stat(file)).mtimeMs));
+  const before = await times();
+  await run(directory);
+  assert.deepEqual(await times(), before);
+  await writeFile(path.join(directory, sourceDirectory, "taskDraft.ts"), "export const draft = 1;\n");
+  await run(directory);
+  const after = await times();
+  assert.deepEqual(names.filter((_, index) => before[index] !== after[index]), ["taskDraft"]);
   await run(directory, ["--check"]);
 });
 

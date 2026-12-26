@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { copyFile, lstat, mkdtemp, mkdir, readFile, realpath, rm, symlink, utimes, writeFile } from "node:fs/promises";
+import { copyFile, link, lstat, mkdtemp, mkdir, readFile, readdir, realpath, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -36,6 +36,62 @@ test("identical course trees keep the existing files and directories, even with 
   const before = await snapshot();
   assert.deepEqual(await syncCourseDocs(source, destination), ["en", "zh-CN"]);
   assert.deepEqual(await snapshot(), before);
+});
+
+test("a changed lesson leaves unrelated files and locale directories in place", async t => {
+  const { root, source, destination } = await fixture(t);
+  for (const locale of ["en", "zh-CN"]) {
+    await mkdir(path.join(source, locale), { recursive: true });
+    await writeFile(path.join(source, locale, "lesson.md"), "original\n");
+  }
+  await syncCourseDocs(source, destination);
+  const unchanged = path.join(destination, "zh-CN/lesson.md");
+  const changed = path.join(destination, "en/lesson.md");
+  const linked = path.join(root, "previous.md");
+  await link(changed, linked);
+  const stable = [unchanged, path.dirname(unchanged)];
+  for (const entry of stable) await utimes(entry, 1_000_000_000, 1_000_000_000);
+  const identity = () => Promise.all(stable.map(async entry => {
+    const { ino, mtimeMs } = await lstat(entry);
+    return { ino, mtimeMs };
+  }));
+  const before = await identity();
+  await writeFile(path.join(source, "en/lesson.md"), "revised!\n");
+  assert.deepEqual(await compareCourseDocs(source, destination), ["changed: en/lesson.md"]);
+  await syncCourseDocs(source, destination);
+  assert.deepEqual(await identity(), before);
+  assert.equal(await readFile(changed, "utf8"), "revised!\n");
+  assert.equal(await readFile(linked, "utf8"), "original\n");
+  await writeFile(changed, "local edit");
+  assert.equal(await readFile(path.join(source, "en/lesson.md"), "utf8"), "revised!\n");
+  assert.deepEqual(await readdir(path.dirname(destination)), ["course"]);
+});
+
+test("course sync resolves both file/directory transitions and removes only obsolete entries", async t => {
+  const { source, destination } = await fixture(t);
+  for (const [tree, file, directory] of [[source, "one", "two"], [destination, "two", "one"]]) {
+    await mkdir(path.join(tree, directory, "sub/empty"), { recursive: true });
+    await writeFile(path.join(tree, directory, "sub/text.md"), "inside\n");
+    await writeFile(path.join(tree, file), "single\n");
+  }
+  await mkdir(path.join(destination, "stale/sub"), { recursive: true });
+  await writeFile(path.join(destination, "stale/sub/text.md"), "stale\n");
+  assert.deepEqual(await syncCourseDocs(source, destination), ["two"]);
+  assert.deepEqual(await compareCourseDocs(source, destination), []);
+  assert.deepEqual((await readdir(destination)).sort(), ["one", "two"]);
+  assert.ok((await lstat(path.join(destination, "two/sub/empty"))).isDirectory());
+});
+
+test("course sync rejects overlapping roots before changing a source file", async t => {
+  const { source } = await fixture(t);
+  const nested = path.join(source, "en");
+  await mkdir(nested, { recursive: true });
+  const lesson = path.join(nested, "lesson.md");
+  await writeFile(lesson, "stay\n");
+  for (const [from, to] of [[source, source], [nested, source], [source, nested]]) {
+    await assert.rejects(syncCourseDocs(from, to), /overlap/);
+    assert.equal(await readFile(lesson, "utf8"), "stay\n");
+  }
 });
 
 test("course sync repairs byte drift even when file sizes and timestamps match", async t => {
@@ -109,7 +165,7 @@ test("a frontend-only build keeps its committed copy while --check still require
   await assert.rejects(run(), /unsupported entry|symbolic link/);
 });
 
-test("course documentation sync detects drift and replaces the generated tree", async t => {
+test("course documentation sync detects drift and repairs the generated tree", async t => {
   const { source, destination } = await fixture(t);
   await mkdir(path.join(source, "en"), { recursive: true });
   await mkdir(path.join(source, "zh-CN"), { recursive: true });

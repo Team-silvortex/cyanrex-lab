@@ -64,21 +64,22 @@ async function main() {
   // Render the whole fixed graph before creating or changing any output.
   const sources = await Promise.all(names.map(name => readFile(path.join(root, sourceDirectory, `${name}.ts`))));
   const assets = names.map((name, index) => render(name, sources[index]));
+  // Cargo tracks each include_str! input. Leave unchanged files and their mtimes alone.
+  const stale = [];
+  for (const asset of assets) {
+    let existing = null;
+    try { existing = await readFile(path.join(root, asset.relativePath)); }
+    catch (error) { if (error.code !== "ENOENT") throw error; }
+    if (!existing?.equals(Buffer.from(asset.content))) stale.push(asset);
+  }
   if (args[0] === "--check") {
-    const stale = [];
-    for (const asset of assets) {
-      let existing = null;
-      try { existing = await readFile(path.join(root, asset.relativePath), "utf8"); }
-      catch (error) { if (error.code !== "ENOENT") throw error; }
-      if (existing !== asset.content) stale.push(asset.relativePath);
-    }
-    if (stale.length) throw new Error(`Task-save assets are stale: ${stale.join(", ")}. Run node ${script}.`);
+    if (stale.length) throw new Error(`Task-save assets are stale: ${stale.map(asset => asset.relativePath).join(", ")}. Run node ${script}.`);
     console.log(`${assets.length} Task-save assets synchronized.`);
     return;
   }
-  await mkdir(path.join(root, outputDirectory), { recursive: true });
-  for (const asset of assets) await writeFile(path.join(root, asset.relativePath), asset.content);
-  console.log(`Generated ${assets.length} Task-save assets.`);
+  if (stale.length) await mkdir(path.join(root, outputDirectory), { recursive: true });
+  for (const asset of stale) await writeFile(path.join(root, asset.relativePath), asset.content);
+  console.log(`Generated ${stale.length} of ${assets.length} Task-save assets.`);
 }
 
 main().catch(error => { console.error(error.message); process.exitCode = 1; });

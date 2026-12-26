@@ -1,5 +1,5 @@
 /** Pure one-shot save planner. Supplied response agreement is not commit provenance. */
-import { parseTaskDraft, serializeTaskDraft, type TaskDraft } from "./taskDraft";
+import { snapshotTaskDraft, type TaskDraft } from "./taskDraft";
 import * as contract from "./taskSaveContract";
 import type { Allocation, ArtifactReference, Baseline, Binding, DraftGuard, Manifest } from "./taskSaveContract";
 
@@ -122,6 +122,34 @@ class Attempt<P extends Publish> implements TaskContentSaveAttempt<P | Replaceme
   }
 }
 
+// Both save modes must own every caller input before the first asynchronous digest.
+function captureSaveInputs(
+  draft: TaskDraft, baseline: Baseline, guard: DraftGuard, allocations: readonly Allocation[],
+) {
+  const current = snapshotTaskDraft(draft);
+  contract.title(current.title);
+  const original = contract.baseline(baseline), selected = contract.guard(guard);
+  if (original.task.revision === Number.MAX_SAFE_INTEGER) return contract.invalid();
+  const targets = contract.list(allocations).map(contract.allocation);
+  return { current, original, selected, targets };
+}
+
+function boundPublication(original: Baseline, index: number, allocation: Allocation, text: string): TaskBoundPublicationStep {
+  return Object.freeze({ kind: "publish", index, task_id: original.task.reference.task_id,
+    body: Object.freeze({ schema_version: 1, expected: original, ...allocation, text }) });
+}
+
+function checkPublication(step: Publish) {
+  if (encoder.encode(JSON.stringify(step.body)).length > 2 * 1024 * 1024) return contract.invalid();
+}
+
+async function describeText(text: string) {
+  const bytes = encoder.encode(text);
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  const digest = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
+  return { byteLength: bytes.length, digest };
+}
+
 /** Existing manual Drafts only. New Tasks first require a separately confirmed empty-create baseline.
  * No request, token, storage, retry or recovery capability is supplied by this factory.
  */
@@ -143,9 +171,7 @@ export async function prepareTaskBoundContentSave(
   draft: TaskDraft, baseline: Baseline, guard: DraftGuard, allocations: readonly Allocation[],
 ): Promise<TaskBoundContentSaveAttempt> {
   return prepare(draft, baseline, guard, allocations, {
-    step: (source, original, index, allocation) => Object.freeze({ kind: "publish", index,
-      task_id: original.task.reference.task_id, body: Object.freeze({ schema_version: 1,
-        expected: original, ...allocation, text: source.payload[index].text }) }),
+    step: (source, original, index, allocation) => boundPublication(original, index, allocation, source.payload[index].text),
     title: (_source, original) => original.task.title,
   });
 }
@@ -164,59 +190,40 @@ export async function prepareTaskBoundTextAppend(
 async function prepareAppend(
   draft: TaskDraft, baseline: Baseline, guard: DraftGuard, allocations: readonly Allocation[],
 ): Promise<TaskBoundContentSaveAttempt> {
-  // Freeze the complete caller input before hashing any original or appended text.
-  const frozenDraft = parseTaskDraft(encoder.encode(serializeTaskDraft(draft)));
-  contract.title(frozenDraft.title);
-  const original = contract.baseline(baseline), selected = contract.guard(guard);
-  const targets = contract.list(allocations).map(contract.allocation), prefix = original.manifest.payload;
-  if (prefix.length < 1 || prefix.length >= 32 || frozenDraft.payload.length !== prefix.length + 1
-    || targets.length !== 1 || original.task.revision === Number.MAX_SAFE_INTEGER) return contract.invalid();
+  const { current, original, selected, targets } = captureSaveInputs(draft, baseline, guard, allocations);
+  const prefix = original.manifest.payload;
+  if (prefix.length < 1 || prefix.length >= 32 || current.payload.length !== prefix.length + 1
+    || targets.length !== 1) return contract.invalid();
   const occupied = new Set(prefix.flatMap(item => [item.artifact.artifact_id, item.artifact.revision_id]));
   if (occupied.has(targets[0].artifact_id) || occupied.has(targets[0].revision_id)) return contract.invalid();
   for (const [index, binding] of prefix.entries()) {
-    if (frozenDraft.payload[index].filename !== binding.filename
-      || frozenDraft.payload[index].language !== binding.language) return contract.invalid();
+    if (current.payload[index].filename !== binding.filename
+      || current.payload[index].language !== binding.language) return contract.invalid();
   }
-  const tail = frozenDraft.payload[prefix.length];
-  const step: TaskBoundPublicationStep = Object.freeze({ kind: "publish", index: 0,
-    task_id: original.task.reference.task_id, body: Object.freeze({ schema_version: 1,
-      expected: original, ...targets[0], text: tail.text }) });
-  if (encoder.encode(JSON.stringify(step.body)).length > 2 * 1024 * 1024) return contract.invalid();
-  let planned: PlannedItem<TaskBoundPublicationStep> | null = null;
-  for (const [index, item] of frozenDraft.payload.entries()) {
-    const bytes = encoder.encode(item.text), hash = await crypto.subtle.digest("SHA-256", bytes);
-    const digest = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
-    if (index < prefix.length) {
-      if (digest !== prefix[index].artifact.sha256) return contract.invalid();
-    } else planned = Object.freeze({ step, byteLength: bytes.length, digest });
+  const tail = current.payload[prefix.length];
+  const step = boundPublication(original, 0, targets[0], tail.text);
+  checkPublication(step);
+  for (const [index, binding] of prefix.entries()) {
+    const { digest } = await describeText(current.payload[index].text);
+    if (digest !== binding.artifact.sha256) return contract.invalid();
   }
-  if (planned === null) return contract.invalid();
-  return new Attempt(frozenDraft, original, selected, Object.freeze([planned]), original.task.title, prefix);
+  const planned = Object.freeze({ step, ...await describeText(tail.text) });
+  return new Attempt(current, original, selected, Object.freeze([planned]), original.task.title, prefix);
 }
 
 async function prepare<P extends Publish>(
   draft: TaskDraft, baseline: Baseline, guard: DraftGuard, allocations: readonly Allocation[], format: PublicationFormat<P>,
 ): Promise<TaskContentSaveAttempt<P | ReplacementStep>> {
-  // Own all data before the first asynchronous digest; caller edits never alter this attempt.
-  const frozenDraft = parseTaskDraft(encoder.encode(serializeTaskDraft(draft)));
-  contract.title(frozenDraft.title);
-  const frozenBaseline = contract.baseline(baseline), frozenGuard = contract.guard(guard);
-  if (frozenBaseline.task.revision === Number.MAX_SAFE_INTEGER) return contract.invalid();
-  const targets = contract.list(allocations).map(contract.allocation);
-  if (targets.length !== frozenDraft.payload.length
+  const { current, original, selected, targets } = captureSaveInputs(draft, baseline, guard, allocations);
+  if (targets.length !== current.payload.length
     || new Set(targets.map(target => target.artifact_id)).size !== targets.length
     || new Set(targets.map(target => target.revision_id)).size !== targets.length) return contract.invalid();
   // All request envelopes are bounded before even local hashing begins.
-  const steps = targets.map((allocation, index) => format.step(frozenDraft, frozenBaseline, index, allocation));
-  for (const step of steps) {
-    if (encoder.encode(JSON.stringify(step.body)).length > 2 * 1024 * 1024) return contract.invalid();
-  }
+  const steps = targets.map((allocation, index) => format.step(current, original, index, allocation));
+  for (const step of steps) checkPublication(step);
   const items: PlannedItem<P>[] = [];
-  for (const [index, item] of frozenDraft.payload.entries()) {
-    const bytes = encoder.encode(item.text);
-    const digest = await crypto.subtle.digest("SHA-256", bytes);
-    items.push(Object.freeze({ step: steps[index], byteLength: bytes.length,
-      digest: Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("") }));
+  for (const [index, item] of current.payload.entries()) {
+    items.push(Object.freeze({ step: steps[index], ...await describeText(item.text) }));
   }
-  return new Attempt(frozenDraft, frozenBaseline, frozenGuard, Object.freeze(items), format.title(frozenDraft, frozenBaseline));
+  return new Attempt(current, original, selected, Object.freeze(items), format.title(current, original));
 }

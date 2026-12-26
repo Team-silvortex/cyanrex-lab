@@ -1,6 +1,6 @@
 # 当前架构与变更边界
 
-下方 0.7.1、0.7.2 的时间迁移行保留历史语境。0.7.3 收录 Runner 作业与签名时钟，0.7.8 移除最后的 Chrono 测试依赖。v0.8.4 的证据和当前入口见[功能网络中的 TM01](current-capability-network.md)。
+下方 0.7.1、0.7.2 的时间迁移行保留历史语境。0.7.3 收录 Runner 作业与签名时钟，0.7.8 移除最后的 Chrono 测试依赖。v0.8.5 的证据和当前入口见[功能网络中的 TM01](current-capability-network.md)。
 
 **源码 0.6.8 收录 F1j–o，2026-11-13 核对：**[联合节点方向](federation-discovery.md)包含显式诊断、原边界复核、纯公告／查询分析及响应字节准备，未自动挂载。
 不可信公告 → 兼容／策略筛选 → `UnverifiedPeerCandidate` 不等于身份证明、配对或工作区授权。
@@ -33,15 +33,14 @@ Cyanrex 有教学应用、本地 payload 编辑器及显式组合的后端，源
 
 ## 运行接线
 
-0.5.9 收录的[本地文本文件导入](local-text-file-import.md)只在 UI 边界增加经确认的整批准备，
-保留核心 Task 契约不依赖编辑器的方向，不增加服务端链路。
+0.5.9 的[本地文本文件导入](local-text-file-import.md)在 UI 中整批准备并确认文件，保留独立于编辑器的 Task 契约，无需服务端。
 
-正常Engine组合入口只有 `engine/src/main.rs`：`engine/src/state.rs` 构建AppState，
-`engine/src/application.rs` 组合路由，公共／私有／教师守卫仍在 `engine/src/routes/`。
-在索引中声明或导出准备层模块，不会把它加入启动序列。
+Engine 从 `engine/src/main.rs` 启动，由 `engine/src/state.rs` 构建 AppState，`engine/src/application.rs` 组合路由。
+公共、私有和教师路由的守卫位于 `engine/src/routes/`。仅导出准备层模块不会将它加入启动序列。
 
 | 路径 | 当前实际连接 | 独立边界 |
 |---|---|---|
+| [本机草稿](editor.md#本机草稿)（0.8.6） | 登录页或工作台 → `/personal/draft.html` → [本地协调器](../../frontend/src/features/tasks/localDraft/coordinator.ts) → 加密的 IndexedDB 修订 | 离线组件仅提供公开编辑器。口令只解锁本机副本，工作区会话、[产品资格和工作身份](next-architecture.md#产品资格与工作身份)不参与保存 |
 | 教学应用 | 浏览器 → 原AuthService／路由守卫 → 教学、事件、部署与Runner服务 | 一次实验运行不自动创建通用Task或Artifact |
 | 显式协作后端 | 可信宿主 → 原绑定当前 Session 命令 → 私人资源存储 | 不构造教学 AppState；回环 Session／Task／文本能力显式组合 |
 | 本地payload编辑 | `/tasks/new`及兼容`/editor` → TaskDraftWorkspace 组合 useTaskDraftController → 受控文本编辑器 → 本地JSON | 本地ID与语言提示不是服务端引用或执行权限 |

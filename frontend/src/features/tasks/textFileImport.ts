@@ -1,13 +1,11 @@
 import { decodeEditorBytes, safeEditorFilename } from "../editor/document";
 import { detectEditorLanguage } from "../editor/languages";
 import {
-  addPayloadItem, createTextPayloadItem, MAX_TASK_PAYLOAD_ITEMS, parseTaskDraft,
-  serializeTaskDraft, type TaskDraft,
+  addPayloadItem, createTextPayloadItem, MAX_TASK_PAYLOAD_ITEMS, snapshotTaskDraft, type TaskDraft,
 } from "./taskDraft";
 
 export const MAX_TEXT_FILE_BYTES = 256 * 1024;
 export const TEXT_FILE_IMPORT_TIMEOUT_MS = 10_000;
-const encoder = new TextEncoder();
 type Selection = { name: string; size: number };
 const fail = (key: "invalid" | "tooLarge" | "tooMany" | "readFailed" | "stale"): never => {
   throw new Error(`taskDraft.${key}`);
@@ -32,8 +30,7 @@ function metadata(draft: TaskDraft, files: readonly File[]): Selection[] {
 
 /** Local display metadata only; never filesystem access or a persisted Task identity. */
 export function preflightTextFiles(draft: TaskDraft, files: readonly File[]): Selection[] {
-  serializeTaskDraft(draft);
-  return metadata(draft, files);
+  return metadata(snapshotTaskDraft(draft), files);
 }
 
 /** All-or-nothing local preparation. File.arrayBuffer itself cannot be cancelled or remotely uploaded. */
@@ -42,8 +39,7 @@ export async function importTextFiles(
   signal: AbortSignal, checkReviewed: () => void,
 ): Promise<TaskDraft> {
   const deadline = Date.now() + TEXT_FILE_IMPORT_TIMEOUT_MS;
-  // The core creates an immutable independent copy before any asynchronous read can run.
-  const original = parseTaskDraft(encoder.encode(serializeTaskDraft(draft)));
+  const original = snapshotTaskDraft(draft);
   const reviewed = metadata(original, files);
   const selection = files.map((file, index) => ({ file, ...reviewed[index] }));
   let expired = false;
@@ -101,10 +97,9 @@ export async function importTextFiles(
         language: detectEditorLanguage(selected.name).id, text: texts[index] });
     }
     check();
-    // JSON escaping, every old item and metadata count toward the complete portable 8 MiB bound.
-    serializeTaskDraft(next);
+    const ready = snapshotTaskDraft(next);
     check();
-    return next;
+    return ready;
   } finally {
     clearTimeout(timer);
     signal.removeEventListener("abort", abort);

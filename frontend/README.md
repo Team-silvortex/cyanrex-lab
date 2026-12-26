@@ -5,11 +5,26 @@ Earlier dated browser counts retain their original implementation scope.
 
 [简体中文](README.zh-CN.md)
 
-Next.js control plane for Cyanrex eBPF experiments.
+Next.js workspace for Cyanrex collaboration, with eBPF lessons as one supported use case.
 
 Pages compose shared components and feature controllers; runtime endpoints live under `src/config/`,
 and privileged behavior remains in the Engine. See the [system architecture](../docs/en/architecture.md)
 for the complete frontend/Engine boundary.
+
+## Local draft
+
+Choose [Local draft](../docs/en/editor.md#local-draft) on `/login` or `/dashboard`.
+`/personal/draft.html` shares the site's origin but does not read the workspace account or call the Engine.
+The [local coordinator](src/features/tasks/localDraft/coordinator.ts) binds actions to one open revision and gives the UI a display snapshot.
+
+- `npm run dev` generates `public/personal/` at startup and `npm run build` generates it after the build.
+  Run `npm run build:personal` after changing the entry during development. Only the editor registers the offline worker.
+  It supplies the bundled editor document with optional supported language fragments. It caches no sign-in responses or user content.
+- From `frontend/`, run `node scripts/build-local-draft-preview.mjs` for a separate `../out/cyanrex-local-draft.html`.
+  This file needs no server or service worker and uses storage separate from the website.
+- Run `npm run test:editor-languages` for storage, coordinator, worker and translation tests. After building, run
+  `bash scripts/test-frontend-task-browser-ci.sh` from the repository root. Temporary Chrome profiles exercise both entry points,
+  offline restarts, account changes and interrupted saves.
 
 ## Implemented pages
 
@@ -78,9 +93,15 @@ npm run build
 ## Local performance checks
 
 From `frontend/` with Node 22.23+ or 24, run `node scripts/bench-task-draft.mjs` to measure
-title and text changes with one item and with 32 items. The larger case keeps 31 × 256 KiB
-of text unchanged. Only items previously validated and frozen by the draft module are reused.
-Imported items, duplicate IDs, revisions and serialized size limits still receive their checks.
+title changes, text edits and first and repeated snapshots with one item and with 32 items.
+The larger case keeps 31 × 256 KiB of text unchanged. Snapshot timing excludes parsing.
+
+Use `snapshotTaskDraft` before asynchronous file reads and save planning. It isolates caller data
+and reuses only frozen items owned by the draft module. The 8 MiB limit includes UTF-8 metadata,
+JSON escaping and separators. A weak map retains only byte counts. Actual file imports and exports
+still use `parseTaskDraft` and `serializeTaskDraft`. After editing the shared save sources, run
+`node scripts/generate-platform-task-save-assets.mjs` from the repository root. It updates only
+changed files embedded by the Rust platform host.
 
 After `npm run build`, `node scripts/bench-web-start.mjs` reports the initial JavaScript files
 for each route, counting shared files once and calculating gzip per file. The production build

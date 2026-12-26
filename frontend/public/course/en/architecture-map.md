@@ -1,6 +1,6 @@
 # Current architecture and change boundaries
 
-The 0.7.1 and 0.7.2 time rows are historical. Runner signing and job clocks followed in 0.7.3. The last Chrono test dependency was removed in 0.7.8. See [TM01 and the current entry points](current-capability-network.md) for the v0.8.4 review.
+The 0.7.1 and 0.7.2 time rows are historical. Runner signing and job clocks followed in 0.7.3. The last Chrono test dependency was removed in 0.7.8. See [TM01 and the current entry points](current-capability-network.md) for the v0.8.5 review.
 
 **Source 0.6.8 includes F1j–o, reviewed 2026-11-13:** [federated nodes](federation-discovery.md) add explicit diagnostics, original-bound review, pure announcement/query analysis and response-byte preparation:
 untrusted announcements → compatibility/policy selection → `UnverifiedPeerCandidate`, not identity proof, pairing or workspace authority. Teaching roles stay domain-local; Source and loopback boundaries stay unchanged.
@@ -24,15 +24,14 @@ their own progress and evidence scopes; no aggregate completion score is implied
 
 ## Runtime wiring
 
-The [local text-file importer](local-text-file-import.md), included in 0.5.9, prepares reviewed batches
-at the UI boundary, retaining the Task contract's editor independence and adding no server edge.
+The [local text-file importer](local-text-file-import.md) in 0.5.9 prepares reviewed batches in the UI. The Task contract stays independent of the editor and no server is involved.
 
-The only normal Engine composition starts at `engine/src/main.rs`. `engine/src/state.rs` constructs
-AppState; `engine/src/application.rs` builds its routes. Public/private/teacher guards remain in
-`engine/src/routes/`. Exporting a preparation module does not add it to this sequence.
+The Engine starts at `engine/src/main.rs`. `engine/src/state.rs` constructs AppState and `engine/src/application.rs` builds routes.
+Public, private and teacher guards remain in `engine/src/routes/`. Exporting a preparation module does not add it to this sequence.
 
 | Path | Current connection | Separate boundary |
 |---|---|---|
+| [Local draft](editor.md#local-draft) (0.8.6) | Sign-in or dashboard → `/personal/draft.html` → [local coordinator](../../frontend/src/features/tasks/localDraft/coordinator.ts) → encrypted IndexedDB revisions | The worker supplies only the public editor. The passphrase unlocks the personal copy. Workspace sessions, [product entitlement and work identity](next-architecture.md#product-entitlement-and-work-identity) play no part in saving |
 | Teaching application | Browser → existing AuthService/route guards → teaching, events, deployment and Runner services | No generic Task or Artifact is created by a lab run |
 | Explicit collaboration backend | Trusted host → retained current-Session commands → private resource stores | No teaching AppState; loopback Session/Task/text capabilities are explicitly composed |
 | Local payload editor | `/tasks/new`, compatible `/editor` → TaskDraftWorkspace with useTaskDraftController → controlled text editor → local JSON | Local IDs and language hints confer no server reference or execution authority |
