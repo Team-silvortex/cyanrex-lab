@@ -39,6 +39,7 @@ pub use process_startup::{
     prepare_platform_process, PlatformProcessIdentity, PlatformProcessStartup,
     PlatformProcessStartupError,
 };
+pub use review_connection::commands::{PlatformReviewCommandPlan, PlatformReviewProvision};
 pub(crate) use review_connection::PlatformReviewPreflightConnector;
 pub use review_connection::{
     PlatformReviewBinding, PlatformReviewLedgerExpectation, PlatformReviewRoster,

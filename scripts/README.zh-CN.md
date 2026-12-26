@@ -54,9 +54,11 @@ Cyanrex 的开发、验证、运维和分发工具，覆盖现有教学运行时
   需要显式测试库和浏览器工具，不证明 TLS、正常应用／SDK、payload 绑定或部署验收。
 - `test-platform-task-first-body-browser.sh`：十二条显式 mock Chrome 用例，覆盖已读取空 Draft 的
   恰好一项可选文本、双开关、取消零写、独立 Artifact／Task 回执、终态前缀／隔离及五语触控布局。
-- `test-platform-browser-task-first-body.sh`：两条准确一次性明文 SQL／浏览器选择，覆盖首份文本
-  发布／换版，以及 PUT 撤销后的 Artifact 保留／空 Task 不变；真实 SQL 队列区分确认与等待，
+- `test-platform-browser-task-first-body.sh`：三项一次性明文回环 SQL／浏览器验证，覆盖首份文本发布、
+  PUT 撤销后保留材料且空任务不变、交付响应丢失后核对原版。真实 SQL 队列区分确认与等待，
   不增加权限、不代表 TLS／局域网验收。
+- `test-platform-browser-collaboration.sh` 在一次性 PostgreSQL 上验证[显式协作宿主](../docs/zh-CN/platform-loopback-host.md#可选的邀请与审阅)。
+  覆盖启动拒绝、HTTPS 角色核对及三份独立的 Chrome 会话，验证交付、邀请、讨论、接纳、重启、换版与撤销。
 - `test-platform-task-append-body-browser.sh`：显式 mock Chrome 用例，覆盖非空已打开 Draft 的
   一份新尾文本、旧前缀不变／只读、一次 POST／一次 PUT 预览、上限和不可重放结果。
 - `test-platform-browser-task-append-body.sh`：两条准确一次性明文 SQL／浏览器选择，覆盖追加成功及

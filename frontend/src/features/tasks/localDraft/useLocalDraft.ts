@@ -8,10 +8,11 @@ import {
   addPayloadItem, createTaskDraft, createTextPayloadItem, MAX_TASK_DRAFT_BYTES, parseTaskDraft, serializeTaskDraft,
   snapshotTaskDraft, updatePayloadItem, updateTaskTitle, type TaskDraft,
 } from "../taskDraft";
+import { encodeTextHandoff } from "../taskTextHandoff";
 import { indexedStore } from "./indexedStore";
 import { createLocalDraftCoordinator, type LocalDraftState } from "./coordinator";
 
-type Prompt = "first" | "lock" | "remove" | "export" | "export-saved" | "export-pending" | "replace" | "keep" | "use";
+type Prompt = "first" | "lock" | "remove" | "handoff" | "export" | "export-saved" | "export-pending" | "replace" | "keep" | "use";
 type Message = keyof LocalMessages;
 const failures: readonly Message[] = ["conflict", "unknown", "unsupported", "locked", "unavailable", "quota",
   "invalid", "phrase", "pending", "empty", "changed", "unchanged", "mismatch", "tooLarge", "tooMany"];
@@ -31,7 +32,7 @@ export function useLocalDraft(messages: LocalMessages) {
   const [session, setSession] = useState(coordinator.current);
   const { stage, view, blocked } = session;
   const [draft, setDraft] = useState(createTaskDraft);
-  const [itemID, select] = useState<string>();
+  const [itemID, setItemID] = useState<string>();
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Message>();
@@ -39,7 +40,9 @@ export function useLocalDraft(messages: LocalMessages) {
   const [incoming, setIncoming] = useState<TaskDraft>();
   const operation = useRef<AbortController | null>(null);
   const current = draft.payload.find(item => item.id === itemID) ?? draft.payload[0];
-  const edition = prompt === "keep" || prompt === "remove" || prompt === "export-saved" ? view?.saved
+  const handoffItem = stage === "editing" && !dirty && !blocked && view?.saved && !view.pending
+    ? view.saved.draft.payload.find(item => item.id === current?.id) : undefined;
+  const edition = prompt === "handoff" || prompt === "keep" || prompt === "remove" || prompt === "export-saved" ? view?.saved
     : prompt === "use" || prompt === "export-pending" ? view?.pending : null;
   useDraftWarning(dirty, messages.leave);
 
@@ -79,7 +82,7 @@ export function useLocalDraft(messages: LocalMessages) {
     close();
     setDraft(createTaskDraft());
     setDirty(false);
-    select(undefined);
+    setItemID(undefined);
   }, [close]);
   const check = useCallback(() => {
     if (operation.current) return;
@@ -121,7 +124,7 @@ export function useLocalDraft(messages: LocalMessages) {
 
   function apply(next: LocalDraftState, preserveSelection = false) {
     setDraft(next.view?.saved?.draft ?? createTaskDraft());
-    if (!preserveSelection) select(undefined);
+    if (!preserveSelection) setItemID(undefined);
     setDirty(false);
   }
   function unlock(passphrase: string) {
@@ -150,9 +153,14 @@ export function useLocalDraft(messages: LocalMessages) {
       return updatePayloadItem(source, item.id, item.revision, { text });
     });
   }
+  function select(id: string) {
+    // Keep the reviewed item stable even if a queued selection event arrives behind a modal.
+    if (operation.current || prompt || stage !== "editing") return;
+    if (draft.payload.some(item => item.id === id)) setItemID(id);
+  }
   function add() {
     const next = edit(() => addText(draft));
-    if (next) select(next.payload.at(-1)?.id);
+    if (next) setItemID(next.payload.at(-1)?.id);
   }
   function load(file?: File) {
     if (!file || operation.current || stage !== "editing" || prompt) return;
@@ -163,6 +171,7 @@ export function useLocalDraft(messages: LocalMessages) {
   }
   function ask(next: Prompt) {
     if (operation.current || prompt) return;
+    if (next === "handoff" && !handoffItem) return;
     if (next === "remove" && (!view?.saved || dirty || blocked)) return;
     if (next === "lock" && !dirty) { check(); return; }
     setProblem(undefined);
@@ -188,6 +197,14 @@ export function useLocalDraft(messages: LocalMessages) {
         if (key !== repeat) { setProblem("mismatch"); return; }
         void run(() => coordinator.perform(session, { kind: "create", draft, phrase: key }), next => apply(next, true));
         break;
+      case "handoff":
+        if (!edition || !handoffItem) return;
+        void run(async () => {
+          const copy = await encodeTextHandoff(edition.revision, handoffItem);
+          await coordinator.perform(session, { kind: "verify" });
+          return copy;
+        }, copy => downloadLocalJson(`cyanrex-handoff-r${edition.revision}.json`, copy));
+        break;
       case "export-saved":
       case "export-pending":
       case "export":
@@ -202,7 +219,7 @@ export function useLocalDraft(messages: LocalMessages) {
       case "replace":
         if (incoming) {
           setDraft(incoming);
-          select(undefined);
+          setItemID(undefined);
           setDirty(true);
           close();
         }
@@ -220,7 +237,7 @@ export function useLocalDraft(messages: LocalMessages) {
     }
   }
   return {
-    stage, view, draft, current, busy, dirty, blocked, incoming, edition,
+    stage, view, draft, current, handoffItem, busy, dirty, blocked, incoming, edition,
     prompt: prompt === "export-saved" || prompt === "export-pending" ? "export" as const : prompt,
     error: problem ? messages[problem] : blocked && !prompt ? messages[blocked] : undefined,
     title: (value: string) => { if (value !== draft.title) edit(() => updateTaskTitle(draft, value)); },

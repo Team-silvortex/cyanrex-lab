@@ -22,6 +22,7 @@
 当前架构图解释现有接线，详细架构解释实现依据，目标架构说明设计方向。分日期成熟度评分属于证据，不是部署结论。
 
 - [当前项目状态与下一步](project-status.md)
+- [开发顺序建议与分步验收](development-order.md)
 - [当前架构与变更边界](architecture-map.md)
 - [详细系统架构](architecture.md)
 - [目标平台架构](next-architecture.md)
@@ -111,6 +112,7 @@
 - [内容持久化与原子编辑](task-content-store.md)
 - [本人私人内容元数据索引](task-content-index.md)
 - [当前 Session 内容与字节核验](session-task-content.md)
+- [本机资料库与文件快照](local-files.md)
 - [本地任务 payload 编辑器](editor.md)
 - [经确认的本地多文本导入](local-text-file-import.md)
 

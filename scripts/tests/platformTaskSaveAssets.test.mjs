@@ -16,7 +16,7 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 const generator = "scripts/generate-platform-task-save-assets.mjs";
 const sourceDirectory = "frontend/src/features/tasks";
 const outputDirectory = "engine/src/bin/cyanrex-platform/session_ui/task-save";
-const names = ["taskContentSave", "taskSaveContract", "taskDraft", "taskPayloadLanguage"];
+const names = ["taskContentSave", "taskSaveContract", "taskDraft", "taskPayloadLanguage", "taskTextHandoff"];
 const read = relative => readFile(path.join(root, relative), "utf8");
 const run = (directory, args = []) => execute(process.execPath, [path.join(directory, generator), ...args],
   { cwd: tmpdir(), encoding: "utf8" });
@@ -35,13 +35,13 @@ async function isolated(t) {
 
 test("common dependency-free script suite rejects any checked-in Task-save asset drift", async () => {
   const result = await run(root, ["--check"]);
-  assert.match(result.stdout, /4.*synchronized/);
+  assert.match(result.stdout, /5.*synchronized/);
   const gate = await read("scripts/quality-gate.sh");
   assert.match(gate, /node --test "\$PROJECT_ROOT"\/scripts\/tests\/\*\.test\.mjs/);
   assert.match(await read(".github/workflows/ci.yml"), /scripts\/quality-gate\.sh --format-only/);
 });
 
-test("four ESM assets only strip types and rewrite reviewed sibling imports", async () => {
+test("five ESM assets only strip types and rewrite reviewed sibling imports", async () => {
   for (const name of names) {
     const sourcePath = `${sourceDirectory}/${name}.ts`, source = await read(sourcePath);
     const asset = await read(`${outputDirectory}/${name}.js`);
@@ -53,7 +53,7 @@ test("four ESM assets only strip types and rewrite reviewed sibling imports", as
     ].join("\n");
     assert.ok(asset.startsWith(header), name);
     const emitted = asset.slice(header.length);
-    const unrewritten = emitted.replace(/(["'])\.\/(taskContentSave|taskSaveContract|taskDraft|taskPayloadLanguage)\.js\1/g,
+    const unrewritten = emitted.replace(/(["'])\.\/(taskContentSave|taskSaveContract|taskDraft|taskPayloadLanguage|taskTextHandoff)\.js\1/g,
       (_match, quote, dependency) => `${quote}./${dependency}${quote}`);
     const stripped = stripTypeScriptTypes(source, { mode: "strip" }).replace(/\r\n?/g, "\n").replace(/[ \t]+$/gm, "");
     assert.equal(unrewritten, stripped, name);

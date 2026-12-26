@@ -35,7 +35,7 @@ pub(super) fn parse_bind(value: &str) -> Result<SocketAddr, ()> {
 }
 
 pub(super) fn run(
-    path: &Path,
+    path: &super::ServeInput,
     bind: SocketAddr,
     process: &PlatformProcessStartup,
     task_text_publication: bool,
@@ -54,7 +54,7 @@ pub(super) fn run(
 }
 
 pub(super) fn run_tls(
-    path: &Path,
+    path: &super::ServeInput,
     bind: SocketAddr,
     cert: &Path,
     key: &Path,
@@ -75,7 +75,7 @@ pub(super) fn run_tls(
 }
 
 fn run_with_transport(
-    path: &Path,
+    path: &super::ServeInput,
     bind: SocketAddr,
     process: &PlatformProcessStartup,
     tls_paths: Option<(&Path, &Path)>,
@@ -90,6 +90,21 @@ fn run_with_transport(
     let checked = process.verify_before_runtime().map_err(|_| ());
     let notifier = prepared?;
     checked?;
+    let review = match path {
+        super::ServeInput::Workspace(_) => None,
+        super::ServeInput::Reviews(file) => {
+            if !session_ui || !task_text_publication {
+                return Err(());
+            }
+            let loaded = config::reviews::load(file);
+            process.verify_before_runtime().map_err(|_| ())?;
+            Some(loaded?)
+        }
+    };
+    let path = match path {
+        super::ServeInput::Workspace(file) => file,
+        super::ServeInput::Reviews(_) => &review.as_ref().ok_or(())?.workspace_config,
+    };
     let loaded = config::load(path);
     // Recheck even on failed input access, before propagating either failure.
     let checked = process.verify_before_runtime().map_err(|_| ());
@@ -103,6 +118,14 @@ fn run_with_transport(
     if input.config.origin() != format!("{scheme}://{bind}") {
         return Err(());
     }
+    let review_plan = review
+        .map(|review| {
+            review
+                .bind(input.config.scope().authority_id)?
+                .prepare(&input.config, &expected, &input.endpoint)
+                .map_err(|_| ())
+        })
+        .transpose()?;
     let tls_config = if let Some((cert, key)) = tls_paths {
         let identity = tls::load_tls_identity(cert, key, bind.ip());
         let checked = process.verify_before_runtime().map_err(|_| ());
@@ -135,23 +158,36 @@ fn run_with_transport(
         let checked = process.verify_current_thread().map_err(|_| ());
         let storage = opened.map_err(|_| ())?;
         checked?;
-        let state = if task_text_publication {
-            PlatformWorkspaceHttpState::with_task_text_publication_capacities(
-                storage, 4, 4, 4, 4, 4, 4, 4, 4,
-            )
+        let router = if let Some(plan) = review_plan {
+            let opened =
+                cyanrex_engine::platform_http::build_hosted_collaboration_router(storage, plan)
+                    .await;
+            process.verify_current_thread().map_err(|_| ())?;
+            opened
+                .map_err(|_| ())?
+                .merge(super::session_ui::with_collaboration(&format!(
+                    "{scheme}://{bind}"
+                )))
         } else {
-            PlatformWorkspaceHttpState::with_text_publication_capacities(
-                storage, 4, 4, 4, 4, 4, 4, 4,
-            )
-        }
-        .map_err(|_| ())?;
-        let router = build_platform_workspace_router(state);
-        let router = if session_ui {
-            router.merge(super::session_ui::with_task_text_publication(
-                &format!("{scheme}://{bind}"),
-                task_text_publication,
-            ))
-        } else {
+            let state = if task_text_publication {
+                PlatformWorkspaceHttpState::with_task_text_publication_capacities(
+                    storage, 4, 4, 4, 4, 4, 4, 4, 4,
+                )
+            } else {
+                PlatformWorkspaceHttpState::with_text_publication_capacities(
+                    storage, 4, 4, 4, 4, 4, 4, 4,
+                )
+            }
+            .map_err(|_| ())?;
+            let router = build_platform_workspace_router(state);
+            let router = if session_ui {
+                router.merge(super::session_ui::with_task_text_publication(
+                    &format!("{scheme}://{bind}"),
+                    task_text_publication,
+                ))
+            } else {
+                router
+            };
             router
         };
         // Register both signals before the final bind. No background signal task or runtime.

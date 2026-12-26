@@ -29,6 +29,8 @@ mod child;
 #[allow(dead_code, unused_imports)]
 #[path = "platform_task_content_connection/fixture.rs"]
 mod content_fixture;
+#[path = "platform_browser_task_first_body/delivery.rs"]
+mod delivery;
 #[allow(dead_code)]
 #[path = "platform_catalog_expectation/support.rs"]
 mod expectation_helpers;

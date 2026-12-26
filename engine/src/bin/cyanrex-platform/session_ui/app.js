@@ -107,6 +107,11 @@ form.addEventListener("submit", event => {
   });
 });
 
+element("review-center").addEventListener("click", () => {
+  if (busy || !mounted || status.dataset.state !== "active"
+      || document.body.dataset.collaboration !== "enabled") return;
+  taskReader.leave(() => window.location.assign("/platform/reviews/receipt"));
+});
 element("check-session").addEventListener("click", () => {
   taskReader.leave(() => { void run(current => inspect(current)); }, "check");
 });

@@ -34,7 +34,11 @@ fn json(status: StatusCode, body: impl Serialize) -> Reply {
     Ok((status, [(header::CONTENT_TYPE, "application/json")], bytes).into_response())
 }
 
-pub(super) fn reviewers(roster: &PlatformReviewRoster, active: &[ReviewParticipantRef]) -> Reply {
+pub(super) fn reviewers(
+    roster: &PlatformReviewRoster,
+    active: &[ReviewParticipantRef],
+    policy: Option<&VersionedName>,
+) -> Reply {
     #[derive(Serialize)]
     struct Reviewer<'a> {
         reviewer_id: PrincipalId,
@@ -43,6 +47,10 @@ pub(super) fn reviewers(roster: &PlatformReviewRoster, active: &[ReviewParticipa
     #[derive(Serialize)]
     struct List<'a> {
         schema_version: u8,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        owner_id: Option<PrincipalId>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        policy: Option<&'a VersionedName>,
         reviewers: Vec<Reviewer<'a>>,
     }
     let mut reviewers = Vec::with_capacity(active.len());
@@ -56,6 +64,8 @@ pub(super) fn reviewers(roster: &PlatformReviewRoster, active: &[ReviewParticipa
         StatusCode::OK,
         List {
             schema_version: 1,
+            owner_id: policy.map(|_| roster.owner().principal().principal_id),
+            policy,
             reviewers,
         },
     )

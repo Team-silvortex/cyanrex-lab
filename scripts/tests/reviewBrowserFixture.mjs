@@ -40,7 +40,7 @@ before(async () => {
 after(async () => browser?.close());
 
 async function setup(t, replies, locale = "en", width = 390, listed = false, threads = false, messages = false,
-  live = false) {
+  live = false, workspace = false) {
   const context = await browser.newContext({ viewport: { width, height: 812 }, locale, serviceWorkers: "block",
     isMobile: width <= 500, hasTouch: width <= 500 });
   const page = await context.newPage();
@@ -48,7 +48,7 @@ async function setup(t, replies, locale = "en", width = 390, listed = false, thr
   const csp = (await readFile(new URL("ui.rs", root), "utf8")).match(/const POLICY: &str = "([^"]+)";/)[1];
   const calls = [], errors = [];
   const flags = (listed ? " data-reviewers" : "") + (threads ? " data-threads" : "")
-    + (messages ? " data-messages" : "") + (messages && live ? " data-live" : "");
+    + (messages ? " data-messages" : "") + (messages && live ? " data-live" : "") + (workspace ? " data-workspace" : "");
   t.after(async () => { await context.close(); assert.deepEqual(errors, []); });
   page.on("pageerror", () => errors.push("script error"));
   await context.route("**/*", async route => {
@@ -89,7 +89,7 @@ async function setup(t, replies, locale = "en", width = 390, listed = false, thr
   await state("draft");
   await fits();
   assert.equal(await page.inputValue("#locale"), locale);
-  await page.fill("#receipt", JSON.stringify(receipt, null, 2));
+  if (!workspace) await page.fill("#receipt", JSON.stringify(receipt, null, 2));
   assert.deepEqual(calls, []);
   return { page, calls, state, fits };
 }

@@ -54,6 +54,10 @@ pub(super) fn otp() -> String {
         .unix_timestamp()
         .div_euclid(30) as u64
         + 1;
+    otp_for_counter(counter)
+}
+
+pub(super) fn otp_for_counter(counter: u64) -> String {
     let mut mac = Hmac::<Sha1>::new_from_slice(b"12345678901234567890").unwrap();
     mac.update(&counter.to_be_bytes());
     let bytes = mac.finalize().into_bytes();

@@ -48,6 +48,22 @@ export async function setup(browser, options = {}) {
   }
   assert.match(bytes.get("/platform/").body.toString("utf8"), /data-task-text-publication="disabled"/);
   assert.doesNotMatch(bytes.get("/platform/").body.toString("utf8"), /data-task-text-publication="enabled"/);
+  if (options.collaboration) {
+    const html = bytes.get("/platform/");
+    html.body = html.body.toString("utf8").replace('data-task-text-publication="disabled"', 'data-task-text-publication="enabled"')
+      .replace('data-collaboration="disabled"', 'data-collaboration="enabled"');
+    const reviews = new URL("../../../platform_http/review/ui/", root);
+    for (const [prefix, directory, files] of [
+      ["/platform/ui/", root, ["invitation.js", "delivery-contract.js", "task-save/taskTextHandoff.js"]],
+      ["/platform/reviews/", reviews, ["review.js", "reviewers.js"]],
+    ]) for (const file of files) {
+      const body = await readFile(new URL(file, directory)).catch(error => {
+        if (file !== "invitation.js" || error.code !== "ENOENT") throw error;
+      });
+      if (body) bytes.set(prefix + file, { type: "text/javascript; charset=utf-8", body });
+    }
+    bytes.set("/platform/reviews/receipt", { type: "text/html", body: "<p>Receipts</p>" });
+  }
   const rust = await readFile(new URL("../session_ui.rs", root), "utf8");
   const policy = rust.match(/const POLICY: &str = "([^"\n]+)";/)?.[1];
   assert.ok(policy, "use the actual production CSP, not a relaxed fixture policy");

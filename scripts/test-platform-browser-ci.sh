@@ -37,6 +37,8 @@ sudo apt-get update -qq
 sudo apt-get install -y libnss3-tools
 node --test scripts/tests/platformMetadataCdp.browser.mjs
 node --test scripts/tests/platformRequestCdp.browser.mjs
+node --test scripts/tests/platformTaskDelivery.browser.mjs
+node --test scripts/tests/platformTaskInvitation.browser.mjs
 node --test scripts/tests/reviewConfirmation.browser.mjs
 node --test scripts/tests/reviewReceipt.browser.mjs
 node --test scripts/tests/reviewActivity.browser.mjs
@@ -58,5 +60,6 @@ bash scripts/test-platform-browser-task-metadata.sh
 bash scripts/test-platform-browser-task-create.sh
 bash scripts/test-platform-browser-task-body.sh
 bash scripts/test-platform-browser-task-first-body.sh
+bash scripts/test-platform-browser-collaboration.sh
 bash scripts/test-platform-browser-task-append-body.sh
 bash scripts/test-platform-browser-task-reference-removal.sh

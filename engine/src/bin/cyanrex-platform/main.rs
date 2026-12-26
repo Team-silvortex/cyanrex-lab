@@ -12,13 +12,19 @@ mod session_ui;
 mod storage_check;
 
 #[cfg(target_os = "linux")]
+enum ServeInput {
+    Workspace(std::path::PathBuf),
+    Reviews(std::path::PathBuf),
+}
+
+#[cfg(target_os = "linux")]
 enum Command {
     Process,
     Config(std::path::PathBuf),
     Storage(std::path::PathBuf),
-    ServeLoopback(std::path::PathBuf, std::net::SocketAddr, bool, bool, bool),
+    ServeLoopback(ServeInput, std::net::SocketAddr, bool, bool, bool),
     ServeLoopbackTls(
-        std::path::PathBuf,
+        ServeInput,
         std::net::SocketAddr,
         std::path::PathBuf,
         std::path::PathBuf,
@@ -60,6 +66,13 @@ fn identity() -> Result<
     {
         return Err(());
     }
+    let serve_input = || match text[7] {
+        "--config" => Ok(ServeInput::Workspace(std::path::PathBuf::from(text[8]))),
+        "--review-config" if session_ui && task_text_publication => {
+            Ok(ServeInput::Reviews(std::path::PathBuf::from(text[8])))
+        }
+        _ => Err(()),
+    };
     let input = match (text[0], shape) {
         ("check-process", 7) => Command::Process,
         (mode @ ("check-config" | "check-storage"), 9)
@@ -73,12 +86,10 @@ fn identity() -> Result<
             }
         }
         ("serve-loopback", 11)
-            if text[7] == "--config"
-                && std::path::Path::new(text[8]).is_absolute()
-                && text[9] == "--bind" =>
+            if std::path::Path::new(text[8]).is_absolute() && text[9] == "--bind" =>
         {
             Command::ServeLoopback(
-                std::path::PathBuf::from(text[8]),
+                serve_input()?,
                 serve_loopback::parse_bind(text[10])?,
                 task_text_publication,
                 notify_systemd,
@@ -86,8 +97,7 @@ fn identity() -> Result<
             )
         }
         ("serve-loopback-tls", 15)
-            if text[7] == "--config"
-                && std::path::Path::new(text[8]).is_absolute()
+            if std::path::Path::new(text[8]).is_absolute()
                 && text[9] == "--bind"
                 && text[11] == "--cert"
                 && std::path::Path::new(text[12]).is_absolute()
@@ -95,7 +105,7 @@ fn identity() -> Result<
                 && std::path::Path::new(text[14]).is_absolute() =>
         {
             Command::ServeLoopbackTls(
-                std::path::PathBuf::from(text[8]),
+                serve_input()?,
                 serve_loopback::parse_bind(text[10])?,
                 std::path::PathBuf::from(text[12]),
                 std::path::PathBuf::from(text[14]),
@@ -206,7 +216,7 @@ fn main() {
             Ok(value) => value,
             Err(()) => {
                 eprintln!(
-                    "usage: cyanrex-platform check-process|check-config|check-storage|serve-loopback|serve-loopback-tls --uid N --gid N --groups GIDS|none [--config ABS [--bind LOOPBACK:PORT [--cert ABS --key ABS] [--task-text-publication] [--notify-systemd] [--session-ui]]]"
+                    "usage: cyanrex-platform check-process|check-config|check-storage|serve-loopback|serve-loopback-tls --uid N --gid N --groups IDs [--config|--review-config ABS [--bind ADDR [--cert ABS --key ABS] [--task-text-publication] [--notify-systemd] [--session-ui]]]"
                 );
                 std::process::exit(64);
             }

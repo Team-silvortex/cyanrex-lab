@@ -131,6 +131,17 @@ Linux 下的[设备同步](review-http.md#已配对设备间的只读消息同�
 核对从邀请到撤销、再到重新读取被拒绝的操作顺序。会话由夹具提供。
 宿主登录、TLS 和实际局域网部署仍需单独验收。
 
+### 同一工作区的三份登录会话
+
+在 Linux 上验证[显式协作宿主](platform-loopback-host.md#可选的邀请与审阅)时，用前述三个显式测试变量和 OpenSSL。测试进程须非 root，且 effective、permitted、inheritable、ambient 能力均为空。
+运行 `node --test scripts/tests/platformTaskInvitation.browser.mjs` 检查界面，再用 `bash scripts/test-platform-browser-collaboration.sh` 在一次性 PostgreSQL 上验证三组场景。
+
+- 存储标识、成员映射或授权有误时，在监听前拒绝启动。
+- 普通客户端应拒绝临时证书。仅在测试客户端信任临时 CA 后，登录读取收件人名单。命令角色权限变化时，即使复用连接也应拒绝下一次读取。
+- 三个隔离的 Chrome 上下文通过本机明文回环分别登录。核对交付、只读分享和独立邀请、确认中撤销、讨论、提交意见及接纳。重启宿主并重新登录，再改版。新邀请不会沿用旧版决定或讨论。接纳后撤销会停止后续访问，数据库中两版决定都应原样保留。
+
+TLS 验证使用独立 HTTP 客户端，不安装系统证书。这些检查不覆盖跨设备组网。
+
 0.7.4 的 [R0 授权意向](review-delegation-intent.md)新增纯精确版本契约；其测试不证明当前权限、
 跨用户读取或验收。
 

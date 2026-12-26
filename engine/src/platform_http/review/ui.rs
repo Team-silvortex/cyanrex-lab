@@ -108,12 +108,29 @@ fn assets(messages: bool) -> impl Iterator<Item = &'static Asset> {
         .chain(if messages { CENTER_ASSETS } else { &[] })
 }
 
+#[cfg(test)]
 pub(super) fn routes(origin: &str, listed: bool, threads: bool, messages: bool) -> Router {
+    workspace_routes(origin, listed, threads, messages, false)
+}
+
+pub(super) fn workspace_routes(
+    origin: &str,
+    listed: bool,
+    threads: bool,
+    messages: bool,
+    collaboration: bool,
+) -> Router {
     let messages = threads && messages;
     assets(messages)
         .fold(Router::new(), |app, (path, ..)| app.route(path, any(serve)))
         .route_layer(middleware::map_response(page_headers))
-        .with_state((Arc::<str>::from(origin), listed, threads, messages))
+        .with_state((
+            Arc::<str>::from(origin),
+            listed,
+            threads,
+            messages,
+            collaboration,
+        ))
 }
 
 async fn page_headers(mut response: Response) -> Response {
@@ -147,7 +164,13 @@ fn optional(headers: &HeaderMap, name: &str, allowed: &[&str]) -> bool {
 }
 
 async fn serve(
-    State((origin, listed, threads, messages)): State<(Arc<str>, bool, bool, bool)>,
+    State((origin, listed, threads, messages, collaboration)): State<(
+        Arc<str>,
+        bool,
+        bool,
+        bool,
+        bool,
+    )>,
     request: Request,
 ) -> Result<Response, HttpError> {
     let &(path, mime, dest, body) = assets(messages)
@@ -187,7 +210,8 @@ async fn serve(
         } else {
             ("", "")
         };
-        let tag = format!(r#"<html lang="en"{roster}{flags}{center}>"#);
+        let workspace = if collaboration { " data-workspace" } else { "" };
+        let tag = format!(r#"<html lang="en"{roster}{flags}{center}{workspace}>"#);
         let html = body.replacen(r#"<html lang="en">"#, &tag, 1);
         std::borrow::Cow::Owned(html.replacen("<!--center-assets-->", style, 1))
     } else {

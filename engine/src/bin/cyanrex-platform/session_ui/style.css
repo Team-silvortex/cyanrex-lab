@@ -87,8 +87,47 @@ button:disabled { opacity: .55; }
 #task-edit-text { display: block; width: 100%; min-width: 0; min-height: 180px; resize: vertical; padding: 12px; border: 1px solid #b7cbce; border-radius: 10px; background: #ffffff; color: #142f38; font-size: 16px; line-height: 1.6; }
 .metadata-summary { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; max-height: 30vh; overflow: auto; }
 #task-text { max-height: 55vh; overflow: auto; padding: 16px; border: 1px solid #d9e5e7; border-radius: 10px; background: #f7fafa; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.65; }
+#task-delivery { margin: 14px 0; padding: 0 14px; background: #f2f8f8; border: 1px solid #d9e5e7; border-radius: 12px; }
+#task-delivery summary { cursor: pointer; color: #075e5a; font-size: 14px; font-weight: 650; padding: 13px 0; }
+#task-delivery .hint { margin: 0 0 10px; }
+#task-delivery .task-actions { margin: 0 0 12px; }
+#delivery-state { margin: 10px 0 14px; color: #11655f; font-size: 14px; line-height: 1.6; }
+#delivery-state:is([data-state="conflict"], [data-state="unknown"], [data-state="invalid"], [data-state="stale"]),
+#delivery-dialog [role="alert"] { color: #962e35; }
+#delivery-dialog { width: min(568px, calc(100vw - 28px)); }
+.delivery-meta { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.7fr); gap: 8px 16px; padding-block: 14px;
+  border-top: 1px solid #d9e5e7; margin-bottom: 0; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+.delivery-meta dt { color: #526971; }
+.delivery-meta dd { margin: 0; }
+.delivery-meta bdi, .delivery-meta span { display: block; }
+.delivery-meta bdi { white-space: pre-wrap; font-weight: 650; font-size: 15px; }
+#delivery-edition, #delivery-next { color: #075e5a; font-variant-numeric: tabular-nums; }
+.delivery-id { color: #425a63; font-size: 12px; user-select: all; font-variant-numeric: tabular-nums; }
+#delivery-ids summary { color: #075e5a; cursor: pointer; font-size: 13px; line-height: 1.45; padding-block: 12px; }
+#delivery-ids .delivery-meta { margin: 0; }
+#delivery-text { background: #f3f8f8; border-left: 3px solid #097274; padding: 12px; line-height: 1.65;
+  font-family: inherit; font-size: 14px; min-height: 2.5rem; margin: 4px 0 16px; }
+#delivery-download { width: 100%; }
+#delivery-dialog .dialog-actions { margin-top: 14px; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
 footer { margin-top: 25px; color: #526971; font-size: 12px; line-height: 1.65; text-align: center; }
 dialog { width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 40px); overflow-y: auto; border: 1px solid #c7d7ca; border-radius: 18px; padding: 28px; color: #142f38; background: #fff; box-shadow: 0 25px 100px #122d3040; }
+#task-share { margin-bottom: 14px; }
+#invite-dialog { width: min(530px, calc(100vw - 28px)); overflow-wrap: anywhere; }
+#task-share { margin-top: 12px; }
+#invite-fields:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+#invite-fields label { color: #294852; font-weight: 600; font-size: 14px; }
+#invite-fields select { width: 100%; min-width: 0; max-width: none; font-size: 16px; }
+#invite-fields select + label { margin-top: 10px; }
+#invite-dialog .dialog-actions { grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr); }
+#invite-state[data-state="error"], #invite-state[data-state="unknown"] { color: #962e35; }
+#invite-summary { border-left: 3px solid #36968c; padding-left: 14px; font-size: 14px; line-height: 1.6; }
+#invite-summary:empty { display: none; }
+#invite-summary summary { cursor: pointer; padding: 10px 0; font-weight: 600; }
+#invite-summary ol { padding-left: 24px; margin-block: 6px; }
+#invite-summary > strong { color: #075e5a; }
+#invite-summary > div { margin-top: 4px; }
+#invite-summary bdi { white-space: pre-wrap; }
+#invite-summary .delivery-id { display: block; margin: 4px 0 10px; }
 dialog::backdrop { background: #142f3875; backdrop-filter: blur(3px); }
 dialog h2 { font-size: 24px; }
 dialog > p:not(.eyebrow) { color: #526971; font-size: 14px; line-height: 1.75; }
@@ -99,6 +138,11 @@ dialog > p:not(.eyebrow) { color: #526971; font-size: 14px; line-height: 1.75; }
   .workspace { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .task-list { grid-template-columns: minmax(0, 1fr); }
   .card { padding: 24px; }
+}
+@media (max-width: 530px) {
+  .delivery-meta { grid-template-columns: minmax(0, 1fr) minmax(0, 3.1fr); gap: 10px; }
+  .delivery-id { letter-spacing: -.025em; }
+  #delivery-ids summary { min-height: 44px; }
 }
 @media (max-width: 400px) {
   .shell { padding: 18px 14px; }

@@ -11,14 +11,14 @@ export function createTaskReader({ run, isActive, sessionRejected, label }) {
   let busy = true, generation = 0, controller = null, entries = [], cursor = null, scope = null;
   let snapshot = null, stateKey = "tasksIdle";
   let knownWorkspace = null, knownOwner = null;
-  const editor = createMetadataEditor({ run, isActive, sessionRejected, label, onSaved(value, bodySaved = false, referenceRemoved = false) {
+  const editor = createMetadataEditor({ run, isActive, sessionRejected, label, onSaved(value, { bodySaved, referenceRemoved, selectedIndex } = {}) {
     remember(value.task);
     snapshot = value;
     entries = entries.map(entry => entry.reference.task_id !== value.task.reference.task_id ? entry
       : Object.freeze({ reference: value.task.reference, revision: value.task.revision, title: value.task.title,
         status: value.task.status, definition_ref: null, updated_at: value.task.updated_at,
         payload_items: value.manifest.payload.length }));
-    renderList(); renderDetail();
+    renderList(); renderDetail(selectedIndex);
     observe(referenceRemoved && !value.contents.length ? "empty" : "opened",
       referenceRemoved ? "referenceRemoved" : bodySaved ? "bodyCachedContent" : "metaCachedContent");
   }, onCreateStart() {
@@ -129,9 +129,8 @@ export function createTaskReader({ run, isActive, sessionRejected, label }) {
     }
     controls();
   }
-  function renderDetail() {
+  function renderDetail(selected = select.selectedIndex) {
     if (!snapshot) return;
-    const selected = select.selectedIndex;
     title.textContent = snapshot.task.title;
     metadata.textContent = `${label(`taskStatus_${snapshot.task.status}`)} · ${label("taskRevision")} ${snapshot.task.revision}`;
     select.replaceChildren();

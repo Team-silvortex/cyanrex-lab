@@ -27,7 +27,7 @@ test("Korean is an explicit selectable locale with a complete independent dictio
   assert.ok(translations.ko, "persisted Korean preferences must resolve their own dictionary");
   assert.notEqual(translations.ko, translations.en);
   const korean = flatten(translations.ko);
-  assert.equal(Object.keys(english).length, 1011);
+  assert.equal(Object.keys(english).length, 1014);
   assert.deepEqual(Object.keys(korean).sort(), Object.keys(english).sort());
   for (const [key, value] of Object.entries(korean)) {
     assert.ok(value.trim(), key);
@@ -41,6 +41,7 @@ test("Korean translates critical identity safety editor and local-only notices r
   const korean = flatten(translations.ko);
   for (const key of ["layout.language", "layout.logoutFailed", "layout.roleTeacher", "auth.loginHintDefault",
     "auth.login", "dashboard.personal", "dashboard.personalLogin", "dashboard.personalHint",
+    "dashboard.files", "dashboard.filesHint", "dashboard.filesLogin",
     "classroom.discoveryHint", "classroom.joinImpact", "safety.title", "safety.running", "safety.failed", "safety.compilerTarget",
     "editor.localOnly", "editor.touchText", "editor.useTouch", "editor.useMonaco",
     "editorIntelligence.ariaLabel", "editorIntelligence.plainText", "editorIntelligence.snippets.rust.fn",

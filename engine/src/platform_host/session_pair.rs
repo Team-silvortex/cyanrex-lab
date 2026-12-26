@@ -115,7 +115,7 @@ pub(crate) fn split_platform_task_replace_connectors(
 }
 
 pub(crate) fn split_platform_task_text_publication_connectors(
-    storage: PlatformStorageConnector,
+    storage: Arc<PlatformStorageConnector>,
 ) -> (
     PlatformLoginConnector,
     PlatformSessionConnector,
@@ -126,7 +126,6 @@ pub(crate) fn split_platform_task_text_publication_connectors(
     PlatformTextArtifactConnector,
     PlatformTaskTextArtifactConnector,
 ) {
-    let storage = Arc::new(storage);
     (
         PlatformLoginConnector::from_shared(Arc::clone(&storage)),
         PlatformSessionConnector::from_shared(Arc::clone(&storage)),

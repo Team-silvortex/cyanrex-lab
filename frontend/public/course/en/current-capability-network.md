@@ -8,6 +8,8 @@
 Publishing the chosen personal revision **E101**, saving directly from the regular editor **E014** and inviting from the private Task page **E083** are still open.
 If the minutes are already saved in the workspace, two people can discuss, review and explicitly accept an exact version when the host mounts the review router.
 
+**Version 0.8.7, after this review.** [Delivery](editor.md#deliver-one-local-text) appends a text to your own workspace. Hosts explicitly started with `--review-config` now let owners [invite someone from the saved task](review-http.md#invite-someone-from-a-saved-version). Separate browser sessions verify discussion, review, acceptance and revocation on [one loopback host](development-order.md). E083 and E101 below describe the default page and direct publication gaps at review time.
+
 ## Follow a set of meeting minutes
 
 | Starting point | What works today | What would establish the next step |

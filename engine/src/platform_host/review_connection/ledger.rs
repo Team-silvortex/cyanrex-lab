@@ -11,7 +11,7 @@ use crate::{
 use sqlx_core::transaction::Transaction;
 use uuid::Uuid;
 
-const TABLES: [&str; 5] = [
+pub(super) const TABLES: [&str; 5] = [
     "collaboration_review_delegation_schema",
     "collaboration_review_delegations",
     "collaboration_review_delegation_changes",

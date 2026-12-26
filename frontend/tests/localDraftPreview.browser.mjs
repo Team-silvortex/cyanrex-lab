@@ -361,3 +361,84 @@ test("edits cannot strand a draft above the portable size limit", { timeout: 350
   await by(next, "items").selectOption("part31");
   assert.equal((await by(next, "body").inputValue()).length, 256 * 1024);
 });
+
+test("an offline third-edition copy keeps only one text while the private fourth edition survives restart", { timeout: 45000 }, async t => {
+  const f = await launch(t, true), page = await f.restart();
+  const { thirdEdition } = await import("../../scripts/tests/helpers/thirdEdition.mjs");
+  const original = { format: "cyanrex.task-draft", version: 1, title: "Private title", payload: [
+    { id: "sibling", revision: 1, kind: "text", filename: "private.md", language: "markdown", text: "Sibling stays here" },
+    { id: "selected", revision: 9, kind: "text", filename: thirdEdition.filename, language: thirdEdition.language, text: "first" },
+  ] };
+  await by(page, "more").click();
+  await by(page, "import").setInputFiles({ name: "draft.json", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(original)) });
+  await by(page, "confirm").click();
+  await firstSave(page);
+  await by(page, "items").selectOption({ index: 1 });
+  await by(page, "body").fill("second edition");
+  await by(page, "save").click();
+  await page.locator('[data-testid="personal-saved"][data-revision="2"]').waitFor();
+  const text = thirdEdition.text;
+  await by(page, "body").fill(text);
+  await by(page, "more").click();
+  assert.ok(await by(page, "handoff").isDisabled());
+  await by(page, "more").click();
+  await by(page, "save").click();
+  await page.locator('[data-testid="personal-saved"][data-revision="3"]').waitFor();
+  const downloads = [];
+  page.on("download", value => downloads.push(value));
+  await more(page, "handoff");
+  assert.equal(await by(page, "copy-preview").textContent(), text);
+  assert.ok(await by(page, "items").isDisabled());
+  // A queued change behind the modal must never switch the reviewed text to a private sibling.
+  await by(page, "items").evaluate(select => {
+    select.selectedIndex = 0;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  assert.equal(await by(page, "copy-preview").textContent(), text);
+  assert.equal(await page.locator("dialog script").count(), 0);
+  assert.ok(await by(page, "cancel").evaluate(el => el === document.activeElement));
+  assert.doesNotMatch(await page.locator("dialog").innerText(), /Private title|Sibling/);
+  await by(page, "cancel").click();
+  assert.equal(downloads.length, 0);
+  assert.equal(await by(page, "items").inputValue(), "selected");
+  await more(page, "handoff");
+  const [download] = await Promise.all([page.waitForEvent("download"), by(page, "confirm").click()]);
+  assert.equal(download.suggestedFilename(), "cyanrex-handoff-r3.json");
+  const bytes = await readFile(await download.path());
+  await by(page, "body").fill("fourth edition");
+  await by(page, "save").click();
+  await page.locator('[data-testid="personal-saved"][data-revision="4"]').waitFor();
+  const { decodeTextHandoff } = await import("../../engine/src/bin/cyanrex-platform/session_ui/task-save/taskTextHandoff.js");
+  assert.deepEqual(bytes, Buffer.from(JSON.stringify(thirdEdition)));
+  const copy = await decodeTextHandoff(bytes.toString("utf8"));
+  assert.equal(copy.text, text); assert.equal(copy.revision, 3);
+  assert.doesNotMatch(bytes.toString("utf8"), /Sibling|fourth edition|Private title|local-|secret|phrase/);
+  assert.equal(downloads.length, 1);
+  const next = await f.restart();
+  await unlock(next);
+  await next.locator('[data-testid="personal-saved"][data-revision="4"]').waitFor();
+  assert.equal(await by(next, "body").inputValue(), "Sibling stays here");
+  await by(next, "items").selectOption({ index: 1 });
+  assert.equal(await by(next, "body").inputValue(), "fourth edition");
+});
+
+test("a separate tab saving before handoff confirmation causes no stale download", { timeout: 30000 }, async t => {
+  const f = await launch(t), a = await f.restart();
+  await by(a, "body").fill("saved in first tab");
+  await firstSave(a);
+  const b = await f.tab();
+  await unlock(b);
+  await by(b, "body").waitFor();
+  let downloads = 0;
+  a.on("download", () => { downloads++; });
+  await more(a, "handoff");
+  await by(b, "body").fill("another tab");
+  await by(b, "save").click();
+  await b.locator('[data-testid="personal-saved"][data-revision="2"]').waitFor();
+  await by(a, "confirm").click();
+  await a.getByRole("alert").waitFor();
+  assert.equal(downloads, 0);
+  assert.equal(await by(a, "body").inputValue(), "saved in first tab");
+  assert.equal(await a.locator("dialog").count(), 0);
+});

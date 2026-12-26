@@ -38,6 +38,34 @@ impl PlatformStorageMarkerExpectation {
         })
     }
 
+    pub(in crate::platform_host) fn for_reviews(
+        &self,
+        config: PlatformHostPreflightConfig,
+        role_oid: u32,
+        task: ([u32; 3], [u32; 3]),
+        artifacts: ([u32; 4], [u32; 4]),
+    ) -> Result<(
+        Self,
+        crate::services::review_delegation_store::ReviewDelegationSqlOrigins,
+    )> {
+        if task.0[0] != self.markers[3].oid
+            || task.1[0] != self.markers[3].owner_oid
+            || artifacts.0[0] != self.markers[4].oid
+            || artifacts.1[0] != self.markers[4].owner_oid
+        {
+            return Err(PlatformHostPreflightError::InvalidConfig);
+        }
+        let (catalog, origins) = self
+            .catalog
+            .for_reviews(config, role_oid, task, artifacts)?;
+        let expected = Self::new(
+            catalog,
+            self.markers.map(|v| v.oid),
+            self.markers.map(|v| v.owner_oid),
+        )?;
+        Ok((expected, origins))
+    }
+
     pub(in crate::platform_host) fn config_matches(
         &self,
         config: &PlatformHostPreflightConfig,

@@ -38,7 +38,7 @@ Separately disconnect the client from the group's own services. Private writing 
 ### Start with personal work
 
 **Verified WK11 scope.** Open the [local draft](editor.md#local-draft) from the sign-in page and prepare the offline entry. Write minutes without signing in or configuring a model, save and restart offline. The same browser profile unlocks the confirmed revision. An interrupted candidate requires a separate decision. This is E120.
-Moving from the regular editor requires an export, a reviewed import and a separate save (E100). E101 still needs explicit version selection and an independent workspace receipt.
+Moving from the regular editor requires an export, a reviewed import and a separate save (E100). The first E101 flow is documented in [Deliver one local text](editor.md#deliver-one-local-text). The working tree supports keeping one selected revision, confirming delivery as yourself on the host and checking that revision independently. Delegation is still out of scope.
 During a disconnection, private work should continue. Distinguish local edits, the last confirmed shared state and unknown outcomes. Reconcile the original record on reconnection. Long-term reliability requires power loss, network interruption, restore and revocation exercises.
 
 ### Product entitlement and work identity
@@ -58,7 +58,9 @@ The existing `/auth/login` still serves the current deployment. The [membership 
 
 The proposed coordinator keeps the context of each piece of work on the device. Private writing works offline. When the user chooses to share, show the acting identity, represented party, target workspace, task and exact revision. A change to any of these requires another review. Offline clients can report the last confirmed shared state. A local receipt cannot establish remote acceptance. On reconnection, check the original outcome and current permissions first.
 
-The [first implementation](../../frontend/src/features/tasks/localDraft/coordinator.ts) manages one open personal draft. The page handles editing and confirmation. The coordinator handles locking, unlocking and revision transitions. Storage compares the prior record inside the transaction. Locking cancels the active operation. An old result cannot replace the state after reopening. No daemon, work credentials or cross-node writes are involved.
+The website's [local draft](../../frontend/src/features/tasks/localDraft/coordinator.ts) and [file collection](local-files.md) each create a [local coordinator](../../frontend/src/features/personal/coordinator.ts). They share the code for locking, unlocking, switching revisions and recovering interrupted saves. Each has a separate database, encryption context and unlock state. The collection stores a list. Links to original files last only for the current page.
+
+The page handles edits and confirmation. Storage checks the previous record and writes in one transaction, then reads back the result. Locking cancels the active operation. An old result cannot replace the state after reopening. No daemon, work credentials or cross-node writes are involved.
 
 Relevant precedents include [Holochain Conductor](https://developer.holochain.org/resources/glossary/#conductor) for coordinating application and identity contexts on a device,
 [W3C DID](https://www.w3.org/TR/did-core/#authentication) for authentication and [Verifiable Credentials](https://www.w3.org/TR/vc-data-model-2.0/) for presenting claims.

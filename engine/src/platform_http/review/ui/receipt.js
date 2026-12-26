@@ -2,7 +2,7 @@ import { labels } from "./receipt-labels.js";
 import { inputBytes, listedReceipt, listedVerdict, messageBytes, messageLimit, reviewPageSize, validMessage }
   from "./receipt-api.js";
 import { receiptFlow } from "./receipt-flow.js";
-import { conversationPanel, enableJump, readingPosition, watchConversations } from "./receipt-live.js";
+import { conversationPanel, enableJump, readingPosition, threadActions, watchConversations, workspaceAccess } from "./receipt-live.js";
 import { chooseReviewLocale, reviewerPicker, revealFocusedField } from "./reviewers.js";
 
 const el = id => document.getElementById(id);
@@ -30,6 +30,7 @@ const center = live && document.documentElement.hasAttribute("data-center")
   ? (await import("./receipt-center.js")).messageCenter({ el, t, show, flow, picker, refresh: () => render(flow.state, false) })
   : null;
 show("receipt-link", center);
+const workspace = live && workspaceAccess({ el, node, center });
 const pin = value => value.name + " · v" + value.version;
 function node(tag, value) {
   const element = document.createElement(tag);
@@ -65,6 +66,7 @@ const progress = {
 function appendOpen(row, item, outgoing, describedBy) {
   const open = node("button", t(outgoing ? "outboxOpen" : "inboxOpen"));
   open.type = "button";
+  open.className = "open-work";
   open.setAttribute("aria-describedby", describedBy);
   open.addEventListener("click", () => flow.select(item));
   row.append(open);
@@ -93,9 +95,9 @@ function pageRow(box, item, index) {
   }
   summary.append(ids);
   row.append(summary);
-  if (!outgoing || listedVerdict(item)) {
-    appendOpen(row, item, outgoing, summary.id + " " + participant[box].id);
-  }
+  const description = summary.id + " " + participant[box].id;
+  const actions = workspace ? threadActions(row, description, t("discuss"), () => flow.openMailboxThread(item)) : row;
+  if (!outgoing || listedVerdict(item)) appendOpen(actions, item, outgoing, description);
   return row;
 }
 
@@ -284,19 +286,9 @@ function activityRow(item, index, outgoing, format) {
   summary.append(history);
   row.append(summary);
   if (entry) {
-    const controls = threads ? node("div") : row;
     const description = summary.id + " activity-peer";
-    if (threads) {
-      const view = node("button", t("viewThread"));
-      view.type = "button";
-      view.className = "open-thread";
-      view.setAttribute("aria-describedby", description);
-      view.addEventListener("click", () => flow.openThread(item));
-      controls.className = "thread-actions";
-      controls.append(view);
-      row.append(controls);
-      if (item.unread || item.text_unread) view.append(unreadBadge());
-    }
+    const controls = threads ? threadActions(row, description, t("viewThread"),
+      () => flow.openThread(item), item.unread || item.text_unread ? unreadBadge() : null) : row;
     if (!outgoing || listedVerdict(entry)) appendOpen(controls, item, outgoing, description);
   }
   return row;
@@ -478,16 +470,17 @@ function render(state, focus = true) {
   show("center-link", !center && live && (phase === "draft" || phase === "error"));
   show("return-list", !conversation && flow.returnBox);
   const returns = { conversations: "returnConversations", activity: "returnActivity", outbox: "returnOutbox", inbox: "returnInbox" };
-  el("thread-back").textContent = t(flow.returnBox === "conversations" ? "returnConversations" : "returnActivity");
+  el("thread-back").textContent = t(returns[flow.returnBox] ?? "returnActivity");
   el("return-list").textContent = flow.returnBox ? t(returns[flow.returnBox]) : "";
   show("start", !center && start && !choosing && !conversation && phase !== "chooseActivity" && !state.page && !state.fromList);
+  if (workspace) workspace();
   el("start").disabled = !!center || phase === "loading";
   show("clear", phase !== "draft" && !busy);
   el("clear").textContent = t(phase === "loading" ? "stop" : "clear");
   status.dataset.state = phase;
   status.toggleAttribute("data-error", Boolean(notice) || phase === "revokeUnknown");
   status.textContent = t(notice || (state.conversations ? "chooseConversations" : state.sentMessage ? "messageSent" : state.fromList ? "inboxLoading"
-    : work && opinion ? "sent" : phase));
+    : work && opinion ? "sent" : workspace && phase === "draft" ? "workspaceIntro" : phase));
   center?.render(state);
   receipt.setAttribute("aria-invalid", String(notice === "invalidReceipt"));
   verdict.setAttribute("aria-invalid", String(invalid && !verdict.value));
@@ -575,7 +568,7 @@ for (const action of ["open", "opinion"]) {
   el(action).addEventListener("click", () => flow.read(action, receipt.value));
 }
 receipt.addEventListener("input", () => { if (flow.state.phase === "error") flow.clear(); });
-el("clear").addEventListener("click", () => { reset(); (center ? el("center-inbox") : receipt).focus(); });
+el("clear").addEventListener("click", () => { reset(); (center ? el("center-inbox") : workspace ? el("inbox") : receipt).focus(); });
 el("preview").addEventListener("click", () => flow.preview(verdict.value, comment.value));
 el("back").addEventListener("click", () => {
   flow.back();

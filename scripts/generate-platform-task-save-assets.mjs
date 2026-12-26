@@ -9,7 +9,7 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const sourceDirectory = "frontend/src/features/tasks";
 const outputDirectory = "engine/src/bin/cyanrex-platform/session_ui/task-save";
 // Changes to this graph require explicit review; source imports cannot extend it.
-const names = Object.freeze(["taskContentSave", "taskSaveContract", "taskDraft", "taskPayloadLanguage"]);
+const names = Object.freeze(["taskContentSave", "taskSaveContract", "taskDraft", "taskPayloadLanguage", "taskTextHandoff"]);
 const imports = new Map(names.map(name => [`./${name}`, `./${name}.js`]));
 
 function render(name, bytes) {

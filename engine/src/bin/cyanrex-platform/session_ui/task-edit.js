@@ -42,6 +42,58 @@ export function createMetadataEditor({ run, isActive, sessionRejected, label, on
     && Boolean(baseline && baseline.task.status === "draft" && baseline.manifest.payload.length > 0
       && JSON.stringify(draft) === JSON.stringify(copy(baseline.manifest)) && !textChanged());
   const bodyGuard = () => Object.freeze({ generation, revision: baseline.task.revision, contextEpoch: generation });
+  const deliveryPanel = byId("task-delivery");
+  const deliveryTarget = () => bodyEnabled && isActive() && !editing && !held() && !quarantined ? baseline : null;
+  let delivery = null, loadingDelivery = false;
+  const collaboration = bodyEnabled && document.body.dataset.collaboration === "enabled";
+  const share = byId("task-share"), center = byId("review-center");
+  let invitation = null;
+  share.addEventListener("click", () => {
+    const selected = deliveryTarget();
+    if (busy || !collaboration || !selected || byId("invite-dialog").open) return;
+    void run(async current => {
+      try {
+        const { createInvitation } = await import('./invitation.js');
+        if (!current() || selected !== deliveryTarget()) return;
+        invitation ??= createInvitation({ target: deliveryTarget, run, sessionRejected, label });
+        byId("invite-unavailable").hidden = true;
+        await invitation.begin(selected);
+      } catch {
+        if (current() && selected === deliveryTarget()) {
+          invitation?.reset();
+          byId("invite-unavailable").hidden = false;
+        }
+      }
+    });
+  });
+  function clearDelivery() {
+    invitation?.reset();
+    byId("invite-unavailable").hidden = true;
+    deliveryPanel.open = false;
+    delivery?.reset();
+  }
+  deliveryPanel.addEventListener("toggle", async () => {
+    if (!deliveryPanel.open || !deliveryTarget() || delivery || loadingDelivery) {
+      delivery?.controls(busy);
+      return;
+    }
+    loadingDelivery = true;
+    try {
+      const { createDelivery } = await import('./delivery.js');
+      delivery = createDelivery({ target: deliveryTarget, label, run, write, conflict, sessionRejected,
+        onSaved(snapshot) {
+          baseline = snapshot;
+          onSaved(snapshot, { bodySaved: true, selectedIndex: snapshot.contents.length - 1 });
+        } });
+      delivery.controls(busy);
+    } catch {
+      if (deliveryPanel.open && deliveryTarget()) {
+        localLabel("delivery-guide", "deliveryUnavailable");
+        byId("delivery-guide").hidden = false;
+      }
+    } finally { loadingDelivery = false; }
+  });
+
   function localLabel(id, key) {
     const node = byId(id); node.dataset.i18n = key; node.textContent = label(key);
   }
@@ -66,6 +118,13 @@ export function createMetadataEditor({ run, isActive, sessionRejected, label, on
       localLabel("tasks-text-boundary", "bodyBoundary");
       localLabel("platform-footer", "bodyFooter");
     }
+    center.hidden = !collaboration || !isActive();
+    center.disabled = busy || center.hidden;
+    share.hidden = !collaboration || !deliveryTarget();
+    share.disabled = busy || share.hidden;
+    invitation?.controls(busy);
+    deliveryPanel.hidden = !deliveryTarget();
+    delivery?.controls(busy);
     create.disabled = busy || !isActive();
     localLabel("add-first-task-text", baseline?.manifest.payload.length ? "bodyAddText" : "bodyAddFirst");
     addFirst.hidden = !firstBodyAvailable() && !appendBodyAvailable();
@@ -106,6 +165,7 @@ export function createMetadataEditor({ run, isActive, sessionRejected, label, on
     byId("task-leave-target").textContent = "";
   }
   function closeDialogs() {
+    clearDelivery();
     if (confirmation.open) confirmation.close();
     if (leaving.open) leaving.close();
     staged = null; departure = null; reviewFocus = false;
@@ -215,6 +275,7 @@ export function createMetadataEditor({ run, isActive, sessionRejected, label, on
   });
   start.addEventListener("click", () => {
     if (busy || !isActive() || !baseline || baseline.task.status !== "draft" || held()) return;
+    clearDelivery();
     draft = copy(baseline.manifest); editing = true;
     texts = bodyEnabled ? baseline.contents.map(item => item.text) : null;
     observe("clean", "metaClean"); renderDraft(); title.focus();
@@ -343,7 +404,7 @@ export function createMetadataEditor({ run, isActive, sessionRejected, label, on
             Object.freeze({ artifact: receipt.manifest.payload[index].artifact, text: binding.text }))) });
           baseline = snapshot; draft = copy(snapshot.manifest);
           texts = snapshot.contents.map(binding => binding.text); attempt = null; dirty = false;
-          observe("saved", "bodySaved"); renderDraft(); onSaved(snapshot, true); return;
+          observe("saved", "bodySaved"); renderDraft(); onSaved(snapshot, { bodySaved: true }); return;
         }
       }
       plan.stop("stale");
@@ -434,7 +495,7 @@ export function createMetadataEditor({ run, isActive, sessionRejected, label, on
             const snapshot = Object.freeze({ ...receipt, contents });
             // This ACK confirms only the manifest. Keep the checked byte subsequence visible,
             // but require a fresh explicit GET before admitting another edit.
-            reset(); observe("saved", "referenceRemoved"); onSaved(snapshot, false, true);
+            reset(); observe("saved", "referenceRemoved"); onSaved(snapshot, { referenceRemoved: true });
             return;
           }
           const receipt = parseMetadataSaved(response.raw, selected.baseline, selected.descriptor);

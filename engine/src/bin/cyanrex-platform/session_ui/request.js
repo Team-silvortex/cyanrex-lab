@@ -4,6 +4,7 @@ const encoder = new TextEncoder();
 const UUID = '[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
 const ZERO = '00000000-0000-0000-0000-000000000000';
 const taskPath = new RegExp(`^/platform/v1/tasks/(${UUID})(/content|/text-artifacts)?$`);
+const receiptPath = new RegExp(`^/platform/v1/tasks/(${UUID})/delivery-receipts/([1-9][0-9]{0,15})$`);
 const indexPath = new RegExp(`^/platform/v1/task-index\\?limit=20(?:&after=(${UUID}))?$`);
 const unknown = deniedStatus => {
   const error = new Error('platformRequest.unknown');
@@ -24,6 +25,10 @@ function profile(path, method, body) {
   const index = indexPath.exec(path);
   if (index && index[1] !== ZERO && method === 'GET' && body === undefined)
     return { bytes: 128 * 1024, frames: 16_384 };
+  const receipt = receiptPath.exec(path);
+  if (receipt && receipt[0] === path && receipt[1] !== ZERO && method === 'GET' && body === undefined
+    && Number.isSafeInteger(Number(receipt[2])) && Number(receipt[2]) >= 2)
+    return { bytes: 4096, frames: 4096 };
   const task = taskPath.exec(path);
   if (task && task[1] !== ZERO) {
     if (!task[2] && method === 'GET' && body === undefined)

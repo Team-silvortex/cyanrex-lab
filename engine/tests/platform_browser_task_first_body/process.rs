@@ -13,6 +13,26 @@ pub(super) struct Browser {
 }
 impl Browser {
     pub(super) async fn start(config: Value) -> Self {
+        Self::start_fixture(
+            config,
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/platform_browser_task_first_body/browser.mjs"
+            ),
+        )
+        .await
+    }
+    pub(super) async fn delivery(config: Value) -> Self {
+        Self::start_fixture(
+            config,
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/platform_browser_task_first_body/delivery.mjs"
+            ),
+        )
+        .await
+    }
+    pub(super) async fn start_fixture(config: Value, script: &'static str) -> Self {
         for key in ["CYANREX_PLAYWRIGHT_MODULE", "CYANREX_CHROMIUM_PATH"] {
             let path = PathBuf::from(
                 std::env::var_os(key).unwrap_or_else(|| panic!("set explicit {key}")),
@@ -23,10 +43,7 @@ impl Browser {
             );
         }
         let mut child = Command::new("node")
-            .arg(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/tests/platform_browser_task_first_body/browser.mjs"
-            ))
+            .arg(script)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())

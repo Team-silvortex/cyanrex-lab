@@ -1,5 +1,7 @@
 # Task payload editing
 
+For a shareable list of photos, recordings and documents, open [Local files](local-files.md).
+
 ## Local draft
 
 To write personal notes, choose **Local draft** on the sign-in page or workspace dashboard. The editor opens in a new tab
@@ -30,6 +32,30 @@ or changing browser profiles or storage policies.
 **JSON downloads contain the full draft in plain text.** Protect them separately. To move work between editors, choose
 **More → Open JSON draft** in the destination, review the replacement and save it. Version 1 preserves item revisions
 and language labels. Each editor assigns its own local revision. Local saves never publish tasks, run plugins or contact assistants.
+
+## Deliver one local text
+
+You can set aside revision 3 of your minutes and continue writing revision 4 offline. The two editors count revisions independently. Delivering that copy to a newly created private draft advances the workspace from revision 1 to revision 2.
+
+1. In **Local draft**, select the text and save it. Choose **More → Prepare handoff**, review the filename, language, revision and text, then **Download copy**.
+   Once you have `cyanrex-handoff-r3.json`, you can keep writing. The draft title, other items and local collection stay on your device.
+   Keep a copy of each revision you need while it is current. The editor cannot reconstruct overwritten revisions.
+2. Separately open `/platform/` on your [self-hosted workspace](platform-loopback-host.md#local-draft-delivery-and-receipts), sign in with your work identity and open **your own private draft**.
+   If you just created one, open it from the list. The host needs both `--session-ui` and `--task-text-publication`. The default Docker teaching app does not offer this step.
+3. Expand **Local draft delivery → Choose a copy** and choose the handoff file. Check your identity, host, workspace, target draft, expected revision change and the full text. For drafts with identical names, expand **Task and authority identifiers**.
+   Cancel to leave the workspace unchanged. Delivery appends one item as yourself, preserving the title and earlier items. Empty drafts and drafts with text are supported, up to 32 items in total.
+4. Choose **Save check file**. Verify that `cyanrex-check-r…json` is in your downloads before choosing **File saved, deliver**.
+   If the target changed, reopen and review it. On success, note the **workspace revision**. Delivery sends no review invitation and runs no code.
+
+**If the reply is lost**, keep the check file. Sign in again at the same origin, open the same draft and select the file under **Check a delivery**.
+The browser queries the original workspace revision without uploading the check file or resending text. It can confirm an earlier delivery even after later edits.
+A conflict means a different edit used that revision. If the outcome is unknown, retain the files and inspect the workspace first. The host may already hold the text. Sending another copy could duplicate it.
+
+**Keep both files private.** The handoff is plaintext. Each text is limited to 256 KiB and the file to 2 MiB. Full draft backups and `.cyanrex` collections cannot be delivered here.
+The check file contains the host address, identity and task identifiers and a digest. It carries no text or login credentials. Checksums detect accidental changes but cannot authenticate the author. Use your own files.
+
+**After delivery**, you can [invite a reviewer](review-http.md#invite-someone-from-a-saved-version) if the host explicitly enables collaboration.
+Open the saved workspace revision and choose **Share this version**. Check every entry, including any older texts. The recipient sees all texts on that revision. The handoff file, your local draft and later edits stay separate.
 
 ## Workspace draft editor
 

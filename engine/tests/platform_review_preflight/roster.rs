@@ -147,6 +147,78 @@ async fn postgres_platform_review_roster_decisions() {
 
 #[tokio::test]
 #[ignore = "requires a disposable CYANREX_TEST_DATABASE_URL with database and role administration"]
+async fn postgres_platform_collaboration_binds_private_workspace_and_named_audience() {
+    use super::support::{policy, provision_messages, provision_reads};
+    use cyanrex_engine::platform_http::build_platform_collaboration_router;
+    Fixture::checked(|f| {
+        Box::pin(async move {
+            let h = Harness::new(f).await;
+            let members = ordinary_members(&h).await;
+            let owner = h.participants()[0];
+            let named = roster(owner, members);
+            let cmd = || h.roster_commands(named.clone());
+            let binding = || h.roster_binding(named.clone());
+            let reads = provision_reads(f).await;
+            let (texts, receipts) = provision_messages(f).await;
+            let full = || {
+                cmd()
+                    .with_activity_threads(reads)
+                    .unwrap()
+                    .with_thread_messages(texts, receipts)
+                    .unwrap()
+            };
+            let body = json!({"schema_version":1});
+            let old = build_platform_review_router(h.storage().await, binding(), full()).unwrap();
+            h.call(&old, 0, "audience", &body, S::NOT_FOUND).await;
+            for incomplete in [cmd(), cmd().with_activity_threads(reads).unwrap()] {
+                assert!(matches!(
+                    build_platform_collaboration_router(h.storage().await, binding(), incomplete),
+                    Err(InvalidConfig)
+                ));
+            }
+            let pair = h.participants();
+            let unnamed = h
+                .commands(pair, f.config().origin())
+                .with_activity_threads(reads)
+                .unwrap()
+                .with_thread_messages(texts, receipts)
+                .unwrap();
+            assert!(matches!(
+                build_platform_collaboration_router(
+                    h.storage().await,
+                    h.binding(&h.ledger, pair),
+                    unnamed
+                ),
+                Err(InvalidConfig)
+            ));
+            let app =
+                build_platform_collaboration_router(h.storage().await, binding(), full()).unwrap();
+            let before = h.ledger_snapshot().await;
+            let list = h.call(&app, 0, "reviewers", &body, S::OK).await;
+            let expected = json!({"schema_version":1, "owner_id":owner.principal().principal_id,
+                "policy":policy(), "reviewers":list["reviewers"]});
+            assert_eq!(h.call(&app, 0, "audience", &body, S::OK).await, expected);
+            for other in [1, 2] {
+                h.call(&app, other, "audience", &body, S::NOT_FOUND).await;
+            }
+            h.call(&app, 0, "audience", &expected, S::BAD_REQUEST).await;
+            let fallback = app
+                .clone()
+                .oneshot(Request::get("/not-an-api").body(Body::empty()).unwrap())
+                .await
+                .unwrap();
+            assert_eq!(fallback.status(), S::NOT_FOUND);
+            assert_eq!(fallback.headers()["cache-control"], "no-store");
+            assert!(before == h.ledger_snapshot().await);
+            drop((app, old));
+            h.finish().await;
+        })
+    })
+    .await;
+}
+
+#[tokio::test]
+#[ignore = "requires a disposable CYANREX_TEST_DATABASE_URL with database and role administration"]
 async fn postgres_platform_review_roster_visibility() {
     Fixture::checked(|f| {
         Box::pin(async move {

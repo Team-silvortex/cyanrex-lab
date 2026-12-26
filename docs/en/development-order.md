@@ -1,0 +1,61 @@
+# Proposed development order
+
+[简体中文](../zh-CN/development-order.md) · [Project status](project-status.md) · [Capability network](current-capability-network.md) · [Target architecture](next-architecture.md)
+
+**Discussion draft, 2026-12-26**
+
+Start with one person returning to work the next day. Then let two people finish a handoff. Carry the same workflow into groups and across nodes.
+**How should new requests enter the queue?** Fix data loss, unauthorized access and regressions first. Then favor connecting existing capabilities, one demonstrable outcome at a time. A new design should address a specific obstacle in the current step.
+
+## Start with one meeting
+
+Use the same minutes, a whiteboard photo, a 20 GiB recording and a private note throughout. Alex organizes the material, Blair reviews it and Casey helps check that revocation affects only the intended recipient.
+
+| Order | What a user can demonstrate | Why now |
+| --- | --- | --- |
+| **1 · Locally checked** | Alex recovers a private collection after an offline restart. Blair gets only the selected snapshot | Closing the library used to lose unexported work. Make one device useful over time |
+| **2 · Locally checked** | Alex saves a chosen revision of the minutes to a self-hosted workspace and verifies the outcome | Both parties need to know which revision an invitation covers |
+| **3 · Locally checked** | Blair reviews that revision, Alex explicitly accepts it and revoking Casey leaves Blair unaffected | Check the different rights to share, discuss and decide with the fewest participants |
+
+Local files and local drafts have separate entry points. Step 1 preserves how someone organizes files. Step 2 hands off the minutes as text. They can be built independently. Daily loss of personal work takes priority.
+
+## 1. Return to the collection tomorrow
+
+Version 0.8.6 can save one encrypted [local draft](editor.md#local-draft). In 0.8.7, [Local files](local-files.md) supports a separate encrypted collection on the website. The standalone HTML edition continues to use manual snapshots.
+
+`frontend/tests/personalEntry.browser.mjs` checks that an unsaved list reopens empty. `frontend/tests/localCollection.browser.mjs` checks interrupted writes, another restart after editing with the server stopped and the original moved, and independent edits across two browser profiles. The save test uses a sparse 20 GiB file to check that it stays unread. The handoff test uses small synthetic files. Use these cases for follow-up checks.
+
+1. Alex changes display names, order and notes for three files, saves and exits the browser. **Restart offline the next day** and recover the last confirmed revision without importing a snapshot. The existing draft stays intact. Saving the list neither copies originals nor scans the recording in full.
+2. **Keep entries for missing files** and ask Alex to select the originals again. If a fingerprint exists, reject different bytes under the same name and size. Mark entries without fingerprints as unverified. An interrupted write, a wrong passphrase or concurrent edits in two tabs must never silently replace the saved revision.
+3. **Alex shares a snapshot of just the photo and recording** after checking the title, names, notes and covers. Show the volume to read before the first fingerprint calculation and allow cancellation. Blair opens the snapshot in another browser. The private note is absent, no originals download automatically and reordering Blair's list leaves Alex's intact.
+
+Store only encrypted collection metadata in this pass. Clearing site data may lose the list. Defer device changes, standalone HTML persistence and multiple collections. Repeat phone-sized interface checks on physical hardware.
+
+## 2. Deliver one revision to the workspace
+
+Version 0.8.7 supports appending one text to your own private draft. Follow [Deliver one local text](editor.md#deliver-one-local-text) to keep a plaintext copy of the current saved revision. Review your own identity, workspace, destination and text on the host, save a check file and confirm. Delegated delivery and direct save from the regular editor (E014) remain separate work.
+
+`frontend/tests/personalEntry.browser.mjs` downloads revision 3 after a cold offline launch and hands the actual file to the workspace UI in a separate browser with a simulated API. Revision 4 stays local. A real PostgreSQL and browser test on the host discards a successful reply, revokes the old session, advances the workspace and checks the original revision from a fresh session. Insufficient evidence leaves the result unknown. There is no automatic resubmission.
+
+The [capability network](current-capability-network.md) records E101 as missing at its review date. Version 0.8.7 reuses E020 private saving and covers preview, current work identity and receipt checks (E121, E122, E128) for self-delivery. Acting for another identity still needs separate verification.
+
+## 3. Finish a handoff with two people and check isolation with three sessions
+
+**Available in 0.8.7 on a [host configured for reviews](platform-loopback-host.md#optional-invitations-and-reviews).** Follow [Invite someone from a saved version](review-http.md#invite-someone-from-a-saved-version). This connects the private task to the existing review and conversation routes (E062–E066) in the opt-in host. E083 remains open for the default workspace.
+
+The Linux test `scripts/test-platform-browser-collaboration.sh` starts the host with disposable PostgreSQL. Alex delivers a text, then separately shares a read-only version and issues two invitations. Revoking Casey during confirmation blocks that submission and subsequent reads. Blair and Alex can still discuss it. A message saying “approved” leaves the decision empty. Blair submits an approval and Alex explicitly accepts the corresponding revision.
+
+After a host restart, all three sign in again and check their own mailboxes and receipts. A new revision starts with an empty discussion and requires a new review. After Alex accepts the new version and withdraws the invitation, Blair cannot reopen the text or messages. PostgreSQL retains both acceptance records unchanged. These are isolated browser sessions on one machine. Cross-device transport and group publication remain separate work.
+
+## After the first three steps
+
+| Order | When to start and what to demonstrate |
+| --- | --- |
+| 4 · Share materials in a conversation | Reuse the verified recipient. Send a lightweight snapshot separately from plain text, then connect [large-file delivery](large-file-distribution.md). A received snapshot remains visible while the source is offline. Require separate access and confirmation of size and destination for originals. Interruption or revocation must never present a partial file as complete |
+| 5 · Work as an independent group | Separate work identity and membership from individual invitations. Define how to handle lost credentials and removal before opening a three-person room. Start a fresh self-hosted service with external access disabled. Check pre-join history, removal, handoff and restart without a product account |
+| 6 · Collaborate across autonomous nodes | Once a group can work on its own, disconnect two nodes, continue locally, reconcile on reconnection and revoke access on one side. Start with text, then snapshots, then originals on demand |
+
+Use the same permission checks for manual actions and new LeseLang actions at each step. A personal assistant acts under an individual's delegation. An independent participant acts under membership. Revoke one and check the other separately.
+Defer complex hierarchies, multi-party recovery, cloud twins and additional plugins until a concrete use case needs them. Preserve the eBPF example and compatibility tests.
+
+**When can we move on?** Demonstrate success and a failure from the user entry point. Record the release or working tree, device, reproduction steps and unverified boundaries. Record simulated phones and physical devices separately. Update the capability network only on new evidence. Keep intentional limits, such as chat messages granting no authority, as regression tests.

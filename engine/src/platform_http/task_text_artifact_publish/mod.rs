@@ -14,6 +14,9 @@ mod admission_tests;
 mod contract;
 #[cfg(test)]
 mod contract_tests;
+mod delivery;
+#[cfg(test)]
+mod delivery_tests;
 mod errors;
 mod handlers;
 #[cfg(test)]
@@ -102,7 +105,7 @@ impl TaskTextArtifactPublishHttpState {
 
 /// Standalone POST only. Workspace and CLI inclusion require separate explicit opt-in.
 pub fn build_task_text_artifact_publish_router(state: TaskTextArtifactPublishHttpState) -> Router {
-    routes()
+    publication_routes()
         .fallback(not_found)
         .layer(middleware::from_fn(security::response_headers))
         .with_state(state)
@@ -110,6 +113,13 @@ pub fn build_task_text_artifact_publish_router(state: TaskTextArtifactPublishHtt
 
 /// Fallback-free route for explicitly selected original-storage workspace composition.
 pub(super) fn routes() -> Router<TaskTextArtifactPublishHttpState> {
+    publication_routes().route(
+        "/platform/v1/tasks/{task_id}/delivery-receipts/{revision}",
+        any(delivery::dispatch),
+    )
+}
+
+fn publication_routes() -> Router<TaskTextArtifactPublishHttpState> {
     Router::new().route(
         "/platform/v1/tasks/{task_id}/text-artifacts",
         any(handlers::dispatch),

@@ -12,8 +12,10 @@ The six main interface dictionaries had 885 entries each in 0.8.1. With the touc
 plugin catalog, third-party permissions, version checks, eBPF lesson exchange, OS eligibility,
 model text exchange and assistant guidance, that grew to 994 in 0.8.4.
 The dashboard, sign-in help, Lese progress controls, event filters and module details brought the total to **1,008 entries** in 0.8.5.
-After the tag the [local draft](editor.md#local-draft) adds three entries, bringing each main dictionary to **1,011 entries**.
-The independent editor bundles its own 67 messages in each of the six languages. Its bookmark can retain the language without changing workspace preferences.
+[Local draft](editor.md#local-draft) added three entries in 0.8.6, bringing each main dictionary to **1,011 entries**.
+[Local files](local-files.md) adds three more, bringing each main dictionary to **1,014 entries**.
+Both editions share 75 messages per language. The website adds 39 for encrypted saves, unlocking, conflicts and recovery.
+The independent editor bundles its own 71 messages in each of the six languages. Its bookmark can retain the language without changing workspace preferences.
 The Traditional Chinese dictionaries are in `frontend/src/i18n/locales/zhHant*.ts`.
 Switching languages preserves task titles, file names, drafts, comments and code as entered.
 

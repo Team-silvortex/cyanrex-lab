@@ -30,6 +30,7 @@ review_preflight_tests=(
   roster::postgres_platform_review_roster_decisions
   roster::postgres_platform_review_roster_visibility
   roster::postgres_platform_review_roster_wire
+  roster::postgres_platform_collaboration_binds_private_workspace_and_named_audience
   activity::postgres_platform_review_activity_timeline
   activity::postgres_platform_review_activity_roster
   activity::postgres_platform_review_activity_wire

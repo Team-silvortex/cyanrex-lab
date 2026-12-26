@@ -17,6 +17,9 @@ use sqlx_core::connection::Connection;
 use std::{sync::Arc, time::Duration};
 use tokio::sync::Semaphore;
 
+#[path = "task_delivery_connection.rs"]
+mod delivery;
+
 pub struct PlatformTaskTextArtifactConnector {
     storage: Arc<PlatformStorageConnector>,
     workers: Arc<Semaphore>,

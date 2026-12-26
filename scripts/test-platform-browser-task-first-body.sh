@@ -9,6 +9,7 @@ cd "$first_body_browser_root"
 first_body_browser_cases=(
   behavior::postgres_platform_browser_task_first_body_plain_confirms_artifact_then_empty_task_replacement
   behavior::postgres_platform_browser_task_first_body_plain_revoked_put_retains_artifact_and_empty_task
+  delivery::postgres_platform_browser_task_delivery_checks_original_after_lost_reply
 )
 for first_body_browser_case in "${first_body_browser_cases[@]}"; do
   cargo test --manifest-path engine/Cargo.toml --locked --test platform_browser_task_first_body_tdd "$first_body_browser_case" -- --ignored --list | grep -Fx "$first_body_browser_case: test"

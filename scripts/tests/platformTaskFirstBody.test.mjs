@@ -47,7 +47,8 @@ test("first-text real cases require original SQL waits and exact independent sel
   for (const value of ["CYANREX_TEST_DATABASE_URL:?", "CYANREX_PLAYWRIGHT_MODULE:?", "CYANREX_CHROMIUM_PATH:?",
     "--locked --test platform_browser_task_first_body_tdd", "--ignored --list", "grep -Fx", "--ignored --exact",
     "behavior::postgres_platform_browser_task_first_body_plain_confirms_artifact_then_empty_task_replacement",
-    "behavior::postgres_platform_browser_task_first_body_plain_revoked_put_retains_artifact_and_empty_task"])
+    "behavior::postgres_platform_browser_task_first_body_plain_revoked_put_retains_artifact_and_empty_task",
+    "delivery::postgres_platform_browser_task_delivery_checks_original_after_lost_reply"])
     assert.ok(runner.includes(value), value);
   assert.doesNotMatch(runner, /initdb|pg_ctl|\bGRANT\b|\bDATABASE_URL=|\|\|\s*true/);
   const behavior = await read("engine/tests/platform_browser_task_first_body/behavior.rs");
@@ -59,4 +60,18 @@ test("first-text real cases require original SQL waits and exact independent sel
   const browser = await read("engine/tests/platform_browser_task_first_body/browser.mjs");
   assert.match(browser, /ignoreHTTPSErrors: false/);
   assert.doesNotMatch(browser, /\.route\(|route\.fulfill|addCookies\(|ignoreHTTPSErrors:\s*true|ignore-certificate-errors/);
+});
+
+test("delivery runs both isolated UI checks and the real host recovery with unchanged transport boundaries", async () => {
+  const bootstrap = await read("scripts/test-platform-browser-ci.sh");
+  assert.match(bootstrap, /^node --test scripts\/tests\/platformTaskDelivery\.browser\.mjs$/m);
+  assert.match(bootstrap, /^bash scripts\/test-platform-browser-task-first-body\.sh$/m);
+  const dir = "engine/tests/platform_browser_task_first_body";
+  const browser = await read(dir + "/delivery.mjs");
+  assert.match(browser, /ignoreHTTPSErrors: false/);
+  assert.doesNotMatch(browser, /\.route\(|route\.fulfill|addCookies\(|ignoreHTTPSErrors:\s*true|ignore-certificate-errors/);
+  const recovery = await read(dir + "/delivery.rs");
+  for (const action of ["body_storage::exact_profile", "storage::assert_artifact", "storage::assert_task_named",
+    "revoke(f, first_session)", "replace_session_content_task", "exact_session(f, second_session)", "no_connections", "p.finish()"])
+    assert.ok(recovery.includes(action), action);
 });

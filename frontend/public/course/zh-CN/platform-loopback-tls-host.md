@@ -17,7 +17,11 @@
 0.8.1 版支持六种语言，包括繁体中文（`zh-Hant`）。只有同时启用 `--task-text-publication` 才开放既有固定槽正文编辑；不是 Next.js、
 教学登录、CORS 服务或代理，也不增加数据库权限。
 
+两个开关均启用时另提供三个[本机草稿交付模块](platform-loopback-host.md#本机草稿交付与回执)。回执核对限定原协议、主机和端口。HTTP 和 HTTPS 的核对单不能混用。现有交付恢复实测覆盖回环 HTTP，尚未单独验证 HTTPS 上的丢失响应场景。
+
 ## 显式私有输入
+
+要[启用邀请和审阅](platform-loopback-host.md#可选的邀请与审阅)，用 `--review-config ABS` 替换 `--config ABS`，加上 `--task-text-publication --session-ui`。TLS 参数保持原位。私有配套文件引用原格式 3 工作区。审阅命令角色和会话账本要单独准备。下方默认命令不会挂载这些路由。
 
 不带可选开关时，命令固定为 15 个参数：
 
@@ -73,8 +77,9 @@ ALPN 按 HTTP/1.1 处理。没有 HTTP/2、Upgrade 或明文回退。TLS 客户�
 创建只接受 `schema_version: 1`、`task_id`、`title`，不要求 payload、代码或 Run。登录正文／
 速率不变。换版 PUT 只接版本、预期修订及完整标题／已有引用清单；独立私人 `POST /platform/v1/text-artifacts` 保留严格五键、
 2 MiB／两秒报文限制及解码后 256 KiB 文本限制，16 KiB 解析缓冲不是正文总上限。
-两个 CLI 模式显式使用 `with_text_publication_capacities`，登录／生命周期／索引／内容／创建／换版／
+两个 CLI 模式默认使用 `with_text_publication_capacities`，登录／生命周期／索引／内容／创建／换版／
 发布七通道各四名额，可配 1–16；全部七容量验证后才拆分同一保留存储 Arc。
+启用 Task 绑定发布时，`with_task_text_publication_capacities` 额外提供第八通道，正文 POST 和回执 GET 共用其中的四个名额。
 原构造器仍是七路由／六通道且关闭发布，`with_replace_capacities` 仍验证六容量。
 全局 16 连接不保证 28 请求并发，四个真实文本文件任务名额仍独立。组合角色保留旧权限，
 仅额外三项 Artifact INSERT，见[明文宿主](platform-loopback-host.md)。

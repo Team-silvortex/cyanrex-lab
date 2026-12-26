@@ -18,6 +18,7 @@ mod expected_markers;
 use expected_markers::Identity as MarkerIdentity;
 mod presence;
 use presence::Presence;
+pub(super) mod reviews;
 mod storage_identity;
 pub(super) use storage_identity::StorageExpectation;
 #[cfg(test)]

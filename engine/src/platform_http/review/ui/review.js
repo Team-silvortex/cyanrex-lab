@@ -53,7 +53,7 @@ function selector(delegation_id, delegation_revision) {
   return { schema_version: 1, delegation_id, delegation_revision };
 }
 
-export async function request(action, data, signal) {
+export async function request(action, data, signal, onDenied) {
   valid(["preflight", "share", "invite", "revoke"].includes(action));
   const check = action === "preflight", revoke = action === "revoke";
   const expected = check ? {
@@ -67,6 +67,7 @@ export async function request(action, data, signal) {
   });
   const reader = response.body?.getReader();
   try {
+    if (!signal?.aborted && [401, 403].includes(response.status)) onDenied?.(response.status);
     valid(reader && !response.redirected && response.status === (check || revoke ? 200 : 201));
     valid(/^application\/json(?:;\s*charset=utf-8)?$/i.test(response.headers.get("content-type")));
     const bytes = new Uint8Array(4096);
@@ -231,7 +232,7 @@ export const labels = {
   clear: ["Clear and start over", "清空并重新开始", "지우고 다시 시작", "清空並重新開始"],
 };
 
-if (typeof document !== "undefined") mount();
+if (typeof document !== "undefined" && document.getElementById("task-id")) mount();
 
 function mount() {
   const el = id => document.getElementById(id);

@@ -19,7 +19,15 @@ test("Task-bound text HTTP delegates once after strict route credentials capacit
   const base = "engine/src/platform_http/task_text_artifact_publish";
   const module = dense(await read(`${base}/mod.rs`));
   assert.ok(module.includes('"/platform/v1/tasks/{task_id}/text-artifacts"'));
-  assert.equal([...module.matchAll(/\.route\(/g)].length, 1);
+  assert.deepEqual([...module.matchAll(/\.route\("([^"]+)"/g)].map(match => match[1]),
+    ["/platform/v1/tasks/{task_id}/delivery-receipts/{revision}", "/platform/v1/tasks/{task_id}/text-artifacts"]);
+  assert.ok(module.includes("publication_routes().fallback(not_found)"));
+  assert.ok(module.includes('publication_routes().route("/platform/v1/tasks/{task_id}/delivery-receipts/{revision}",any(delivery::dispatch)'));
+  const delivery = dense(await read(`${base}/delivery.rs`));
+  ordered(delivery, ["endpoint(&request)", "security::credentials(", "admission::acquire(",
+    "handle(state,id,revision,token,request).await", "admission::response(response,permit)"]);
+  ordered(delivery, ["security::request_bytes(request,true).await?", "connector.delivery_receipt(&token,id,revision).await?"]);
+  assert.doesNotMatch(delivery, /Method::(?:PUT|POST)|\.create\(|\.replace\(|\.get_session/);
   assert.ok(module.includes("Self::with_capacity(connector,4)"));
   assert.ok(module.includes("connector.create_session_task_text_artifact(token,expected,artifact,revision,text)"));
   const handler = dense(await read(`${base}/handlers.rs`));

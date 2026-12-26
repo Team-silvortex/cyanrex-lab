@@ -1,13 +1,15 @@
 # Project status
 
-Reviewed **2026-12-26**. Source version is **0.8.6**. The API compatibility baseline remains **0.3.0**. Fixed-slot Session-page saving requires both default-off publication/UI flags.
+Reviewed **2026-12-26**. Source version is **0.8.7**. The API compatibility baseline remains **0.3.0**. Fixed-slot Session-page saving requires both default-off publication/UI flags.
 
 Version 0.8.5 opens a simpler workspace with direct access to drafts and the [Lese plan](editor.md#use-lese-on-the-current-draft). Users grant access and start the action separately. Taking over preserves completed edits. Event filters and operation details open on demand.
 
 Cyanrex is a local-first **collaboration platform** that can be self-hosted. A Task can contain notes, configuration or code. Users can edit text without running it or requesting assessment. The existing eBPF teaching workflow remains supported.
-
+- **Local library in 0.8.7.** [Local files](local-files.md) on the website supports one encrypted collection, offline restart, conflict detection and interrupted saves. Both editions support selective `.cyanrex` export and local file verification. Group delivery and remote retrieval remain separate work.
+- **Delivery in 0.8.7.** [Deliver one local text](editor.md#deliver-one-local-text) appends one text to your own private draft on a self-hosted workspace. A check file lets you verify the original revision after losing a reply.
+- **Review in 0.8.7.** On a [host using `--review-config`](platform-loopback-host.md#optional-invitations-and-reviews), a saved version can be [shared, discussed, reviewed and explicitly accepted](review-http.md#invite-someone-from-a-saved-version). An owner can revoke one invitation independently. The default workspace stays private.
 - **Local editing in 0.8.6.** Sign-in and dashboard pages open a [local draft](editor.md#local-draft). Once prepared, its bookmark opens offline and the owner decides how to handle unconfirmed revisions. The [local coordinator](next-architecture.md#local-coordinator) manages only the personal copy and makes no cloud uploads.
-- **Design goals.** [Group self-hosting](next-architecture.md#groups-run-their-own-collaboration-services) should work even if nobody has a Silvortex account. Individuals can opt into a [Cloud Twin](next-architecture.md#cloud-twins-and-replaceable-hosting-services), run their own hosting service or change providers. Both goals, cross-organization work identities and selected revision publication still require separate acceptance tests.
+- **Design goals.** [Group self-hosting](next-architecture.md#groups-run-their-own-collaboration-services) should work even if nobody has a Silvortex account. Individuals can opt into a [Cloud Twin](next-architecture.md#cloud-twins-and-replaceable-hosting-services), run their own hosting service or change providers. Cross-organization identities, delegated delivery and Cloud Twins still need separate acceptance tests.
 
 The December 26 [fourth review of the schema 2 network](current-capability-network.md) separates v0.8.5 tag jobs from working-tree checks of the personal draft. Autonomous work identity, archive handover and Cloud Twins have design evidence only. The [0.7.2 snapshot](../capability-network-2026-12-07.json) retains its original [verification scope](testing-guide.md).
 
@@ -98,10 +100,8 @@ Neither mode supplies DNS/LAN hosting, an installed service, automatic restart, 
 a complete browser Task workflow. Plain loopback availability alone is not a Cookie-safe deployment plan.
 
 Introduced in 0.6.4, `--session-ui` remains off by default. The 0.8.1 panel offers six languages using thirteen fixed assets.
-Dedicated Sessions support explicit 20-entry private pages and inert text/empty-payload reopening. Strict scope/revision/pins/hash
-checks use 128 KiB index/50 MiB content wire, 16,384 frames and 32 × 256 KiB decoded limits. A narrow
-manual-Draft title/display-label save preserves pins/order/bytes/count: one 64 KiB PUT, strict HTTP 200
-metadata ACK (128 KiB/4,096 frames), not a fresh text read. Save/dirty/unknown leave dialogs default Cancel.
+Dedicated Sessions support explicit 20-entry private pages and inert text/empty-payload reopening. Strict scope/revision/pins/hash checks use 128 KiB index/50 MiB content wire, 16,384 frames and 32 × 256 KiB decoded limits. A manual draft's title or display label can change without changing pins, order, bytes or count.
+One 64 KiB PUT requires a strict HTTP 200 metadata ACK (128 KiB/4,096 frames). Save and leave dialogs default to Cancel.
 Ten seconds bounds waiting, not parsing/server work. Denial/context changes/pagehide clear private DOM
 and quarantine local work without cross-Session restore/replay; explicit discard is required to continue.
 Both publication/UI flags enable the 0.6.6 fixed-slot body editor: ordered publication uses the original
@@ -237,17 +237,16 @@ without one whole-project completion percentage.
 
 ## Next Decision Points
 
-The immediate mainline is a **private, payload-neutral Task workflow**. The 0.7.4 [R1a/R1b/R1c ledger](review-delegation-store.md) stores exact-version claims with optional SQL origins and Session owner metadata read/revoke. [R1d preflight](review-delegation-intent.md) checks an R0 intent against the participants, current Task, configured root and pinned bytes. The 0.7.5 R1e engine command lets owners issue a delegation in a separate ledger. The [R2a reviewer read](review-delegation-store.md) checks a separate Session before sharing the exact Task and pinned contents. With an explicit invitation, [R2b](review-delegation-store.md) records one independent human opinion for the owner to inspect. [R3](review-delegation-store.md) lets the original owner explicitly accept the exact revision on the basis of a current human approval. In 0.7.8, [fixed compatibility cases](testing-guide.md#timestamp-compatibility) replace the remaining Chrono test dependencies. The [delegation event outbox](review-delegation-store.md#delegation-events) adds explicit owner reads of committed issue and revoke events.
+The first step in the [proposed development order](development-order.md) has browser restart coverage. Step two covers self-delivery and receipt recovery. Step three verifies invitations, independent decisions and revocation with three sessions on one host. Physical devices, loss of site data and switching devices require separate checks.
 
-1. Extend verified plain/prefix/isolated-TLS chains to late-confirmation/uncertain delivery and
-   Cookie-safe TLS/Origin/client trust. Keep Artifact/Task outcomes and local Next drafts separate; local IDs grant no permission.
-2. The optional [R4b2 router](review-http.md) in 0.7.6 handles sharing, invitations and revocation. In 0.7.7, R4b3–R4b6 add review and acceptance by receipt, an inbox and an outbox. The owner can choose one available reviewer at a time from up to eight configured by the host and track each recipient separately. With messaging enabled, verify replies, unread status and loss of access after revocation using two separate accounts.
-   Verify independent Sessions for an owner and two reviewers on a deployed host, including roster changes, mailbox isolation, private receipt handoff and uncertain delivery, without teaching roles or a Run.
-3. Advance protected-LAN operation, distribution UI and desktop exchange only with explicit trust,
-   credential, deployment and compatibility decisions; loopback TLS is not their acceptance.
+**Reusable collaboration capabilities.** The 0.7.4 [R1a/R1b/R1c ledger](review-delegation-store.md) stores exact-version claims with optional SQL origins and Session owner metadata read/revoke. [R1d preflight](review-delegation-intent.md) checks an R0 intent against the participants, current Task, configured root and pinned bytes. The 0.7.5 R1e engine command lets owners issue a delegation in a separate ledger. The [R2a reviewer read](review-delegation-store.md) checks a separate Session before sharing the exact Task and pinned contents. With an explicit invitation, [R2b](review-delegation-store.md) records one independent human opinion for the owner to inspect. [R3](review-delegation-store.md) lets the original owner explicitly accept the exact revision on the basis of a current human approval. In 0.7.8, [fixed compatibility cases](testing-guide.md#timestamp-compatibility) replace the remaining Chrono test dependencies. The [delegation event outbox](review-delegation-store.md#delegation-events) adds explicit owner reads of committed issue and revoke events.
+The optional [R4b2 router](review-http.md) in 0.7.6 handles sharing, invitations and revocation. In 0.7.7, R4b3–R4b6 add review and acceptance by receipt, an inbox and an outbox. The owner can choose one available reviewer at a time from up to eight configured by the host and track each recipient separately. With messaging enabled, verify replies, unread status and loss of access after revocation using two separate accounts.
 
-Automatic recovery/retry, migration, generic Run scheduling, AI delegation and executable plugins
-need separate review, not incidental inclusion in private saving. This ordering promises no date or version.
+- **Private saving.** Test late confirmation and uncertain delivery for private saves, including TLS, Cookie, Origin and client trust. Keep Artifact and Task outcomes separate. Preserve independent local Next drafts. Local IDs grant no permission.
+- **Shared review.** Verify independent Sessions for an owner and two reviewers on a deployed host, including roster changes, mailbox isolation, private receipt handoff and uncertain delivery, without teaching roles or a Run.
+- **Deployment.** Protected-LAN operation, distribution UI and desktop exchange each require explicit trust, credential, deployment and compatibility decisions. Loopback TLS covers the local machine only.
+
+Automatic recovery and retry, storage migration, generic Run scheduling, AI delegation and executable plugins need separate design review.
 
 ## Verification and evidence
 

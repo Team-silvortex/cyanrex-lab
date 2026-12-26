@@ -123,6 +123,9 @@ dialog { color: var(--ink); max-width: calc(100% - 24px); max-height: calc(100dv
 dialog::backdrop { background: #0d29384f; }
 .local-target { display: flex; gap: 8px; align-items: center; overflow-wrap: anywhere; font-size: .9rem; padding: 10px 12px; background: var(--faint); border-radius: 10px; }
 .local-target span { flex-shrink: 0; color: var(--teal); }
+.local-copy-hint { flex-basis: 100%; grid-column: 1 / -1; font-size: .86rem; color: var(--muted); }
+.local-copy-text { margin: 0; padding: 12px; max-height: min(36dvh, 18rem); overflow: auto; white-space: pre-wrap;
+  font: inherit; font-size: .94rem; overflow-wrap: anywhere; border-inline-start: 3px solid var(--teal); }
 .local-confirm { margin-top: 8px; justify-content: flex-end; }
 .local-confirm button { flex: 1 1 auto; }
 [role=alert] { color: var(--danger); padding: 12px 16px; border-radius: 10px; background: #fff1ee; }

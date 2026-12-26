@@ -37,6 +37,40 @@ async fn session_ui_task_publication_is_default_off_and_changes_only_one_trusted
 }
 
 #[tokio::test]
+async fn session_ui_delivery_modules_are_private_and_only_mounted_with_text_publication() {
+    for path in [
+        "/platform/ui/delivery.js",
+        "/platform/ui/delivery-contract.js",
+        "/platform/ui/task-save/taskTextHandoff.js",
+    ] {
+        let disabled = capture(
+            super::super::routes(ORIGIN),
+            request(Method::GET, path, Body::empty()),
+        )
+        .await;
+        assert_eq!(disabled.0, StatusCode::NOT_FOUND);
+        let enabled = super::super::with_task_text_publication(ORIGIN, true);
+        let (status, headers, bytes) =
+            capture(enabled.clone(), request(Method::GET, path, Body::empty())).await;
+        assert_eq!(status, StatusCode::OK);
+        private(&headers);
+        assert_eq!(
+            headers[header::CONTENT_TYPE],
+            "text/javascript; charset=utf-8"
+        );
+        assert!(!bytes.is_empty() && bytes.len() < 64 * 1024);
+        assert!(std::str::from_utf8(&bytes).is_ok());
+        let invalid = capture(
+            enabled,
+            request(Method::GET, &format!("{path}?v=1"), unread()),
+        )
+        .await;
+        assert_ne!(invalid.0, StatusCode::OK);
+        private(&invalid.1);
+    }
+}
+
+#[tokio::test]
 async fn session_ui_task_publication_preserves_every_static_asset_byte_mime_and_csp() {
     for (path, mime) in &PATHS[1..] {
         let original = capture(

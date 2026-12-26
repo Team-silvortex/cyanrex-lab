@@ -61,9 +61,12 @@ fixtures or build-cache cleanup targets. The script catalogue below retains indi
 - `test-platform-task-first-body-browser.sh`: twelve explicit mocked Chrome cases for adding exactly
   one optional text to an explicitly read empty Draft; dual flags, Cancel/no writes, separate strict
   Artifact/Task confirmations, terminal partial outcomes, quarantine and five-language touch layout.
-- `test-platform-browser-task-first-body.sh`: two exact disposable plain SQL/browser selectors for
-  first-text publication/replacement and revoked PUT with retained Artifact/unchanged empty Task.
+- `test-platform-browser-task-first-body.sh`: three plain loopback SQL/browser checks cover first-text
+  publication, a revoked PUT leaving the Artifact and empty Task intact, and a lost delivery response.
   Actual SQL queues distinguish confirmed Artifact from pending Task; no extra grants or TLS/LAN acceptance.
+- `test-platform-browser-collaboration.sh` checks the [opt-in review host](../docs/en/platform-loopback-host.md#optional-invitations-and-reviews)
+  on disposable PostgreSQL. It tests startup refusal, HTTPS role checks and three separate Chrome sessions through
+  delivery, invitation, discussion, acceptance, restart, revision change and revocation.
 - `test-platform-task-append-body-browser.sh`: explicit mocked Chrome cases for one new final text on
   an opened nonempty Draft, unchanged/read-only prefix, exact one-POST/one-PUT review, limits and no replay.
 - `test-platform-browser-task-append-body.sh`: two exact disposable plain SQL/browser selectors for

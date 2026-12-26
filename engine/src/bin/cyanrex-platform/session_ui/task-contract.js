@@ -233,10 +233,16 @@ export async function parseContent(raw, selectedEntry, selectedScope = null) {
 // Metadata preparation only checks supplied baseline agreement. It neither rehashes those bytes
 // nor establishes that the baseline was obtained from a current authorized server response.
 export function metadataBaseline(value) {
+  const result = savedBaseline(value);
+  if (result.task.status !== "draft") invalid();
+  return result;
+}
+
+function savedBaseline(value) {
   const input = record(value, ["schema_version", "task", "manifest", "contents"]);
   if (input.schema_version !== 1) invalid();
   const baseline = task(input.task), content = manifest(input.manifest, baseline.reference.workspace);
-  if (baseline.status !== "draft" || baseline.title !== content.title
+  if (baseline.title !== content.title
     || !same(baseline.input_refs, content.payload.map(item => item.artifact))) invalid();
   const contents = list(input.contents);
   if (contents.length !== content.payload.length) invalid();
@@ -246,6 +252,16 @@ export function metadataBaseline(value) {
     text(item.text, MAX_TEXT, true);
   });
   return { task: baseline, manifest: content };
+}
+
+// Re-read exact private contents before preflight. A readable saved edition need not be editable.
+export async function sameSavedVersion(raw, snapshot) {
+  const { task, manifest } = savedBaseline(snapshot);
+  const entry = { reference: task.reference, revision: task.revision, title: task.title, status: task.status,
+    definition_ref: null, updated_at: task.updated_at, payload_items: manifest.payload.length };
+  const current = await parseContent(raw, entry, task.reference.workspace);
+  return same(current.task, task) && same(current.manifest, manifest)
+    && current.contents.every(({ text }, index) => text === snapshot.contents[index].text);
 }
 
 function metadataDescriptor(value, baseline) {

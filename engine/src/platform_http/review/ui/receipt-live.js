@@ -100,3 +100,38 @@ export function conversationPanel({ el, t, node, flow, locale, show, displayPage
     }
   };
 }
+
+// The integrated workspace starts with the participant's own inbox/outbox. Pasting
+// an older receipt remains available without putting its identifiers in navigation.
+export function workspaceAccess({ el, node, center }) {
+  if (!document.documentElement.hasAttribute("data-workspace")) return null;
+  el("share-link").href = "/platform/";
+  el("share-link").dataset.t = "workspace";
+  if (center) return null;
+  el("mail-actions").prepend(el("inbox"), el("outbox"));
+  el("conversations").classList.remove("primary");
+  el("inbox").classList.add("primary");
+  const access = node("details"), summary = node("summary"), start = el("start");
+  access.id = "receipt-access";
+  summary.dataset.t = "manualReceipt";
+  start.before(access);
+  access.append(summary, start);
+  return () => {
+    access.hidden = start.hidden;
+    if (start.hidden) access.open = false;
+  };
+}
+
+export function threadActions(row, description, label, onOpen, badge) {
+  const group = document.createElement("div"), button = document.createElement("button");
+  group.className = "thread-actions";
+  button.type = "button";
+  button.className = "open-thread";
+  button.textContent = label;
+  button.setAttribute("aria-describedby", description);
+  button.addEventListener("click", onOpen);
+  if (badge) button.append(badge);
+  group.append(button);
+  row.append(group);
+  return group;
+}

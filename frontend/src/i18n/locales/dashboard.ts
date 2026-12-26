@@ -1,7 +1,7 @@
 import type { Locale } from "../translations";
 
 type DashboardText = "title" | "start" | "subtitle" | "create" | "quickActions" | "guided" | "events" | "learn"
-  | "personal" | "personalHint" | "personalLogin";
+  | "personal" | "personalHint" | "personalLogin" | "files" | "filesLogin" | "filesHint";
 
 export const dashboardMessages = {
   "en": {
@@ -9,6 +9,9 @@ export const dashboardMessages = {
     personal: "Local draft",
     personalLogin: "Open in a new tab without signing in.",
     personalHint: "Save an encrypted copy in this browser. Unlock it later in a new tab.",
+    files: "Local files",
+    filesLogin: "Organize files without signing in.",
+    filesHint: "Make a small snapshot, or open one offline.",
     start: "Start with a draft",
     subtitle: "Add notes, documents or code. A new task draft stays in the task editor until you leave. Download it first.",
     create: "New task draft",
@@ -22,6 +25,9 @@ export const dashboardMessages = {
     personal: "本机草稿",
     personalLogin: "无需登录，在新标签页打开。",
     personalHint: "在此浏览器加密保存，随时在新标签页解锁续写。",
+    files: "本机资料库",
+    filesLogin: "免登录整理文件、打开快照。",
+    filesHint: "整理文件、导出快照，也能离线打开。",
     start: "从草稿开始",
     subtitle: "写下目标，加入笔记、文档或代码。新建的任务草稿只留在编辑页，离开前请下载。",
     create: "新建任务草稿",
@@ -35,6 +41,9 @@ export const dashboardMessages = {
     personal: "本機草稿",
     personalLogin: "免登入，在新分頁開啟。",
     personalHint: "在此瀏覽器加密儲存，隨時在新分頁解鎖續寫。",
+    files: "本機資料庫",
+    filesLogin: "免登入整理檔案、開啟快照。",
+    filesHint: "整理檔案、匯出快照，也能離線開啟。",
     start: "從草稿開始",
     subtitle: "寫下目標，加入筆記、文件或程式碼。新建的任務草稿只留在編輯頁，離開前請下載。",
     create: "新增任務草稿",
@@ -48,6 +57,9 @@ export const dashboardMessages = {
     personal: "Borrador local",
     personalLogin: "Se abre en otra pestaña sin iniciar sesión.",
     personalHint: "Guárdalo cifrado en este navegador y desbloquéalo en otra pestaña para continuar.",
+    files: "Archivos locales",
+    filesLogin: "Organiza archivos sin iniciar sesión.",
+    filesHint: "Crea una instantánea o ábrela sin conexión.",
     start: "Empieza con un borrador",
     subtitle: "Añade notas, documentos o código. El nuevo borrador de tarea solo se conserva en el editor. Descárgalo antes de salir.",
     create: "Crear borrador",
@@ -61,6 +73,9 @@ export const dashboardMessages = {
     personal: "ローカル下書き",
     personalLogin: "ログインせずに新しいタブで開けます。",
     personalHint: "このブラウザーで暗号化して保存し、新しいタブでロックを解除して再開できます。",
+    files: "ローカル資料",
+    filesLogin: "ログインせずに資料を整理できます。",
+    filesHint: "資料を整理し、スナップショットをオフラインで開けます。",
     start: "下書きから始める",
     subtitle: "メモや文書、コードを追加できます。新しいタスクの下書きは編集ページにだけ残ります。離れる前にダウンロードしてください。",
     create: "タスクの下書きを作成",
@@ -74,6 +89,9 @@ export const dashboardMessages = {
     personal: "로컬 초안",
     personalLogin: "로그인 없이 새 탭에서 엽니다.",
     personalHint: "이 브라우저에 암호화하여 저장하고 새 탭에서 잠금을 풀어 이어 쓰세요.",
+    files: "로컬 자료실",
+    filesLogin: "로그인 없이 파일을 정리하세요.",
+    filesHint: "스냅샷을 만들거나 오프라인에서 열어 보세요.",
     start: "초안으로 시작하기",
     subtitle: "메모, 문서 또는 코드를 추가하세요. 새 작업 초안은 편집 페이지에만 남으므로 떠나기 전에 다운로드하세요.",
     create: "새 작업 초안",

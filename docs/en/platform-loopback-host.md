@@ -90,8 +90,10 @@ Its actual wire-body limit is 2 MiB/two seconds, independently of the decoded 25
 The 16 KiB Hyper parser buffer remains; it is not a total-body limit. Strict DTO/body, Origin, marker, Cookie,
 method and admission rules remain unchanged, including the 32 KiB/two-second login-body limit,
 shared 64-per-60-second eligible login budget and seven separate login/lifecycle/index/content/create/replace/publish response lanes.
-Both CLI hosts use `with_text_publication_capacities` with four slots per lane; trusted capacities are 1–16.
-It validates all seven before splitting one original storage Arc into seven capabilities. Old constructors
+Both CLI hosts default to `with_text_publication_capacities` with four slots per lane; trusted capacities are 1–16.
+It validates all seven before splitting one original storage Arc into seven capabilities. With `--task-text-publication`, the CLI uses
+`with_task_text_publication_capacities`. The Task-bound text POST and delivery receipt GET share four slots on the eighth lane.
+Old constructors
 retain seven routes/six lanes with publication disabled; `with_replace_capacities` still checks all six.
 The global 16-connection gate remains, not a promise of 28 concurrent requests. Both Task write bodies
 retain the existing 64 KiB/two-second bound; text publication retains four separate actual file-job slots.
@@ -104,7 +106,7 @@ HTTPS host before broader browser or LAN deployment. Do not forward this plainte
 
 ## Optional browser Session shell
 
-Explicit `--session-ui` enables only thirteen compiled assets: `/platform/`, `/platform/ui/app.js`,
+With `--session-ui` alone, the host serves thirteen compiled assets including `/platform/`, `/platform/ui/app.js`,
 `/platform/ui/labels.js`, `/platform/ui/tasks.js`, `/platform/ui/task-edit.js`, `/platform/ui/task-contract.js`, `/platform/ui/request.js` and
 `/platform/ui/style.css`, plus `/platform/ui/body-contract.js` and the four
 `/platform/ui/task-save/{taskContentSave,taskSaveContract,taskDraft,taskPayloadLanguage}.js` mirrors.
@@ -125,6 +127,7 @@ profiles stay independent; callers cannot supply larger budgets:
 | Task index | 128 KiB | 16,384 |
 | Task content read | 50 MiB | 16,384 |
 | Manifest PUT / Task-bound text POST | 128 KiB | 4,096 |
+| Delivery receipt GET | 4 KiB | 4,096 |
 
 Login JSON stays within 32 KiB, manifest PUT within 64 KiB and Task-bound POST within 2 MiB;
 GET/logout have no body. The helper reads a guarded clone through complete bounded EOF/fatal UTF-8,
@@ -198,6 +201,61 @@ The same two flags, Cancel-focused review and separate POST 201/PUT 200 confirma
 empty text. Creation metadata alone never enables this action. Nonempty Drafts can separately append
 one final text with unchanged old labels/bytes/pins, up to 32 items; earlier items become read-only
 during append. No arbitrary removal/reorder, new endpoint/grant, retry/recovery or execution is introduced.
+
+## Local draft delivery and receipts
+
+Follow [Deliver one local text](editor.md#deliver-one-local-text). With both `--session-ui` and `--task-text-publication`, the host serves
+`/platform/ui/delivery.js`, `/platform/ui/delivery-contract.js` and `/platform/ui/task-save/taskTextHandoff.js` in addition to the thirteen base assets.
+The browser loads these modules when the delivery panel opens. The local editor never connects to this host. The copy carries one selected text and grants no authority to select a target or act on anyone's behalf.
+
+On confirmation the browser reads the private Draft again. A change from the preview stops the operation. Otherwise it makes one Task-bound text POST,
+checks the 201 receipt and issues a manifest PUT conditional on the original revision. Only a matching Task and manifest receipt confirms success.
+The two writes commit independently. A failed second step can leave private text at the host. The app does not retry. The native host handles a single request per connection.
+In tests with a persistent mock connection, a disconnect before response headers could cause browser transport replay. Each delivery uses a unique pair of artifact identifiers and the original revision constraint.
+
+The workspace with `--task-text-publication` exposes `GET /platform/v1/tasks/{task_id}/delivery-receipts/{revision}`.
+It accepts canonical Task IDs and workspace revisions starting at 2, with no query string or body. It uses the same-origin Session, fixed request marker and publication admission lane.
+The host verifies current access and the private Task in one transaction and compares adjacent historical events.
+The response is limited to schema version, Task reference, owner, workspace revision and a nullable fingerprint.
+The fingerprint covers authority, workspace, owner, Task ID, revision, title and ordered filenames, languages, artifact identifiers and content hashes.
+The browser checks it against the local file. A match confirms the original revision. Another valid edit means conflict. Missing or unverifiable evidence leaves the outcome unknown.
+The lookup returns no historical text and restores no session.
+
+`scripts/test-platform-browser-task-first-body.sh` includes a real PostgreSQL and browser check. The client discards the completed manifest reply,
+storage is checked independently, the old session is revoked and the workspace advances. A fresh session verifies the earlier revision without writing. A cancelled intent for the same text and target conflicts. A later unsubmitted copy remains unconfirmed.
+This delivery recovery check covers loopback HTTP.
+
+## Optional invitations and reviews
+
+Use this mode to [share a saved version and discuss it](review-http.md#invite-someone-from-a-saved-version) in the same workspace at `/platform/`.
+Choose **one** private input. With `--config` the workspace stays private and the review routes are absent.
+With `--review-config` both `--task-text-publication` and `--session-ui` are required.
+
+```text
+cyanrex-platform serve-loopback --uid UID --gid GID --groups GID,...|none --review-config /absolute/private/reviews.json --bind 127.0.0.1:PORT --task-text-publication --session-ui
+```
+
+For [native HTTPS](platform-loopback-tls-host.md), use `serve-loopback-tls`, specify `--cert ABS --key ABS` immediately after the bind address, and match the HTTPS origin in the workspace file. Both modes remain loopback only. If enabled, `--notify-systemd` goes immediately before `--session-ui`.
+
+**Provision first.** This requires an existing format 3 workspace, linked accounts, memberships and an administrator-provisioned [session ledger](review-delegation-store.md) in a separate namespace in the same database. Install ledger schema 3 with the correct workspace, policy and artifact mapping, plus migrations 0026 and 0027 there. Retain the trusted installation identity, binding and object IDs at provisioning time. The host does not create roles, link people, migrate tables or adopt the contents of an unknown database.
+
+The companion JSON uses the same [private file checks](platform-startup-input.md) as the workspace file (16 KiB each). Keep it outside the web root. All these fields are required.
+
+| Field | Value from provisioning |
+| --- | --- |
+| `format_version`, `workspace_config` | Number `1` and the absolute path to the original format 3 file |
+| `commands` | A separate non-owning database login, with `role`, `role_oid` and `password` |
+| `owner`, `reviewers` | One object with `principal_id` and `account_id`, then 1–8 entries with a `member` of the same shape and a unique `label`. The workspace supplies the authority. |
+| `policy` | The bound `name` and positive `version` |
+| `task`, `artifacts` | Each has `relation_oids` and matching `relation_owner_oids`. Order for tasks is schema, tasks, outbox. For artifacts use schema, artifacts, revisions, outbox. |
+| `ledger` | `namespace`, `namespace_oid`, `namespace_owner_oid`, `installation_id` (canonical UUID), `max_delegations`, `session_binding` (128 lowercase hex characters), `relation_oids`, `relation_owner_oids` and `thread_oids` |
+
+Both five-entry ledger arrays use the same order of schema, delegations, changes, reviews and acceptances. The three `thread_oids` correspond to reads, messages and receipts.
+The ordinary workspace role needs ledger namespace usage and SELECT on the first five tables. The command role checks identities, memberships and pinned content and takes row locks with narrowly scoped column grants.
+On the ledger it needs SELECT on all eight tables, UPDATE on the first five and INSERT on all except the schema table. Keep both roles separate from the administrator. Use `engine/tests/platform_browser_collaboration/provision.rs` for the exact table order, column grants and construction of the private input against disposable data. Its identities and credentials are test fixtures.
+
+**Check the installation.** Opening the workspace must still require sign-in. A save alone sends nothing. Test the two inboxes and revocation with distinct accounts as described in the [walkthrough](review-http.md#invite-someone-from-a-saved-version).
+For isolated regression tests on Linux use `bash scripts/test-platform-browser-collaboration.sh` with explicit `CYANREX_TEST_DATABASE_URL` for disposable PostgreSQL, `CYANREX_PLAYWRIGHT_MODULE` and `CYANREX_CHROMIUM_PATH`. Never point this runner at application data.
 
 ## Shutdown and failure
 

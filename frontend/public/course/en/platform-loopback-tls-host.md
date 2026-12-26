@@ -22,7 +22,11 @@ it with `--task-text-publication` enables the 0.6.6 fixed-slot body editor: sequ
 Metadata-only edits retain one PUT/no POST. This adds no Next.js/SDK/teaching login, CORS, proxy or grants;
 mock body-browser coverage does not establish real SQL saving, browser TLS or Cookie-safe deployment.
 
+With both UI and Task-bound publication enabled, the host adds three [local delivery modules](platform-loopback-host.md#local-draft-delivery-and-receipts). Check files require the original scheme, host and port. HTTP and HTTPS check files are not interchangeable. Delivery recovery has been exercised on loopback HTTP. The lost-reply scenario over HTTPS still needs separate verification.
+
 ## Explicit private inputs
+
+For [invitations and reviews](platform-loopback-host.md#optional-invitations-and-reviews), replace `--config ABS` with `--review-config ABS` and add `--task-text-publication --session-ui`. Keep the same TLS arguments. The private companion refers to the format 3 workspace. The review command role and session ledger must be provisioned separately. The default command below does not mount these routes.
 
 The unflagged 15-argument shape is:
 
@@ -90,9 +94,11 @@ creation accepts only `schema_version: 1`, `task_id` and `title`, with no payloa
 Replacement PUT takes only schema version, expected revision and the complete title/existing-reference
 manifest. The separate private `POST /platform/v1/text-artifacts` keeps its strict five-key body, 2 MiB/two-second wire limit
 and decoded 256 KiB text limit; the 16 KiB parser buffer is not a total-body limit. Login body/rate limits
-remain unchanged. Both CLI modes explicitly use `with_text_publication_capacities` with four slots in
+remain unchanged. Both CLI modes default to `with_text_publication_capacities` with four slots in
 each of seven login/lifecycle/index/content/create/replace/publish response lanes, configurable to 1–16.
-All seven capacities are checked before a single retained storage Arc is split. Old constructors keep
+All seven capacities are checked before a single retained storage Arc is split. With Task-bound publication enabled,
+`with_task_text_publication_capacities` adds an eighth lane with four slots shared by the bound text POST and receipt GET.
+Old constructors keep
 seven routes/six lanes and publication disabled; `with_replace_capacities` still validates all six.
 The global 16-connection gate remains, not guaranteed 28-request concurrency. Four actual text file-job
 slots remain independent. Combined-role provisioning retains old grants and adds only three Artifact INSERT

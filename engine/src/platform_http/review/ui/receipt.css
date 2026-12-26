@@ -130,7 +130,8 @@ details .event-line { margin-top: 4px; font-weight: 500; }
   .mail-actions { width: 100%; margin-top: 8px; }
   .mail-actions button { flex: 1; padding-inline: 6px; }
   .mail-actions #activity { flex-basis: 100%; }
-  [data-live] .mail-actions :is(#activity, #conversations) { flex-basis: 42%; }
+  [data-live] .mail-actions:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  [data-live] .mail-actions button { min-width: 0; line-height: 1.35; }
   #conversation-items .open-thread { grid-template-columns: minmax(0, 1fr); }
   .mailbox h2 { width: 100%; }
   #activity-items small { display: block; margin-inline-start: 0; }
@@ -186,4 +187,12 @@ pre { max-height: 22rem; overflow: auto; user-select: text; unicode-bidi: plaint
 }
 @media (pointer: coarse) and (max-height: 400px) {
   textarea { max-height: 70dvh; }
+}
+
+#receipt-access { margin-top: 18px; }
+#receipt-access > summary { color: var(--teal); padding-block: 12px; cursor: pointer; }
+#receipt-access[open] > summary { margin-bottom: 12px; }
+@media (max-width: 600px) {
+  html[data-workspace] #inbox-items li { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  html[data-workspace] :is(#inbox-items, #outbox-items) .thread-actions { flex-direction: row; }
 }

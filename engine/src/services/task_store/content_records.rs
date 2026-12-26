@@ -21,7 +21,7 @@ pub(super) fn encode(snapshot: &TaskContentSnapshot) -> Result<(String, String)>
     Ok((task, manifest))
 }
 
-fn decode(
+pub(super) fn decode(
     scope: WorkspaceRef,
     definitions: Option<&TaskDefinitionCatalog>,
     task: Option<String>,

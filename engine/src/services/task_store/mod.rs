@@ -19,6 +19,8 @@ mod replace;
 mod schema;
 pub(crate) use content::create_manual_content_in_transaction;
 pub(crate) use content::replace_manual_content_in_transaction;
+#[cfg(unix)]
+pub(crate) use content::{read_delivery_in_transaction, TaskDeliveryReceipt};
 pub use content::{TaskContentSnapshot, TaskContentStore};
 pub(crate) use content_index::{read_content_index_in_transaction, validate_index_page_request};
 pub use content_index::{TaskContentIndexEntry, TaskContentIndexPage, TaskContentIndexStore};

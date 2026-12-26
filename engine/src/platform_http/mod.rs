@@ -60,6 +60,7 @@ pub use file_download_manifest::{
 pub use review::sync as review_message_sync;
 #[cfg(unix)]
 pub use review::{
+    build_hosted_collaboration_router, build_platform_collaboration_router,
     build_platform_review_preflight_router, build_platform_review_router, build_review_router,
     ReviewHttpConfigError, ReviewHttpState,
 };

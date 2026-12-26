@@ -5,19 +5,8 @@ import { localDraftMessages, type LocalMessages } from "../../../i18n/locales/lo
 import type { Locale } from "../../../i18n/translations";
 import { MAX_TASK_PAYLOAD_ITEMS } from "../taskDraft";
 import { useLocalDraft, type LocalEditor } from "./useLocalDraft";
+import { isPersonalLocale, languages, preferred } from "../../personal/language";
 
-const languages: Record<Locale, string> = {
-  en: "English", "zh-CN": "简体中文", "zh-Hant": "繁體中文", es: "Español", ja: "日本語", ko: "한국어",
-};
-export const isPersonalLocale = (key: string): key is Locale => Object.hasOwn(languages, key);
-function preferred(): Locale {
-  const requested = location.hash.slice(1);
-  if (isPersonalLocale(requested)) return requested;
-  const lang = navigator.language;
-  if (/^zh(-|$)/i.test(lang)) return /^zh-(Hant|TW|HK|MO)/i.test(lang) ? "zh-Hant" : "zh-CN";
-  const code = lang.slice(0, 2);
-  return code === "es" || code === "ja" || code === "ko" ? code : "en";
-}
 type Props = { state: LocalEditor; m: LocalMessages; locale: Locale };
 const version = (m: LocalMessages, number: number) => m.version.replace("{n}", String(number));
 const savedTime = (time: number, locale: Locale) => new Date(time).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
@@ -42,10 +31,12 @@ function Review({ state: s, m }: Props) {
     first: [m.first, m.setup, m.save], remove: [m.remove, m.removeNote, m.remove],
     lock: [m.lock, m.lockNote, s.blocked ? m.back : m.lock],
     replace: [m.replace, m.importNote, m.replace], export: [m.export, m.exportNote, m.export],
+    handoff: [m.copyAction, m.copyNote, m.copyDownload],
     keep: [m.keep, m.chooseNote, m.keep], use: [m.use, m.chooseNote, m.use],
   };
   const [title, text, action] = labels[s.prompt!];
   const choice = s.edition;
+  const copy = s.prompt === "handoff" ? s.handoffItem : undefined;
   const target = choice?.draft ?? s.incoming ?? s.draft;
   return <dialog ref={ref} aria-labelledby="review-label" aria-describedby="review-detail" onCancel={event => {
     event.preventDefault();
@@ -62,13 +53,15 @@ function Review({ state: s, m }: Props) {
       <div className="local-target">
         <WorkspaceIcon name="file" size={17} />
         {choice && <span>{version(m, choice.revision)}</span>}
-        <bdi>{target.title || m.title}</bdi>
+        <bdi>{copy ? copy.filename : target.title || m.title}</bdi>
+        {copy && <bdi>{copy.language}</bdi>}
       </div>
+      {copy && <pre className="local-copy-text" data-testid="personal-copy-preview" tabIndex={0} dir="auto">{copy.text}</pre>}
       {s.prompt === "first" && <><KeyInput m={m} disabled={s.busy} /><KeyInput repeat m={m} disabled={s.busy} /></>}
       {s.error && <p role="alert">{s.error}</p>}
       <div className="local-confirm">
         <button ref={cancel} type="button" data-testid="personal-cancel" disabled={s.busy} onClick={s.close}>{m.cancel}</button>
-        <button type="submit" className={s.prompt === "first" || s.prompt === "export" ? "solid" : "danger"}
+        <button type="submit" className={s.prompt === "first" || s.prompt === "export" || copy ? "solid" : "danger"}
           data-testid="personal-confirm" disabled={s.busy}>{s.busy ? m.wait : action}</button>
       </div>
     </form>
@@ -146,18 +139,22 @@ function Editor({ state: s, m, locale }: Props) {
     <div className="local-more" hidden={!more} id="file-actions">
       <button type="button" disabled={s.busy || !!s.blocked} onClick={() => picker.current?.click()}>
         <WorkspaceIcon name="file" size={16} />{m.import}</button>
+      <button type="button" data-testid="personal-handoff" disabled={s.busy || !s.handoffItem}
+        onClick={() => { setMore(false); s.ask("handoff"); }}>
+        <WorkspaceIcon name="download" size={16} />{m.copyAction}</button>
       <button type="button" data-testid="personal-export" disabled={s.busy} onClick={() => { setMore(false); s.ask("export"); }}>
         <WorkspaceIcon name="download" size={16} />{m.export}</button>
       <button type="button" disabled={s.busy || s.draft.payload.length >= MAX_TASK_PAYLOAD_ITEMS}
         onClick={() => { setMore(false); s.add(); }}><WorkspaceIcon name="plus" size={16} />{m.add}</button>
       {saved && <button type="button" data-testid="personal-remove" className="danger"
         disabled={s.busy || s.dirty || !!s.blocked} onClick={() => { setMore(false); s.ask("remove"); }}>{m.remove}</button>}
+      {!s.handoffItem && !s.blocked && <p className="local-copy-hint">{m.copyNeedsSave}</p>}
     </div>
     <section className="local-paper">
       <input className="local-title" data-testid="personal-title" dir="auto" aria-label={m.title} placeholder={m.title}
         value={s.draft.title} readOnly={s.busy} autoComplete="off" spellCheck={false} onChange={event => s.title(event.target.value)} />
       {s.draft.payload.length > 1 && <select aria-label={m.item} data-testid="personal-items" value={s.current?.id}
-        disabled={s.busy} onChange={event => s.select(event.target.value)}>
+        disabled={s.busy || !!s.prompt} onChange={event => s.select(event.target.value)}>
         {s.draft.payload.map((item, i) => <option key={item.id} value={item.id}>{i + 1} · {item.filename}</option>)}
       </select>}
       <textarea data-testid="personal-body" spellCheck={false} autoComplete="off" dir="auto" aria-label={m.body} placeholder={m.body}

@@ -170,6 +170,17 @@ passes requests to the combined Axum router and checks the workflow through
 revocation and subsequent denied reads. The fixture supplies synthetic Sessions.
 Verify host login, TLS and deployed LAN behavior separately.
 
+### One workspace, three sign-ins
+
+For the [opt-in collaboration host](platform-loopback-host.md#optional-invitations-and-reviews) on Linux, use the same three explicit test variables, OpenSSL and a non-root process with no effective, permitted, inheritable or ambient capabilities.
+Run `node --test scripts/tests/platformTaskInvitation.browser.mjs` for the UI cases and `bash scripts/test-platform-browser-collaboration.sh` for three independent checks against disposable PostgreSQL.
+
+- Invalid pins, member mappings or grants must prevent startup before binding.
+- A client with only the usual public roots must reject the temporary TLS certificate. A client that explicitly trusts the test CA can sign in and read the roster. A changed command role must block the next read, even on a reused connection.
+- Three real Chrome contexts sign in over plain loopback. Check the handoff, independent read-only and review invitations, revocation during confirmation, discussion, submission and acceptance. Restart the host, sign in again, then change the revision. A new invitation must start without the old decision or messages. Revoking after acceptance must block further reads and preserve both decisions in PostgreSQL.
+
+The TLS case uses a private HTTP client. It does not install a certificate. These checks do not cover separate devices on a network.
+
 The 0.7.4 [R0 delegation intent](review-delegation-intent.md) adds pure exact-version contracts;
 its tests do not establish current authority, cross-user access or acceptance.
 

@@ -14,6 +14,7 @@ const cases = ["empty_and_text", "selectors", "participants", "ledger", "origina
   .concat(["pages", "visibility", "wire", "recheck"].map(name => "inbox::postgres_platform_review_inbox_" + name))
   .concat(["decisions", "wire"].map(name => "outbox::postgres_platform_review_outbox_" + name))
   .concat(["decisions", "visibility", "wire"].map(name => "roster::postgres_platform_review_roster_" + name))
+  .concat("roster::postgres_platform_collaboration_binds_private_workspace_and_named_audience")
   .concat(["timeline", "roster", "wire"].map(name => "activity::postgres_platform_review_activity_" + name))
   .concat(["persistence", "roster", "wire"].map(name => "threads::postgres_platform_review_threads_" + name))
   .concat(["persistence", "isolation", "wire"].map(name => "messages::postgres_platform_review_messages_" + name))
@@ -32,7 +33,7 @@ test("review preflight requires an explicit test database and rejects arguments"
   assertReviewSqlGuards(runner, "Set an explicit disposable PostgreSQL URL with role and database creation privileges");
 });
 
-test("all thirty-three review cases including the Gewyvern report require explicit SQL selection", async () => {
+test("all thirty-four review cases including the Gewyvern report require explicit SQL selection", async () => {
   const registration = await read("engine/tests/" + target + ".rs");
   const registered = [];
   for (const module of ["flow", "waits", "workflow", "inbox", "outbox", "roster", "activity", "threads", "messages", "conversations", "sync", "gewyvern"]) {

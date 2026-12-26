@@ -281,3 +281,69 @@ for (const [failure, reply] of [["lost", null], ["revoked", { ...history([], 1),
     assert.deepEqual(calls, [listCall(), pageCall(), pageCall({ after: 1 })]);
   });
 }
+
+for (const box of ["inbox", "outbox"]) test("direct workspace discussion from the " + box + " keeps its pair and returns to the entry", async t => {
+  const outgoingBox = box === "outbox";
+  const row = outgoingBox ? outgoing : { ...incoming, text_unread: false };
+  const peer = outgoing.entry.reviewer_id;
+  const { page, state, fits, calls } = await setup(t, {
+    reviewers: () => ({ schema_version: 1, reviewers: [{ reviewer_id: peer, label: "Ming" }] }),
+    [box]: ({ offset }) => ({ schema_version: 1, offset, items: [row.entry], next_offset: null }),
+    "message-page": () => ({ schema_version: 1, box, item: row, total: 0, messages: [], read_through: 0, first_unread: null }),
+  }, "en", 360, true, true, true, true, true);
+  await controlTime(page);
+  await mobileViewport(page);
+  assert.ok(await page.isHidden("#receipt"));
+  await page.click("#receipt-access summary");
+  assert.ok(await page.isVisible("#receipt"));
+  await page.click("#receipt-access summary");
+  await page.click("#" + box);
+  if (outgoingBox) {
+    await page.selectOption("#reviewer-choice", peer);
+    await page.click("#open-outbox");
+  }
+  await state(box);
+  const discuss = page.locator("#" + box + "-items .open-thread");
+  await reachable(discuss);
+  const before = calls.length;
+  await discuss.tap();
+  await state("thread");
+  assert.equal(calls.length, before + 1);
+  assert.deepEqual(calls.at(-1), pageCall({}, box));
+  assert.ok((await page.innerText("#thread-title")).includes(markup));
+  assert.ok(await page.isVisible("#message-text"));
+  await fits();
+  const previous = await page.innerText("#thread-back");
+  assert.ok(previous.toLowerCase().includes(box));
+  await page.click("#thread-back");
+  await state(box);
+  assert.deepEqual(calls.at(-1), { action: box, data: { schema_version: 1, offset: 0,
+    ...(outgoingBox ? { reviewer_id: peer } : {}) } });
+  assert.equal(calls.filter(row => row.action === "reviewers").length, Number(outgoingBox));
+  assert.ok(await discuss.isVisible());
+  await page.click("#clear");
+  await state("draft");
+  assert.ok(await page.isHidden("#receipt"));
+  await fits();
+});
+
+test("mobile workspace starts with two balanced rows and no automatic personal reads", async t => {
+  const { page, calls, fits } = await setup(t, {}, "zh-CN", 390, true, true, true, true, true);
+  for (const width of [320, 390, 480]) {
+    await page.setViewportSize({ width, height: 812 });
+    for (const language of ["zh-CN", "zh-Hant", "en", "ko"]) {
+      await page.selectOption("#locale", language);
+      const buttons = await page.locator("#mail-actions button").evaluateAll(nodes => nodes.map(button => {
+        const { width, height, top } = button.getBoundingClientRect();
+        return { id: button.id, width, height, top };
+      }));
+      assert.deepEqual(buttons.map(b => b.id), ["inbox", "outbox", "conversations", "activity"]);
+      assert.ok(buttons.every(b => b.width >= 120 && b.height >= 44 && b.height <= 72));
+      assert.equal(buttons[0].top, buttons[1].top);
+      assert.equal(buttons[2].top, buttons[3].top);
+      assert.ok(buttons[0].top < buttons[2].top);
+      await fits();
+    }
+  }
+  assert.deepEqual(calls, []);
+});

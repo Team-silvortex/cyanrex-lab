@@ -195,6 +195,26 @@ impl PlatformWorkspaceHttpState {
         publish_capacity: usize,
         task_publish_capacity: usize,
     ) -> Result<Self, TaskContentHttpConfigError> {
+        Self::with_shared_publication(
+            std::sync::Arc::new(storage),
+            [
+                login_capacity,
+                lifecycle_capacity,
+                index_capacity,
+                content_capacity,
+                create_capacity,
+                replace_capacity,
+                publish_capacity,
+                task_publish_capacity,
+            ],
+        )
+    }
+
+    pub(super) fn with_shared_publication(
+        storage: std::sync::Arc<PlatformStorageConnector>,
+        [login_capacity, lifecycle_capacity, index_capacity, content_capacity, create_capacity,
+            replace_capacity, publish_capacity, task_publish_capacity]: [usize; 8],
+    ) -> Result<Self, TaskContentHttpConfigError> {
         // Validate all eight before allocating any capability; never recapture a baseline.
         config::validate(
             storage.origin(),

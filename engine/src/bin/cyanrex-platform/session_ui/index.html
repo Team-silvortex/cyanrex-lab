@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/platform/ui/style.css">
   <script type="module" src="/platform/ui/app.js"></script>
 </head>
-<body data-busy="true" data-task-text-publication="disabled">
+<body data-busy="true" data-task-text-publication="disabled" data-collaboration="disabled">
   <main class="shell">
     <header class="masthead">
       <a class="brand" href="/platform/" aria-label="Cyanrex Platform"><span aria-hidden="true">C</span>Cyanrex</a>
@@ -69,6 +69,7 @@
         </div>
         <div class="session-actions">
           <button id="check-session" data-testid="check-session" class="secondary" type="button" data-i18n="check" disabled>Check session</button>
+          <button id="review-center" type="button" class="secondary" data-i18n="reviewCenter" hidden disabled>Reviews &amp; messages</button>
           <button id="logout" data-testid="logout" class="quiet-danger" type="button" data-i18n="logout" disabled>Sign out explicitly</button>
         </div>
         <p id="startup-note" class="hint" data-i18n="waitingScript">Actions stay disabled until the dedicated session script is ready.</p>
@@ -95,10 +96,23 @@
       <section id="task-content" class="task-content" aria-labelledby="task-content-title" hidden>
         <h3 id="task-content-title"></h3>
         <p id="task-content-metadata" class="hint"></p>
+        <button id="task-share" type="button" class="secondary" data-i18n="taskShare" hidden disabled>Share this version</button>
+        <p id="invite-unavailable" role="alert" data-i18n="inviteUnavailable" hidden>Sharing unavailable. Reopen the task and check your session.</p>
         <label for="task-payload-select" data-i18n="tasksPayload">Text payload</label>
         <select id="task-payload-select" disabled></select>
         <pre id="task-text" tabindex="0" aria-labelledby="task-content-title"></pre>
       </section>
+      <details id="task-delivery" hidden>
+        <summary data-i18n="deliveryTitle">Local draft delivery</summary>
+        <p id="delivery-guide" class="hint" hidden>Choose the copy prepared in the local editor, or check a past delivery without resending.</p>
+        <div class="task-actions">
+          <button id="delivery-open" class="secondary" type="button" data-i18n="deliveryOpen" disabled>Choose a copy</button>
+          <button id="delivery-check" class="secondary" type="button" data-i18n="deliveryCheck" disabled>Check a delivery</button>
+        </div>
+        <input id="delivery-copy-file" type="file" accept=".json,application/json" hidden disabled>
+        <input id="delivery-check-file" type="file" accept=".json,application/json" hidden disabled>
+        <p id="delivery-state" role="status" aria-live="polite" data-state="idle" hidden></p>
+      </details>
       <div class="task-actions">
         <button id="edit-task" type="button" class="secondary" data-i18n="metaStart" disabled>Edit Draft metadata</button>
         <button id="discard-task-edit" type="button" class="quiet-danger" data-i18n="metaDiscard" hidden disabled>Discard local changes</button>
@@ -141,6 +155,62 @@
     <div class="dialog-actions">
       <button id="cancel-save-metadata" type="button" class="secondary" data-i18n="cancelLogout" autofocus disabled>Cancel</button>
       <button id="confirm-save-metadata" type="button" class="primary" data-i18n="metaConfirm" disabled>Confirm save</button>
+    </div>
+  </dialog>
+  <dialog id="delivery-dialog" aria-labelledby="delivery-heading" aria-describedby="delivery-action">
+    <h2 id="delivery-heading" data-delivery-label="deliveryPreview">Review one text</h2>
+    <p id="delivery-action" data-delivery-label="deliveryAction">Append this text to your private draft. Its title and earlier items stay in place.</p>
+    <dl class="delivery-meta">
+      <dt data-delivery-label="deliverySource">Local copy</dt>
+      <dd id="delivery-source"><bdi id="delivery-filename"></bdi><span id="delivery-edition"></span></dd>
+      <dt data-delivery-label="deliveryTarget">Destination</dt>
+      <dd><bdi id="delivery-target"></bdi><span id="delivery-next"></span></dd>
+      <dt data-delivery-label="deliverySelf">Your identity</dt><dd class="delivery-id" id="delivery-owner"></dd>
+      <dt data-delivery-label="deliveryWorkspace">Workspace</dt>
+      <dd><span id="delivery-host"></span><span class="delivery-id" id="delivery-workspace"></span></dd>
+    </dl>
+    <details id="delivery-ids">
+      <summary data-delivery-label="deliveryIds">Task and authority identifiers</summary>
+      <dl class="delivery-meta">
+        <dt data-delivery-label="deliveryTaskId">Task</dt><dd class="delivery-id" id="delivery-task-id"></dd>
+        <dt data-delivery-label="deliveryAuthority">Authority</dt><dd class="delivery-id" id="delivery-authority"></dd>
+      </dl>
+    </details>
+    <pre class="metadata-summary" id="delivery-text" dir="auto" tabindex="0" aria-labelledby="delivery-source"></pre>
+    <p data-delivery-label="deliveryNote">Keep the check file private. It contains IDs, without text or credentials. Use it if a reply is lost.</p>
+    <button id="delivery-download" type="button" class="secondary" data-delivery-label="deliveryDownload" disabled>Save check file</button>
+    <p id="delivery-download-error" role="alert" data-delivery-label="deliveryDownloadError" hidden>Check file unavailable. Nothing was sent.</p>
+    <div class="dialog-actions">
+      <button id="delivery-cancel" type="button" class="secondary" data-i18n="cancelLogout" autofocus disabled>Cancel</button>
+      <button id="delivery-send" type="button" class="primary" data-delivery-label="deliverySend" disabled>File saved, deliver</button>
+    </div>
+  </dialog>
+  <dialog id="invite-dialog" aria-labelledby="invite-heading" aria-describedby="invite-state">
+    <h2 id="invite-heading" data-invite="heading">Share this version</h2>
+    <p id="invite-state" role="status" aria-live="polite"></p>
+    <div id="invite-fields" hidden>
+      <label for="invite-recipient" data-invite="recipient">Recipient</label>
+      <select id="invite-recipient" disabled></select>
+      <label for="invite-mode" data-invite="scope">Access</label>
+      <select id="invite-mode" disabled>
+        <option value="share" data-invite="share">Read only</option>
+        <option value="invite" data-invite="invite">Request one review</option>
+      </select>
+      <label for="invite-duration" data-invite="duration">Access period</label>
+      <select id="invite-duration" disabled>
+        <option value="900" data-invite="quarter">15 minutes</option>
+        <option value="3600" data-invite="hour" selected>1 hour</option>
+        <option value="86400" data-invite="day">1 day</option>
+        <option value="604800" data-invite="week">7 days</option>
+      </select>
+    </div>
+    <div id="invite-summary"></div>
+    <p id="invite-receipt" class="delivery-id" hidden></p>
+    <div class="dialog-actions">
+      <button type="button" id="invite-cancel" class="secondary" autofocus disabled>Cancel</button>
+      <button type="button" id="invite-preview" class="primary" data-invite="preview" hidden disabled>Check access</button>
+      <button type="button" id="invite-confirm" class="primary" hidden disabled>Confirm</button>
+      <button type="button" id="invite-center" class="primary" data-i18n="reviewCenter" hidden disabled>Reviews &amp; messages</button>
     </div>
   </dialog>
   <dialog id="task-leave-dialog" aria-labelledby="task-leave-title">

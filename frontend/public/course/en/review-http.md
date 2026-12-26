@@ -7,6 +7,28 @@ Task. For example, the owner of meeting minutes can invite a colleague, read the
 accept the approved version. This also works with an empty attachment list. Neither account
 needs a teaching role, a code payload or a Run.
 
+## Invite someone from a saved version
+
+On a [loopback host](platform-loopback-host.md) started with `--review-config`, both people sign in to the same workspace at `/platform/` with their own accounts. Use separate browser profiles on one device. This mode does not expose the host to the LAN.
+
+1. **Owner** — open the saved task, finish or discard pending edits and select **Share this version**.
+   Choose a recipient. The default is **Read only** for one hour. For a formal opinion choose **Request one review**.
+   Select **Check access**. Check the recipient, dates, task revision and every text on the list.
+   Sharing covers the **whole saved revision**, including texts already there before [delivery](editor.md#deliver-one-local-text).
+   Only the last confirmation sends the invitation. If the result is uncertain, keep the ID and check the outbox before sending anything else.
+2. **Reviewer** — open **Reviews & messages** (`/platform/reviews/receipt`), choose the inbox and open the invitation.
+   Use the discussion button on the entry to ask a question. The owner can reply from the outbox after choosing the same person.
+   Opening the discussion does not send a message. A chat message saying “approved” has no effect on the decision.
+3. **Reviewer** — on the review page check the revision, enter an opinion and confirm once. Read-only access cannot submit one.
+   **Owner** — open that person's outbox entry, check the submitted approval and separately confirm acceptance. Check the acceptance receipt after signing in again.
+4. To withdraw access, select the specific outbox entry and confirm revocation. Even a pending submission must be authorized again.
+   Other invitations remain independent. Revocation cannot erase copies already seen or saved. A new revision requires a fresh invitation and review.
+
+The combined host adds one owner-only `POST /platform/v1/reviews/audience` under the [request contract](#request-contract).
+`{"schema_version":1}` returns `schema_version`, `owner_id`, `policy` (`name`, `version`) and `reviewers` (each with `reviewer_id` and `label`).
+These are principal IDs. Account instances stay on the host. The roster reveals no task text and cannot grant access.
+The standalone reviewer list and the default `--config` workspace keep their existing routes.
+
 ## Review a Gewyvern report
 
 The offline [Gewyvern adapter](../../engine/src/domain_packs/gewyvern.rs) reads an existing

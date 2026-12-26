@@ -266,6 +266,13 @@ export function receiptFlow({ send = request, update = () => {}, listed = false,
     olderMessages(item) {
       if (currentConversation(item)) { pauseSync(); return sync(true); }
     },
+    openMailboxThread(entry) {
+      const { phase, page, reviewer_id } = state;
+      if (!live || !["inbox", "outbox"].includes(phase) || !page.items.includes(entry)) return;
+      if (listed && phase === "outbox" && entry.reviewer_id !== reviewer_id) return;
+      position = { ...currentPage(), side: phase };
+      return threadRequest("message-page", { kind: "mailbox", entry });
+    },
     openThread(item) {
       if (!threads || !["activity","conversations"].includes(state.phase) || !state.page.items.includes(item) || item.kind !== "active") return;
       if (listed && state.page.box === "outbox" && item.entry.reviewer_id !== state.reviewer_id) return;

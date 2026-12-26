@@ -92,6 +92,8 @@ mod task_commands;
 pub(crate) mod task_content_transaction;
 #[cfg(unix)]
 pub(crate) mod task_create_transaction;
+#[cfg(unix)]
+pub(crate) mod task_delivery_transaction;
 pub(crate) mod task_index_transaction;
 #[cfg(unix)]
 pub(crate) mod task_replace_transaction;

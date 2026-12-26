@@ -51,6 +51,58 @@ impl PlatformCatalogExpectation {
         })
     }
 
+    /// Derive the independent command role from the exact same trusted catalog.
+    /// The database, namespaces and their owners never come from a connection.
+    pub(in crate::platform_host) fn for_reviews(
+        &self,
+        config: PlatformHostPreflightConfig,
+        role_oid: u32,
+        task: ([u32; 3], [u32; 3]),
+        artifacts: ([u32; 4], [u32; 4]),
+    ) -> Result<(
+        Self,
+        crate::services::review_delegation_store::ReviewDelegationSqlOrigins,
+    )> {
+        use crate::services::review_delegation_store::{
+            ReviewArtifactSqlOrigin, ReviewDelegationSqlOrigins, ReviewSqlDatabaseOrigin,
+            ReviewTaskSqlOrigin,
+        };
+        let invalid = |_| PlatformHostPreflightError::InvalidConfig;
+        let target = self.config.target();
+        if self.role_oid == role_oid || target.role() == config.target().role() {
+            return Err(PlatformHostPreflightError::InvalidConfig);
+        }
+        let database = ReviewSqlDatabaseOrigin::new(
+            target.system_identifier(),
+            target.database_oid(),
+            self.database_owner_oid,
+        )
+        .map_err(invalid)?;
+        let [_, tasks, artifact] = self.namespaces;
+        let names = self.config.namespaces();
+        let tasks =
+            ReviewTaskSqlOrigin::new(names.task(), tasks.oid, tasks.owner_oid, 3, task.0, task.1)
+                .map_err(invalid)?;
+        let artifacts = ReviewArtifactSqlOrigin::new(
+            names.artifacts(),
+            artifact.oid,
+            artifact.owner_oid,
+            artifacts.0,
+            artifacts.1,
+        )
+        .map_err(invalid)?;
+        let origins =
+            ReviewDelegationSqlOrigins::new(database, tasks, Some(artifacts)).map_err(invalid)?;
+        let expected = Self::new(
+            config,
+            role_oid,
+            self.database_owner_oid,
+            self.namespaces.map(|v| v.oid),
+            self.namespaces.map(|v| v.owner_oid),
+        )?;
+        Ok((expected, origins))
+    }
+
     pub(in crate::platform_host) fn config_matches(
         &self,
         config: &PlatformHostPreflightConfig,

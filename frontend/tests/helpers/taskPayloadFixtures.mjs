@@ -5,7 +5,7 @@ import { registerHooks } from "node:module";
 // Resolve the bundler's relative TypeScript imports only while loading the test subjects.
 export async function withPayloadImports(load) {
   const resolver = registerHooks({ resolve(specifier, context, nextResolve) {
-    if (/\/src\/(features\/(tasks|ebpf)|domainPacks)\//.test(context.parentURL ?? "")
+    if (/\/src\/(features\/(tasks|ebpf|files|personal)|domainPacks)\//.test(context.parentURL ?? "")
       && /^\.{1,2}\/(?:\.{2}\/)*\w+(?:\/\w+)*$/.test(specifier)) {
       return nextResolve(specifier + ".ts", context);
     }

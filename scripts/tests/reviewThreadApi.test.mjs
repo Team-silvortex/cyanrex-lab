@@ -447,3 +447,37 @@ test("standalone flow validation accepts a previously read thread and a new arri
   assert.throws(() => checkedMessagePage({ ...body, read_through: 2 }, sent, summary, options));
   assert.throws(() => checkedMessagePage(body, { ...sent, before: 2 }, summary, options));
 });
+
+test("a mailbox can open only its exact first message page and cannot assert activity it has never read", async t => {
+  const initial = { kind: "mailbox", entry: sent };
+  const original = windowReply([], 0, 0, 0, null);
+  let requests = 0, response = original;
+  t.mock.method(globalThis, "fetch", async (url, { body }) => {
+    assert.equal(url, "/platform/v1/reviews/message-page");
+    assert.deepEqual(JSON.parse(body), outbox);
+    requests++;
+    return json(response);
+  });
+  assert.deepEqual(await query({}, initial), original);
+  for (const changed of [{ title: "Replacement" }, { reviewer_id: id(5) }, { task_revision: 4 },
+    { delegation_id: id(4) }, { task_id: id(5) }, { review_state: "commented" }]) {
+    response = { ...original, item: { ...original.item, entry: { ...sent, ...changed } } };
+    await rejected(query({}, initial));
+  }
+  for (const changed of [{ issued_at: "yesterday" }, { reviewed_at: null }, { unread: "1" },
+    { kind: "revoked" }, { text_unread: true }, { extra: true }]) {
+    response = { ...original, item: { ...original.item, ...changed } };
+    await rejected(query({}, initial));
+  }
+  assert.equal(requests, 13);
+  // A first read is not a cursor, an earlier activity snapshot or authority for a write.
+  await rejected(query({ after: 0 }, initial));
+  await rejected(query({ before: 2 }, initial));
+  await rejected(query({}, { ...initial, issued_at: issue }));
+  await rejected(query({}, initial, transcript(1)));
+  await rejected(query({}, { kind: "mailbox", entry: incoming.entry }));
+  await rejected(sync("thread", outbox, initial));
+  await rejected(sync("mark-read", mark, initial));
+  await rejected(sync("send-message", { ...outbox, text: "Hi", message_id: id(7), confirm: true }, initial));
+  assert.equal(requests, 13);
+});

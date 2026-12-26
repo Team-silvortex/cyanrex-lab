@@ -20,14 +20,14 @@ before(async () => {
 });
 after(async () => { if (dir) await rm(dir, { recursive: true, force: true }); });
 
-function loadWorker(scope = url, address = workerURL) {
+function loadWorker(scope = url, address = workerURL, source = worker) {
   const events = new Map();
   // No fetch, cache, message channel, cookie store, IDB or client APIs are supplied.
   const self = {
     location: new URL(address), registration: { scope },
     addEventListener: (name, handler) => events.set(name, handler),
   };
-  runInNewContext(worker, { self, URL, Response }, { timeout: 2000 });
+  runInNewContext(source, { self, URL, Response }, { timeout: 2000 });
   assert.deepEqual([...events.keys()], ["fetch"]);
   return changes => {
     let reply;
@@ -90,4 +90,52 @@ test("the standalone HTML retains its no-worker policy", async () => {
   assert.match(csp, /default-src 'none'/);
   assert.doesNotMatch(csp, /worker-src/);
   assert.doesNotMatch(standalone, /\/personal\/offline\.js/);
+});
+
+test("file library has one dedicated local store and cannot claim the editor or account", async () => {
+  const files = origin + "/personal/files.html";
+  const script = origin + "/personal/files-offline.js";
+  const output = await builder.buildFilesEntry(dir);
+  const source = await readFile(join(dir, "files-offline.js"), "utf8");
+  const document = await readFile(output, "utf8");
+  assert.equal(output, join(dir, "files.html"));
+  assert.match(document, /indexedDB\.open/);
+  assert.match(document, /cyanrex\.personal-files/);
+  assert.ok(!/\/auth\/me|__NEXT_DATA__|\/platform\/v1\/|localStorage|sessionStorage|cyanrex_locale/.test(document));
+  assert.ok(!/cyanrex\.personal-draft|cyanrex\.local-draft|cyanrex\.task-draft/.test(document));
+  assert.ok(!/cyanrex\.personal-files/.test(html));
+  const handle = loadWorker(files, script, source);
+  for (const fragment of ["", ...interfaceLocales.map(locale => "#" + locale)]) {
+    const reply = await handle({ url: files + fragment });
+    assert.equal(reply.status, 200);
+    assert.ok(await reply.text() === document);
+    assert.match(reply.headers.get("content-security-policy"), /connect-src 'none'/);
+    assert.equal(reply.headers.get("cache-control"), "no-store");
+    assert.equal(reply.headers.get("x-frame-options"), "DENY");
+  }
+  for (const changes of [
+    {}, { url: workerURL }, { url: script }, { url: origin + "/login" }, { url: files + "?foo=1" },
+    { url: files + "#not-a-locale" }, { url: files, method: "POST" }, { url: files, destination: "iframe" },
+  ]) assert.equal(handle(changes), undefined);
+  assert.equal(loadWorker(files, workerURL, source)({ url: files }), undefined);
+  assert.equal(loadWorker(url, script, source)({ url: files }), undefined);
+  assert.equal(loadWorker()({ url: files }), undefined);
+  assert.ok(await readFile(join(dir, "draft.html"), "utf8") === html);
+  assert.ok(await readFile(join(dir, "offline.js"), "utf8") === worker);
+});
+
+test("portable file library boots with no site, worker, storage or bundled user content", async () => {
+  const file = await builder.buildPortableFiles(dir);
+  assert.equal(file, join(dir, "cyanrex-local-files.html"));
+  const standalone = await readFile(file, "utf8");
+  const policy = standalone.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1];
+  assert.match(policy, /connect-src 'none'/);
+  assert.doesNotMatch(policy, /worker-src/);
+  assert.ok(!/serviceWorker|indexedDB|\/personal\/files-offline\.js|__NEXT_DATA__|\/auth\/me/.test(standalone));
+  for (const tag of ["script", "style"]) {
+    const blocks = [...standalone.matchAll(new RegExp("<" + tag + ">([\\s\\S]*?)</" + tag + ">", "g"))];
+    assert.equal(blocks.length, 1);
+    const hash = createHash("sha256").update(blocks[0][1]).digest("base64");
+    assert.ok(policy.includes(tag + "-src 'sha256-" + hash + "'"));
+  }
 });

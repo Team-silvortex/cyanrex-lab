@@ -9,11 +9,16 @@ mod catalog;
 mod commands;
 #[path = "content_create.rs"]
 mod create;
+#[cfg(unix)]
+#[path = "content_delivery.rs"]
+mod delivery;
 #[path = "content_records.rs"]
 mod records;
 #[path = "content_replace.rs"]
 mod replacement;
 pub(crate) use create::create_manual_content_in_transaction;
+#[cfg(unix)]
+pub(crate) use delivery::{read_delivery_in_transaction, TaskDeliveryReceipt};
 pub(super) use records::read_content_record;
 pub(crate) use replacement::replace_manual_content_in_transaction;
 

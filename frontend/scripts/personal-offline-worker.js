@@ -1,6 +1,6 @@
-// The build injects the public editor and its policy. No fetch, Cache Storage or draft access.
-const entry = new URL("/personal/draft.html", self.location.origin).href;
-const worker = new URL("/personal/offline.js", self.location.origin).href;
+// Each build fixes one exact public page, script and policy. No fetch, Cache Storage or content access.
+const entry = new URL(pagePath, self.location.origin).href;
+const worker = new URL(scriptPath, self.location.origin).href;
 // Chromium can retain the navigation fragment in the worker's request URL.
 const targets = new Set([entry, ...["en", "zh-CN", "zh-Hant", "ko", "ja", "es"].map(code => entry + "#" + code)]);
 self.addEventListener("fetch", event => {

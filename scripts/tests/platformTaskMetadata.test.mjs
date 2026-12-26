@@ -234,7 +234,7 @@ test("twelve mocked Chrome cases and one distinct original-storage selector are 
   assert.ok(bootstrap.includes("node --test scripts/tests/platformMetadataCdp.browser.mjs"));
   const runners = ["review-browser", "session-ui-browser", "task-reader-browser", "task-metadata-browser",
     "task-create-browser", "task-body-browser", "task-first-body-browser", "task-append-body-browser", "task-reference-removal-browser", "browser-session", "browser-tasks", "browser-task-metadata",
-    "browser-task-create", "browser-task-body", "browser-task-first-body", "browser-task-append-body", "browser-task-reference-removal"].map(name => `test-platform-${name}.sh`);
+    "browser-task-create", "browser-task-body", "browser-task-first-body", "browser-collaboration", "browser-task-append-body", "browser-task-reference-removal"].map(name => `test-platform-${name}.sh`);
   assert.deepEqual([...bootstrap.matchAll(/^bash scripts\/(test-platform-[\w-]+\.sh)$/gm)].map(match => match[1]).sort(), runners.sort());
   const bodyBrowser = await read("scripts/tests/platformTaskBody.browser.mjs");
   for (const value of ["absent, disabled or unrecognized host capability", "never publishes bodies",

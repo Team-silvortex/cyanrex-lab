@@ -10,12 +10,18 @@ use axum::{
 };
 use std::{future::poll_fn, pin::Pin, sync::Arc, time::Duration};
 
+mod delivery_assets;
+mod invitation_assets;
+#[cfg(test)]
+mod invitation_tests;
+
 const POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; worker-src 'none'";
 
 #[derive(Clone)]
 struct UiState {
     origin: Arc<str>,
     task_text_publication: bool,
+    collaboration: bool,
 }
 
 #[cfg(test)]
@@ -24,9 +30,17 @@ pub(super) fn routes(origin: &str) -> Router {
 }
 
 pub(super) fn with_task_text_publication(origin: &str, task_text_publication: bool) -> Router {
+    build(origin, task_text_publication, false)
+}
+
+pub(super) fn with_collaboration(origin: &str) -> Router {
+    build(origin, true, true)
+}
+
+fn build(origin: &str, task_text_publication: bool, collaboration: bool) -> Router {
     // Private CLI composition already checked this exact Origin against scheme/literal bind.
     // Closed compile-time assets only: no request-selected path, disk root, renderer or proxy.
-    Router::new()
+    let router = Router::new()
         .route("/platform/", any(dispatch))
         .route("/platform/ui/app.js", any(dispatch))
         .route("/platform/ui/labels.js", any(dispatch))
@@ -42,11 +56,23 @@ pub(super) fn with_task_text_publication(origin: &str, task_text_publication: bo
         .route(
             "/platform/ui/task-save/taskPayloadLanguage.js",
             any(dispatch),
-        )
+        );
+    let router = if task_text_publication {
+        router.merge(delivery_assets::routes())
+    } else {
+        router
+    };
+    let router = if collaboration {
+        router.merge(invitation_assets::routes())
+    } else {
+        router
+    };
+    router
         .layer(middleware::from_fn(response_headers))
         .with_state(UiState {
             origin: Arc::from(origin),
             task_text_publication,
+            collaboration,
         })
 }
 
@@ -117,7 +143,7 @@ fn asset(path: &str) -> Option<(&'static str, &'static str, &'static str)> {
             include_str!("session_ui/task-save/taskPayloadLanguage.js"),
             "script",
         ),
-        _ => return None,
+        _ => return delivery_assets::asset(path).or_else(|| invitation_assets::asset(path)),
     })
 }
 
@@ -208,11 +234,22 @@ async fn dispatch(State(state): State<UiState>, request: Request) -> Response {
         Ok(Ok(())) if dest == "document" && state.task_text_publication => (
             [(header::CONTENT_TYPE, mime)],
             // This fixed host capability is a UI hint, never request input or authorization.
-            content.replacen(
-                "data-task-text-publication=\"disabled\"",
-                "data-task-text-publication=\"enabled\"",
-                1,
-            ),
+            {
+                let html = content.replacen(
+                    "data-task-text-publication=\"disabled\"",
+                    "data-task-text-publication=\"enabled\"",
+                    1,
+                );
+                if state.collaboration {
+                    html.replacen(
+                        r#"data-collaboration="disabled""#,
+                        r#"data-collaboration="enabled""#,
+                        1,
+                    )
+                } else {
+                    html
+                }
+            },
         )
             .into_response(),
         Ok(Ok(())) => ([(header::CONTENT_TYPE, mime)], content).into_response(),

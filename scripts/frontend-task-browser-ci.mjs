@@ -11,7 +11,7 @@ export const browserFiles = ["tests/taskPayloadEditor.browser.mjs", "tests/edito
   "tests/taskNavigation.browser.mjs", "tests/taskTextFiles.browser.mjs", "tests/taskPayloadImport.browser.mjs",
   "tests/taskPluginPlatform.browser.mjs", "tests/ebpfTeachingPayload.browser.mjs", "tests/textJob.browser.mjs",
   "tests/leseTaskHost.browser.mjs", "tests/localDraftStore.browser.mjs", "tests/localDraftPreview.browser.mjs",
-  "tests/personalEntry.browser.mjs"];
+  "tests/personalEntry.browser.mjs", "tests/localFiles.browser.mjs", "tests/localCollection.browser.mjs"];
 const baseUrl = "http://127.0.0.1:3217";
 const failureCodes = new Set(["build-missing", "chrome-unavailable",
   "chrome-lookup-timeout", "chrome-lookup-pipe-timeout", "chrome-lookup-failed",

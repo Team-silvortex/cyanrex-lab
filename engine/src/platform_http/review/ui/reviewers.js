@@ -8,16 +8,24 @@ function exact(value, keys) {
     && Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key)));
 }
 
-export async function loadReviewers(signal) {
+export const loadReviewers = signal => readList(signal);
+
+export function loadAudience(signal, owner, denied) {
+  valid(typeof owner === "string" && typeof denied === "function");
+  return readList(signal, { owner, denied });
+}
+
+async function readList(signal, audience) {
   let reader;
   try {
     signal.throwIfAborted();
-    const response = await fetch("/platform/v1/reviews/reviewers", {
+    const response = await fetch(audience ? "/platform/v1/reviews/audience" : "/platform/v1/reviews/reviewers", {
       method: "POST", mode: "same-origin", credentials: "same-origin", cache: "no-store", redirect: "error",
       referrerPolicy: "same-origin", signal, body: JSON.stringify({ schema_version: 1 }),
       headers: { "Content-Type": "application/json", "X-Cyanrex-Platform-Request": "1" },
     });
     reader = response.body?.getReader();
+    if (audience && !signal.aborted && [401, 403].includes(response.status)) audience.denied(response.status);
     valid(reader && response.status === 200 && !response.redirected
       && /^application\/json(?:;\s*charset=utf-8)?$/i.test(response.headers.get("content-type")));
     const bytes = new Uint8Array(4096);
@@ -32,7 +40,13 @@ export async function loadReviewers(signal) {
     }
     const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes.subarray(0, size));
     const data = JSON.parse(text);
-    exact(data, ["schema_version", "reviewers"]);
+    if (audience) {
+      exact(data, ["schema_version", "owner_id", "policy", "reviewers"]);
+      exact(data.policy, ["name", "version"]);
+      const { name, version } = data.policy;
+      valid(data.owner_id === audience.owner && typeof name === "string" && name.length <= 128
+        && /^[a-z][a-z0-9_-]*(?:\.[a-z][a-z0-9_-]*)+$/.test(name) && Number.isSafeInteger(version) && version > 0);
+    } else exact(data, ["schema_version", "reviewers"]);
     valid(JSON.stringify(data) === text && data.schema_version === 1
       && Array.isArray(data.reviewers) && data.reviewers.length <= 8);
     const ids = new Set(), names = new Set(), encoder = new TextEncoder();
@@ -46,6 +60,10 @@ export async function loadReviewers(signal) {
         && !/[\p{Cc}\ud800-\udfff\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/u.test(label));
       ids.add(id);
       names.add(label);
+    }
+    if (audience) {
+      valid(!ids.has(audience.owner));
+      return data;
     }
     return data.reviewers;
   } catch {

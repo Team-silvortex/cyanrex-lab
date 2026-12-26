@@ -174,6 +174,16 @@ pub(super) async fn assert_task(
     reference: &ArtifactRef,
     saved: bool,
 ) {
+    assert_task_named(f, original, reference, saved, TITLE).await
+}
+
+pub(super) async fn assert_task_named(
+    f: &Fixture,
+    original: &TaskContentSnapshot,
+    reference: &ArtifactRef,
+    saved: bool,
+    title: &str,
+) {
     let actual = current(f).await;
     if !saved {
         assert_eq!(actual, *original);
@@ -184,12 +194,12 @@ pub(super) async fn assert_task(
         assert_eq!(actual.task.status, original.task.status);
         assert_eq!(actual.task.definition, None);
         assert_eq!(u64::from(actual.task.revision), 2);
-        assert_eq!(actual.task.title, TITLE);
+        assert_eq!(actual.task.title, title);
         assert_eq!(actual.task.input_refs, vec![reference.clone()]);
         assert_eq!(
             actual.manifest,
             TaskContentManifest::new(
-                TITLE,
+                title,
                 vec![TextPayloadBinding::new(reference.clone(), FILENAME, LANGUAGE).unwrap()]
             )
             .unwrap()

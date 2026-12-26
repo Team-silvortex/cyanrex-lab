@@ -6,14 +6,15 @@ Cyanrex is a self-hosted collaboration and teaching platform built around domain
 A payload may contain notes, text files, code or configuration; code and a Run are optional.
 eBPF teaching is the first connected domain, not the definition of every Task.
 
-Use the role paths below to get started. [Project status](project-status.md) separates current
-capabilities and next decisions; the [complete reference index](reference-index.md) contains the
-implementation topics and historical records.
+Use the role paths below to get started. [Project status](project-status.md) covers current capabilities.
+The [proposed development order](development-order.md) lists priorities and acceptance criteria.
+The [complete reference index](reference-index.md) contains implementation topics and historical records.
 
 ## Choose the right workflow
 
 | Workflow | Current entry and boundary |
 |---|---|
+| Organize files offline | [Local files](local-files.md) can save one encrypted list on the website and reopen it offline. Both website and standalone HTML can export snapshots. Originals stay in place. |
 | Teach or learn eBPF | The existing teaching application connects accounts, learning records, feedback and Linux execution. |
 | Author general Task content | The browser editor owns local drafts and reviewed text-file imports; it does not save them to the platform server. |
 | Use the independent platform backend | An explicitly configured low-privilege Linux host exposes limited login, Session and owner-private Task routes on loopback, optionally with native TLS. |

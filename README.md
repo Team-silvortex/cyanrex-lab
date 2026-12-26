@@ -17,7 +17,7 @@ Code and execution are optional. Plugin compatibility depends on where the opera
 
 [Replay 13s](.github/media/stargazing-en.webp) · [Still image](.github/media/stargazing-en.png) · [Sample JSON](examples/stargazing-en.json)
 
-Version: `0.8.6`
+Version: `0.8.7`
 
 The demo uses the review UI with sample data offline. **Conversations require a host with messaging enabled.**
 The default Docker setup gives you the local draft editor and the teaching app.
@@ -54,6 +54,8 @@ On a personal instance you are the teacher. Registration starts closed.
 
 The task editor keeps changes in page memory. Download a copy before leaving. Editing here never uploads or runs your content.
 For an encrypted copy you can reopen offline, choose [Local draft](docs/en/editor.md#local-draft) on the sign-in page or dashboard. Wait for **Available offline** and bookmark the editor. Keep your passphrase safe. Exported JSON is plaintext.
+With the separate self-hosted workspace, [deliver one local text](docs/en/editor.md#deliver-one-local-text) to your private draft and verify the result after a disconnection.
+On a site built from the current source, [Local files](docs/en/local-files.md) can also save one encrypted list for offline use. Originals stay in place. You can export a plaintext snapshot of selected entries.
 To start from scratch, open the [Lese draft assistant](docs/en/editor.md#use-lese-on-the-current-draft) in the workspace. Review the steps and grant access to set the title and add a blank item. You can take over during the run.
 Check the [plugin catalog](docs/en/task-draft-publication.md#plugin-os-compatibility) for OS compatibility.
 You can also [use your own model](docs/en/ai-agent-integration.md#use-your-own-model-for-text) to process one selected text item and review the result before appending it.
@@ -70,16 +72,14 @@ Stop your personal instance with `./start.sh stop`. If startup fails, try `./sta
 | [![The Markdown plan and equipment checklist in the task editor](.github/media/draft-en.webp)](.github/media/draft-en.webp) | [![Revision 4 with the conversation and review activity side by side](.github/media/thread-en.png)](.github/media/thread-en.png) |
 | Edit your own copy and download it as JSON. | Discuss an existing server task with one reviewer. |
 
-These are separate workflows. The draft file stays on your device. For the conversation above,
-a developer must [configure the review router](docs/en/review-http.md) and
-[enable messaging](docs/en/review-http.md#two-way-text-messages) on a host with two accounts and a stored task.
-Neither the teaching app nor the default platform host mounts these pages.
+Use two accounts on a [Linux loopback host with reviews enabled](docs/en/platform-loopback-host.md#optional-invitations-and-reviews).
+Start with an existing task or [deliver one saved text](docs/en/editor.md#deliver-one-local-text) to your own private draft.
+Saving it leaves access private. The default platform host and the teaching app keep their existing setup.
 
-1. **Invite a reviewer.** As the owner, open `/platform/reviews`, switch from read-only sharing to a review invitation,
-   check the recipient and revision, then confirm.
-2. **Talk through the details.** Sign in separately. On `/platform/reviews/receipt`, open **Conversations**,
-   then **Sent** or **Received**. Open the share and choose **Send message** to reply.
-   The visible conversation checks for replies and loads older messages 20 at a time.
+1. **Invite a reviewer.** In `/platform/`, open the saved task and choose **Share this version**.
+   Switch from read-only access to **Request one review**. Check the recipient, expiration and all texts on this revision, then confirm.
+2. **Talk through the details.** Sign in separately. In [Reviews & messages](docs/en/review-http.md#invite-someone-from-a-saved-version),
+   open the discussion from your inbox or outbox. The visible conversation checks for replies and loads older messages 20 at a time.
 3. **Decide on that revision.** The reviewer can approve, request changes or comment.
    The owner can accept an approval for that version. A chat reply or a read marker leaves the decision unchanged.
 

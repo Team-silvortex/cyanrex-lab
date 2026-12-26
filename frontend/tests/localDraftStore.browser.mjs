@@ -5,14 +5,15 @@ import { join } from "node:path";
 import { before, test } from "node:test";
 import ts from "typescript";
 
-// Serve only the four local ES modules in a fresh browser profile. No Engine, account,
+// Serve only the local ES modules in a fresh browser profile. No Engine, account,
 // worker, storage mock or IndexedDB shim. The browser still uses real disk transactions.
 const origin = "http://127.0.0.1:33971";
 const modules = new Map();
 before(async () => {
-  for (const name of ["taskDraft", "taskPayloadLanguage", "localDraft/recovery", "localDraft/indexedStore"]) {
+  for (const name of ["taskDraft", "taskPayloadLanguage", "localDraft/recovery", "localDraft/indexedStore",
+    "../personal/record", "../personal/indexedStore"]) {
     const source = await readFile(new URL("../src/features/tasks/" + name + ".ts", import.meta.url), "utf8");
-    modules.set("/" + name, ts.transpileModule(source, {
+    modules.set(new URL(name, origin).pathname, ts.transpileModule(source, {
       compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
     }).outputText);
   }

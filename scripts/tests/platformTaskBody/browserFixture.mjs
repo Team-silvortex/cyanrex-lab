@@ -44,7 +44,8 @@ export async function setup(browser, options = {}) {
   if (options.capability !== null && options.capability !== undefined)
     html = html.replace("<body", `<body data-task-text-publication="${options.capability}"`);
   const assets = new Map([["/platform/", { type: "text/html; charset=utf-8", body: html }]]);
-  for (const file of files) {
+  const extra = options.capability === "enabled" ? ["delivery.js", "delivery-contract.js", "task-save/taskTextHandoff.js"] : [];
+  for (const file of [...files, ...extra]) {
     assets.set(`/platform/ui/${file}`, {
       type: `${file.endsWith("css") ? "text/css" : "text/javascript"}; charset=utf-8`,
       body: await readFile(new URL(file, root)),
@@ -80,6 +81,8 @@ export async function setup(browser, options = {}) {
     }
     response.writeHead(404, headers); response.end();
   });
+  // The native loopback host serves one request per connection (keep_alive(false)).
+  if (options.singleRequest) server.maxRequestsPerSocket = 1;
   await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
   const origin = `http://127.0.0.1:${server.address().port}`;
   let context;

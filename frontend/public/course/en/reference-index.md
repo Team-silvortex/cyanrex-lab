@@ -24,6 +24,7 @@ entry points and project status to determine actual runtime wiring.
 Use the map for current wiring, the full architecture for implementation detail, and the target architecture for design direction. Dated maturity scores remain evidence, not a deployment claim.
 
 - [Current project status and next decisions](project-status.md)
+- [Proposed development order and acceptance criteria](development-order.md)
 - [Current architecture and change boundaries](architecture-map.md)
 - [Current capability network and tensor context](current-capability-network.md)
 - [Detailed system architecture](architecture.md)
@@ -113,6 +114,7 @@ Code and execution are optional. Resource publication, input replacement, a Run 
 - [Content persistence and atomic editing](task-content-store.md)
 - [Owner private content metadata index](task-content-index.md)
 - [Current Session content and byte verification](session-task-content.md)
+- [Local files and snapshots](local-files.md)
 - [Local Task payload editor](editor.md)
 - [Reviewed local multi file text import](local-text-file-import.md)
 

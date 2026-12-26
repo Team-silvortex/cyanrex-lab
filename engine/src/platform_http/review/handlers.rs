@@ -68,10 +68,25 @@ pub(super) async fn reviewers(
     State(state): State<Arc<ReviewHttpState>>,
     request: Request,
 ) -> Result<Response, HttpError> {
+    reviewer_list(&state, request, None).await
+}
+
+pub(super) async fn audience(
+    State(state): State<Arc<ReviewHttpState>>,
+    axum::Extension(policy): axum::Extension<crate::models::collaboration::VersionedName>,
+    request: Request,
+) -> Result<Response, HttpError> {
+    reviewer_list(&state, request, Some(&policy)).await
+}
+
+async fn reviewer_list(
+    state: &ReviewHttpState,
+    request: Request,
+    policy: Option<&crate::models::collaboration::VersionedName>,
+) -> Result<Response, HttpError> {
     if request.uri().query().is_some() {
         return Err(HttpError::invalid_request());
     }
-    let state = state.as_ref();
     admitted(
         request,
         &state.origin,
@@ -83,7 +98,7 @@ pub(super) async fn reviewers(
                 .session_reviewers(&token, &state.workspace)
                 .await?
                 .ok_or_else(absent)?;
-            response::reviewers(&state.roster, &active)
+            response::reviewers(&state.roster, &active, policy)
         },
     )
     .await

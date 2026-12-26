@@ -4,6 +4,12 @@ All notable changes to Cyanrex Lab are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.8.7] - 2026-12-26
+
+- Save an encrypted [local file collection](docs/en/local-files.md), reopen it offline and share selected entries as a lightweight `.cyanrex` snapshot. Originals stay on the device.
+- [Deliver one saved text](docs/en/editor.md#deliver-one-local-text) to your private workspace draft. If the reply is lost, check the original revision without uploading the text again.
+- [Invite a reviewer](docs/en/review-http.md#invite-someone-from-a-saved-version) from a saved version on an [opt-in Linux host](docs/en/platform-loopback-host.md#optional-invitations-and-reviews). Discuss it, submit an opinion, confirm acceptance and revoke access independently.
+
 ## [0.8.6] - 2026-12-26
 
 - Open [Local draft](docs/en/editor.md#local-draft) from the sign-in page or dashboard without a workspace account. Save an encrypted copy with a separate passphrase. After setup, reopen the bookmark offline in the same browser profile.
@@ -1934,7 +1940,8 @@ cross-user collaboration. The frozen public API compatibility baseline remains 0
 The canonical package metadata advanced directly from `0.2.9` to `0.3.1`. Version `0.3.0` identifies
 the frozen API compatibility snapshot only; it was not a package release and must not be tagged.
 
-[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.6...HEAD
+[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.7...HEAD
+[0.8.7]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.6...v0.8.7
 [0.8.6]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.5...v0.8.6
 [0.8.5]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.4...v0.8.5
 [0.8.4]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.3...v0.8.4

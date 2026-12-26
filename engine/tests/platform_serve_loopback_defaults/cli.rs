@@ -57,6 +57,25 @@ fn platform_serve_cli_grammar_and_literal_bind_reject_before_sensitive_input_ope
         let mut relative = baseline.clone();
         relative[8] = "relative.json".into();
         cases.push(relative);
+        // An incomplete or ambiguous choice of collaboration input must fail
+        // before attempting to open the workspace or its companion file.
+        for tail in [
+            &[][..],
+            &["--session-ui"],
+            &["--task-text-publication"],
+            &["--session-ui", "--task-text-publication"],
+            &[
+                "--config",
+                CANARY,
+                "--task-text-publication",
+                "--session-ui",
+            ],
+        ] {
+            let mut args = baseline.clone();
+            args[7] = "--review-config".into();
+            args.extend(tail.iter().map(OsString::from));
+            cases.push(args);
+        }
         let mut huge = baseline;
         huge[10] = "x".repeat(4097).into();
         cases.push(huge);
@@ -91,6 +110,8 @@ fn platform_serve_cli_grammar_and_literal_bind_reject_before_sensitive_input_ope
     });
     for run in &runs {
         support::rejected(run, 64);
+        let hint = String::from_utf8_lossy(&run.output.stderr);
+        assert!(hint.contains("--review-config") && hint.contains("--bind ADDR"));
     }
     for run in &boundaries {
         support::rejected(run, 1);

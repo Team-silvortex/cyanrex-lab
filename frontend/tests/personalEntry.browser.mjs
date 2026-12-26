@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { createServer } from "node:http";
-import { once } from "node:events";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { baseUrl, engineUrl, setupTask } from "./helpers/taskPayloadEditorBrowser.mjs";
+import { bookmarkServer, browserProfile } from "./helpers/personalBrowser.mjs";
 import { interfaceLocales } from "./helpers/interfaceLocales.mjs";
 
 let chromium, root;
@@ -20,27 +19,8 @@ before(async () => {
 });
 after(async () => { if (root) await rm(root, { recursive: true, force: true }); });
 
-async function profile(t, optionsOverride = {}) {
-  const path = await mkdtemp(join(root, "user-"));
-  let context;
-  const errors = [];
-  t.after(async () => {
-    await context?.close();
-    assert.deepEqual(errors, []);
-  });
-  async function launch(offline = false) {
-    await context?.close();
-    context = await chromium.launchPersistentContext(path, {
-      ...options, locale: "en", offline, acceptDownloads: true, ...optionsOverride,
-    });
-    context.setDefaultTimeout(10000);
-    context.on("page", page => {
-      page.on("pageerror", () => errors.push("page error"));
-      page.on("websocket", () => errors.push("unexpected socket"));
-    });
-    return context;
-  }
-  return launch;
+async function profile(t, optionsOverride) {
+  return (await browserProfile(t, optionsOverride)).launch;
 }
 
 async function openEntry(page, locale) {
@@ -333,31 +313,7 @@ test("a cold offline restart keeps the committed revision and the interrupted ca
 test("the installed editor starts with the serving process gone and cannot supply another page",
   { timeout: 55000 }, async t => {
     const launch = await profile(t, { viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
-    const documents = new Map(await Promise.all([editor, worker].map(async path => [
-      path, await readFile(new URL("../public" + path, import.meta.url)),
-    ])));
-    const requests = [];
-    const server = createServer((request, response) => {
-      requests.push([request.method, request.url]);
-      const content = documents.get(request.url);
-      if (!content) { response.writeHead(404); response.end(); return; }
-      response.writeHead(200, {
-        "Content-Type": request.url === worker ? "application/javascript" : "text/html; charset=utf-8",
-        "Cache-Control": "no-store", "Service-Worker-Allowed": editor,
-      });
-      response.end(content);
-    });
-    const stop = async () => {
-      if (!server.listening) return;
-      const closed = once(server, "close");
-      server.close();
-      server.closeAllConnections();
-      await closed;
-    };
-    t.after(stop);
-    server.listen(0, "127.0.0.1");
-    await once(server, "listening");
-    const site = "http://127.0.0.1:" + server.address().port;
+    const { site, requests, stop } = await bookmarkServer(t, editor, worker);
     const first = await (await launch()).newPage();
     await first.goto(site + editor);
     await ready(first);
@@ -535,4 +491,99 @@ test("E100 requires a reviewed file transfer and a separate personal save before
     const recovered = resumed.waitForEvent("download");
     await by(resumed, "confirm").click();
     assert.deepEqual(JSON.parse(await readFile(await (await recovered).path(), "utf8")), original);
+  });
+
+test("two exact offline bookmarks coexist after a cold restart without importing file links into the encrypted draft",
+  { timeout: 45000 }, async t => {
+    const launch = await profile(t);
+    const live = await launch();
+    const draft = await live.newPage();
+    const filesURL = baseUrl + "/personal/files.html#zh-Hant";
+    const draftURL = baseUrl + editor + "#en";
+    const text = "Only in the personal draft";
+    await draft.goto(draftURL);
+    await ready(draft);
+    await save(draft, text);
+    const files = await live.newPage();
+    const waitForShelf = page => page.locator('[data-testid="files-availability"][data-state="ready"]').waitFor();
+    await files.goto(filesURL);
+    await waitForShelf(files);
+    await files.getByTestId("files-original-input").setInputFiles({
+      name: "ephemeral.csv", mimeType: "text/csv", buffer: Buffer.from("Only in the file shelf"),
+    });
+    await files.getByTestId("files-row").waitFor();
+    assert.equal(await by(draft, "body").inputValue(), text);
+
+    const offline = await launch(true);
+    const empty = await offline.newPage();
+    assert.equal((await empty.goto(filesURL)).fromServiceWorker(), true);
+    await waitForShelf(empty);
+    await empty.getByTestId("files-add").waitFor();
+    assert.equal(await empty.getByTestId("files-language").inputValue(), "zh-Hant");
+    assert.equal(await empty.getByTestId("files-row").count(), 0);
+    assert.doesNotMatch(await empty.locator("body").innerText(), /ephemeral\.csv|Only in/);
+    assert.deepEqual(await empty.evaluate(async () => (await navigator.serviceWorker.getRegistrations())
+      .map(reg => [new URL(reg.scope).pathname, new URL(reg.active.scriptURL).pathname]).sort()),
+    [[editor, worker], ["/personal/files.html", "/personal/files-offline.js"]]);
+    const restored = await offline.newPage();
+    assert.equal((await restored.goto(draftURL)).fromServiceWorker(), true);
+    await unlock(restored);
+    assert.equal(await by(restored, "body").inputValue(), text);
+    assert.equal(await by(restored, "saved").getAttribute("data-revision"), "1");
+  });
+
+test("a cold offline bookmark hands its actual revision 3 download to an independent workspace picker",
+  { timeout: 45000 }, async t => {
+    const { site, stop } = await bookmarkServer(t, editor, worker);
+    const launch = await profile(t);
+    const initial = await (await launch()).newPage();
+    await initial.goto(site + editor + "#zh-CN"); await ready(initial);
+    await by(initial, "title").fill("Private title");
+    await save(initial, "private first edition");
+    await stop();
+
+    const page = await (await launch(true)).newPage();
+    assert.equal((await page.goto(site + editor + "#zh-CN")).fromServiceWorker(), true);
+    await unlock(page);
+    const text = "周会纪要\n确认交付这一个版本 🐲\n";
+    const revise = async (revision, value) => {
+      await by(page, "body").fill(value);
+      await by(page, "save").click();
+      await page.locator('[data-testid="personal-saved"][data-revision="' + revision + '"]').waitFor();
+    };
+    await revise(2, "private second edition"); await revise(3, text);
+    await by(page, "more").click(); await by(page, "handoff").click();
+    const [copy] = await Promise.all([page.waitForEvent("download"), by(page, "confirm").click()]);
+    assert.equal(copy.suggestedFilename(), "cyanrex-handoff-r3.json");
+    const file = join(root, copy.suggestedFilename());
+    await copy.saveAs(file);
+    await revise(4, "private fourth edition");
+
+    // Use a separate browser process and the real compiled host UI with synthetic API responses.
+    const { setup, standard } = await import("../../scripts/tests/platformTaskFirstBody/browserFixture.mjs");
+    const browser = await chromium.launch(options);
+    t.after(() => browser.close());
+    const host = await setup(browser, { api: standard, singleRequest: true });
+    try {
+      const p = host.page;
+      await p.goto(host.origin + "/platform/"); await host.session(); await host.ready();
+      await p.locator("#load-tasks").click(); await host.readState("listed"); await host.ready();
+      await p.locator("#task-list button").click(); await host.readState("empty"); await host.ready();
+      await p.locator("#task-delivery summary").click();
+      const [picker] = await Promise.all([p.waitForEvent("filechooser"), p.locator("#delivery-open").click()]);
+      await picker.setFiles(file);
+      await p.locator("#delivery-dialog[open]").waitFor();
+      assert.equal(await p.locator("#delivery-text").textContent(), text);
+      assert.equal(host.writes().length, 0);
+      const [check] = await Promise.all([p.waitForEvent("download"), p.locator("#delivery-download").click()]);
+      assert.equal(await check.failure(), null);
+      await p.locator("#delivery-send").click(); await host.ready();
+      await p.locator('#delivery-state[data-state="saved"]').waitFor();
+      assert.deepEqual(host.writes().map(r => r.method), ["POST", "PUT"]);
+      assert.equal(JSON.parse(host.posts()[0].body).text, text);
+      assert.ok(host.writes().every(r => !/private (title|first|second|fourth)|personal test fixture/i.test(r.body)));
+      assert.equal(await p.locator("#task-text").textContent(), text);
+      assert.equal(await by(page, "body").inputValue(), "private fourth edition");
+      await host.safe();
+    } finally { await host.close(); }
   });

@@ -1,5 +1,6 @@
-//! Optional owner preflight using the retained low-privilege connection. Never construct a
-//! second pool, acquire a new root baseline, install a ledger or execute a sharing command.
+//! Owner preflight stays on the retained low-privilege connection. Only the explicitly
+//! provisioned command lane has a separate pool. Neither path installs a ledger.
+pub(super) mod commands;
 mod ledger;
 mod roster;
 use super::{PlatformStorageConnectionError as ConfigError, PlatformStorageConnector};
@@ -33,6 +34,44 @@ pub struct PlatformReviewBinding {
 }
 
 impl PlatformReviewBinding {
+    pub(super) async fn verify_preflight(
+        &self,
+        storage: &PlatformStorageConnector,
+    ) -> Result<(), ConfigError> {
+        let mut connection = storage.connect().await?;
+        let mut tx = connection
+            .begin_with("BEGIN READ ONLY")
+            .await
+            .map_err(|_| ConfigError::Unavailable)?;
+        storage.verify_transaction(&mut tx).await?;
+        let ledger = &self.ledger;
+        ledger.verify(&mut tx).await?;
+        // Keep the five relation locks. Compare the actual installation, quota, scope,
+        // origins and saved binding, then discard the transaction-local search path.
+        crate::sqlx_compat::query("SELECT pg_catalog.set_config('search_path',$1,true)")
+            .bind(&ledger.namespace)
+            .execute(&mut *tx)
+            .await
+            .map_err(|_| ConfigError::Unavailable)?;
+        crate::services::review_delegation_store::verify_session_marker(
+            &mut tx,
+            ledger.namespace_oid,
+            ledger.relation_oids,
+            storage.config().scope(),
+            ledger.installation_id,
+            ledger.max_delegations,
+            &self.origins,
+            ledger.binding,
+        )
+        .await
+        .map_err(|_| ConfigError::Unavailable)?;
+        tx.commit().await.map_err(|_| ConfigError::Unavailable)?;
+        connection
+            .close()
+            .await
+            .map_err(|_| ConfigError::Unavailable)
+    }
+
     pub fn new(
         ledger: PlatformReviewLedgerExpectation,
         origins: ReviewDelegationSqlOrigins,
@@ -71,16 +110,17 @@ impl PlatformReviewBinding {
 }
 
 pub(crate) struct PlatformReviewPreflightConnector {
-    storage: PlatformStorageConnector,
+    storage: Arc<PlatformStorageConnector>,
     binding: PlatformReviewBinding,
     workers: Arc<Semaphore>,
 }
 
 impl PlatformReviewPreflightConnector {
     pub(crate) fn new(
-        storage: PlatformStorageConnector,
+        storage: impl Into<Arc<PlatformStorageConnector>>,
         binding: PlatformReviewBinding,
     ) -> Result<Self, ConfigError> {
+        let storage = storage.into();
         let config = storage.config();
         let names = config.namespaces();
         if config.scope().authority_id != binding.roster.owner().principal().authority_id
@@ -129,6 +169,9 @@ impl PlatformReviewPreflightConnector {
     }
     pub(crate) fn scope(&self) -> WorkspaceRef {
         self.storage.config().scope()
+    }
+    pub(crate) fn policy(&self) -> &VersionedName {
+        &self.binding.policy
     }
     pub(crate) fn roster(&self) -> &PlatformReviewRoster {
         &self.binding.roster

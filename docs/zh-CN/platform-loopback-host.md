@@ -80,9 +80,10 @@ Draft 标题或其已有本人准确文本引用；两种 Task 写入都不发�
 Artifact／修订 ID、标题和文本，确认 201 只返回元数据，不回显文本。实际报文正文限制为 2 MiB／两秒，
 与解码文本 256 KiB 限制独立；Hyper 16 KiB 解析缓冲不变，不是正文总上限。严格 DTO／正文、Origin、marker、Cookie、方法
 及准入规则均保留，包括登录正文 32 KiB／两秒限制、共享的每 60 秒 64 次合格登录预算，以及
-登录／生命周期／索引／内容／创建／换版／发布七个独立响应通道。两个 CLI 宿主显式使用
+登录／生命周期／索引／内容／创建／换版／发布七个基础响应通道。两个 CLI 宿主默认使用
 `with_text_publication_capacities`，各通道四名额，可信容量范围 1–16；先验证全部七容量，
-再将同一原存储 Arc 拆为七项能力。原构造器仍不启用发布，保留七路由／六通道；
+再将同一原存储 Arc 拆为七项能力。开启 `--task-text-publication` 时改用 `with_task_text_publication_capacities`，第八通道由 Task 绑定正文 POST 和交付回执 GET 共用，合计四个名额。
+原构造器仍不启用发布，保留七路由／六通道；
 `with_replace_capacities` 仍验证六容量。全局 16 连接限制不变，不保证 28 请求并发。
 两种 Task 写入正文均保留 64 KiB／两秒限制；文本发布另保留四个真实文件任务名额，
 不在完整连接或已分派业务操作外再套超时。
@@ -94,7 +95,8 @@ HTTP 不加 Secure。确认退出才清 Cookie。TCP 交付不证明浏览器收
 
 ## 可选浏览器 Session 壳
 
-显式 `--session-ui` 仅启用十三个编译内嵌资源：`/platform/`、`/platform/ui/app.js`、
+单独启用 `--session-ui` 时，以下十三个资源编译在宿主内。
+`/platform/`、`/platform/ui/app.js`、
 `/platform/ui/labels.js`、`/platform/ui/tasks.js`、`/platform/ui/task-edit.js`、`/platform/ui/task-contract.js`、`/platform/ui/request.js` 和
 `/platform/ui/style.css`，另加 `/platform/ui/body-contract.js` 及 `/platform/ui/task-save/` 下的
 `taskContentSave.js`、`taskSaveContract.js`、`taskDraft.js`、`taskPayloadLanguage.js`；不带开关时这些路径仍不存在。在配置的
@@ -114,6 +116,7 @@ HTTP 不加 Secure。确认退出才清 Cookie。TCP 交付不证明浏览器收
 | Task 正文读取 | 50 MiB | 16,384 |
 | 显示信息 PUT | 128 KiB | 4,096 |
 | Task 绑定文本 POST | 128 KiB | 4,096 |
+| 交付回执 GET | 4 KiB | 4,096 |
 
 登录 JSON 仍至多 32 KiB，清单 PUT 至多 64 KiB，Task 绑定文本 POST 至多 2 MiB；GET／退出无正文。
 帮助层先完整读取受原字节／帧上限保护的 clone，EOF 后做 fatal UTF-8 检查，再以原 Response 的
@@ -165,9 +168,10 @@ Task 执行；正常 Next.js 本地草稿编辑器仍独立，不新增认证 AP
 确认前缀及未知步骤；迟到回执不能推进。失权或离页立即清私人 DOM，后续 Session 不能恢复、
 重放、收编或删除这些结果，不自动重试。失败可能留下已发布而未挂接的私人 Artifact。
 
-四个 ESM 镜像由 `scripts/generate-platform-task-save-assets.mjs` 使用 Node 内置类型剥离，
+基础界面的四个 ESM 镜像由 `scripts/generate-platform-task-save-assets.mjs` 使用 Node 内置类型剥离，
 从 `frontend/src/features/tasks/` 下同名四份 TypeScript 源生成，不独立维护。`--check` 和六项
-生成测试拒绝漂移。Node 24.21 已做完整验证，22.22 仅验证生成后 ESM 运行；经官方 SHA-256 核验的
+生成测试拒绝漂移。本次新增的交付镜像也使用同一个生成器。以下历史验证限于原四个模块。
+Node 24.21 已做完整验证，22.22 仅验证生成后 ESM 运行；经官方 SHA-256 核验的
 Node 22.23.3 已通过生成器 `--check` 与全部六项测试，输出字节与 24.21 一致。
 
 有 dirty 或未知工作时，Task 导航、Session 检查、登录及退出均需明确丢弃确认，默认取消。
@@ -179,6 +183,57 @@ SDK 集成、新 HTTP API 或数据库权限。
 仍需两个开关、默认取消预览及独立 POST 201／PUT 200 确认，空正文也不能绕过发布。
 创建元数据不能启用此操作。非空 Draft 可另行追加一份尾文本，原显示信息／字节／pins 保留，
 最多 32 项，追加期间旧项只读；不增加任意删除／重排、新端点／权限、重试恢复或执行。
+
+## 本机草稿交付与回执
+
+按[交付一份本机正文](editor.md#交付一份本机正文)操作。独立宿主同时启用 `--session-ui` 和 `--task-text-publication` 时，
+在十三个基础资源之外提供 `/platform/ui/delivery.js`、`/platform/ui/delivery-contract.js` 和 `/platform/ui/task-save/taskTextHandoff.js`。
+展开交付区才加载这三个模块。本机编辑器不连接宿主。只交本人选定的一份正文，副本没有指定目标或授权的能力。
+
+确认时浏览器先重新读取当前私有 Draft。与预览不一致则停止。确认一致后，按现有流程发起一次 Task 绑定的正文 POST，
+校验 201 回执后再以原版号为条件 PUT 清单。只有准确的 Task 和清单回执才能确认成功。两次写入各自提交，
+第二步失败时第一步产生的私有正文可能仍在。应用不自动重发。原生宿主每条连接处理一个请求。
+测试中复用长连接的模拟服务器若在响应头之前断开，浏览器传输层可能重放请求。因此每次交付使用独立的一对条目标识和原版号约束。
+
+启用 `--task-text-publication` 的工作区提供 `GET /platform/v1/tasks/{task_id}/delivery-receipts/{revision}`。
+仅接受规范任务 ID 和从 2 开始的工作区版号，无查询串和请求体。沿用同源 Session、固定请求标记和正文发布准入。
+宿主在同一事务内核对当前访问权和私有任务记录，对照相邻的两条历史事件。响应只含格式版本、任务引用、所有者、工作区版号和可空摘要。
+摘要覆盖认证域、工作区、所有者、任务、版号、标题及有序清单中的文件名、语言、条目标识和内容摘要。
+浏览器本地比对核对单。匹配才确认原版，其他有效编辑判为冲突，缺失证据或无法验证时保持未知。查询不会返回历史正文或恢复会话。
+
+`scripts/test-platform-browser-task-first-body.sh` 包含一次真实 PostgreSQL 和浏览器验收。客户端丢弃已完成的清单写入响应，
+独立核对持久化，撤销旧会话，再推进工作区版号，以新会话只读核实原版。同一正文、同一目标下另一张已取消的核对单得到冲突，尚未提交的新版查询结果未知。这项回归只覆盖本机回环 HTTP 的交付恢复。
+
+## 可选的邀请与审阅
+
+在同一工作区的 `/platform/` [分享已保存版本并讨论](review-http.md#从已保存版本发出邀请)时使用此模式。
+启动时**二选一**。用 `--config` 保持私有工作区，不挂载审阅路由。用 `--review-config` 必须同时启用 `--task-text-publication` 和 `--session-ui`。
+
+```text
+cyanrex-platform serve-loopback --uid UID --gid GID --groups GID,...|none --review-config /absolute/private/reviews.json --bind 127.0.0.1:PORT --task-text-publication --session-ui
+```
+
+使用[原生 HTTPS](platform-loopback-tls-host.md)时，改用 `serve-loopback-tls`，在监听地址后紧接 `--cert ABS --key ABS`，工作区配置中的 HTTPS Origin 也要相符。两种模式都只监听本机回环。若启用 `--notify-systemd`，把它放在 `--session-ui` 前。
+
+**先准备存储和成员。** 需要现有的格式 3 工作区、已关联的账户和成员关系。管理员在同一数据库中的独立命名空间，按工作区、策略及 Artifact 映射安装[会话签发账本](review-delegation-store.md)的模式 3，再在其中应用迁移 0026 和 0027。准备时保留可信的安装标识、绑定值与对象编号。宿主不会自行创建角色、绑定人员、迁移表或采信陌生数据库里的配置。
+
+配套 JSON 与工作区文件均须通过[私有文件检查](platform-startup-input.md)，各限 16 KiB，放在网站根目录之外。以下字段都要提供。
+
+| 字段 | 准备时记录的值 |
+| --- | --- |
+| `format_version`、`workspace_config` | 数字 `1` 和原格式 3 文件的绝对路径 |
+| `commands` | 独立且不拥有表的数据库登录角色，含 `role`、`role_oid` 和 `password` |
+| `owner`、`reviewers` | 一位所有者，含 `principal_id` 与 `account_id`。另列 1 至 8 位接收人，每项带同样结构的 `member` 和唯一的 `label`。身份域由工作区提供。 |
+| `policy` | 绑定的 `name` 和正整数 `version` |
+| `task`、`artifacts` | 各有 `relation_oids` 和逐项对应的 `relation_owner_oids`。任务按模式表、任务、发件表排列。材料按模式表、材料、修订、发件表排列。 |
+| `ledger` | `namespace`、`namespace_oid`、`namespace_owner_oid`、`installation_id`（规范 UUID）、`max_delegations`、`session_binding`（128 位小写十六进制字符）、`relation_oids`、`relation_owner_oids` 和 `thread_oids` |
+
+账本的两个五项数组都按模式表、委托、变更、意见、接纳排列。`thread_oids` 依次为已读、消息和回执。
+原工作区角色需要账本命名空间的 USAGE 和前五表的 SELECT。命令角色核对身份、成员及指定版本内容，通过限定列的权限取得行锁。它需要账本八表的 SELECT、前五表的 UPDATE 和除模式表外的 INSERT。两者都与管理角色分开。
+精确表序、列授权和配套输入的构造方式参见 `engine/tests/platform_browser_collaboration/provision.rs`。其中账号与凭据仅用于临时测试。
+
+**检查接入。** 工作区仍要求登录。单独保存不会发出邀请。用各自的账户按[操作步骤](review-http.md#从已保存版本发出邀请)核对收发件箱和撤销效果。
+Linux 隔离回归运行 `bash scripts/test-platform-browser-collaboration.sh`。显式设置指向一次性 PostgreSQL 的 `CYANREX_TEST_DATABASE_URL`、`CYANREX_PLAYWRIGHT_MODULE` 和 `CYANREX_CHROMIUM_PATH`，切勿连接业务库。
 
 ## 停止与失败
 

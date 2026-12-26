@@ -45,19 +45,19 @@ const nextConfig = {
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
       {
-        source: "/personal/:file(draft\\.html|offline\\.js)",
+        source: "/personal/:file(draft\\.html|offline\\.js|files\\.html|files-offline\\.js)",
         headers: [
           { key: "Cache-Control", value: "no-store" },
           { key: "Referrer-Policy", value: "no-referrer" },
         ],
       },
-      {
-        source: "/personal/offline.js",
+      ...[["offline.js", "draft.html"], ["files-offline.js", "files.html"]].map(([script, page]) => ({
+        source: "/personal/" + script,
         headers: [
           { key: "Content-Security-Policy", value: "default-src 'none'; base-uri 'none'; frame-ancestors 'none'" },
-          { key: "Service-Worker-Allowed", value: "/personal/draft.html" },
+          { key: "Service-Worker-Allowed", value: "/personal/" + page },
         ],
-      },
+      })),
       {
         source: "/join",
         headers: [

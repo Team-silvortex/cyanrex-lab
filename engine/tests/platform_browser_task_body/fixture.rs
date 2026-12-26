@@ -36,7 +36,7 @@ pub(super) struct Prepared<'a> {
     pub(super) initial_sessions: String,
     tls: Option<Certificates>,
     origin: String,
-    path: PathBuf,
+    pub(super) path: PathBuf,
     original: Vec<u8>,
     material: Option<(Vec<u8>, Vec<u8>)>,
 }
@@ -100,6 +100,9 @@ impl<'a> Prepared<'a> {
         }
     }
     pub(super) fn spawn(&self) -> Running {
+        self.spawn_with("--config", &self.path)
+    }
+    pub(super) fn spawn_with(&self, flag: &str, path: &std::path::Path) -> Running {
         let identity = &self.identity;
         assert!(identity.safe_ids());
         let groups = if identity.groups.is_empty() {
@@ -126,9 +129,9 @@ impl<'a> Prepared<'a> {
                 &identity.gid[0].to_string(),
                 "--groups",
                 &groups,
-                "--config",
+                flag,
             ])
-            .arg(&self.path)
+            .arg(path)
             .args(["--bind", &self.bind.to_string()]);
         if let Some(tls) = &self.tls {
             command

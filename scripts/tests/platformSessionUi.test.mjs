@@ -72,6 +72,13 @@ test("closed compile-time static assets have no directory, fallback, storage, pr
 
 test("existing mock and real browser asset inventories stay fixed at thirteen with body editing disabled", async () => {
   const source = await read(`${ui}.rs`);
+  assert.match(source, /if task_text_publication \{\s*router\.merge\(delivery_assets::routes\(\)\)/);
+  const optIn = await read(`${ui}/delivery_assets.rs`);
+  assert.deepEqual([...optIn.matchAll(/include_str!\("([^"]+)"\)/g)].map(match => match[1]),
+    ["delivery.js", "delivery-contract.js", "task-save/taskTextHandoff.js"]);
+  assert.doesNotMatch(optIn, /\.fallback\(|ServeDir|std::(?:fs|env)|tokio::fs|PgPool|AppState|AuthService|reqwest|SetCookie/);
+  assert.deepEqual([...optIn.matchAll(/\.route\(\s*"([^"]+)"/g)].map(match => match[1]),
+    ["/platform/ui/delivery.js", "/platform/ui/delivery-contract.js", "/platform/ui/task-save/taskTextHandoff.js"]);
   const expected = [...source.matchAll(/\.route\(\s*"([^"]+)"/g)].map(match => match[1]).sort();
   assert.equal(expected.length, 13);
   for (const name of ["platformSessionUi", "platformTasks"]) {
@@ -105,7 +112,7 @@ test("static requests reject ambiguity before bounded body collection without tr
   assert.equal([...tests.matchAll(/#\[tokio::test\]/g)].length, 15);
   assert.match(tests, /#\[path = "tests\/capability\.rs"\]/);
   const capability = await read(`${ui}/tests/capability.rs`);
-  assert.equal([...capability.matchAll(/#\[tokio::test\]/g)].length, 4);
+  assert.equal([...capability.matchAll(/#\[tokio::test\]/g)].length, 5);
   for (const value of ["only_one_trusted_html_marker", "every_static_asset_byte_mime_and_csp",
     "client_inputs_cannot_select", "merged_api_routes_or_api_headers"])
     assert.ok(capability.includes(value), value);
@@ -133,7 +140,7 @@ test("browser script uses only three same-origin Session APIs and keeps ambiguou
     assert.ok(app.includes(value), value);
   assert.match(transport, /Promise\.race\(/);
   assert.match(transport, /finally\s*\{[^}]*onHandedOff/s);
-  assert.equal([...transport.matchAll(/return \{ bytes: 4096, frames: 4096 \}/g)].length, 3);
+  assert.equal([...transport.matchAll(/return \{ bytes: 4096, frames: 4096 \}/g)].length, 4);
   assert.match(transport, /\+\+frames > budget\.frames \|\| size > budget\.bytes/);
   assert.doesNotMatch(app + transport, /localStorage|sessionStorage|document\.cookie|indexedDB|console\.|setInterval|NEXT_PUBLIC|\/api\/|authorization\s*:/i);
   const html = await read(`${ui}/index.html`);

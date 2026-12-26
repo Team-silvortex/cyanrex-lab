@@ -152,12 +152,13 @@ pub fn build_review_router(state: ReviewHttpState) -> Router {
             .layer(middleware::from_fn(security::response_headers));
     }
     commands()
+        .fallback(not_found)
         .with_state(Arc::new(state))
         .layer(middleware::from_fn(security::response_headers))
 }
 
 fn retain_binding(
-    storage: PlatformStorageConnector,
+    storage: impl Into<Arc<PlatformStorageConnector>>,
     binding: PlatformReviewBinding,
     state: &mut ReviewHttpState,
 ) -> Result<PlatformReviewPreflightConnector, PlatformStorageConnectionError> {
@@ -178,16 +179,75 @@ pub fn build_platform_review_router(
     mut state: ReviewHttpState,
 ) -> Result<Router, PlatformStorageConnectionError> {
     let connector = retain_binding(storage, binding, &mut state)?;
+    Ok(review_routes(connector, state, false)
+        .fallback(not_found)
+        .layer(middleware::from_fn(security::response_headers)))
+}
+
+/// Native composition. No privileged initialization or dynamic roster selection is available.
+pub async fn build_hosted_collaboration_router(
+    storage: PlatformStorageConnector,
+    plan: crate::platform_host::PlatformReviewCommandPlan,
+) -> Result<Router, PlatformStorageConnectionError> {
+    let commands = plan.open(&storage).await?;
+    let [reads, messages, receipts] = commands.threads;
+    let state = ReviewHttpState::with_reviewers(
+        commands.source,
+        commands.workspace,
+        commands.roster,
+        storage.origin(),
+        4,
+    )
+    .and_then(|s| s.with_activity_threads(reads))
+    .and_then(|s| s.with_thread_messages(messages, receipts))
+    .map_err(|_| PlatformStorageConnectionError::InvalidConfig)?;
+    build_platform_collaboration_router(storage, commands.binding, state)
+}
+
+/// One explicit workspace for private delivery and named, independently authorized review.
+/// The private lanes and read-only preflight share the original storage, never command rights.
+/// The caller must separately provision the ledger, commands and all three discussion tables.
+pub fn build_platform_collaboration_router(
+    storage: PlatformStorageConnector,
+    binding: PlatformReviewBinding,
+    mut state: ReviewHttpState,
+) -> Result<Router, PlatformStorageConnectionError> {
+    use super::{build_platform_workspace_router, PlatformWorkspaceHttpState};
+    if !state.roster.is_listed() || state.threads.and_then(|t| t.messages).is_none() {
+        return Err(PlatformStorageConnectionError::InvalidConfig);
+    }
+    let storage = Arc::new(storage);
+    let connector = retain_binding(Arc::clone(&storage), binding, &mut state)?;
+    let workspace = PlatformWorkspaceHttpState::with_shared_publication(storage, [4; 8])
+        .map_err(|_| PlatformStorageConnectionError::InvalidConfig)?;
+    Ok(build_platform_workspace_router(workspace).merge(
+        review_routes(connector, state, true)
+            .layer(middleware::from_fn(security::response_headers)),
+    ))
+}
+
+fn review_routes(
+    connector: PlatformReviewPreflightConnector,
+    state: ReviewHttpState,
+    collaboration: bool,
+) -> Router {
     let messages = state
         .threads
         .is_some_and(|tables| tables.messages.is_some());
-    let page = ui::routes(
+    let page = ui::workspace_routes(
         &state.origin,
         state.roster.is_listed(),
         state.threads.is_some(),
         messages,
+        collaboration,
     );
     let mut app = commands();
+    if collaboration {
+        app = app.route(
+            "/platform/v1/reviews/audience",
+            any(handlers::audience).layer(axum::Extension(connector.policy().clone())),
+        );
+    }
     if state.threads.is_some() {
         app = app
             .route("/platform/v1/reviews/thread", any(handlers::thread))
@@ -212,18 +272,18 @@ pub fn build_platform_review_router(
     let checks = preflight::routes(connector, Arc::clone(&state.admission));
     // Only the retained, fully bound pair can enumerate incoming or outgoing shares. The independent
     // command router continues to require an explicit selector for each existing grant.
-    Ok(app
-        .route("/platform/v1/reviews/inbox", any(handlers::inbox))
+    app.route("/platform/v1/reviews/inbox", any(handlers::inbox))
         .route("/platform/v1/reviews/outbox", any(handlers::outbox))
         .route("/platform/v1/reviews/activity", any(handlers::activity))
         .with_state(Arc::new(state))
         .merge(checks)
         .merge(page)
-        .layer(middleware::from_fn(security::response_headers)))
 }
 
 fn commands() -> Router<Arc<ReviewHttpState>> {
-    Router::new()
-        .route("/platform/v1/reviews/{action}", any(handlers::dispatch))
-        .fallback(|| async { HttpError::new(StatusCode::NOT_FOUND, "not_found") })
+    Router::new().route("/platform/v1/reviews/{action}", any(handlers::dispatch))
+}
+
+async fn not_found() -> HttpError {
+    HttpError::new(StatusCode::NOT_FOUND, "not_found")
 }

@@ -26,9 +26,7 @@ function identifier(value) {
     && /[1-9a-f]/.test(value));
 }
 
-function revision(value) {
-  valid(Number.isSafeInteger(value) && value > 0);
-}
+function revision(value) { valid(Number.isSafeInteger(value) && value > 0); }
 
 function checkSelector(value) {
   valid(value.schema_version === 1);
@@ -36,9 +34,7 @@ function checkSelector(value) {
   revision(value.delegation_revision);
 }
 
-function matchSelector(a, b) {
-  valid(selectorKeys.every(key => a[key] === b[key]));
-}
+function matchSelector(a, b) { valid(selectorKeys.every(key => a[key] === b[key])); }
 
 export function parseReceipt(text) {
   valid(typeof text === "string" && text.length <= 4096);
@@ -158,9 +154,7 @@ export function inputBytes(input) {
   return bytes;
 }
 
-export function listedReceipt({ schema_version, delegation_id, delegation_revision }) {
-  return { schema_version, delegation_id, delegation_revision };
-}
+export const listedReceipt = row => Object.fromEntries(selectorKeys.map(key => [key, row[key]]));
 
 export function listedVerdict({ review_state }) {
   if (review_state === "accepted") return "approved";
@@ -316,13 +310,18 @@ function checkTranscript(reply, sent, options) {
     && row.message_id === sent.message_id && row.own && row.text === sent.text));
 }
 
-function checkThreadItem(reply, sent, expected, messages, advance = false) {
+function checkThreadItem(reply, sent, expected, messages, advance = false, first = false) {
   valid(reply.schema_version === 1 && reply.box === sent.box);
   const item = reply.item;
   checkActivity(item, sent.box === "outbox", true, messages);
   valid(item.kind === "active");
   matchSelector(item.entry, sent);
   const from = expected.entry.review_state, to = item.entry.review_state;
+  // The first mailbox read has a complete, validated entry but no timeline yet.
+  if (first) {
+    valid(Object.keys(expected.entry).every(key => item.entry[key] === expected.entry[key]));
+    return item;
+  }
   const reviewed = advance && from === "invited" && item.reviewed_at !== null;
   const accepted = advance && from === "approved" && to === "accepted";
   valid(from === to || reviewed || accepted);
@@ -343,15 +342,13 @@ export function checkedThread(reply, sent, expected, options = {}) {
   return item;
 }
 
-function position(value, max, min = 0) {
-  valid(Number.isSafeInteger(value) && !Object.is(value, -0) && value >= min && value <= max);
-}
+function position(value, max, min = 0) { valid(Number.isSafeInteger(value) && !Object.is(value, -0) && value >= min && value <= max); }
 
 export function checkedMessagePage(reply, sent, expected, options = {}) {
   const { history = [] } = options;
   validateRequest("message-page", sent, expected, false, true, { messages: true, live: true, history });
   fields(reply, ["schema_version", "box", "item", "messages", "total", "read_through", "first_unread"]);
-  const item = checkThreadItem(reply, sent, expected, true, true);
+  const item = checkThreadItem(reply, sent, expected, true, true, expected.kind === "mailbox");
   const { messages, total, read_through, first_unread } = reply;
   position(total, messageLimit, history.at(-1)?.sequence ?? 0);
   valid(total > 0 || !expected.last_message_at);
@@ -426,10 +423,8 @@ function checkAcceptance(result, sent) {
 
 function validateRequest(action, data, work, listed, threads, { messages, history, live, firstUnread, total }) {
   switch (action) {
-    case "inbox":
-    case "outbox":
-    case "conversations":
-    case "activity": {
+    case "inbox": case "outbox":
+    case "conversations": case "activity": {
       valid(action !== "conversations" || live);
       const keys = ["schema_version", "offset"];
       const activity = action === "activity" || action === "conversations";
@@ -446,11 +441,17 @@ function validateRequest(action, data, work, listed, threads, { messages, histor
       valid(data.schema_version === 1 && data.offset % reviewPageSize === 0);
       return;
     }
-    case "thread":
-    case "message-page":
-    case "mark-read":
-    case "send-message":
-    case "mark-messages-read": {
+    case "thread": case "message-page":
+    case "mark-read": case "send-message": case "mark-messages-read": {
+      if (action === "message-page" && work?.kind === "mailbox") {
+        valid(live && threads && messages && !history?.length && firstUnread === undefined && total === undefined);
+        fields(data, [...selectorKeys, "box"]);
+        valid(data.box === "outbox" || data.box === "inbox");
+        fields(work, ["kind", "entry"]);
+        checkEntry(work.entry, data.box === "outbox");
+        matchSelector(work.entry, data);
+        return structuredClone(work);
+      }
       valid(threads && work?.kind === "active");
       const outgoing = data.box === "outbox";
       const keys = [...selectorKeys, "box"];
@@ -494,8 +495,7 @@ function validateRequest(action, data, work, listed, threads, { messages, histor
       }
       return structuredClone(work);
     }
-    case "open":
-    case "opinion":
+    case "open": case "opinion":
       fields(data, selectorKeys);
       checkSelector(data);
       return;
