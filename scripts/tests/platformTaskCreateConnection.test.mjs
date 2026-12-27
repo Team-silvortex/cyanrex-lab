@@ -1,3 +1,4 @@
+import { assertStorageSplit, assertWorkspaceProfile } from "./helpers/workspaceAssembly.mjs";
 import { assertDocumentationReference } from "./helpers/documentation-navigation.mjs";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
@@ -63,13 +64,14 @@ test("retained Task creation places every original guard before final fresh auth
 
 test("prepared empty creation shares pool-free policy and rechecks resources after all deferred work before final Session", async () => {
   const source = compact(await read("engine/src/services/auth_service/durable_source/task_create_transaction.rs"));
-  ordered(source, ["valid_token(token)", "!manifest.payload().is_empty()", "authority_id!=workspace.scope.authority_id",
+  assert.ok(source.includes("task_workspace::TaskWorkspaceasTaskCreateWorkspace;"));
+  ordered(source, ["valid_token(token)", "!manifest.payload().is_empty()", "authority_id!=workspace.scope().authority_id",
     "PrivateWorkContext::begin_index_for(", "get_content_in_transaction(",
-    "context.select_target(tx,&workspace.artifacts).await?", "validate_artifact_namespace_in_transaction(tx,workspace.scope).await?",
-    "context.select_target(tx,&workspace.task).await?", "create_manual_content_in_transaction(",
+    "context.select_target(tx,workspace.artifacts()).await?", "validate_artifact_namespace_in_transaction(tx,workspace.scope()).await?",
+    "context.select_target(tx,workspace.task()).await?", "create_manual_content_in_transaction(",
     'sqlx::query("SETCONSTRAINTSALLIMMEDIATE")',
-    "context.select_target(tx,&workspace.artifacts).await?", "validate_artifact_namespace_in_transaction(tx,workspace.scope).await?",
-    "context.select_target(tx,&workspace.task).await?", "get_content_in_transaction(", "Some(&pending)",
+    "context.select_target(tx,workspace.artifacts()).await?", "validate_artifact_namespace_in_transaction(tx,workspace.scope()).await?",
+    "context.select_target(tx,workspace.task()).await?", "get_content_in_transaction(", "Some(&pending)",
     "context.finish_retained_for(authority_id,tx).await?", "Ok(Self{"]);
   assert.ok(source.includes(".finish_from_source_for(self.authority_id,tx).await?"));
   assert.doesNotMatch(source, /PgPool|\.pool|\.connect\(|\.begin\(|\.commit\(|TaskProvider|Runner|TaskRun|ArtifactStore|std::(?:env|fs)|Serialize|install_|publish_/);
@@ -138,22 +140,10 @@ test("empty creation HTTP admits only strict POST title metadata and keeps same-
   assert.ok(admission.includes("self.inner.is_end_stream()"));
 });
 
-test("workspace creation stays separate from a sixth replacement capability and preserves every earlier split and capacity default", async () => {
+test("workspace creation stays distinct from replacement and preserves every capacity default", async () => {
   const pair = compact(await read("engine/src/platform_host/session_pair.rs"));
-  for (const [name, count, last] of [
-    ["split_platform_session_connectors", 1, "PlatformSessionConnector"],
-    ["split_platform_workspace_connectors", 2, "PlatformTaskIndexConnector"],
-    ["split_platform_content_connectors", 3, "PlatformTaskContentConnector"],
-    ["split_platform_task_create_connectors", 4, "PlatformTaskCreateConnector"],
-    ["split_platform_task_replace_connectors", 5, "PlatformTaskReplaceConnector"],
-  ]) {
-    const split = body(pair, `pub(crate)fn${name}(`);
-    assert.equal([...split.matchAll(/Arc::new\(storage\)/g)].length, 1, name);
-    assert.equal([...split.matchAll(/Arc::clone\(&storage\)/g)].length, count, name);
-    assert.equal([...split.matchAll(/::from_shared\(/g)].length, count + 1, name);
-    assert.ok(split.includes(`${last}::from_shared(storage)`), name);
-    assert.doesNotMatch(split, /inspect_|verify_|\.connect\(|std::(?:env|fs)/);
-  }
+  assertStorageSplit(pair, 2);
+  assertStorageSplit(pair, 6);
   const workspace = compact(await read("engine/src/platform_http/workspace_router/mod.rs"));
   assert.equal([...workspace.split("ifletSome(text)=state.text")[0].matchAll(/\.merge\(/g)].length, 6);
   assert.equal([...workspace.matchAll(/\.fallback\(/g)].length, 1);
@@ -162,8 +152,7 @@ test("workspace creation stays separate from a sixth replacement capability and 
     "Self::with_replace_capacities(storage,login_capacity,lifecycle_capacity,index_capacity,content_capacity,create_capacity,4,)",
     "TaskCreateHttpState::with_capacity(create,create_capacity)", "task_create::routes().with_state(state.create)"])
     assert.ok(workspace.includes(value), value);
-  ordered(workspace, ["config::validate(storage.origin(),&[login_capacity,lifecycle_capacity,index_capacity,content_capacity,create_capacity,replace_capacity,]",
-    "split_platform_task_replace_connectors(storage)", "SessionLoginHttpState::with_capacity("]);
+  assertWorkspaceProfile(workspace, 6);
   assert.ok(compact(await read("engine/src/platform_http/config.rs")).includes("!(1..=16).contains(capacity)"));
   const session = compact(await read("engine/src/platform_http/session_router/mod.rs"));
   assert.equal([...session.matchAll(/\.merge\(/g)].length, 2);

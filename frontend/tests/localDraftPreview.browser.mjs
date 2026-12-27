@@ -442,3 +442,86 @@ test("a separate tab saving before handoff confirmation causes no stale download
   assert.equal(await by(a, "body").inputValue(), "saved in first tab");
   assert.equal(await a.locator("dialog").count(), 0);
 });
+
+test("an import invalidated by pagehide cannot decode old bytes or release the next import", { timeout: 30000 }, async t => {
+  const f = await launch(t), page = await f.restart();
+  await page.evaluate(() => {
+    window.reads = [];
+    window.decoded = [];
+    const read = File.prototype.arrayBuffer;
+    const decode = TextDecoder.prototype.decode;
+    File.prototype.arrayBuffer = async function () {
+      const bytes = await read.call(this);
+      await new Promise(resolve => window.reads.push({ bytes, resolve }));
+      return bytes;
+    };
+    TextDecoder.prototype.decode = function (input, ...options) {
+      const index = window.reads.findIndex(entry => entry.bytes === input?.buffer);
+      if (index >= 0) window.decoded.push(index);
+      return decode.call(this, input, ...options);
+    };
+  });
+  const begin = async index => {
+    await by(page, "more").click();
+    await by(page, "import").setInputFiles({
+      name: "draft.json", mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify({ format: "cyanrex.task-draft", version: 1, title: "copy " + index, payload: [] })),
+    });
+    await page.waitForFunction(i => !!window.reads[i], index);
+  };
+  await begin(0);
+  await page.evaluate(() => {
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+  });
+  await begin(1);
+  await page.evaluate(async () => {
+    window.reads[0].resolve();
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+  assert.equal(await by(page, "more").isDisabled(), true);
+  assert.equal(await page.getByRole("dialog").count(), 0);
+  assert.equal(await page.getByRole("alert").count(), 0);
+  await page.evaluate(() => window.reads[1].resolve());
+  await by(page, "confirm").click();
+  assert.equal(await by(page, "title").inputValue(), "copy 1");
+  assert.deepEqual(await page.evaluate(() => window.decoded), [1]);
+});
+
+test("locking during handoff preparation retires the download until a fresh confirmation", { timeout: 30000 }, async t => {
+  const f = await launch(t), page = await f.restart();
+  await by(page, "body").fill("local handoff fixture");
+  await firstSave(page);
+  const downloads = [];
+  page.on("download", file => downloads.push(file.suggestedFilename()));
+  await page.evaluate(() => {
+    const digest = crypto.subtle.digest.bind(crypto.subtle);
+    crypto.subtle.digest = async (...args) => {
+      crypto.subtle.digest = digest;
+      const result = await digest(...args);
+      await new Promise(resolve => { window.finishCopy = resolve; });
+      return result;
+    };
+  });
+  await more(page, "handoff");
+  await by(page, "confirm").click();
+  await page.waitForFunction(() => !!window.finishCopy);
+  assert.equal(await by(page, "confirm").isDisabled(), true);
+  await page.evaluate(() => {
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+  });
+  await unlock(page);
+  await by(page, "saved").waitFor();
+  await more(page, "handoff");
+  await page.evaluate(async () => {
+    window.finishCopy();
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+  assert.equal(await by(page, "copy-preview").textContent(), "local handoff fixture");
+  assert.equal(await page.getByRole("alert").count(), 0);
+  assert.deepEqual(downloads, []);
+  const [file] = await Promise.all([page.waitForEvent("download"), by(page, "confirm").click()]);
+  assert.equal(await file.failure(), null);
+  assert.deepEqual(downloads, ["cyanrex-handoff-r1.json"]);
+});

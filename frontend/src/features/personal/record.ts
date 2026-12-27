@@ -66,16 +66,18 @@ function cryptoProvider() {
   return provider;
 }
 const random = (length: number) => cryptoProvider().getRandomValues(new Uint8Array(length));
-async function derive(phrase: string, salt: Bytes) {
+async function derive(phrase: string, salt: Bytes, signal: AbortSignal) {
+  signal.throwIfAborted();
   if (typeof phrase !== "string" || phrase.length > 1024 || Array.from(phrase.trim()).length < 12
     || /[\uD800-\uDFFF]/u.test(phrase)) return fail("phrase");
   const { subtle } = cryptoProvider();
   const bytes = encode(phrase);
   try {
     const material = await subtle.importKey("raw", bytes, "PBKDF2", false, ["deriveKey"]);
+    signal.throwIfAborted();
     return await subtle.deriveKey({ name: "PBKDF2", salt, iterations: 600000, hash: "SHA-256" },
       material, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
-  } catch { return fail("unsupported"); }
+  } catch { signal.throwIfAborted(); return fail("unsupported"); }
   finally { bytes.fill(0); }
 }
 
@@ -83,6 +85,19 @@ async function derive(phrase: string, salt: Bytes) {
 export function createRecord<T>(codec: RecordCodec<T>) {
   const sessions = new WeakMap<RecordView<T>, Access>();
   const inspectSlot = (raw: unknown) => inspect(raw, codec.maxBytes);
+
+  // Stores and browser primitives can finish after a lock. Check before handing
+  // their results to the next stage, even for a store that cannot abort a read.
+  async function readSlot(store: RecordStore, signal: AbortSignal) {
+    signal.throwIfAborted();
+    const raw = await store.read(signal);
+    signal.throwIfAborted();
+    return inspectSlot(raw);
+  }
+
+  async function hasRecord(store: RecordStore, signal: AbortSignal) {
+    return (await readSlot(store, signal)) !== undefined;
+  }
 
   function parameters(head: Header) {
     const additionalData = encode(JSON.stringify([codec.domain, 1, head.revision, head.savedAt]));
@@ -97,16 +112,18 @@ export function createRecord<T>(codec: RecordCodec<T>) {
     } catch { return fail("unsupported"); }
   }
 
-  async function unseal(entry: Envelope | null, key: CryptoKey): Promise<Edition<T> | null> {
+  async function unseal(entry: Envelope | null, key: CryptoKey, signal: AbortSignal): Promise<Edition<T> | null> {
+    signal.throwIfAborted();
     if (!entry) return null;
     let bytes: Bytes;
     try { bytes = new Uint8Array(await cryptoProvider().subtle.decrypt(parameters(entry), key, entry.body)); }
-    catch { return fail("locked"); }
+    catch { signal.throwIfAborted(); return fail("locked"); }
     try {
+      signal.throwIfAborted();
       const draft = codec.parse(bytes);
       if (!equalBytes(encode(codec.serialize(draft)), bytes)) return fail("invalid");
       return Object.freeze({ draft, revision: entry.revision, savedAt: entry.savedAt });
-    } catch { return fail("invalid"); }
+    } catch { signal.throwIfAborted(); return fail("invalid"); }
     finally { bytes.fill(0); }
   }
 
@@ -121,16 +138,15 @@ export function createRecord<T>(codec: RecordCodec<T>) {
   }
 
   async function open(store: RecordStore, phrase: string, signal: AbortSignal): Promise<RecordView<T>> {
-    signal.throwIfAborted();
-    const slot = inspectSlot(await store.read(signal));
+    const slot = await readSlot(store, signal);
     if (!slot) return fail("empty");
-    const key = await derive(phrase, (slot.saved ?? slot.pending)!.salt);
+    const key = await derive(phrase, (slot.saved ?? slot.pending)!.salt, signal);
     signal.throwIfAborted();
-    const saved = await unseal(slot.saved, key);
-    const pending = await unseal(slot.pending, key);
+    const saved = await unseal(slot.saved, key, signal);
+    const pending = await unseal(slot.pending, key, signal);
     signal.throwIfAborted();
     // Another tab may have changed or removed the draft while the passphrase was checked.
-    const latest = inspectSlot(await store.read(signal));
+    const latest = await readSlot(store, signal);
     signal.throwIfAborted();
     if (!sameSlot(latest, slot)) return fail("changed");
     return remember(key, slot, saved, pending);
@@ -143,7 +159,7 @@ export function createRecord<T>(codec: RecordCodec<T>) {
     // Only a fresh, exact read earns a receipt. Never retry a write or infer rollback.
     try {
       signal.throwIfAborted();
-      const observed = inspectSlot(await store.read(signal));
+      const observed = await readSlot(store, signal);
       if (!sameSlot(observed, after)) fail("unknown");
       signal.throwIfAborted();
     } catch { return fail("unknown"); }
@@ -157,7 +173,7 @@ export function createRecord<T>(codec: RecordCodec<T>) {
     if (previous?.slot.pending) return fail("pending");
     const json = codec.serialize(draft);
     if (typeof owner !== "string" && owner.saved && codec.serialize(owner.saved.draft) === json) {
-      const observed = inspectSlot(await store.read(signal));
+      const observed = await readSlot(store, signal);
       signal.throwIfAborted();
       if (!sameSlot(observed, previous?.slot)) return fail("conflict");
       return fail("unchanged");
@@ -166,7 +182,7 @@ export function createRecord<T>(codec: RecordCodec<T>) {
     try {
       const prior = previous?.slot.saved ?? null;
       const salt = prior?.salt ?? random(16);
-      const key = typeof owner === "string" ? await derive(owner, salt) : access(owner).key;
+      const key = typeof owner === "string" ? await derive(owner, salt, signal) : access(owner).key;
       signal.throwIfAborted();
       const next = await seal(bytes, key, salt, (prior?.revision ?? 0) + 1);
       const staged: RevisionSlot = { version: 1, saved: prior, pending: next };
@@ -196,7 +212,7 @@ export function createRecord<T>(codec: RecordCodec<T>) {
     signal.throwIfAborted();
     const { slot } = access(view);
     if (slot.pending || !slot.saved) return fail("pending");
-    const observed = inspectSlot(await store.read(signal));
+    const observed = await readSlot(store, signal);
     signal.throwIfAborted();
     if (!sameSlot(observed, slot)) return fail("conflict");
     return view;
@@ -207,5 +223,5 @@ export function createRecord<T>(codec: RecordCodec<T>) {
     sessions.delete(view);
   }
 
-  return Object.freeze({ inspectSlot, open, save, resolvePending, verify, remove });
+  return Object.freeze({ inspectSlot, hasRecord, open, save, resolvePending, verify, remove });
 }

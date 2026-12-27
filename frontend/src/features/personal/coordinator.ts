@@ -6,15 +6,17 @@ export type RecordState<T> = Readonly<{
   blocked?: "conflict" | "unknown";
 }>;
 
-// Internal calls only. No account, product credential, target workspace or executable payload.
-export type RecordAction<T> =
-  | { kind: "inspect" }
+// Page requests. The session owns inspection on reopen and verification before delivery.
+export type EditorAction<T> =
   | { kind: "unlock"; phrase: string }
   | { kind: "create"; draft: T; phrase: string }
   | { kind: "save"; draft: T }
   | { kind: "resolve"; choice: "keep-saved" | "use-pending" }
-  | { kind: "verify" }
   | { kind: "remove" };
+
+// Internal calls only. No account, product credential, target workspace or executable payload.
+export type RecordAction<T> = EditorAction<T> | { kind: "inspect" } | { kind: "verify" };
+export type RecordCoordinator<T> = ReturnType<typeof createCoordinator<T>>;
 
 /**
  * One coordinator per open personal editor. Only this closure retains the store's live handle.
@@ -40,7 +42,7 @@ export function createCoordinator<T>(store: RecordStore, record: ReturnType<type
     signal: AbortSignal): Promise<RecordView<T> | "locked" | "editing"> {
     switch (action.kind) {
       case "inspect":
-        if (stage === "checking") return record.inspectSlot(await store.read(signal)) ? "locked" : "editing";
+        if (stage === "checking") return (await record.hasRecord(store, signal)) ? "locked" : "editing";
         break;
       case "unlock":
         if (stage === "locked") return record.open(store, action.phrase, signal);

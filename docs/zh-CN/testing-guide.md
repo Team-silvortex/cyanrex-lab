@@ -723,6 +723,26 @@ PostgreSQL 连接变量和 dotenv 预加载设置，再只添加所选夹具需�
 策略；显式组件浏览器夹具分别检查 Settings、Metrics、Runner、Events 与 Runtime 状态。
 浏览器等待被取消不代表服务端回滚。
 
+<a id="local-workspace"></a>
+
+### 本地协调器与工作区服务
+
+在仓库根目录用 Bash 按改动范围选择命令。第一组检查[离线记录和交付副本](next-architecture.md#本地协调器)，需要支持 TypeScript 擦除的 Node。第二组检查[工作区装配](platform-loopback-host.md#工作区服务的装配)，第三组运行 Rust 配置和路由测试。三组都不需要连接 PostgreSQL。
+
+```bash
+(cd frontend && node --experimental-strip-types --test \
+  tests/{localDraft,localCollection,personalEntry,fileSnapshots,filePreviews,taskDraft}.test.mjs)
+
+node --test scripts/tests/platform{HttpConfiguration,Loopback*Host,RetainedTextHttp,ReviewPreflight,SessionRouter}.test.mjs \
+  scripts/tests/platform{Task*Connection,*TextPublicationHost,TextArtifactConnection}.test.mjs scripts/tests/sessionReviewHttp.test.mjs
+
+cargo test --manifest-path engine/Cargo.toml --locked --lib -- \
+  platform_http::workspace_router platform_http::session_router platform_http::config \
+  services::auth_service::durable_source::task_workspace
+```
+
+涉及离页、重开或下载时，构建前端后运行 `bash scripts/test-frontend-task-browser-ci.sh`。重点核对旧读取不会触发新下载，也不会清除新操作的忙碌状态。改动通道时，用下节的独占测试环境运行 `bash scripts/test-platform-task-text-publication-host.sh`，检查不同容量、共用通道和名额释放。提交前仍需完整门禁。
+
 ## 显式数据库套件
 
 使用新建的一次性 PostgreSQL 实例、专用测试库和私有临时文件。可用私有 Unix socket 或受限回环

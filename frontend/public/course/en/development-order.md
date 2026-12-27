@@ -39,11 +39,11 @@ Version 0.8.7 supports appending one text to your own private draft. Follow [Del
 
 `frontend/tests/personalEntry.browser.mjs` downloads revision 3 after a cold offline launch and hands the actual file to the workspace UI in a separate browser with a simulated API. Revision 4 stays local. A real PostgreSQL and browser test on the host discards a successful reply, revokes the old session, advances the workspace and checks the original revision from a fresh session. Insufficient evidence leaves the result unknown. There is no automatic resubmission.
 
-The [capability network](current-capability-network.md) records E101 as missing at its review date. Version 0.8.7 reuses E020 private saving and covers preview, current work identity and receipt checks (E121, E122, E128) for self-delivery. Acting for another identity still needs separate verification.
+The [fifth review](current-capability-network.md) records E101 as an explicit owner delivery using the E020 private save. E121 checks the preview and E128 reads the original receipt. The workspace verifies the owner through its current Session. E122 still lacks a binding to independent work identity and acting capacity.
 
 ## 3. Finish a handoff with two people and check isolation with three sessions
 
-**Available in 0.8.7 on a [host configured for reviews](platform-loopback-host.md#optional-invitations-and-reviews).** Follow [Invite someone from a saved version](review-http.md#invite-someone-from-a-saved-version). This connects the private task to the existing review and conversation routes (E062–E066) in the opt-in host. E083 remains open for the default workspace.
+**Available in 0.8.7 on a [host configured for reviews](platform-loopback-host.md#optional-invitations-and-reviews).** Follow [Invite someone from a saved version](review-http.md#invite-someone-from-a-saved-version). This connects the private task to the existing review and conversation routes (E158, E062–E067) in the opt-in host. E083 remains open for the default workspace.
 
 The Linux test `scripts/test-platform-browser-collaboration.sh` starts the host with disposable PostgreSQL. Alex delivers a text, then separately shares a read-only version and issues two invitations. Revoking Casey during confirmation blocks that submission and subsequent reads. Blair and Alex can still discuss it. A message saying “approved” leaves the decision empty. Blair submits an approval and Alex explicitly accepts the corresponding revision.
 
@@ -65,7 +65,7 @@ Deliver the saved meeting notes from Local draft. The incoming owner checks each
 
 | Order | When to start and what to demonstrate |
 | --- | --- |
-| 6 · Collaborate across autonomous nodes | Once a group can work on its own, disconnect two nodes, continue locally, reconcile on reconnection and revoke access on one side. Start with text, then snapshots, then originals on demand |
+| 6 · MS06 · Collaborate across autonomous nodes | Once a group can work on its own, disconnect two nodes, continue locally, reconcile on reconnection and revoke access on one side. Start with text, then snapshots, then originals on demand |
 
 Use the same permission checks for manual actions and new LeseLang actions at each step. A personal assistant acts under an individual's delegation. An independent participant acts under membership. Revoke one and check the other separately.
 Defer complex hierarchies, multi-party recovery, cloud twins and additional plugins until a concrete use case needs them. Preserve the eBPF example and compatibility tests.

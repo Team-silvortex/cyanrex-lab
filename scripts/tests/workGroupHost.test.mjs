@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
+import { checkCombinedScript, embeddedScripts, staticGraph } from "./helpers/embeddedScripts.mjs";
 import { identityLabels } from "../../engine/src/bin/cyanrex-platform/session_ui/groups/identity-labels.js";
 import { groupLabels } from "../../engine/src/bin/cyanrex-platform/session_ui/groups/labels.js";
 
@@ -22,14 +23,39 @@ test("the optional real group gate is mandatory in the existing browser job and 
   assert.doesNotMatch(gate,/DATABASE_URL|npm (?:ci|install)|--test-skip|\|\| true|--ignored|\bsudo\b/);
 });
 
+const scripts = embeddedScripts(name => read(name.startsWith("task-save/")
+  ? host + "session_ui/" + name : ui + name), ["identity.js", "session.js"]);
+
+test("group startup stays within thirteen script requests, including the shared text format", async () => {
+  const graph = await staticGraph("app.js", scripts.scriptSource);
+  assert.ok(graph.size <= 13, "cold scripts: " + graph.size);
+  assert.ok(graph.has("task-save/taskTextHandoff.js"));
+});
+
 test("the optional group entry serves the complete module graph locally, independent of the ordinary workspace",async()=>{
   const assets=await read(host+"groups/assets.rs");
+  const modules = new Map();
+  for (const [, args] of assets.matchAll(/asset!\(([^)]*)\)/g)) {
+    const [name, ...parts] = Array.from(args.matchAll(/"([^"]+)"/g), match => match[1]);
+    assert.ok(!modules.has(name), name);
+    assert.deepEqual(parts, (await scripts.scriptParts(name)).map(part =>
+      part.startsWith("task-save/") ? part : "groups/" + part), name);
+    modules.set(name, parts);
+    if (parts.length > 1) checkCombinedScript(name, await scripts.scriptSource(name));
+  }
+  // A page fetched before an upgrade can still request its original script paths.
+  for (const name of ["credential", "identity-labels", "identity-panel", "client", "updates", "labels"]) {
+    assert.deepEqual(modules.get(name + ".js"), ["groups/" + name + ".js"]);
+  }
+  for (const file of await staticGraph("app.js", scripts.scriptSource)) assert.ok(modules.has(file), file);
   const names=await readdir(new URL("../../"+ui,import.meta.url));
   for (const name of names) {
-    assert.ok(assets.includes("groups/"+name),name);
+    assert.ok(assets.includes("groups/"+name) || modules.get(name)?.length > 1, name);
     const text=await read(ui+name);
     assert.doesNotMatch(text,/innerHTML|document\.write|eval\(|(?:https?:)?\/\/(?:cdn\.|fonts\.)|\/auth\/login|\/platform\/v1\//);
-    for(const [,dependency] of text.matchAll(/from "\.\/([^"]+\.js)"/g)) assert.ok(assets.includes('"'+dependency+'"'),dependency);
+    for (const [,dependency] of text.matchAll(/from "\.\/([^"]+\.js)"/g)) {
+      assert.ok(modules.has(dependency) || modules.get(name)?.includes("groups/" + dependency), dependency);
+    }
   }
   const html=await read(ui+"index.html");
   const locales=Array.from(html.matchAll(/<option value="([^"]+)"/g),m=>m[1]);
@@ -45,6 +71,16 @@ test("the optional group entry serves the complete module graph locally, indepen
       assert.ok(Object.hasOwn(labels,key),source+" "+key);
     }
   }
+});
+
+test("group panels have no transport, credentials or receipt store of their own",async()=>{
+  for (const name of ["view","controls","discussion","lobby","members","archive"]) {
+    const path=ui+name+".js";
+    const source=await read(path);
+    assert.doesNotMatch(source,/\b(?:fetch|localStorage|sessionStorage|indexedDB|groupClient|WebSocket|XMLHttpRequest)\b|from ["']\.\/(?:app|client|credential|session|identity)\.js/,name);
+    await import(new URL("../../"+path,import.meta.url));
+  }
+  assert.doesNotMatch(await read(ui+"drafts.js"),/\b(?:document|window|fetch|localStorage|sessionStorage|indexedDB)\b/);
 });
 
 test("the local group instructions and both course mirrors preserve the explicit opt-in and recovery path",async()=>{

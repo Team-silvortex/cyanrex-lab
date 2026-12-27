@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { after, before } from "node:test";
 import { pathToFileURL } from "node:url";
+import { coldScriptLimits, receiptScripts, fileScripts, scriptSource } from "./reviewPageAssets.mjs";
 
 const root = new URL("../../engine/src/platform_http/review/", import.meta.url);
 const origin = "https://receipt-fixture.invalid";
@@ -26,15 +27,16 @@ const work = { ...task, title: "Meeting", definition: null, owner_id: id(5), rev
   manifest: null, inputs: [pin(6, markup), pin(8, Buffer.from([0, 255]))] };
 const assets = new Map([
   ["receipt", ["receipt.html", "text/html"]],
-  ["messages", ["receipt.html", "text/html"]],
-  ...["receipt.js", "receipt-flow.js", "receipt-labels.js", "receipt-api.js", "receipt-live.js",
-    "receipt-center.js", "reviewers.js"].map(k => [k, [k, "text/javascript"]]),
-  ...["review.css", "receipt.css", "receipt-center.css"].map(k => [k, [k, "text/css"]]),
+  ...receiptScripts.map(k => [k, [k, "text/javascript"]]),
+  ...["review.css", "receipt.css"].map(k => [k, [k, "text/css"]]),
 ]);
-
+const centerAssets = new Map([
+  ["messages", ["receipt.html", "text/html"]],
+  ["receipt-center.js", ["receipt-center.js", "text/javascript"]],
+  ["receipt-center.css", ["receipt-center.css", "text/css"]],
+]);
 const fileAssets = new Map([
-  ...["receipt-files.js", "file-api.js", "file-reference.js", "file-output.js", "file-checkpoint.js", "file-labels.js", "vendor/sha256.js"]
-    .map(name => [name, [name, "text/javascript"]]),
+  ...fileScripts.map(name => [name, [name, "text/javascript"]]),
   ["files.css", ["files.css", "text/css"]],
 ]);
 
@@ -52,7 +54,7 @@ async function setup(t, replies, locale = "en", width = 390, listed = false, thr
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
   const csp = (await readFile(new URL("ui.rs", root), "utf8")).match(/const POLICY: &str = "([^"]+)";/)[1];
-  const calls = [], errors = [];
+  const calls = [], errors = [], scripts = [];
   const flags = (listed ? " data-reviewers" : "") + (threads ? " data-threads" : "")
     + (messages ? " data-messages" : "") + (messages && live ? " data-live" : "") + (workspace ? " data-workspace" : "")
     + (files ? " data-files" : "");
@@ -64,10 +66,14 @@ async function setup(t, replies, locale = "en", width = 390, listed = false, thr
     const invalid = () => { errors.push("unexpected request"); return route.abort(); };
     if (url.origin !== origin || url.search || url.hash) return invalid();
     if (req.method() === "GET" && url.pathname.startsWith(base)) {
-      const name = url.pathname.slice(base.length), file = assets.get(name) ?? (files && fileAssets.get(name));
+      const name = url.pathname.slice(base.length);
+      const file = assets.get(name) ?? (threads && messages && live ? centerAssets.get(name) : undefined)
+        ?? (threads && messages && live && workspace && files && fileAssets.get(name));
       const center = name === "messages";
-      if (!file || (center && !(threads && messages && live))) return invalid();
-      let body = await readFile(new URL("ui/" + file[0], root), "utf8");
+      if (!file) return invalid();
+      if (file[1] === "text/javascript") scripts.push(name);
+      let body = file[1] === "text/javascript" ? await scriptSource(file[0])
+        : await readFile(new URL("ui/" + file[0], root), "utf8");
       if (flags && file[0] === "receipt.html") {
         body = body.replace('<html lang="en">', '<html lang="en"' + flags + (center ? " data-center" : "") + '>');
       }
@@ -104,6 +110,9 @@ async function setup(t, replies, locale = "en", width = 390, listed = false, thr
   const fits = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.goto(pageUrl);
   await state("draft");
+  const attachments = scripts.filter(name => fileAssets.has(name)).length;
+  assert.ok(scripts.length - attachments <= coldScriptLimits.receipt, "cold receipt requests");
+  assert.ok(attachments <= (files ? coldScriptLimits.files : 0), "cold file requests");
   await fits();
   assert.equal(await page.inputValue("#locale"), locale);
   if (!workspace) await page.fill("#receipt", JSON.stringify(receipt, null, 2));

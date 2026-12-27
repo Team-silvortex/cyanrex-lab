@@ -1,3 +1,4 @@
+import { assertStorageSplit, assertWorkspaceProfile } from "./helpers/workspaceAssembly.mjs";
 // Inventories complement real ordinary-role SQL and explicit native plain/TLS host evidence.
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
@@ -19,31 +20,13 @@ const body = (source, declaration) => {
 
 test("Task text host validates eight capacities before a single original split while earlier constructors omit the route", async () => {
   const source = compact(await read("engine/src/platform_http/workspace_router/mod.rs"));
-  for (const name of ["with_replace_capacities", "with_text_publication_capacities"]) {
-    const old = body(source, `pubfn${name}(`);
-    assert.ok(old.includes("task_text:None"));
-    assert.doesNotMatch(old, /task_text:Some\(|split_platform_task_text_publication_connectors/);
-  }
-  const original = body(source, "pubfnwith_task_text_publication_capacities(");
-  assert.equal([...original.matchAll(/Arc::new\(storage\)/g)].length, 1);
-  assert.ok(original.includes("Self::with_shared_publication(std::sync::Arc::new(storage),"));
-  const added = body(source, "pub(super)fnwith_shared_publication(");
-  const capacities = "login_capacity,lifecycle_capacity,index_capacity,content_capacity,create_capacity,replace_capacity,publish_capacity,task_publish_capacity";
-  assert.match(added, new RegExp(`config::validate\\(storage.origin\\(\\),&\\[${capacities},?\\],?\\)\\?;`));
-  assert.ok(added.indexOf("config::validate(") < added.indexOf("split_platform_task_text_publication_connectors(storage)"));
-  assert.ok(added.includes("task_text:Some(TaskTextArtifactPublishHttpState::with_capacity(task_text,task_publish_capacity,)?),"));
-  const split = body(compact(await read("engine/src/platform_host/session_pair.rs")), "pub(crate)fnsplit_platform_task_text_publication_connectors(");
-  assert.ok(split.includes("storage:Arc<PlatformStorageConnector>"));
-  assert.doesNotMatch(split, /Arc::new\(/);
+  for (const size of [6, 7, 8]) assertWorkspaceProfile(source, size);
+  assertStorageSplit(compact(await read("engine/src/platform_host/session_pair.rs")), 8);
   const composition = body(compact(await read("engine/src/platform_http/review/mod.rs")), "pubfnbuild_platform_collaboration_router(");
   assert.equal([...composition.matchAll(/Arc::new\(storage\)/g)].length, 1);
   assert.ok(composition.includes("retain_binding(Arc::clone(&storage),binding,&mutstate)"));
   assert.ok(composition.includes("with_shared_publication(storage,[4;8])"));
-  assert.equal([...split.matchAll(/Arc::clone\(&storage\)/g)].length, 7);
-  assert.deepEqual([...split.matchAll(/(Platform\w+Connector)::from_shared\(/g)].map(m => m[1]),
-    ["PlatformLoginConnector", "PlatformSessionConnector", "PlatformTaskIndexConnector", "PlatformTaskContentConnector",
-      "PlatformTaskCreateConnector", "PlatformTaskReplaceConnector", "PlatformTextArtifactConnector", "PlatformTaskTextArtifactConnector"]);
-  assert.doesNotMatch(split + added + original, /\.connect\(|\.await|inspect_|verify_|\.clone\(|std::(?:env|fs)|PgPool/);
+  assert.doesNotMatch(source, /\.connect\(|\.await|inspect_|verify_|\.clone\(|std::(?:env|fs)|PgPool/);
   const router = body(source, "pubfnbuild_platform_workspace_router(");
   assert.equal([...router.matchAll(/\.merge\(/g)].length, 8);
   assert.ok(router.includes("ifletSome(task_text)=state.task_text{router.merge(task_text_artifact_publish::routes().with_state(task_text))"));

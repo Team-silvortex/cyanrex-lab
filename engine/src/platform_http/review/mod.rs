@@ -240,11 +240,13 @@ fn review_routes(
         .is_some_and(|tables| tables.messages.is_some());
     let page = ui::workspace_routes(
         &state.origin,
-        state.roster.is_listed(),
-        state.threads.is_some(),
-        messages,
-        collaboration,
-        state.files.is_some(),
+        ui::PageFeatures {
+            listed: state.roster.is_listed(),
+            threads: state.threads.is_some(),
+            messages,
+            collaboration,
+            files: state.files.is_some(),
+        },
     );
     let mut app = commands();
     if collaboration && state.files.is_some() {

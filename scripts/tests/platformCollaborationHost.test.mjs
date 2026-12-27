@@ -48,6 +48,51 @@ test("collaboration enters through real login and verifies each stage outside th
   assert.ok(rust.includes("safe_threads(") && rust.includes('p.spawn_with("--review-config"'));
 });
 
+test("a failed handoff identifies the innermost known helper without disclosing error text or paths", async () => {
+  const { failurePoint } = await import("../../engine/tests/platform_browser_collaboration/failure.mjs");
+  const stack = [
+    "Error: private detail (file:///private/localHandoff.mjs:900:17)",
+    "    at async tab (file:///private/personalBrowser.mjs:71:21)",
+    "    at async openDelivery (file:///private/localHandoff.mjs:47:16)",
+    "    at async visit (file:///private/library.mjs:11:12)",
+    "    at async run (file:///private/collaboration.mjs:388:18)",
+  ];
+  assert.equal(failurePoint({ stack: stack.join("\n") }), "-profile-71");
+  assert.equal(failurePoint({ stack: stack.slice(2).join("\n") }), "-handoff-47");
+  assert.equal(failurePoint({ stack: stack.slice(3).join("\n") }), "-library-11");
+  assert.equal(failurePoint({ stack: stack.at(-1) }), "-388");
+  assert.equal(failurePoint({ stack: "    at file:///tmp/files.mjs:316:20" }), "-316");
+  for (const value of [undefined, null, {}, { stack: 7 }, { stack: stack[0] },
+    { stack: "    at file:///tmp/secret.mjs:33:22" }, { stack: "    at file:///tmp/files.mjs:12345:6" }]) {
+    assert.equal(failurePoint(value), "");
+  }
+});
+
+test("a terminal reply waits for profile cleanup and preserves the original failure", async () => {
+  const { runToCleanup } = await import("../../engine/tests/platform_browser_collaboration/failure.mjs");
+  for (const failRun of [false, true]) {
+    for (const failCleanup of [false, true]) {
+      const events = [];
+      const failure = await runToCleanup({
+        stage: () => "offline-import",
+        async run() {
+          events.push("run");
+          if (failRun) throw { name: "TimeoutError", stack: "    at visit (file:///private/library.mjs:11:14)" };
+        },
+        async cleanup() {
+          await new Promise(resolve => setImmediate(resolve));
+          events.push("cleanup");
+          if (failCleanup) throw new Error("private path");
+        },
+      });
+      assert.deepEqual(events, ["run", "cleanup"]);
+      assert.deepEqual(failure, failRun
+        ? { phase: "failure", stage: "offline-import-library-11", check: "browser-wait-timeout" }
+        : failCleanup ? { phase: "failure", stage: "cleanup", check: "fixture-assertion" } : null);
+    }
+  }
+});
+
 test("both host guides route operators and collaborators to the opt-in path", async () => {
   for (const locale of ["en", "zh-CN"]) {
     const guide = await read("docs/" + locale + "/platform-loopback-host.md");

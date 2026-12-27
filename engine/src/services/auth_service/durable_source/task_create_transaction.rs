@@ -1,10 +1,7 @@
 //! Empty manual Task creation on a caller-owned transaction, never a confirmed save by itself.
-use super::{
-    private_work::{valid_namespace, PrivateWorkContext},
-    *,
-};
+use super::{private_work::PrivateWorkContext, *};
 use crate::{
-    models::collaboration::{TaskContentManifest, TaskId, TaskRef, WorkspaceRef},
+    models::collaboration::{TaskContentManifest, TaskId, TaskRef},
     services::{
         artifact_store::validate_artifact_namespace_in_transaction,
         task_store::{
@@ -16,24 +13,7 @@ use crate::{
 
 type TaskResult<T> = std::result::Result<T, SessionTaskError>;
 
-pub(crate) struct TaskCreateWorkspace {
-    task: String,
-    artifacts: String,
-    scope: WorkspaceRef,
-}
-
-impl TaskCreateWorkspace {
-    pub(crate) fn new(task: &str, artifacts: &str, scope: WorkspaceRef) -> TaskResult<Self> {
-        if !valid_namespace(task) || !valid_namespace(artifacts) || task == artifacts {
-            return Err(SessionTaskError::InvalidNamespace);
-        }
-        Ok(Self {
-            task: task.into(),
-            artifacts: artifacts.into(),
-            scope,
-        })
-    }
-}
+pub(crate) use super::task_workspace::TaskWorkspace as TaskCreateWorkspace;
 
 /// Opaque expected result and original guard; no serialization, replay, recovery or commit API.
 pub(crate) struct PreparedTaskCreate {
@@ -47,7 +27,7 @@ impl PreparedTaskCreate {
         authority_id: AuthorityId,
         tx: &mut Transaction<'_, Postgres>,
         token: &str,
-        workspace: &TaskCreateWorkspace,
+        workspace: &TaskCreateWorkspace<'_>,
         id: TaskId,
         manifest: TaskContentManifest,
     ) -> TaskResult<Self> {
@@ -57,7 +37,7 @@ impl PreparedTaskCreate {
         if !manifest.payload().is_empty() {
             return Err(TaskStoreError::InvalidInput.into());
         }
-        if authority_id != workspace.scope.authority_id {
+        if authority_id != workspace.scope().authority_id {
             return Err(DurableAuthError::SourceMismatch.into());
         }
         // This mode pins Source/Registry without requiring password-wide SELECT; INSERT rights
@@ -66,15 +46,15 @@ impl PreparedTaskCreate {
             authority_id,
             tx,
             token,
-            &workspace.task,
-            workspace.scope,
+            workspace.task(),
+            workspace.scope(),
         )
         .await?;
         let reference = TaskRef {
-            workspace: workspace.scope,
+            workspace: workspace.scope(),
             task_id: id,
         };
-        if get_content_in_transaction(tx, workspace.scope, None, reference, context.owner)
+        if get_content_in_transaction(tx, workspace.scope(), None, reference, context.owner)
             .await?
             .is_some()
         {
@@ -82,12 +62,17 @@ impl PreparedTaskCreate {
         }
         // Even a zero-payload creation pins the configured Artifact namespace/schema; it does
         // not publish files or need Artifact business-write privileges.
-        context.select_target(tx, &workspace.artifacts).await?;
-        validate_artifact_namespace_in_transaction(tx, workspace.scope).await?;
-        context.select_target(tx, &workspace.task).await?;
-        let pending =
-            create_manual_content_in_transaction(tx, workspace.scope, id, context.owner, manifest)
-                .await?;
+        context.select_target(tx, workspace.artifacts()).await?;
+        validate_artifact_namespace_in_transaction(tx, workspace.scope()).await?;
+        context.select_target(tx, workspace.task()).await?;
+        let pending = create_manual_content_in_transaction(
+            tx,
+            workspace.scope(),
+            id,
+            context.owner,
+            manifest,
+        )
+        .await?;
         // Deferred trigger work must complete BEFORE the expected pair, original target/storage
         // and final authorization checks. No business DML follows this barrier.
         sqlx::query("SET CONSTRAINTS ALL IMMEDIATE")
@@ -95,10 +80,10 @@ impl PreparedTaskCreate {
             .await?;
         // Deferred work can alter the empty Task's associated Artifact namespace or business
         // table shape without changing a marker. Revalidate the original target after all DML.
-        context.select_target(tx, &workspace.artifacts).await?;
-        validate_artifact_namespace_in_transaction(tx, workspace.scope).await?;
-        context.select_target(tx, &workspace.task).await?;
-        if get_content_in_transaction(tx, workspace.scope, None, reference, context.owner)
+        context.select_target(tx, workspace.artifacts()).await?;
+        validate_artifact_namespace_in_transaction(tx, workspace.scope()).await?;
+        context.select_target(tx, workspace.task()).await?;
+        if get_content_in_transaction(tx, workspace.scope(), None, reference, context.owner)
             .await?
             .as_ref()
             != Some(&pending)

@@ -22,170 +22,140 @@ const CENTER_STYLE: &str = r#"<link rel="stylesheet" href="/platform/reviews/rec
 
 // Use the same explicit inventory for routing and serving. No filesystem lookups.
 type Asset = (&'static str, &'static str, &'static str, &'static str);
+// Each part is an independent ES module with distinct bindings. Concatenate
+// the fixed sources at compile time without a JS toolchain or runtime rewriting.
+// The corresponding JS re-export files provide the same names for Node.
+macro_rules! script {
+    ($file:literal) => {
+        script!($file, $file)
+    };
+    ($path:literal, $first:literal $(, $file:literal)* $(,)?) => {
+        (
+            concat!("/platform/reviews/", $path),
+            JS,
+            "script",
+            concat!(include_str!(concat!("ui/", $first)) $(, "\n", include_str!(concat!("ui/", $file)))*),
+        )
+    };
+}
+
+macro_rules! style {
+    ($file:literal) => {
+        (
+            concat!("/platform/reviews/", $file),
+            CSS,
+            "style",
+            include_str!(concat!("ui/", $file)),
+        )
+    };
+}
+
 const ASSETS: &[Asset] = &[
-    (
-        "/platform/reviews/reviewers.js",
-        JS,
-        "script",
-        include_str!("ui/reviewers.js"),
-    ),
     (
         "/platform/reviews",
         HTML,
         "document",
         include_str!("ui/index.html"),
     ),
-    (
-        "/platform/reviews/review.css",
-        CSS,
-        "style",
-        include_str!("ui/review.css"),
-    ),
-    (
-        "/platform/reviews/review.js",
-        JS,
-        "script",
-        include_str!("ui/review.js"),
-    ),
+    style!("review.css"),
+    script!("review.js"),
+    script!("reviewers.js"),
     ("/platform/reviews/receipt", HTML, "document", RECEIPT),
-    (
-        "/platform/reviews/receipt.css",
-        CSS,
-        "style",
-        include_str!("ui/receipt.css"),
+    style!("receipt.css"),
+    script!("receipt.js"),
+    script!("receipt-api.js"),
+    script!(
+        "receipt-contracts.js",
+        "receipt-work.js",
+        "receipt-activity.js",
+        "receipt-thread.js",
     ),
-    (
-        "/platform/reviews/receipt.js",
-        JS,
-        "script",
-        include_str!("ui/receipt.js"),
-    ),
-    (
-        "/platform/reviews/receipt-api.js",
-        JS,
-        "script",
-        include_str!("ui/receipt-api.js"),
-    ),
-    (
-        "/platform/reviews/receipt-flow.js",
-        JS,
-        "script",
-        include_str!("ui/receipt-flow.js"),
-    ),
-    (
-        "/platform/reviews/receipt-live.js",
-        JS,
-        "script",
-        include_str!("ui/receipt-live.js"),
-    ),
-    (
-        "/platform/reviews/receipt-labels.js",
-        JS,
-        "script",
-        include_str!("ui/receipt-labels.js"),
+    script!("receipt-flow.js"),
+    script!("receipt-live.js"),
+    script!("receipt-labels.js"),
+    script!(
+        "receipt-views.js",
+        "receipt-labels.js",
+        "receipt-live.js",
+        "receipt-dom.js",
+        "receipt-mailboxes.js",
+        "receipt-thread-view.js",
+        "receipt-decision-view.js",
     ),
 ];
 
 const CENTER_ASSETS: &[Asset] = &[
     (CENTER, HTML, "document", RECEIPT),
-    (
-        "/platform/reviews/receipt-center.css",
-        CSS,
-        "style",
-        include_str!("ui/receipt-center.css"),
-    ),
-    (
-        "/platform/reviews/receipt-center.js",
-        JS,
-        "script",
-        include_str!("ui/receipt-center.js"),
-    ),
+    style!("receipt-center.css"),
+    script!("receipt-center.js"),
 ];
 
 const HANDOFF_ASSETS: &[Asset] = &[
-    (
-        "/platform/reviews/receipt-files.js",
-        JS,
-        "script",
-        include_str!("ui/receipt-files.js"),
+    script!("receipt-files.js"),
+    script!("file-api.js"),
+    script!(
+        "file-panel.js",
+        "file-card.js",
+        "file-jobs.js",
+        "file-labels.js",
     ),
-    (
-        "/platform/reviews/file-api.js",
-        JS,
-        "script",
-        include_str!("ui/file-api.js"),
-    ),
-    (
-        "/platform/reviews/file-reference.js",
-        JS,
-        "script",
-        include_str!("ui/file-reference.js"),
-    ),
-    (
-        "/platform/reviews/file-labels.js",
-        JS,
-        "script",
-        include_str!("ui/file-labels.js"),
-    ),
-    (
-        "/platform/reviews/file-checkpoint.js",
-        JS,
-        "script",
-        include_str!("ui/file-checkpoint.js"),
-    ),
-    (
-        "/platform/reviews/file-output.js",
-        JS,
-        "script",
-        include_str!("ui/file-output.js"),
-    ),
-    (
-        "/platform/reviews/vendor/sha256.js",
-        JS,
-        "script",
-        include_str!("ui/vendor/sha256.js"),
-    ),
-    (
-        "/platform/reviews/files.css",
-        CSS,
-        "style",
-        include_str!("ui/files.css"),
-    ),
+    script!("file-reference.js"),
+    script!("file-labels.js"),
+    script!("file-checkpoint.js"),
+    script!("file-output.js"),
+    script!("vendor/sha256.js"),
+    style!("files.css"),
 ];
 
-fn assets(messages: bool, files: bool) -> impl Iterator<Item = &'static Asset> {
+// The same resolved flags govern both the routes and their HTML markers.
+// No account or session data belongs in this configuration.
+#[derive(Clone, Copy, Default)]
+pub(super) struct PageFeatures {
+    pub(super) listed: bool,
+    pub(super) threads: bool,
+    pub(super) messages: bool,
+    pub(super) collaboration: bool,
+    pub(super) files: bool,
+}
+
+impl PageFeatures {
+    fn assets(self) -> impl Iterator<Item = &'static Asset> {
+        ASSETS
+            .iter()
+            .chain(if self.messages { CENTER_ASSETS } else { &[] })
+            .chain(if self.files { HANDOFF_ASSETS } else { &[] })
+    }
+}
+
+#[cfg(test)]
+pub(super) fn base_scripts() -> impl Iterator<Item = &'static str> {
     ASSETS
         .iter()
-        .chain(if messages { CENTER_ASSETS } else { &[] })
-        .chain(if files { HANDOFF_ASSETS } else { &[] })
+        .filter(|asset| asset.2 == "script")
+        .map(|asset| asset.0)
 }
 
 #[cfg(test)]
 pub(super) fn routes(origin: &str, listed: bool, threads: bool, messages: bool) -> Router {
-    workspace_routes(origin, listed, threads, messages, false, false)
-}
-
-pub(super) fn workspace_routes(
-    origin: &str,
-    listed: bool,
-    threads: bool,
-    messages: bool,
-    collaboration: bool,
-    files: bool,
-) -> Router {
-    let messages = threads && messages;
-    let files = files && collaboration && messages;
-    assets(messages, files)
-        .fold(Router::new(), |app, (path, ..)| app.route(path, any(serve)))
-        .route_layer(middleware::map_response(page_headers))
-        .with_state((
-            Arc::<str>::from(origin),
+    workspace_routes(
+        origin,
+        PageFeatures {
             listed,
             threads,
             messages,
-            collaboration,
-            files,
-        ))
+            ..PageFeatures::default()
+        },
+    )
+}
+
+pub(super) fn workspace_routes(origin: &str, mut features: PageFeatures) -> Router {
+    features.messages &= features.threads;
+    features.files &= features.collaboration && features.messages;
+    features
+        .assets()
+        .fold(Router::new(), |app, (path, ..)| app.route(path, any(serve)))
+        .route_layer(middleware::map_response(page_headers))
+        .with_state((Arc::<str>::from(origin), features))
 }
 
 async fn page_headers(mut response: Response) -> Response {
@@ -219,17 +189,11 @@ fn optional(headers: &HeaderMap, name: &str, allowed: &[&str]) -> bool {
 }
 
 async fn serve(
-    State((origin, listed, threads, messages, collaboration, files)): State<(
-        Arc<str>,
-        bool,
-        bool,
-        bool,
-        bool,
-        bool,
-    )>,
+    State((origin, features)): State<(Arc<str>, PageFeatures)>,
     request: Request,
 ) -> Result<Response, HttpError> {
-    let &(path, mime, dest, body) = assets(messages, files)
+    let &(path, mime, dest, body) = features
+        .assets()
         .find(|(path, ..)| *path == request.uri().path())
         .ok_or_else(|| HttpError::new(StatusCode::NOT_FOUND, "not_found"))?;
     if request.method() != Method::GET {
@@ -255,6 +219,13 @@ async fn serve(
     security::request_bytes(request, true).await?;
     // Publish the contract flag only. No participant data enters a static response.
     let body = if dest == "document" {
+        let PageFeatures {
+            listed,
+            threads,
+            messages,
+            collaboration,
+            files,
+        } = features;
         let roster = if listed { " data-reviewers" } else { "" };
         let flags = match (threads, messages) {
             (true, true) => " data-threads data-messages data-live",

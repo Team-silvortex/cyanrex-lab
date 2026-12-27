@@ -1,3 +1,4 @@
+import { assertWorkspaceDefaults, assertWorkspaceProfile } from "./helpers/workspaceAssembly.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
@@ -128,35 +129,24 @@ test("retained Task configurations validate before allocating selected connector
 
 test("workspace preserves three four and five capacity APIs and validates all six lanes before splitting original storage", async () => {
   const workspace = compact(await read("workspace_router/mod.rs"));
-  assert.deepEqual([...workspace.matchAll(/pubfn(\w+)\(/g)].map(match => match[1]),
-    ["new", "with_capacities", "with_content_capacities", "with_create_capacities", "with_replace_capacities", "with_text_publication_capacities", "with_task_text_publication_capacities", "build_platform_workspace_router"]);
-  assert.ok(workspace.includes("Self::with_capacities(storage,4,4,4)"));
-  const compatibility = workspace.slice(workspace.indexOf("pubfnwith_capacities("), workspace.indexOf("pubfnwith_content_capacities("));
-  assert.deepEqual(compatibility.match(/pubfnwith_capacities\(([^)]*)\)/)?.[1].split(",").filter(Boolean),
-    ["storage:PlatformStorageConnector", "login_capacity:usize", "lifecycle_capacity:usize", "index_capacity:usize"]);
-  assert.ok(compatibility.includes("Self::with_content_capacities(storage,login_capacity,lifecycle_capacity,index_capacity,4,)"));
-  assert.doesNotMatch(compatibility, /Arc::new|Semaphore::new|split_platform_|\.connect\(|\.await/);
-  const content = workspace.slice(workspace.indexOf("pubfnwith_content_capacities("), workspace.indexOf("pubfnwith_create_capacities("));
-  assert.deepEqual(content.match(/pubfnwith_content_capacities\(([^)]*)\)/)?.[1].split(",").filter(Boolean),
-    ["storage:PlatformStorageConnector", "login_capacity:usize", "lifecycle_capacity:usize", "index_capacity:usize", "content_capacity:usize"]);
-  assert.ok(content.includes("Self::with_create_capacities(storage,login_capacity,lifecycle_capacity,index_capacity,content_capacity,4,)"));
-  assert.doesNotMatch(content, /Arc::new|Semaphore::new|split_platform_|\.connect\(|\.await/);
-  const create = workspace.slice(workspace.indexOf("pubfnwith_create_capacities("), workspace.indexOf("pubfnwith_replace_capacities("));
-  assert.deepEqual(create.match(/pubfnwith_create_capacities\(([^)]*)\)/)?.[1].split(",").filter(Boolean),
-    ["storage:PlatformStorageConnector", "login_capacity:usize", "lifecycle_capacity:usize", "index_capacity:usize", "content_capacity:usize", "create_capacity:usize"]);
-  assert.ok(create.includes("Self::with_replace_capacities(storage,login_capacity,lifecycle_capacity,index_capacity,content_capacity,create_capacity,4,)"));
-  assert.doesNotMatch(create, /Arc::new|Semaphore::new|split_platform_|\.connect\(|\.await/);
-  const replace = workspace.slice(workspace.indexOf("pubfnwith_replace_capacities("), workspace.indexOf("pubfnwith_text_publication_capacities("));
-  assert.deepEqual(replace.match(/pubfnwith_replace_capacities\(([^)]*)\)/)?.[1].split(",").filter(Boolean),
-    ["storage:PlatformStorageConnector", "login_capacity:usize", "lifecycle_capacity:usize", "index_capacity:usize", "content_capacity:usize", "create_capacity:usize", "replace_capacity:usize"]);
-  const capacities = replace.match(/config::validate\(storage.origin\(\),&\[([^\]]*)\],?\)\?;/)?.[1];
-  assert.ok(capacities, "one shared validation of every explicitly supplied lane");
-  assert.deepEqual(capacities.split(",").filter(Boolean),
-    ["login_capacity", "lifecycle_capacity", "index_capacity", "content_capacity", "create_capacity", "replace_capacity"]);
-  ordered(replace, ["config::validate(", `&[${capacities}]`, "split_platform_task_replace_connectors(storage)",
-    "SessionLoginHttpState::with_capacity(", "SessionLifecycleHttpState::with_platform_connector(",
-    "TaskContentIndexHttpState::with_platform_connector(", "TaskContentReadHttpState::with_capacity(content,content_capacity)",
-    "TaskCreateHttpState::with_capacity(create,create_capacity)", "TaskContentReplaceHttpState::with_capacity(replace,replace_capacity)"]);
-  assert.doesNotMatch(replace.slice(0, replace.indexOf("config::validate(")), /Arc::new|Semaphore::new|::with_capacity\(|split_platform_/);
+  assertWorkspaceDefaults(workspace);
+  assertWorkspaceProfile(workspace, 6);
   assert.doesNotMatch(workspace, /Semaphore::new|std::env|\.connect\(|\.begin\(|\.await|\b(?:static|thread_local|OnceLock|LazyLock)\b/);
+});
+
+test("the workspace checks reject altered limits, premature allocation and extra capabilities", async () => {
+  const workspace = compact(await read("workspace_router/mod.rs"));
+  for (const [size, before, after] of [
+    [6, "(login,login_capacity)", "(login,login_capacity+1)"],
+    [7, "replace_capacity,publish_capacity,]", "publish_capacity,replace_capacity,]"],
+    [8, "let[base@..,task_publish_capacity]", "let[task_publish_capacity,base@..]"],
+    [8, "Self::with_shared_publication(", "Arc::new(storage);Self::with_shared_publication("],
+    [6, "config::validate(", "Semaphore::new(1);config::validate("],
+    [6, "text:None,", "text:Some(unexpected),"],
+    [7, "state.text=Some(", "state.task_text=Some(unexpected);state.text=Some("],
+  ]) {
+    const altered = workspace.replace(before, after);
+    assert.notEqual(altered, workspace, before);
+    assert.throws(() => assertWorkspaceProfile(altered, size), assert.AssertionError, after);
+  }
 });

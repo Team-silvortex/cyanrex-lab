@@ -40,6 +40,33 @@ async fn check_page(app: &Router, expected: S) {
             assert_eq!(response.headers()["x-frame-options"], "DENY");
         }
     }
+    // These fixtures have no messaging tables or file workspace. Only a
+    // composed review router may expose even the baseline receipt modules.
+    for (asset, status) in [
+        ("receipt-contracts.js", expected),
+        ("receipt-views.js", expected),
+        ("receipt-work.js", S::NOT_FOUND),
+        ("receipt-thread-view.js", S::NOT_FOUND),
+        ("file-panel.js", S::NOT_FOUND),
+        ("receipt-center.js", S::NOT_FOUND),
+        ("receipt-files.js", S::NOT_FOUND),
+        ("file-jobs.js", S::NOT_FOUND),
+    ] {
+        let request = Request::get(format!("/platform/reviews/{asset}"))
+            .header("sec-fetch-dest", "script")
+            .header("sec-fetch-site", "same-origin")
+            .body(Body::empty())
+            .unwrap();
+        let response = app.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), status, "{asset}");
+        assert_eq!(response.headers()["cache-control"], "no-store");
+        if status == S::OK {
+            assert_eq!(
+                response.headers()["content-type"],
+                "text/javascript; charset=utf-8"
+            );
+        }
+    }
 }
 
 pub(super) fn command(h: &Harness<'_>, actor: usize, action: &str, body: &Value) -> Request<Body> {

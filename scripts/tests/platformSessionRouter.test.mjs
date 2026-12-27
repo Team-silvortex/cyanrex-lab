@@ -1,3 +1,4 @@
+import { assertStorageSplit } from "./helpers/workspaceAssembly.mjs";
 import { assertDocumentationReference } from "./helpers/documentation-navigation.mjs";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
@@ -29,14 +30,8 @@ test("combined Session state accepts one binding and validates both lanes before
 });
 
 test("shared storage remains private and composition merges only fallback-free routes", async () => {
-  const pair = compact(await read("engine/src/platform_host/session_pair.rs"))
-    .split("pub(crate)fnsplit_platform_workspace_connectors(")[0];
-  assert.ok(pair.includes("pub(crate)fnsplit_platform_session_connectors("));
-  assert.equal([...pair.matchAll(/Arc::new\(storage\)/g)].length, 1);
-  assert.equal([...pair.matchAll(/Arc::clone\(&storage\)/g)].length, 1);
-  for (const value of ["PlatformLoginConnector::from_shared(Arc::clone(&storage))",
-    "PlatformSessionConnector::from_shared(storage)"]) assert.ok(pair.includes(value));
-  assert.doesNotMatch(pair, /inspect_|verify_|\.connect\(|std::env|std::fs|\.clone\(|pubfn/);
+  const pair = compact(await read("engine/src/platform_host/session_pair.rs"));
+  assertStorageSplit(pair, 2);
   const storage = code(await read("engine/src/platform_host/storage_connection.rs"));
   assert.match(storage, /pub\(crate\) fn origin\(&self\) -> &str/);
   assert.doesNotMatch(storage, /pub fn origin|derive\([^)]*(?:Debug|Clone|Serialize)\)\]\s+pub struct PlatformStorageConnector/);

@@ -84,6 +84,61 @@ test("the coordinator binds an action to this open draft, never to an account or
   assert.equal(db.get(), undefined);
 });
 
+test("a retired read never starts unlocking, even if the store returns later", async t => {
+  const db = memory();
+  await saveLocalDraft(db, sample(), phrase, signal);
+  const control = new AbortController();
+  const imported = t.mock.method(crypto.subtle, "importKey");
+  const late = { read: async () => {
+    control.abort();
+    return db.get();
+  } };
+  await assert.rejects(openLocalDraft(late, phrase, control.signal), { name: "AbortError" });
+  assert.equal(imported.mock.callCount(), 0);
+});
+
+test("locking while the browser imports a passphrase does not start a new derivation or stage a write", async t => {
+  const db = memory(), control = new AbortController();
+  const original = crypto.subtle.importKey.bind(crypto.subtle);
+  t.mock.method(crypto.subtle, "importKey", async (...args) => {
+    const result = await original(...args);
+    control.abort();
+    return result;
+  });
+  const derived = t.mock.method(crypto.subtle, "deriveKey");
+  await assert.rejects(saveLocalDraft(db, sample(), phrase, control.signal), { name: "AbortError" });
+  assert.equal(derived.mock.callCount(), 0);
+  assert.deepEqual(db.log, []);
+});
+
+test("a retired unlock clears late bytes without parsing them or opening the pending edition", async t => {
+  const { createRecord } = await import("../src/features/personal/record.ts");
+  const db = memory(), control = new AbortController();
+  let parses = 0;
+  const record = createRecord({
+    domain: "fixture.local-record", maxBytes: 256, serialize: JSON.stringify,
+    parse: bytes => { parses++; return JSON.parse(new TextDecoder().decode(bytes)); },
+  });
+  const saved = await record.save(db, "first synthetic edition", phrase, signal);
+  const interrupted = { ...db, read: async () => undefined };
+  await assert.rejects(record.save(interrupted, "second synthetic edition", saved, signal), /localDraft.unknown/);
+  assert.ok(db.get().saved && db.get().pending);
+  const before = db.get(), bytes = [];
+  parses = 0;
+  const original = crypto.subtle.decrypt.bind(crypto.subtle);
+  t.mock.method(crypto.subtle, "decrypt", async (...args) => {
+    const value = await original(...args);
+    bytes.push(new Uint8Array(value));
+    control.abort();
+    return value;
+  });
+  await assert.rejects(record.open(db, phrase, control.signal), { name: "AbortError" });
+  assert.equal(bytes.length, 1);
+  assert.equal(parses, 0);
+  assert.ok(bytes[0].length > 0 && bytes[0].every(b => b === 0));
+  assert.deepEqual(db.get(), before);
+});
+
 test("handing off a saved edition verifies the original slot without writing or following another tab", async () => {
   const store = memory(), a = await coordinator(store);
   const start = await a.perform(a.current, { kind: "inspect" });

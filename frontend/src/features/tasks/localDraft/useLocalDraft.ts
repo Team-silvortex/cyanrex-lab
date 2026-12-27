@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { useCallback, useState } from "react";
 import type { LocalMessages } from "../../../i18n/locales/localDraft";
 import { downloadLocalJson } from "../../../utils/downloadLocalJson";
 import { editTextareaText } from "../../editor/document";
@@ -9,6 +8,7 @@ import {
   snapshotTaskDraft, updatePayloadItem, updateTaskTitle, type TaskDraft,
 } from "../taskDraft";
 import { encodeTextHandoff } from "../taskTextHandoff";
+import { useRecordSession } from "../../personal/useRecordSession";
 import { indexedStore } from "./indexedStore";
 import { createLocalDraftCoordinator, type LocalDraftState } from "./coordinator";
 
@@ -28,17 +28,24 @@ function addText(draft: TaskDraft) {
 
 /** The personal page never borrows the identity, membership or grants of an application session. */
 export function useLocalDraft(messages: LocalMessages) {
-  const [coordinator] = useState(() => createLocalDraftCoordinator(indexedStore));
-  const [session, setSession] = useState(coordinator.current);
-  const { stage, view, blocked } = session;
   const [draft, setDraft] = useState(createTaskDraft);
   const [itemID, setItemID] = useState<string>();
   const [dirty, setDirty] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<Message>();
   const [prompt, setPrompt] = useState<Prompt>();
   const [incoming, setIncoming] = useState<TaskDraft>();
-  const operation = useRef<AbortController | null>(null);
+  function dismiss() {
+    setIncoming(undefined);
+    setPrompt(undefined);
+  }
+  function clear() {
+    setDraft(createTaskDraft());
+    setDirty(false);
+    setItemID(undefined);
+  }
+  const { session, busy, problem, setProblem, idle, perform, readLocal, copySaved, reopen: check } = useRecordSession({
+    create: () => createLocalDraftCoordinator(indexedStore), classify: failure, dismiss, clear, page: "hide-document",
+  });
+  const { stage, view, blocked } = session;
   const current = draft.payload.find(item => item.id === itemID) ?? draft.payload[0];
   const handoffItem = stage === "editing" && !dirty && !blocked && view?.saved && !view.pending
     ? view.saved.draft.payload.find(item => item.id === current?.id) : undefined;
@@ -46,81 +53,10 @@ export function useLocalDraft(messages: LocalMessages) {
     : prompt === "use" || prompt === "export-pending" ? view?.pending : null;
   useDraftWarning(dirty, messages.leave);
 
-  const close = useCallback(() => {
-    setIncoming(undefined);
-    setPrompt(undefined);
+  function close() {
+    dismiss();
     setProblem(undefined);
-  }, []);
-  const run = useCallback(async <T,>(work: () => Promise<T>, done: (result: T) => void,
-    onError?: (key: Message) => void) => {
-    if (operation.current) return;
-    const controller = new AbortController();
-    operation.current = controller;
-    setBusy(true);
-    setProblem(undefined);
-    try {
-      const result = await work();
-      if (!controller.signal.aborted) {
-        setSession(coordinator.current);
-        close();
-        done(result);
-      }
-    } catch (error) {
-      if (!controller.signal.aborted) {
-        const key = failure(error);
-        setSession(coordinator.current);
-        if (coordinator.current.blocked) close();
-        else setProblem(key);
-        onError?.(key);
-      }
-    } finally {
-      if (operation.current === controller) { operation.current = null; setBusy(false); }
-    }
-  }, [close, coordinator]);
-
-  const clear = useCallback(() => {
-    close();
-    setDraft(createTaskDraft());
-    setDirty(false);
-    setItemID(undefined);
-  }, [close]);
-  const check = useCallback(() => {
-    if (operation.current) return;
-    clear();
-    const start = coordinator.lock();
-    setSession(start);
-    void run(() => coordinator.perform(start, { kind: "inspect" }), () => {});
-  }, [clear, coordinator, run]);
-  useEffect(() => {
-    const abort = () => {
-      operation.current?.abort();
-      operation.current = null;
-      coordinator.lock();
-    };
-    const hide = () => {
-      document.documentElement.hidden = true;
-      abort();
-      // Remove editor and passphrase fields before the browser can freeze this page.
-      flushSync(() => {
-        clear();
-        setBusy(false);
-        setSession(coordinator.current);
-      });
-    };
-    const show = (event: PageTransitionEvent) => {
-      if (!event.persisted) return;
-      check();
-      document.documentElement.hidden = false;
-    };
-    check();
-    window.addEventListener("pagehide", hide);
-    window.addEventListener("pageshow", show);
-    return () => {
-      abort();
-      window.removeEventListener("pagehide", hide);
-      window.removeEventListener("pageshow", show);
-    };
-  }, [check, clear, coordinator]);
+  }
 
   function apply(next: LocalDraftState, preserveSelection = false) {
     setDraft(next.view?.saved?.draft ?? createTaskDraft());
@@ -128,10 +64,10 @@ export function useLocalDraft(messages: LocalMessages) {
     setDirty(false);
   }
   function unlock(passphrase: string) {
-    if (stage === "locked") void run(() => coordinator.perform(session, { kind: "unlock", phrase: passphrase }), apply);
+    if (stage === "locked") perform({ kind: "unlock", phrase: passphrase }, apply);
   }
   function edit(change: () => TaskDraft) {
-    if (operation.current || stage !== "editing" || prompt) return;
+    if (!idle() || stage !== "editing" || prompt) return;
     try {
       // Keep edits exportable, even when the entire portable JSON reaches its limit first.
       const next = snapshotTaskDraft(change());
@@ -155,7 +91,7 @@ export function useLocalDraft(messages: LocalMessages) {
   }
   function select(id: string) {
     // Keep the reviewed item stable even if a queued selection event arrives behind a modal.
-    if (operation.current || prompt || stage !== "editing") return;
+    if (!idle() || prompt || stage !== "editing") return;
     if (draft.payload.some(item => item.id === id)) setItemID(id);
   }
   function add() {
@@ -163,14 +99,17 @@ export function useLocalDraft(messages: LocalMessages) {
     if (next) setItemID(next.payload.at(-1)?.id);
   }
   function load(file?: File) {
-    if (!file || operation.current || stage !== "editing" || prompt) return;
-    void run(async () => {
+    if (!file || !idle() || stage !== "editing" || prompt) return;
+    readLocal(async () => {
       if (file.size > MAX_TASK_DRAFT_BYTES) throw new Error("taskDraft.tooLarge");
-      return snapshotTaskDraft(parseTaskDraft(new Uint8Array(await file.arrayBuffer())));
-    }, next => { setIncoming(next); setPrompt("replace"); });
+      return file.arrayBuffer();
+    }, bytes => {
+      setIncoming(snapshotTaskDraft(parseTaskDraft(new Uint8Array(bytes))));
+      setPrompt("replace");
+    });
   }
   function ask(next: Prompt) {
-    if (operation.current || prompt) return;
+    if (!idle() || prompt) return;
     if (next === "handoff" && !handoffItem) return;
     if (next === "remove" && (!view?.saved || dirty || blocked)) return;
     if (next === "lock" && !dirty) { check(); return; }
@@ -178,32 +117,29 @@ export function useLocalDraft(messages: LocalMessages) {
     setPrompt(next);
   }
   const save = useCallback(() => {
-    if (operation.current || stage !== "editing" || prompt || !dirty || blocked) return;
+    if (!idle() || stage !== "editing" || prompt || !dirty || blocked) return;
     if (!view) { setProblem(undefined); setPrompt("first"); return; }
-    void run(() => coordinator.perform(session, { kind: "save", draft }), next => apply(next, true), key => {
+    perform({ kind: "save", draft }, next => apply(next, true), key => {
       if (key === "unchanged") {
         // The saved contents were just rechecked. Keep the existing receipt.
         setDirty(false);
         setProblem(undefined);
       }
     });
-  }, [stage, prompt, dirty, blocked, view, run, draft, coordinator, session]);
+  }, [stage, prompt, dirty, blocked, view, idle, draft, perform, setProblem]);
 
   function confirm(key = "", repeat = "") {
-    if (operation.current) return;
+    if (!idle()) return;
     switch (prompt) {
       case "first":
         if (view || blocked || !dirty) return;
         if (key !== repeat) { setProblem("mismatch"); return; }
-        void run(() => coordinator.perform(session, { kind: "create", draft, phrase: key }), next => apply(next, true));
+        perform({ kind: "create", draft, phrase: key }, next => apply(next, true));
         break;
       case "handoff":
         if (!edition || !handoffItem) return;
-        void run(async () => {
-          const copy = await encodeTextHandoff(edition.revision, handoffItem);
-          await coordinator.perform(session, { kind: "verify" });
-          return copy;
-        }, copy => downloadLocalJson(`cyanrex-handoff-r${edition.revision}.json`, copy));
+        copySaved(() => encodeTextHandoff(edition.revision, handoffItem),
+          copy => downloadLocalJson(`cyanrex-handoff-r${edition.revision}.json`, copy));
         break;
       case "export-saved":
       case "export-pending":
@@ -226,13 +162,13 @@ export function useLocalDraft(messages: LocalMessages) {
         break;
       case "lock": check(); break;
       case "remove":
-        if (view?.saved && !dirty && !blocked) void run(() => coordinator.perform(session, { kind: "remove" }), clear);
+        if (view?.saved && !dirty && !blocked) perform({ kind: "remove" }, clear);
         break;
       case "keep":
       case "use":
-        if (view?.pending && !blocked) void run(() => coordinator.perform(session, {
+        if (view?.pending && !blocked) perform({
           kind: "resolve", choice: prompt === "keep" ? "keep-saved" : "use-pending",
-        }), apply);
+        }, apply);
         break;
     }
   }

@@ -112,12 +112,18 @@ export async function fixture(t,founder) {
     // A slow bootstrap must fail loudly without logging paths, credentials or content.
     const pending=new Set();
     const failed=[];
-    const track=r=>pending.add(r), finish=r=>pending.delete(r);
+    let coldScripts = 0;
+    const track = r => {
+      pending.add(r);
+      if (r.resourceType() === "script") coldScripts++;
+    };
+    const finish = r => pending.delete(r);
     const reject=r=>{failed.push(r.resourceType());finish(r);};
     p.on("request",track).on("requestfinished",finish).on("requestfailed",reject);
     try {
       const entry=await p.goto(host.origin+"/platform/");
       assert.equal(entry?.status(),200);
+      assert.ok(coldScripts <= 13, "cold group script requests: " + coldScripts);
     } catch (error) {
       t.diagnostic("group load pending="+Array.from(pending,r=>r.resourceType()).join(",")+" failed="+failed.join(","));
       throw error;

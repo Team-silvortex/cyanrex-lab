@@ -1,6 +1,6 @@
 # Cyanrex Next Generation Architecture
 
-Long-term architecture proposal v0.5 · Initial draft 2026-09-27 · Historical comparison 2026-10-03 · Network review **2026-12-26**
+Long-term architecture proposal v0.5 · Initial draft 2026-09-27 · Historical comparison 2026-10-03 · Network review **2026-12-27**
 
 Target repository: `Team-silvortex/cyanrex-lab` · This work does not reset the Cyanrex software version line.
 
@@ -10,17 +10,17 @@ Target repository: `Team-silvortex/cyanrex-lab` · This work does not reset the 
 
 ## 2026-12-26 Common membership, autonomous organizations and LeseLang
 
-The [Space design book](https://chatgpt.com/space/page_df9d171ac64c819198eda0399c8929ed) records the decisions on member autonomy, group self-hosting and optional Cloud Twins. The [fourth capability review](current-capability-network.md) separates v0.8.5 tag evidence, local personal draft checks and proposed work. The original vision of a precursor to the Nuis OS collaboration environment remains historical context.
+The [Space design book](https://chatgpt.com/space/page_df9d171ac64c819198eda0399c8929ed) records the decisions on member autonomy, group self-hosting and optional Cloud Twins. The [fifth capability review](current-capability-network.md) separates v0.8.8 evidence, subsequent local architecture checks and proposed work. The original vision of a precursor to the Nuis OS collaboration environment remains historical context.
 
 | User question | Coordinates and current boundary |
 |---|---|
-| Can a group collaborate without product accounts? | OP05 self-hosting, ID08 work identity and WK12 local coordination await acceptance. ID07 covers optional product entitlements only |
+| Can a group collaborate without product accounts? | ID08 joins a group on a trusted local machine. Owner delivery WK12 uses a separate workspace session. Multi-device hosting OP05 remains open. ID07 covers optional product entitlement |
 | Who can recover the identity after all devices are lost? | ID09 defaults to the owner alone. The owner may separately enable ID10 independent helper recovery in advance |
 | Which versions remain readable after recovery? | WK13 personal custody and WK14 version-level readability distinguish permanent loss of identity from permanent loss of data |
-| Who can read archives after a handover? | OR05 names individual administrators. OR06 previews handover and verifies a read. Organizations choose their own succession rules |
+| Who can read archives after a handover? | OR05 and OR06 cover per-item trial reads and succession in a plaintext group archive. Organizational grants and successful decryption still need separate evidence |
 | What can a Cloud Twin access? | CT01 replaceable hosting, CT02 optional Pro links and CT03 asset grants. Test CT04 backup, CT05 sync and CT06 migration independently |
 
-These 16 coordinates have design evidence only. The handover and failure exercises below are proposed acceptance checks.
+Of the 16 original design coordinates, ID08, WK12, OR05 and OR06 have the limited implementations above. OR07, OR08 and WK16 track group admission, speaking mandates and original receipts. A shared discussion across two autonomous groups (MS06) remains open.
 
 ### Groups run their own collaboration services
 
@@ -40,8 +40,10 @@ Separately disconnect the client from the group's own services. Private writing 
 ### Start with personal work
 
 **Verified WK11 scope.** Open the [local draft](editor.md#local-draft) from the sign-in page and prepare the offline entry. Write minutes without signing in or configuring a model, save and restart offline. The same browser profile unlocks the confirmed revision. An interrupted candidate requires a separate decision. This is E120.
-Moving from the regular editor requires an export, a reviewed import and a separate save (E100). The first E101 flow is documented in [Deliver one local text](editor.md#deliver-one-local-text). The working tree supports keeping one selected revision, confirming delivery as yourself on the host and checking that revision independently. Delegation is still out of scope.
+Moving from the regular editor requires an export, a reviewed import and a separate save (E100). The first E101 flow is documented in [Deliver one local text](editor.md#deliver-one-local-text). Version 0.8.8 supports keeping one selected revision, confirming delivery as yourself on the host and checking that revision independently. Delegation is still out of scope.
 During a disconnection, private work should continue. Distinguish local edits, the last confirmed shared state and unknown outcomes. Reconcile the original record on reconnection. Long-term reliability requires power loss, network interruption, restore and revocation exercises.
+
+The local library FL06 and draft WK11 have independent page sessions (WK15). FL07–FL10 distinguish portable references, a shared card, a private upload and an original grant. Browser save FL05 requires recipient confirmation. See [development order](development-order.md) for disconnection and revocation checks.
 
 ### Product entitlement and work identity
 
@@ -62,7 +64,9 @@ The proposed coordinator keeps the context of each piece of work on the device. 
 
 The website's [local draft](../../frontend/src/features/tasks/localDraft/coordinator.ts) and [file collection](local-files.md) each create a [local coordinator](../../frontend/src/features/personal/coordinator.ts). They share the code for locking, unlocking, switching revisions and recovering interrupted saves. Each has a separate database, encryption context and unlock state. The collection stores a list. Links to original files last only for the current page.
 
-The page handles edits and confirmation. Storage checks the previous record and writes in one transaction, then reads back the result. Locking cancels the active operation. An old result cannot replace the state after reopening. No daemon, work credentials or cross-node writes are involved.
+Pages handle editing and confirmation. The [page session](../../frontend/src/features/personal/useRecordSession.ts) handles reopening, busy state, locking on page exit and late results. The draft page immediately hides and clears the editor on exit. The collection can keep a temporary selection only in an ordinary unsaved editing tab with no protected record, open prompt or active record operation.
+
+Locking invalidates the operation immediately. An outstanding browser read can still finish, but its result cannot reach the reopened page or trigger a download. After preparing a text handoff, the coordinator checks the original revision again before download. The [record layer](../../frontend/src/features/personal/record.ts) and [IndexedDB](../../frontend/src/features/personal/indexedStore.ts) compare and write in one transaction, then confirm through a separate read. Reopen to check an uncertain write. No daemon, work credentials or cross-node writes are involved. See the [local and workspace checks](testing-guide.md#local-workspace).
 
 Relevant precedents include [Holochain Conductor](https://developer.holochain.org/resources/glossary/#conductor) for coordinating application and identity contexts on a device,
 [W3C DID](https://www.w3.org/TR/did-core/#authentication) for authentication and [Verifiable Credentials](https://www.w3.org/TR/vc-data-model-2.0/) for presenting claims.
@@ -231,7 +235,7 @@ The platform manages identities, sessions, tasks, revisions and decisions. Clien
 The [December 24 inventory](https://github.com/Team-silvortex/cyanrex-lab/blob/da100393fe6a9cb7c013aad6e40ec62fb62e4750/docs/current-capability-network.json) covers v0.8.4 and a separate local sample of the Lese handoff.
 The November federation proposal and the original design from section 0 onward retain their historical context.
 
-**Three starting points matter.** A normal draft lacks workspace saving at E014. The private Task page lacks an invitation entry at E083.
+**Three starting points matter.** A normal draft lacks workspace saving at E014. E083 remains absent on the default private Task page. Later versions offer the separate configured entry E158.
 Given an already stored revision, an explicitly mounted review router supports an invitation, independent opinion and owner acceptance through E062, E063 and E064. The decision leaves Task status unchanged.
 
 | User question | Current reach | Decision still needed |

@@ -12,12 +12,14 @@ use std::{sync::Arc, time::Duration};
 
 const JS: &str = "text/javascript; charset=utf-8";
 
+// Group the entry point's private dependencies at compile time. The browser
+// loads one module per group, while the source modules stay testable in Node.
 macro_rules! asset {
-    ($path:literal,$file:literal) => {
+    ($path:literal, $first:literal $(, $file:literal)* $(,)?) => {
         (
             concat!("/platform/groups/", $path),
             JS,
-            include_str!(concat!("../session_ui/", $file)),
+            concat!(include_str!(concat!("../session_ui/", $first)) $(, "\n", include_str!(concat!("../session_ui/", $file)))*),
             "script",
         )
     };
@@ -36,6 +38,21 @@ const UI: &[(&str, &str, &str, &str)] = &[
         include_str!("../session_ui/groups/style.css"),
         "style",
     ),
+    asset!(
+        "identity.js",
+        "groups/credential.js",
+        "groups/identity-labels.js",
+        "groups/identity-panel.js",
+    ),
+    asset!(
+        "session.js",
+        "groups/client.js",
+        "groups/updates.js",
+        "groups/drafts.js",
+        "groups/handoff.js",
+        "groups/labels.js",
+    ),
+    // Retain the original standalone module paths for already open pages.
     asset!("credential.js", "groups/credential.js"),
     asset!("identity-labels.js", "groups/identity-labels.js"),
     asset!("identity-panel.js", "groups/identity-panel.js"),
@@ -44,6 +61,10 @@ const UI: &[(&str, &str, &str, &str)] = &[
     asset!("projection.js", "groups/projection.js"),
     asset!("updates.js", "groups/updates.js"),
     asset!("labels.js", "groups/labels.js"),
+    asset!("controls.js", "groups/controls.js"),
+    asset!("lobby.js", "groups/lobby.js"),
+    asset!("discussion.js", "groups/discussion.js"),
+    asset!("members.js", "groups/members.js"),
     asset!("view.js", "groups/view.js"),
     asset!("archive.js", "groups/archive.js"),
     asset!(

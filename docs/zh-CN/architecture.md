@@ -981,6 +981,49 @@ Engine 容器需要内核能力、宿主 PID、bpffs、tracefs 和内核模块�
 维护源码不得超过 600 行，文档不得超过 2000 行。CI 会检查文件长度、Rust 格式与测试、
 前端构建、权限回归和安全审计，并从新构建、新解压的离线发行包执行真实安装冒烟测试。
 
+<a id="collaboration-ui"></a>
+
+### 协作界面的迭代入口
+
+小组和审阅分别使用独立工作身份与工作区会话。先选要改的流程，再从下表定位状态的持有者。
+小组文件位于 `engine/src/bin/cyanrex-platform/session_ui/groups/`，审阅和会话文件位于
+`engine/src/platform_http/review/ui/`。
+
+| 想改什么 | 从哪里改 | 应保留的行为 |
+|---|---|---|
+| 小组导航、发言、成员或档案交接 | `view.js` 组合 `lobby.js`、`discussion.js`、`members.js`、`archive.js`，通用控件在 `controls.js` | `app.js` 持有本次解锁的客户端与回执。面板只接收所需操作。交接格式由入口注入 `handoff.js`。 |
+| 草稿、刷新和锁定 | `drafts.js` 核对发言者、可见成员和回执，`updates.js` 管理刷新与空闲期限 | 刷新和重新进入房间共用规则。成员身份变更或锁定后不带入旧草稿。 |
+| 收发件箱、会话和审阅决定 | `receipt.js` 连接 `receipt-mailboxes.js`、`receipt-thread-view.js`、`receipt-decision-view.js`，共用 `receipt-dom.js` | 状态转换留在 `receipt-flow.js`。切换语言或重绘不会提交、接纳或撤销。 |
+| 审阅请求与回复 | `receipt-api.js` 负责传输。工作内容、活动分页、消息历史分别由 `receipt-work.js`、`receipt-activity.js`、`receipt-thread.js` 核对 | 发请求前固定本次选择和校验规则。保留单次请求、大小上限、取消与错误脱敏。 |
+| 快照和原件 | `receipt-files.js` 管理确认步骤，`file-card.js` 显示卡片并统一按钮和点击判断，`file-jobs.js` 管理每次传输 | 同一面板一次只处理一个操作。旧进度不得覆盖新选择。落盘后停止回读只能说明校验未完成。 |
+
+在仓库根目录运行 `node scripts/check-collaboration-ui.mjs`。可选 `groups`、`reviews`、`files`
+缩小范围，省略时检查三者。加 `--list` 可先看清单。默认只需 Node，无需数据库或 Rust 构建。
+
+```bash
+node scripts/check-collaboration-ui.mjs groups
+node scripts/check-collaboration-ui.mjs reviews --browser
+node scripts/check-collaboration-ui.mjs files --browser --list
+```
+
+`--browser` 追加本机浏览器测试，使用 `CYANREX_PLAYWRIGHT_MODULE` 和 `CYANREX_CHROMIUM_PATH`。
+审阅和文件测试用合成回复，小组测试通过 Bash 和 Cargo 构建回环宿主。
+改动跨页面的授权流程时，按[测试指南](testing-guide.md)使用一次性数据库验证真实会话。
+涉及离线草稿交接时，再运行 `bash scripts/test-platform-browser-groups.sh --with-draft`。
+
+增加页面脚本时，小组在 `engine/src/bin/cyanrex-platform/groups/assets.rs` 登记。
+审阅在 `engine/src/platform_http/review/ui.rs` 选择基础页、消息中心或文件功能对应的资源表，
+并同步 `scripts/tests/reviewPageAssets.mjs` 的浏览器夹具。基础页只能按已启用的功能动态加载可选入口。
+
+只拆分源码时，无需增加页面请求。小组的身份入口为 `identity.js`，会话入口为 `session.js`。
+审阅的校验、视图和文件面板分别用 `receipt-contracts.js`、`receipt-views.js`、`file-panel.js`。
+按相同顺序更新入口的导出列表和对应的 Rust 资源表。Rust 编译时合并这些独立模块，
+顶层变量和导入名称不能重复。无需手动生成文件。
+
+快速检查会核对资源顺序、合并后的语法和静态依赖。浏览器测试还会清点实际的脚本请求。
+小组冷启动最多 13 个，审阅页最多 6 个，启用会话文件后最多另外加载 7 个。
+消息中心只在专用页面加载。
+
 ## 8. 当前有意保留的限制
 
 - 平台方向仍是可信自部署/局域网协作；在线运行时仍为教学应用，不面向公网多租户。

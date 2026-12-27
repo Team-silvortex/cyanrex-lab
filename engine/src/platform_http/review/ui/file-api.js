@@ -1,7 +1,7 @@
 // Bounded, same-origin file requests. No grant, credential or location in a URL.
 // A transport failure never authorizes replay of a mutation.
 import { openCheckpoints } from "./file-checkpoint.js";
-import { blockSize, lengthAt, oneSnapshot, parseSnapshot, valid } from "./file-reference.js";
+import { blockSize, conversationCardLimit, lengthAt, oneSnapshot, parseSnapshot, valid } from "./file-reference.js";
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const hash = /^[0-9a-f]{64}$/;
@@ -118,7 +118,7 @@ export function fileApi(thread, request = fetch, expire = () => {}) {
   const cards = async (route,payload,signal) => {
     const data = await read(route,payload,signal);
     exact(data,["thread","cards"]);
-    valid(Array.isArray(data.cards) && data.cards.length <= 16);
+    valid(Array.isArray(data.cards) && data.cards.length <= conversationCardLimit);
     const ids = new Set();
     const result = data.cards.map(card => {
       exact(card,["snapshot_id","snapshot"]);

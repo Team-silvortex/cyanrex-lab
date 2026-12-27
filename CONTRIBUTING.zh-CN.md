@@ -60,6 +60,10 @@ cyanrex-lab 是免费、开源、可自部署的项目，正在从 eBPF 教学�
 默认 Cargo 测试有意跳过需显式启用的数据库／内核用例；模拟 Engine 响应的浏览器夹具
 不能证明生产授权或服务端保存已成立。
 
+改动小组、审阅或会话文件面板时，可先运行 `node scripts/check-collaboration-ui.mjs`。
+[协作界面的迭代入口](docs/zh-CN/architecture.md#collaboration-ui)列出各模块的状态归属、
+局部检查和真实浏览器验收方式。
+
 提交 pull request 之前，运行完整本地质量门禁：
 
 ```bash

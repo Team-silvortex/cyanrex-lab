@@ -8,6 +8,7 @@ activate the general platform in an existing deployment.
 
 | Need | Start here |
 |---|---|
+| Check groups, reviews or file panels | `node scripts/check-collaboration-ui.mjs` · [Modules and options](../docs/en/architecture.md#collaboration-ui) |
 | Choose tests by module and boundary | [Current testing guide](../docs/en/testing-guide.md) |
 | Understand which services are live or preparatory | [Platform map](../docs/en/platform-network.md) |
 | Initialize or inspect a fresh collaboration authority | [Native provisioning guide](../docs/en/collaboration-provisioning.md) |

@@ -9,131 +9,70 @@ use std::sync::Arc;
 pub(crate) fn split_platform_session_connectors(
     storage: PlatformStorageConnector,
 ) -> (PlatformLoginConnector, PlatformSessionConnector) {
-    let storage = Arc::new(storage);
+    session(Arc::new(storage))
+}
+
+fn session(
+    storage: Arc<PlatformStorageConnector>,
+) -> (PlatformLoginConnector, PlatformSessionConnector) {
     (
         PlatformLoginConnector::from_shared(Arc::clone(&storage)),
         PlatformSessionConnector::from_shared(storage),
     )
 }
 
-#[allow(dead_code)]
-pub(crate) fn split_platform_workspace_connectors(
-    storage: PlatformStorageConnector,
-) -> (
-    PlatformLoginConnector,
-    PlatformSessionConnector,
-    PlatformTaskIndexConnector,
-) {
-    let storage = Arc::new(storage);
-    (
-        PlatformLoginConnector::from_shared(Arc::clone(&storage)),
-        PlatformSessionConnector::from_shared(Arc::clone(&storage)),
-        PlatformTaskIndexConnector::from_shared(storage),
-    )
+/// The six capabilities common to every workspace. A Session-only host never creates these.
+pub(crate) struct WorkspaceConnectors {
+    pub(crate) login: PlatformLoginConnector,
+    pub(crate) lifecycle: PlatformSessionConnector,
+    pub(crate) index: PlatformTaskIndexConnector,
+    pub(crate) content: PlatformTaskContentConnector,
+    pub(crate) create: PlatformTaskCreateConnector,
+    pub(crate) replace: PlatformTaskReplaceConnector,
 }
 
-#[allow(dead_code)]
-pub(crate) fn split_platform_content_connectors(
-    storage: PlatformStorageConnector,
-) -> (
-    PlatformLoginConnector,
-    PlatformSessionConnector,
-    PlatformTaskIndexConnector,
-    PlatformTaskContentConnector,
-) {
-    let storage = Arc::new(storage);
-    (
-        PlatformLoginConnector::from_shared(Arc::clone(&storage)),
-        PlatformSessionConnector::from_shared(Arc::clone(&storage)),
-        PlatformTaskIndexConnector::from_shared(Arc::clone(&storage)),
-        PlatformTaskContentConnector::from_shared(storage),
-    )
-}
-
-#[allow(dead_code)]
-pub(crate) fn split_platform_task_create_connectors(
-    storage: PlatformStorageConnector,
-) -> (
-    PlatformLoginConnector,
-    PlatformSessionConnector,
-    PlatformTaskIndexConnector,
-    PlatformTaskContentConnector,
-    PlatformTaskCreateConnector,
-) {
-    let storage = Arc::new(storage);
-    (
-        PlatformLoginConnector::from_shared(Arc::clone(&storage)),
-        PlatformSessionConnector::from_shared(Arc::clone(&storage)),
-        PlatformTaskIndexConnector::from_shared(Arc::clone(&storage)),
-        PlatformTaskContentConnector::from_shared(Arc::clone(&storage)),
-        PlatformTaskCreateConnector::from_shared(storage),
-    )
-}
-
-pub(crate) fn split_platform_text_publication_connectors(
-    storage: PlatformStorageConnector,
-) -> (
-    PlatformLoginConnector,
-    PlatformSessionConnector,
-    PlatformTaskIndexConnector,
-    PlatformTaskContentConnector,
-    PlatformTaskCreateConnector,
-    PlatformTaskReplaceConnector,
-    PlatformTextArtifactConnector,
-) {
-    let storage = Arc::new(storage);
-    (
-        PlatformLoginConnector::from_shared(Arc::clone(&storage)),
-        PlatformSessionConnector::from_shared(Arc::clone(&storage)),
-        PlatformTaskIndexConnector::from_shared(Arc::clone(&storage)),
-        PlatformTaskContentConnector::from_shared(Arc::clone(&storage)),
-        PlatformTaskCreateConnector::from_shared(Arc::clone(&storage)),
-        PlatformTaskReplaceConnector::from_shared(Arc::clone(&storage)),
-        PlatformTextArtifactConnector::from_shared(storage),
-    )
+fn workspace(storage: Arc<PlatformStorageConnector>) -> WorkspaceConnectors {
+    let (login, lifecycle) = session(Arc::clone(&storage));
+    WorkspaceConnectors {
+        login,
+        lifecycle,
+        index: PlatformTaskIndexConnector::from_shared(Arc::clone(&storage)),
+        content: PlatformTaskContentConnector::from_shared(Arc::clone(&storage)),
+        create: PlatformTaskCreateConnector::from_shared(Arc::clone(&storage)),
+        replace: PlatformTaskReplaceConnector::from_shared(storage),
+    }
 }
 
 pub(crate) fn split_platform_task_replace_connectors(
     storage: PlatformStorageConnector,
-) -> (
-    PlatformLoginConnector,
-    PlatformSessionConnector,
-    PlatformTaskIndexConnector,
-    PlatformTaskContentConnector,
-    PlatformTaskCreateConnector,
-    PlatformTaskReplaceConnector,
-) {
-    let storage = Arc::new(storage);
-    (
-        PlatformLoginConnector::from_shared(Arc::clone(&storage)),
-        PlatformSessionConnector::from_shared(Arc::clone(&storage)),
-        PlatformTaskIndexConnector::from_shared(Arc::clone(&storage)),
-        PlatformTaskContentConnector::from_shared(Arc::clone(&storage)),
-        PlatformTaskCreateConnector::from_shared(Arc::clone(&storage)),
-        PlatformTaskReplaceConnector::from_shared(storage),
-    )
+) -> WorkspaceConnectors {
+    workspace(Arc::new(storage))
+}
+
+/// Text publication and Task-bound publication each allocate their own worker budget, on opt-in only.
+pub(crate) struct PublicationConnectors {
+    pub(crate) base: WorkspaceConnectors,
+    pub(crate) text: PlatformTextArtifactConnector,
+}
+
+fn publication(storage: Arc<PlatformStorageConnector>) -> PublicationConnectors {
+    PublicationConnectors {
+        base: workspace(Arc::clone(&storage)),
+        text: PlatformTextArtifactConnector::from_shared(storage),
+    }
+}
+
+pub(crate) fn split_platform_text_publication_connectors(
+    storage: PlatformStorageConnector,
+) -> PublicationConnectors {
+    publication(Arc::new(storage))
 }
 
 pub(crate) fn split_platform_task_text_publication_connectors(
     storage: Arc<PlatformStorageConnector>,
-) -> (
-    PlatformLoginConnector,
-    PlatformSessionConnector,
-    PlatformTaskIndexConnector,
-    PlatformTaskContentConnector,
-    PlatformTaskCreateConnector,
-    PlatformTaskReplaceConnector,
-    PlatformTextArtifactConnector,
-    PlatformTaskTextArtifactConnector,
-) {
+) -> (PublicationConnectors, PlatformTaskTextArtifactConnector) {
     (
-        PlatformLoginConnector::from_shared(Arc::clone(&storage)),
-        PlatformSessionConnector::from_shared(Arc::clone(&storage)),
-        PlatformTaskIndexConnector::from_shared(Arc::clone(&storage)),
-        PlatformTaskContentConnector::from_shared(Arc::clone(&storage)),
-        PlatformTaskCreateConnector::from_shared(Arc::clone(&storage)),
-        PlatformTaskReplaceConnector::from_shared(Arc::clone(&storage)),
-        PlatformTextArtifactConnector::from_shared(Arc::clone(&storage)),
+        publication(Arc::clone(&storage)),
         PlatformTaskTextArtifactConnector::from_shared(storage),
     )
 }

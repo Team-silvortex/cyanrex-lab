@@ -77,6 +77,29 @@ test("opening a multi-item library never preselects a private first item and can
   assert.deepEqual(requests(calls),["files/list"]);
 });
 
+test("a delayed list change cannot replace a pending download confirmation", async t => {
+  const first = { ...card, entries: [{ ...card.entries[0], name: "First.bin" }] };
+  const { page, calls } = await open(t, { documents: [first, card] });
+  await states(page, "available");
+  const chosen = await page.inputValue("#files-list");
+  await page.tap("#download-original");
+  await states(page, "confirm-download");
+  const destination = await page.textContent("#file-destination");
+  // Deliver the old field's event after the user has moved to confirmation.
+  const after = await page.locator("#files-list").evaluate(list => {
+    list.selectedIndex = 0;
+    list.dispatchEvent(new Event("change"));
+    return document.querySelector("#files-state").dataset.state;
+  });
+  assert.equal(after, "confirm-download");
+  assert.equal(await page.textContent("#file-destination"), destination);
+  await page.tap("#files-cancel");
+  await states(page, "available");
+  assert.equal(await page.inputValue("#files-list"), chosen);
+  assert.equal(await page.textContent("#file-name"), card.entries[0].name);
+  assert.deepEqual(requests(calls), ["files/list", "files/status"]);
+});
+
 test("a snapshot download hands off only the card, a changed suggested name is visible before confirming the original",async t=>{
   const doc={...card,entries:[{...card.entries[0],name:"invoice.html"}]};
   const {page,calls}=await open(t,{documents:[doc],locale:"zh-Hant",width:320});

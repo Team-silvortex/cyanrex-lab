@@ -16,7 +16,7 @@ Cyanrex 是本地优先、可自部署的**协作平台**。Task 可以承载笔
 - **0.8.2 设备。** 可将[附近节点的指纹](federation-node-identity.md#识别附近节点的指纹)与本机配对记录核对，并记住身份目录。每次启动发现仍需确认。[Android 用户](editor.md#android-手机和平板)可在触屏输入与 Monaco 之间切换，并能重新打开下载的草稿。
 - **设计目标。** [群体自部署](next-architecture.md#群体自部署是协作主线)应允许全员无需 Silvortex 账号即可协作。[云分身](next-architecture.md#云分身与可替换的托管服务)由个人选用，可自建或更换托管服务。跨组织身份、代表他人交付与云分身仍待独立验收。
 
-[Schema 2 功能网络](current-capability-network.md)于 12 月 26 日第四次校准。v0.8.5 标签作业与本机草稿的工作树回归分别记账。0.8.8 的本机身份与小组交接验证晚于这次校准。云分身仍为设计目标。[0.7.2 快照](../capability-network-2026-12-07.json)保留原有[验证范围](testing-guide.md)。
+[Schema 2 功能网络](current-capability-network.md)于 12 月 27 日第五次校准，分列 v0.8.8 标签作业与后续本机架构回归。资料库、本人交付、审阅、确认下载和独立小组均有本机路径。跨组文字核对、多人找回和云分身仍待实现。[0.7.2 快照](../capability-network-2026-12-07.json)保留原有[验证范围](testing-guide.md)。
 
 主线已具备显式低权限平台宿主和有界私人任务后端；正常浏览器仍编辑本地草稿，
 没有把通用 Task 保存到该后端。[联合方向](federation-discovery.md)在 0.6.8 收录 F0／F1a–F1o，0.7.8 收录 F1p／F1q。0.7.9 的 F1r–F1t 新增三条需显式调用的 Linux 命令。用 `announce-lan` 公告本机，用 `presence-lan` 获取结束时的候选列表，用 `watch-lan` 实时查看候选。[F1u Linux 局域网面板](federation-discovery.md#f1u-linux-局域网面板)可在两轮操作之间保持打开。每轮均需确认并限时运行，候选身份均未验证。

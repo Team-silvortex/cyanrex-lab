@@ -3,6 +3,7 @@
 import { sha256 } from "./vendor/sha256.js";
 
 export const blockSize = 4 * 1024 * 1024;
+export const conversationCardLimit = 16;
 const maxSize = 64 * 1024 ** 3, snapshotLimit = 64 * 1024;
 const encoder = new TextEncoder();
 const digest = /^[0-9a-f]{64}$/;

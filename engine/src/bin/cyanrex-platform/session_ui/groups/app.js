@@ -1,10 +1,11 @@
-import * as credential from "./credential.js";
-import { identityLabels } from "./identity-labels.js";
-import { mountIdentity } from "./identity-panel.js";
-import { groupClient } from "./client.js";
-import { groupLabels } from "./labels.js";
-import { discussionUpdates, composeCache, unlockedPage } from "./updates.js";
-import { draw, confirmation, appendUpdates } from "./view.js";
+import { createCredential, unlockCredential, validPhrase, newGroupConfig,
+  identityLabels, mountIdentity } from "./identity.js";
+import * as handoff from "./task-save/taskTextHandoff.js";
+import { groupClient, groupLabels, textCopies, discussionUpdates, unlockedPage,
+  composeCache, reconcileComposer, settleComposer } from "./session.js";
+import { draw, restoreFocus } from "./view.js";
+import { confirmation } from "./controls.js";
+import { appendUpdates } from "./discussion.js";
 
 // One UI generation per unlock. Every operation holds the foreground slot until its
 // last callback. Locking aborts reads, disposes dialogs, and detaches the old generation.
@@ -35,13 +36,37 @@ function enter(signer, language, lock) {
     state.notice = key;
     state.error = error;
   }
+  // Only the public operation ID and its exact callbacks reach the view.
+  function receiptActions(check) {
+    function settle(accepted) {
+      drafts.settle(check.operation, accepted);
+      settleComposer(state.draft, check.operation, accepted);
+    }
+    return {
+      operation: check.operation,
+      async verify() {
+        const result = await client.check(check);
+        active();
+        notice(result, result === "unknown");
+        if (result === "committed") {
+          settle(true);
+          await refresh();
+        }
+      },
+      dismiss() {
+        active();
+        client.forget(check);
+        settle(false);
+      },
+    };
+  }
   function render() {
     active();
     let checks;
-    try { checks = client.pending(); }
+    try { checks = client.pending().map(receiptActions); }
     catch { checks = []; notice("storage",true); }
     if (closed) return;
-    work.replaceChildren(draw(ctx, checks));
+    work.replaceChildren(draw({ ...ctx, actor: client.actor, authority: client.authority }, checks));
     // Only fixed, localized notices go to the persistent live region, never the projection.
     feedback.textContent=state.notice?t(state.notice):"";
   }
@@ -70,16 +95,8 @@ function enter(signer, language, lock) {
       state.draft=drafts.take(room);
       if (state.draft.review) notice("reviewDraft",true);
     } else {
-      const draft=state.draft;
-      if (draft.speaker && !room.mandates.some(g=>g.to===room.me && g.mandate===draft.speaker)) {
-        draft.speaker="";
-        if (draft.composer) draft.review=true;
-        notice("delegateChanged",true);
-      }
-      if (old.audience!==room.audience && draft.composer) {
-        draft.review=true;
-        notice("audienceChanged",true);
-      }
+      const reason = reconcileComposer(state.draft, old.audience, room);
+      if (reason) notice(reason, true);
     }
     state.changed=false;
     state.room = room;
@@ -88,29 +105,6 @@ function enter(signer, language, lock) {
   async function refresh() {
     if (state.room) await open(state.room.group);
     else await home();
-  }
-
-  function restoreFocus(before,source) {
-    // Leave focus with a user who moved to Lock while the host was replying.
-    if (closed || document.hidden || (document.activeElement!==document.body && document.activeElement!==source)) return;
-    const find=id=>document.getElementById(id);
-    const {room,tab}=state;
-    let target;
-    if (state.error) target=find("status");
-    else if (!room) {
-      target=before.room ? find("open-"+before.room.group) : find(source?.id);
-      target ||= find("groups-title");
-    } else if (room.group!==before.room?.group || room.me!==before.room.me) target=find("room-title");
-    else if (before.tab!==tab) target=find("tab-"+tab);
-    else if (source?.id==="preview-delivery") target=find("delivery-file");
-    else if (source?.id==="post" && committed) target=find("composer");
-    else if (source?.isConnected) target=source;
-    else {
-      const row=source?.closest(".member")?.querySelector("summary");
-      target=find(row?.id || source?.id);
-      if (!target || target.disabled) target=find("tab-"+tab);
-    }
-    target?.focus({preventScroll:target?.id==="composer" && source?.id==="composer"});
   }
 
   async function perform(task,source) {
@@ -153,7 +147,7 @@ function enter(signer, language, lock) {
             status.dataset.key="";
           } else render();
         } finally { work.setAttribute("aria-busy","false"); }
-        restoreFocus(before,source);
+        if (!closed) restoreFocus(before, source, state, committed);
         updates.schedule();
       }
     }
@@ -195,15 +189,9 @@ function enter(signer, language, lock) {
     if (["leave","decline"].includes(action.type)) await home();
     else await open(group);
   }
-  const ctx = { state, client, t, ask, perform, change, refresh, open, home, notice, active,
-    settle(operation,accepted) {
-      active();
-      drafts.settle(operation,accepted);
-      if (state.draft.hold!==operation) return;
-      delete state.draft.hold;
-      if (accepted) Object.assign(state.draft,{composer:"",speaker:"",review:false});
-      else state.draft.review=true;
-    },
+  const ctx = {
+    state, t, ask, perform, change, refresh, open, home, notice, active,
+    readArchive: client.read, copies: textCopies(handoff),
     tab(next) {
       state.tab = next;
       if (next==="chat") state.unseen=0;
@@ -212,7 +200,7 @@ function enter(signer, language, lock) {
     current:()=>state.room,
     read:client.sync,
     append:delta=>{
-      appendUpdates(ctx,delta);
+      appendUpdates({ t, state }, delta);
       if (delta.changed) feedback.textContent=t("updates");
     },
     failed:error=>perform(()=>{throw error;}),
@@ -238,4 +226,4 @@ function enter(signer, language, lock) {
     },
   };
 }
-mountIdentity(credential,identityLabels,enter);
+mountIdentity({ createCredential, unlockCredential, validPhrase, newGroupConfig }, identityLabels, enter);

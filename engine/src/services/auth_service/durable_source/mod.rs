@@ -102,6 +102,8 @@ pub(crate) mod task_replace_transaction;
 #[cfg(unix)]
 pub(crate) mod task_text_artifact_transaction;
 #[cfg(unix)]
+mod task_workspace;
+#[cfg(unix)]
 pub(crate) mod text_artifact_transaction;
 
 #[cfg(unix)]

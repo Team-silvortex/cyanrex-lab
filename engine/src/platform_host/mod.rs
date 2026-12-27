@@ -49,6 +49,7 @@ pub use session_connection::PlatformSessionConnector;
 pub(crate) use session_pair::{
     split_platform_session_connectors, split_platform_task_replace_connectors,
     split_platform_task_text_publication_connectors, split_platform_text_publication_connectors,
+    PublicationConnectors, WorkspaceConnectors,
 };
 pub use storage_check::check_platform_database_storage;
 pub use storage_check::check_platform_database_storage_expected;

@@ -2,97 +2,110 @@
 
 [简体中文](../zh-CN/current-capability-network.md) · [Machine inventory](../current-capability-network.json) · [Architecture map](architecture-map.md) · [Architecture proposal](next-architecture.md)
 
-**2026-12-26 · Fourth review**　Sign-in and dashboard pages open a [personal draft](editor.md#local-draft) without requiring a workspace login. After initial setup, the same browser profile can reopen the confirmed revision offline. **0.8.6 includes this editor.** The review records local checks after v0.8.5 separately from the tag runs. The regular task editor still holds its draft in page memory.
+**2026-12-27 · Fifth review**　The first five [development stages](development-order.md) have reproducible local paths. A person can keep a private collection, hand one revision to a reviewer or deliver minutes to a separate group. **Two groups can work independently. They do not yet share a discussion history.** Stage six starts with reconciling text.
 
-**Choose the entry first.** E120 opens the personal editor directly. From `/tasks/new`, E009 and E100 require a plaintext JSON download, a reviewed import and a separate local save. Both paths end on the device.
-Publishing the chosen personal revision **E101**, saving directly from the regular editor **E014** and inviting from the private Task page **E083** are still open.
-If the minutes are already saved in the workspace, two people can discuss, review and explicitly accept an exact version when the host mounts the review router.
-
-**Version 0.8.7, after this review.** [Delivery](editor.md#deliver-one-local-text) appends a text to your own workspace. Hosts explicitly started with `--review-config` now let owners [invite someone from the saved task](review-http.md#invite-someone-from-a-saved-version). Separate browser sessions verify discussion, review, acceptance and revocation on [one loopback host](development-order.md). E083 and E101 below describe the default page and direct publication gaps at review time.
-
-**Version 0.8.8, local file checks.** Tests for [conversation files](conversation-files.md) cover snapshots, private chunked uploads, separate permission, confirmed downloads and revocation during a transfer on one opt-in host. The sender can resume after a restart. With opt-in recipient checkpoints, a fresh Chrome process and host required another sign-in and confirmation, reused two of nine blocks and requested just seven. A different output name or a revoked grant prevented continuation. This local sample covers one E089 path. The table and machine inventory retain the fourth review scores.
-
-**Version 0.8.8, local group checks.** [Self-managed groups](work-groups.md) cover offline identities, three members, discussion, withdrawal of a posting delegation, exact text delivery, named handover after reading and restart on one trusted computer. This local evidence leaves the fourth review scores unchanged. Cross-node operation and joint recovery remain unverified.
+This review distinguishes [v0.8.8](https://github.com/Team-silvortex/cyanrex-lab/commit/5167d6c97a8d080702b97ee1c1a962a01245931c) from subsequent working-tree changes. Local checks use separate browser profiles, loopback hosts and disposable storage on one Linux computer. No remote installation, physical Android device or joint product acceptance is credited.
 
 ## Follow a set of meeting minutes
 
-| Starting point | What works today | What would establish the next step |
+| Goal | Available entry | Where to check |
 |---|---|---|
-| [Personal draft](editor.md#local-draft) | E120 opens one encrypted slot per origin and browser profile with its own passphrase. Interrupted writes require a decision | Deliver one selected revision. Recheck identity, version or destination changes and reconcile the original receipt after a disconnect |
-| [Regular draft](editor.md) | Requires sign-in. E100 transfers a downloaded file into the personal editor. Offline recovery requires a separate save | Check consent, conflicts and an unknown outcome when saving directly to a workspace |
-| [Private host](platform-loopback-host.md) | A limited Session can reopen owned Tasks. Explicit body saving supports text publication and revision changes | Start at a saved revision and distinguish preflight, read-only access and a review invitation |
-| [Separately composed review page](review-http.md) | Choose a revision and one recipient. Discussion, opinion and owner decision have separate records | Use three independent Sessions. Revoke one share without affecting the other and reconcile a lost decision reply |
-| [Another paired device](review-http.md#read-only-message-sync-between-paired-devices) | The Linux library pulls one share's text for the same participant. The browser has no pull control | Disconnect after 20 messages and revoke the share. A request for message 21 must fail with the cursor still at 20 |
-| [Your own model](ai-agent-integration.md) | Hand off one text request through files, inspect the result and append a new item | Preview the exact proposed disclosure in a conversation and cancel. No post or edit without confirmation |
+| 1　Reopen offline | Open a [personal draft](editor.md#local-draft) via E120 or the [library](local-files.md) via E157 before sign-in. Prepare each bookmark and save each record separately | WK11 holds one draft and FL06 one list of references. Entries survive a moved original. The standalone HTML uses manual snapshots |
+| 2　Deliver only revision 3 | [Owner delivery](editor.md#deliver-one-local-text) E101. Export one saved text in plaintext, review the destination and append to an existing private task | Keep a check file at E121. E128 reads the original receipt. Never replay a lost reply or substitute a later version. Revision 4 stays private |
+| 3　Ask for review | [Enable reviews](review-http.md#invite-someone-from-a-saved-version) via E158. E062–E064 cover the chosen version, invited opinion and owner acceptance. E065–E067 track discussion and reads separately | With three sessions, revoke one reviewer while the other keeps working. Chat cannot submit an opinion. A new revision needs a new invitation |
+| 4　Share a large file snapshot | [Conversation files](conversation-files.md) E159, E161, E163 and E160. Share one item. The recipient can keep an independent list | E164 private upload, E165 separate grant, E166 confirmed save, E167 manual association. Viewing the card never downloads the original |
+| 5　Deliver to a group | [Work identity and groups](work-groups.md) E170–E178. Admission, speaking for a member, delivery and succession are separate. E174 starts with a local file | At E136 a confirmed nomination opens earlier archives immediately, excluding earlier posts. At E176 the previous holder leaves only after all trial reads and explicit acceptance |
+| 6　Continue one discussion across two groups | MS06 is design only. The same holder already works separately on two local hosts | E180 and E181 need local work during disconnection, unilateral withdrawal and reconciliation without duplicates or excess access. Consider cross-group snapshots E182 later |
 
 ```mermaid
 flowchart LR
-  D["Local draft"] -->|E009| F["File export"]
-  F -->|E010| D
-  H["Sign-in or dashboard"] -->|E120| L["Personal draft and offline restart"]
-  F -->|"E100 manual import and save"| L
-  L -.->|E101| T["Exact saved revision"]
-  D -.->|E014| S["Private Task page"]
-  S -->|"E020"| T
-  S -.->|E083| G["Explicit share or invitation"]
-  T -->|"E062 separate composition"| G
-  G -->|"E063 invitation only"| R["One independent opinion"]
-  R -->|"E064 approval only"| A["Owner accepts this revision"]
-  G -->|"E065–E066 opt in"| M["Two-person text"]
-  M -->|"E068"| P["Read-only replica"]
-  K["Paired devices and separate authorization"] -->|"E069"| P
+  D["Ordinary task draft"] -->|"E009 Export"| F["Plaintext file"]
+  F -->|"E100 Review, import and save"| L["Personal draft"]
+  L -->|"E101 Selected text"| T["Private task revision"]
+  T -->|"E062 Explicit invitation"| R["Review"]
+  R -->|"E063 Independent opinion"| P["Approval"]
+  P -->|"E064 Owner decision"| A["Acceptance"]
+  R -->|"E162 Enable files separately"| C["One card"]
+  B["Local library"] -->|"E159, E161 Selection"| C
+  C -->|"E164 Private upload"| U["Private original"]
+  U -->|"E165 Separate grant"| G["Original access"]
+  G -->|"E166 Confirm and verify"| V["Recipient copy"]
+  L -->|"E174 Choose group and audience"| H["Plaintext archive"]
+  I["Work identity"] -->|"E170 Join"| M["Current membership"]
+  M -->|"E175 Check audience"| H
+  H -->|"E136 Named trial"| S["Pending succession"]
+  M -->|"E171"| Q["Local discussion"]
+  Q -.->|"E180 Open"| X["Reconcile across groups"]
 ```
 
-Dotted lines mark absent entry points. Solid lines indicate implementation within the named scope.
-The replica requires **both E068 and E069**. The main application, private host and review router retain separate storage and authorization boundaries.
-Chat has no direct path to acceptance.
+An arrow represents a step. A card requires both an explicit selection and a live share. E169 rechecks the conversation for the original. Read-only pull on a paired device still needs both E068 and E069 and gives no credit to MS06.
 
 ## What changed
 
-[v0.8.5 · da10039](https://github.com/Team-silvortex/cyanrex-lab/commit/da100393fe6a9cb7c013aad6e40ec62fb62e4750) remains the release baseline. The [inventory in that tag](https://github.com/Team-silvortex/cyanrex-lab/blob/da100393fe6a9cb7c013aad6e40ec62fb62e4750/docs/current-capability-network.json) records the December 24 review of v0.8.4 and a local takeover sample. On December 26 the third review used tag jobs. The fourth adds a separate personal editor sample and [design targets](next-architecture.md).
+<!-- current-summary:start -->
+| Scope | Interpretation |
+|---|---|
+| 99 coordinates | 51 implemented, 16 prepared, 32 planned |
+| Verification | V3 0, V2 58, V1 9, V0 32, unassessed 0 |
+| 183 edges | 42 connected, 56 explicit, 85 missing |
+| Missing edges | 67 open, 5 separate entry, 13 protected |
+| Open edges by endpoint | 2 with both implemented, 2 with at least one prepared and neither planned, 63 with at least one planned |
+| 76 paths | 9 connected, 21 explicit. By first gap, 31 open, 6 separate entry, 9 protected |
+| Distinct coverage | 92 coordinates and 156 edges. 7 missing edges outside these paths |
+<!-- current-summary:end -->
 
-| Measure | 2026-12-07 | 2026-12-24 | Dec 26 · third | Dec 26 · fourth |
-|---|---:|---:|---:|---:|
-| Coordinates | 44 | 63 | 73 | 89 |
-| Directed edges | 61 | 99 | 119 | 154 |
-| Representative paths | 10 | 30 | 40 | 59 |
-| Missing connections | 23 | 30 | 50 | 83 |
+| Inventory | 2026-12-07 | 2026-12-24 | Dec 26 third | Dec 26 fourth | Dec 27 fifth |
+|---|---:|---:|---:|---:|---:|
+| Coordinates | 44 | 63 | 73 | 89 | 99 |
+| Directed edges | 61 | 99 | 119 | 154 | 183 |
+| Representative paths | 10 | 30 | 40 | 59 | 76 |
+| Missing edges | 23 | 30 | 50 | 83 | 85 |
 
-- **Changes.** The [0.7.2 snapshot](../capability-network-2026-12-07.json), mappings for 70 earlier coordinates and all previous coordinates, edge directions and paths remain intact. E041 and E042 were already connected. Only E100 changed status, to explicit composition. This review adds E120, 34 open connections, 16 design coordinates and 19 paths.
-- **Evidence.** 31 coordinates have product or tool entry points, 21 require explicit composition and 37 are planned. Tag regressions support 40 coordinates. Only WK11 has local post-tag execution credit. Another 11 have source and test definitions only and 37 have design evidence alone. Operations remain unassessed.
-- **Boundaries.** 38 edges are connected, 33 require explicit composition and 83 are missing. E025 protects private opinions. E040 blocks adopting an announced identity. E048 separates the draft guide from model tools. E113 requires a negative check that a room message cannot grant personal authority. A lower gap count would give a misleading measure of progress.
+The [0.7.2 snapshot](../capability-network-2026-12-07.json), all 70 older mappings, and every fourth-review coordinate ID, direction and path sequence remain intact. This review adds 10 coordinates, 29 edges and 17 paths. Only E101, E121, E128 and E136 move from missing to explicit. Three of the six new missing edges describe shortcuts that must stay closed.
 
-### From personal work to collaboration
+- **Usable entries.** WK07, WK09, WK10 and MS01–MS03 are available on an explicitly configured review host. FL05, MS04, ID08, WK12, OR05 and OR06 move from design to the local operations above. ID08 covers only group credentials. OR05–OR06 cover host-readable archives.
+- **Added coordinates.** FL06–FL10 distinguish a private list, snapshot, conversation card, upload and original grant. OR07, OR08 and WK16 distinguish membership terms, speaking mandates and operation receipts. WK15 tracks the shared page lifecycle. MS06 remains a design.
+- **Additional checks.** UI04 gains language configuration and cold editor takeover evidence. OP03 gains a comparison of declared public operations and access tiers. These checks do not cover external language servers, every SDK version or field use.
 
-| Capability | Current scope | Next acceptance check |
+### Why some edges should stay closed
+
+The machine inventory labels missing edges with `gap_kind`. Older inventories retain unclassified gaps. There is no overall completion percentage.
+
+| Class | How to use it | Examples |
 |---|---|---|
-| Local continuity WK11 | E120 supports offline restart from a prepared bookmark. E100 requires manual file transfer | E101 delivers only the chosen revision and checks the destination's receipt |
-| Common membership ID06 and autonomy OR01–02 | ID01 has identity contracts. ID05 still lacks a membership administration entry | E102–E105 check equal roles, two simultaneous affiliations and leaving one without affecting the other |
-| Charters OR03 and representatives OR04 | Rules and terms remain proposals | E106–E108 and E118–E119 distinguish previews, representative replacement, joint decisions and personal speech |
-| Personal mandate AI07 and room participation MS05 | AI04 processes selected text. MS04 still lacks a group room | E109–E113 revoke a mandate without removing a member. A room request cannot access private notes |
-| Native interaction UI08 and layered settings UI09 | UI02 and UI06 cover the current draft only | E114–E117 compare manual, template and Copilot role changes. A stale preview must preserve a manual override |
+| Open `open` | Choose an independently falsifiable check when needed | E122 private delivery still depends on the owner Session. It does not bind a group proof. E137 plaintext trial reads cannot prove future decryption |
+| Separate entry `separate` | Check the distinct entry and its conditions | E014 ordinary save versus E100 and E101 manual handoff, E083 default versus E158 opt-in, E089 native versus E166 browser, E126 workspace roster versus E170 group admission, E139 private task versus E174 local file |
+| Protected `protected` | Retain the prohibition and test rejection | E025 private opinion, E040 discovery and identity, E048 local guidance, E113 room speech. New E168 viewing a card cannot retrieve bytes, E179 speech cannot authorize a personal assistant, E183 a group credential cannot sign in to the private workspace |
 
-### Self-hosting, identity and custody
+### Which questions can be checked against existing implementations?
 
-**All 16 coordinates below are design targets.** Each row describes an independently testable outcome. Product entitlement, work identity, data grants and actual readability require distinct evidence.
+Classify the 67 open edges by their less ready endpoint. Separate entries and protected boundaries stay outside this comparison. Two working endpoints still need a decision about whether to connect them.
 
-| Target | Outcome to verify | Failure case to check |
+| Edge | What to inspect | Outstanding decision or check |
 |---|---|---|
-| Group self-hosting OP05 | With no external network from first boot and no product accounts, invite members, meet, deliver a revision, revoke access and confirm the result after restart | Disconnect the group host separately. Continue writing privately and reconcile shared outcomes later. Test capacity independently |
-| Product entitlement ID07, work identity ID08 and local coordinator WK12 | Check the acting and represented parties, destination, task, action, revision and receipt | Product login, pairing and draft unlock cannot grant membership. A change of identity invalidates the preview |
-| Owner recovery ID09 and optional independent helper recovery ID10 | The owner retains an offline credential by default. A previously enabled quorum of designated helpers can recover independently | No late enrollment. Without proof of continuity a new identity needs a fresh invitation |
-| Personal custody WK13 and version readability WK14 | Restore an identity without its text, then read an approved backup without recovering the identity | Distinguish an unreachable host, no remaining known holder and confirmed permanent loss. Preserve records and ciphertext |
-| Organization archive OR05 and handover OR06 | Zhou verifies revision 3 before Lin and Lin's Cloud Twin lose future access under the old grant | The organization sets its own succession policy. The highest administrator's read scope ends at the organization's own holdings and excludes private revision 4 |
-| Self-hosted twin CT01, optional Pro links CT02 and grants CT03 | Choose an independent host. For Pro, require both entitlement E143 and work-account proof E144 before E145 can enable scoped decryption | Slot reuse must not carry old rights or queues. Organizational assets require the administrator's rights, the organization's allowed scope and individual selection together |
-| Backup CT04, sync CT05 and migration CT06 | Check versions, attachments and authorship across two independent hosts on an isolated network. Keep group operations running after both stop | Preserve edit versus delete conflicts. Keep retained backups independent of sync deletion. No silent fallback during an outage |
+| E053 · OP03 → WK06 | The public SDK and the private task page both exist. This edge sits outside the representative paths | Decide whether to expose owner saves or keep them private. Existing SDK operations give no evidence of a private save |
+| E122 · WK12 → ID08 | Owner delivery and group credentials each have their own entry | Changing identity during a destination check must invalidate the preview. A group credential grants no workspace access |
+| E058 · EV01 → OP02 | Writes already record business events. Delivery is still in preparation | Test interruptions, deduplication and recovery. Existing telemetry cannot confirm business event delivery |
+| E092 · FD08 → MS03 | A read-only copy exists for the same participant's devices. The message center lacks an entry | Distinguish a local copy, disconnection and stale content. Foreground refresh covers only the current workspace |
 
-**Combine conditions for each action.** E142 and E145 are alternative provider routes. Require E140 for a personal selection or E141 for an organization grant. Delegation adds E151. No single incoming edge to CT03 is sufficient to grant reading access. Backup E146 and sync E148 are independent choices.
+Stage six depends on the planned MS06 at both E180 and E181. Start with synthetic minutes in two independent groups. Each group must still be able to work when either side declines.
+
+### What still needs its own evidence
+
+| Scenario | Observed scope | Still outstanding |
+|---|---|---|
+| Local coordination and workspace assembly | E155 and E156 reuse the [page session](../../frontend/src/features/personal/useRecordSession.ts) with independent records and unlocks. E019 and E020 check [route capacity](../../engine/tests/platform_task_text_publication_host/capacity.rs) and [workspace configuration](../../engine/src/services/auth_service/durable_source/task_workspace.rs) | A late read must stop before decoding after lock. The evidence excludes cross-page grants, power loss, distributed transactions and background delivery |
+| References and originals | After restart, two of nine blocks were reused and seven fetched. Retaining plaintext progress requires opt-in. Complete transfers tested up to 4 GiB plus 19 bytes | A 20 GiB sparse file checks selection, cancellation and no eager read. The 64 GiB protocol ceiling remains untested at full scale |
+| Identity and autonomy | ID08 reopens an existing credential. OR07, OR08 and WK16 track fresh terms, revocable speech and original receipts. Re-entry preserves neither prior history rights nor mandates | ID07 product entitlement, ID09 owner recovery after loss, ID10 helper recovery, ID05 general administration and OP05 scaled self-hosting |
+| Members and representatives | Current groups use fixed admission rules and independently revocable speaking rights | ID06 and OR01–OR04 cover common membership, multiple affiliations, roles, charters and representation. Test AI07 personal delegation separately from MS05 independent participation |
+| Custody | A nomination pauses new deliveries. Cancellation, roster change or seven-day expiry ends the trial. Previously read plaintext cannot be recalled | WK13–WK14 independent custody and decryption per revision. Retain unknown outcomes and allow permanent loss of credentials or data |
+| Optional Cloud Twins | CT01–CT06 are design only. E142 self-hosting and E143–E145 Pro links both need a personal selection E140 or an organizational grant E141 | Test association, decryption, backup E146, sync E148, migration and exit separately. Organizational assets require both named authority and organizational consent |
 
 ### Lese coverage by action
 
 Inspect discovery, consent, verification and takeover through the relevant D/C/V/O coordinates and edges. There is no inventory of all eligible application actions from which to compute a global percentage.
 
-| Observation | v0.8.5 evidence | Still unverified |
+| Observation | v0.8.8 evidence | Still unverified |
 |---|---|---|
 | Find and authorize actions | UI02, E008 and E094 allow plan inspection before consent. The registered writes change a title and add one blank text item | UI08 general action discovery by a client without a custom adapter |
 | Verify and take over | UI06 and E095 compare the page and draft model. Takeover before append or during verification preserves completed edits. A late reply cannot append twice | UI07 cross-page work, restart continuity and physical devices |
@@ -115,7 +128,7 @@ The [low-privilege host](../../engine/src/bin/cyanrex-platform/serve_loopback/mo
 The [Task page](../../engine/src/bin/cyanrex-platform/session_ui/task-edit.js) needs both the UI and publication flags for fixed-slot body saving.
 A confirmed Artifact POST 201 precedes a revision-checked Task PUT 200. Previously confirmed text can survive a later failure.
 Show conflict, denial and unknown outcomes separately. On uncertainty, stop and inspect the original record. Never automatically resend, delete or infer a historical receipt from current content.
-File distribution has its own grants, chunks and verification. Direct attachment E039 and durable resume E089 remain open.
+Native file delivery and conversation files have separate grants. A native save cannot attach an artifact automatically (E039) or invoke browser resume (E089).
 
 ### From sharing to a decision
 
@@ -131,7 +144,7 @@ The [report fixture](../../engine/tests/platform_review_preflight/gewyvern.rs) d
 Optional MS01–MS03 provide mailboxes, activity, personal unread markers and the message center.
 An active share admits exactly two participants, up to 100 messages, 2,000 UTF-8 bytes each, with 20 per history page.
 A visible page checks for updates roughly every 2.5 seconds. Opening a list sends no read receipt.
-PostgreSQL stores readable text. Rooms independent of shares, background push and offline sends are separate design decisions.
+PostgreSQL stores readable text. MS04 offers an independent discussion in the group host. Background push and offline sends remain open.
 
 ### Nodes and authorization
 
@@ -152,11 +165,7 @@ The replica has no write path. Cross-authority grants FD05 and general direct, t
 
 ## Paths and their first gaps
 
-The 59 paths traverse 82 distinct coordinates and 127 distinct edges. 8 have entry points throughout, 9 need explicit composition and 42 contain gaps.
-When a regular draft moves through a file to personal storage and then to publication, the first gap moves from E100 to E101. The paths cover 76 distinct gaps. The other 7 follow the table.
-
-Follow the edge order. An unmarked edge has an entry point, ⁺ needs an explicit handoff by a person or host, and × has no direct connection.
-The first × is the first gap on that path. A path with no × still needs its own end-to-end evidence.
+Read each row in order. Unmarked edges are connected, ⁺ requires explicit configuration or a decision, and × marks a missing link. Only the first × determines the path category. Later gaps remain visible. A path with no × still needs independent evidence that a single workflow traversed every step.
 
 <!-- current-chains:start -->
 | Path | Edges in order | Connectivity |
@@ -164,62 +173,79 @@ The first × is the first gap on that path. A path with no × still needs its ow
 | Teaching-compatible execution loop | E002 → E003 → E004 → E005 → E006 → E007 | Connected |
 | Local payload and semantic guide loop | E008 → E009 → E010 → E011 → E012 | Connected |
 | Explicit private-host Task save | E016⁺ → E019 → E021 → E022⁺ | Explicit composition |
-| Normal application persistence gap | E014× → E020 | First gap E014 (UI02 → WK06) |
-| No delegation from a private opinion | E023⁺ → E025× → E026× | First gap E025 (WK03 → WK07) |
-| Authorized delivery and later Artifact import target | E036⁺ → E037⁺ → E038⁺ → E039× | First gap E039 (FL04 → WK02) |
-| No identity by announcement | E040× → E041 → E042 → E043× → E044× → E045× | First gap E040 (FD01 → FD02) |
-| Separate local, AI-tool and autonomous agents | E048× → E049× → E050× | First gap E048 (UI02 → AI02) |
-| Generic Run and worker boundaries | E031× → E032× → E034× | First gap E031 (WK01 → RN04) |
-| Recorded resource event is not delivery | E055⁺ → E058× | First gap E058 (EV01 → OP02) |
-| Default draft to owner decision | E014× → E020 → E062⁺ → E063⁺ → E064⁺ | First gap E014 (UI02 → WK06) |
-| Private Task page to invitation | E019 → E083× | First gap E083 (WK06 → WK07) |
+| Normal application persistence gap | E014× → E020 | First gap E014 (UI02 → WK06) · separate entry |
+| No delegation from a private opinion | E023⁺ → E025× → E026× | First gap E025 (WK03 → WK07) · protected |
+| Authorized delivery and later Artifact import target | E036⁺ → E037⁺ → E038⁺ → E039× | First gap E039 (FL04 → WK02) · protected |
+| No identity by announcement | E040× → E041 → E042 → E043× → E044× → E045× | First gap E040 (FD01 → FD02) · protected |
+| Separate local, AI-tool and autonomous agents | E048× → E049× → E050× | First gap E048 (UI02 → AI02) · protected |
+| Generic Run and worker boundaries | E031× → E032× → E034× | First gap E031 (WK01 → RN04) · open |
+| Recorded resource event is not delivery | E055⁺ → E058× | First gap E058 (EV01 → OP02) · open |
+| Default draft to owner decision | E014× → E020 → E062⁺ → E063⁺ → E064⁺ | First gap E014 (UI02 → WK06) · separate entry |
+| Private Task page to invitation | E019 → E083× | First gap E083 (WK06 → WK07) · separate entry |
 | Saved version to owner decision | E062⁺ → E063⁺ → E064⁺ | Explicit composition |
 | Share, activity, text and center | E062⁺ → E065⁺ → E066⁺ → E067⁺ | Explicit composition |
-| From a share to a group | E066⁺ → E067⁺ → E085× | First gap E085 (MS03 → MS04) |
-| Workspace membership and grants | E090× → E091× | First gap E090 (ID02 → ID05) |
+| From a share to a group | E066⁺ → E067⁺ → E085× | First gap E085 (MS03 → MS04) · protected |
+| Workspace membership and grants | E090× → E091× | First gap E090 (ID02 → ID05) · open |
 | Selected peer to local registry | E072 → E042 → E070 | Connected |
-| Proven pair to federated review | E041 → E042 → E043× → E044× → E045× | First gap E043 (FD04 → FD05) |
+| Proven pair to federated review | E041 → E042 → E043× → E044× → E045× | First gap E043 (FD04 → FD05) · open |
 | Authorized text to a second device | E065⁺ → E066⁺ → E068⁺ | Explicit composition |
-| Separate device prerequisite | E042 → E069⁺ → E092× | First gap E092 (FD08 → MS03) |
+| Separate device prerequisite | E042 → E069⁺ → E092× | First gap E092 (FD08 → MS03) · open |
 | Local text exchange | E073 → E074 → E009 | Connected |
 | Mapping review to replacement | E075 → E076 | Connected |
 | Report fixture to owner decision | E096⁺ → E097⁺ → E062⁺ → E063⁺ → E064⁺ | Explicit composition |
 | One text job through a trusted host | E079 → E080⁺ → E081⁺ → E082 | Explicit composition |
-| Share messages to a model | E066⁺ → E086× | First gap E086 (MS02 → AI06) |
+| Share messages to a model | E066⁺ → E086× | First gap E086 (MS02 → AI06) · open |
 | Take over the current Lese draft | E094 → E095 | Connected |
-| Draft to wider automation | E008 → E088× | First gap E088 (UI02 → UI07) |
-| Download to durable resume | E037⁺ → E038⁺ → E089× | First gap E089 (FL04 → FL05) |
+| Draft to wider automation | E008 → E088× | First gap E088 (UI02 → UI07) · open |
+| Native client to durable browser continuation | E037⁺ → E038⁺ → E089× | First gap E089 (FL04 → FL05) · separate entry |
 | Verified identities to invitation | E098⁺ → E017⁺ → E084⁺ → E063⁺ | Explicit composition |
 | Teaching export to editable text | E099⁺ → E074 | Explicit composition |
 | Export and reopen a portable draft | E009 → E010 | Connected |
-| Local restart to selected publication | E009 → E100⁺ → E101× → E062⁺ | First gap E101 (WK11 → WK01) |
-| One roster to scoped role administration | E102× → E103× → E104× → E105× | First gap E102 (ID01 → ID06) |
-| Charter proposal to joint representation | E106× → E107× → E108× | First gap E106 (OR02 → OR03) |
-| Multiple affiliations to a meeting representative | E103× → E118× → E119× | First gap E103 (ID06 → OR01) |
-| Personal delegation across surfaces | E109× → E110× | First gap E109 (ID06 → AI07) |
-| Room membership cannot confer a personal mandate | E111× → E113× | First gap E111 (ID06 → MS05) |
-| Group history and participation | E085× → E112× | First gap E085 (MS03 → MS04) |
-| From the draft plan to shared configuration semantics | E094 → E114× → E115× → E116× | First gap E114 (UI06 → UI08) |
-| Copilot previews a scoped role change | E109× → E117× → E116× | First gap E109 (ID06 → AI07) |
+| Review a local export, append the saved text and choose a share | E009 → E100⁺ → E101⁺ → E062⁺ | Explicit composition |
+| One roster to scoped role administration | E102× → E103× → E104× → E105× | First gap E102 (ID01 → ID06) · open |
+| Charter proposal to joint representation | E106× → E107× → E108× | First gap E106 (OR02 → OR03) · open |
+| Multiple affiliations to a meeting representative | E103× → E118× → E119× | First gap E103 (ID06 → OR01) · open |
+| Personal delegation across surfaces | E109× → E110× | First gap E109 (ID06 → AI07) · open |
+| Room membership cannot confer a personal mandate | E111× → E113× | First gap E111 (ID06 → MS05) · open |
+| Group history and participation | E085× → E112× | First gap E085 (MS03 → MS04) · protected |
+| From the draft plan to shared configuration semantics | E094 → E114× → E115× → E116× | First gap E114 (UI06 → UI08) · open |
+| Copilot previews a scoped role change | E109× → E117× → E116× | First gap E109 (ID06 → AI07) · open |
 | Personal editor entry and offline restart | E120 | Connected |
 | Reviewed file transfer and offline recovery | E009 → E100⁺ | Explicit composition |
-| Check acting identity and membership before delivery | E120 → E121× → E122× → E123× | First gap E121 (WK11 → WK12) |
-| Reconcile delivery and custody after disconnection | E121× → E128× → E139× | First gap E121 (WK11 → WK12) |
-| Self-hosted invitation, meeting and archive without Internet access | E124× → E123× → E103× → E104× → E105× → E126× → E112× → E127× | First gap E124 (OP05 → ID08) |
-| Group deployment through succession and verified reading | E125× → E124× → E123× → E103× → E104× → E135× → E136× → E137× | First gap E125 (OP01 → OP05) |
-| Owner recovery and current membership checks | E129× → E130× → E123× | First gap E129 (ID08 → ID09) |
-| Opt-in independent helper recovery and revalidation | E131× → E132× → E123× | First gap E131 (ID08 → ID10) |
-| Personal version readability and permanent loss | E133× → E134× | First gap E133 (WK11 → WK13) |
-| Archive authorization and actual readability | E139× → E138× | First gap E139 (WK01 → OR05) |
-| GUI and Lese succession preview with a separate read check | E114× → E154× → E137× | First gap E114 (UI06 → UI08) |
-| Self-hosted backup and restore without a product account | E153× → E142× → E146× → E147× | First gap E153 (ID08 → CT01) |
-| Pro link prerequisite · entitlement and available slot | E143× → E145× → E146× | First gap E143 (ID07 → CT02) |
-| Pro link prerequisite · proof of work account control | E144× → E145× → E148× | First gap E144 (ID08 → CT02) |
-| Owner selection and authorized Cloud Twin restore | E133× → E140× → E146× → E147× | First gap E133 (WK11 → WK13) |
-| Named administrator with permission to back up an archive | E135× → E141× → E146× | First gap E135 (OR02 → OR05) |
-| End future access by the former administrator’s Cloud Twin | E136× → E152× | First gap E136 (OR05 → OR06) |
-| Delegate sync settings to a personal Copilot | E109× → E117× → E151× → E148× | First gap E109 (ID06 → AI07) |
-| Move to an independent host and check the new copy | E146× → E149× → E150× → E142× → E146× → E147× | First gap E146 (CT03 → CT04) |
+| Check acting identity and membership before delivery | E120 → E121⁺ → E122× → E123× | First gap E122 (WK12 → ID08) · open |
+| Reconcile delivery and custody after disconnection | E121⁺ → E128⁺ → E139× | First gap E139 (WK01 → OR05) · separate entry |
+| Self-hosted invitation, meeting and archive without Internet access | E124× → E123× → E103× → E104× → E105× → E126× → E112× → E127× | First gap E124 (OP05 → ID08) · open |
+| Group deployment through succession and verified reading | E125× → E124× → E123× → E103× → E104× → E135× → E136⁺ → E137× | First gap E125 (OP01 → OP05) · open |
+| Owner recovery and current membership checks | E129× → E130× → E123× | First gap E129 (ID08 → ID09) · open |
+| Opt-in independent helper recovery and revalidation | E131× → E132× → E123× | First gap E131 (ID08 → ID10) · open |
+| Personal version readability and permanent loss | E133× → E134× | First gap E133 (WK11 → WK13) · open |
+| Archive authorization and actual readability | E139× → E138× | First gap E139 (WK01 → OR05) · separate entry |
+| GUI and Lese succession preview with a separate read check | E114× → E154× → E137× | First gap E114 (UI06 → UI08) · open |
+| Self-hosted backup and restore without a product account | E153× → E142× → E146× → E147× | First gap E153 (ID08 → CT01) · open |
+| Pro link prerequisite · entitlement and available slot | E143× → E145× → E146× | First gap E143 (ID07 → CT02) · open |
+| Pro link prerequisite · proof of work account control | E144× → E145× → E148× | First gap E144 (ID08 → CT02) · open |
+| Owner selection and authorized Cloud Twin restore | E133× → E140× → E146× → E147× | First gap E133 (WK11 → WK13) · open |
+| Named administrator with permission to back up an archive | E135× → E141× → E146× | First gap E135 (OR02 → OR05) · open |
+| End future access by the former administrator’s Cloud Twin | E136⁺ → E152× | First gap E152 (OR06 → CT03) · open |
+| Delegate sync settings to a personal Copilot | E109× → E117× → E151× → E148× | First gap E109 (ID06 → AI07) · open |
+| Move to an independent host and check the new copy | E146× → E149× → E150× → E142× → E146× → E147× | First gap E146 (CT03 → CT04) · open |
+| One saved text, original receipt and an independent review | E155 → E121⁺ → E128⁺ → E062⁺ → E063⁺ → E064⁺ | Explicit composition |
+| Enable invitations and open the conversation center | E019 → E158⁺ → E065⁺ → E066⁺ → E067⁺ | Explicit composition |
+| Choose a personal revision and approve it in the workspace | E120 → E101⁺ → E062⁺ → E063⁺ → E064⁺ | Explicit composition |
+| Two private lists after a selective export | E156 → E159⁺ → E160⁺ | Explicit composition |
+| Send one card and keep an independent list | E157 → E159⁺ → E161⁺ → E163⁺ → E160⁺ | Explicit composition |
+| Separate invitation, upload, grant, save and relink | E158⁺ → E162⁺ → E164⁺ → E165⁺ → E166⁺ → E167⁺ | Explicit composition |
+| Check both permissions before continuing | E169⁺ → E166⁺ | Explicit composition |
+| Opening a snapshot never downloads the original | E162⁺ → E168× | First gap E168 (FL08 → FL05) · protected |
+| Join, discuss and reconcile an uncertain post | E170⁺ → E171⁺ → E177⁺ | Explicit composition |
+| Authorize a speaker and preserve both names | E170⁺ → E172⁺ → E173⁺ | Explicit composition |
+| Reopen a signed operation under the same identity | E178 | Connected |
+| Deliver a saved revision, verify each trial read and transfer custody | E120 → E174⁺ → E136⁺ → E176⁺ | Explicit composition |
+| Distinguish ordinary archive access from named trial access | E170⁺ → E175⁺ → E136⁺ | Explicit composition |
+| A speaking mandate cannot authorize an assistant | E172⁺ → E179× | First gap E179 (OR08 → AI07) · protected |
+| Reconcile two independent discussions before considering a card | E171⁺ → E180× → E182× | First gap E180 (MS04 → MS06) · open |
+| Each group retains its own membership decisions | E181× → E182× | First gap E181 (FD05 → MS06) · open |
+| Work proof never opens a private Session automatically | E183× | First gap E183 (ID08 → ID03) · protected |
 <!-- current-chains:end -->
 
 ### Gaps outside the representative paths
@@ -242,7 +268,7 @@ Edges record their own contract, dependency, failure and evidence.
 `hard` means necessary for that path, `soft` allows alternatives, and `research` awaits a decision. Unassigned owners and reviewers stay empty.
 
 **D/C/V/O** track depth, connectivity, verification and operations independently. D1 denotes a target or contract, D2 an implementation, D3 additional review of guards and regression definitions.
-C0 is absent, C1 requires explicit composition, C2 has an application or tool entry. V0 has no execution credit, V1 covers source and test definitions, V2 adds a selected run for the specified revision and environment.
+C0 is absent, C1 is internal or requires composition, C2 has an application or tool entry that may need configuration. V0 has no execution credit, V1 covers source and test definitions, V2 adds a selected run for the specified revision and environment.
 `?` means unassessed. Unlisted combinations are not scored as zero. Evidence types are D design, I implementation, R regression, A artifact, X joint and F field. This review assigns no X or F.
 V2 covers only the stated `evidence.scope`. Neighboring edges inherit no execution credit.
 
@@ -252,7 +278,7 @@ V2 covers only the stated `evidence.scope`. Neighboring edges inherit no executi
 | UI01 | Localized application shell and safe interaction | teaching-app | implemented | 2/2/2/? |
 | UI02 | Page-local draft and Lese 0.5.1 actions | local-draft | implemented | 3/2/2/? |
 | UI03 | Bounded payload import and local export | local-draft | implemented | 2/2/2/? |
-| UI04 | Controlled payload editor and local language assistance | local-draft | implemented | 2/2/1/? |
+| UI04 | Controlled payload editor and local language assistance | local-draft | implemented | 2/2/2/? |
 | UI05 | External LSP and project workspace target | external-proposal | planned | 1/0/0/? |
 | UI06 | Lese draft plan, verification and takeover | local-draft | implemented | 3/2/2/? |
 | UI07 | Reviewed automation across work surfaces | external-proposal | planned | 1/0/0/? |
@@ -270,10 +296,10 @@ V2 covers only the stated `evidence.scope`. Neighboring edges inherit no executi
 | WK04 | Draft planning, checkpoints and journaled publication | internal-preparation | prepared | 2/1/2/? |
 | WK05 | Low-privilege retained platform host and native TLS | private-host | implemented | 2/2/2/? |
 | WK06 | Private Task routes and opt-in Session UI saves | private-host | implemented | 2/2/2/? |
-| WK07 | Explicit share, invitation and revocation for one revision | review-router | prepared | 3/1/2/? |
+| WK07 | Explicit share, invitation and revocation for one revision | review-router | implemented | 3/2/2/? |
 | WK08 | Evidence-bound rule Review and generic Task acceptance | external-proposal | planned | 1/0/0/? |
-| WK09 | One independent opinion on the invited revision | review-router | prepared | 3/1/2/? |
-| WK10 | Explicit owner acceptance of an approved revision | review-router | prepared | 3/1/2/? |
+| WK09 | One independent opinion on the invited revision | review-router | implemented | 3/2/2/? |
+| WK10 | Explicit owner acceptance of an approved revision | review-router | implemented | 3/2/2/? |
 | DM01 | Neutral domain definitions and typed teaching adapter | internal-preparation | prepared | 2/1/2/? |
 | DM02 | Isolated executable plugin lifecycle | external-proposal | planned | 1/0/0/? |
 | DM03 | Local payload catalog and built-in text adapters | local-draft | implemented | 3/2/2/? |
@@ -287,7 +313,7 @@ V2 covers only the stated `evidence.scope`. Neighboring edges inherit no executi
 | FL02 | Published files and independent sharing grants | internal-preparation | prepared | 2/1/2/? |
 | FL03 | Authorized manifest and chunk HTTP distribution | internal-preparation | prepared | 2/1/2/? |
 | FL04 | Controlled file client, assembly and selected save | internal-preparation | prepared | 2/1/2/? |
-| FL05 | User-facing delivery with durable resume | external-proposal | planned | 1/0/0/? |
+| FL05 | Confirmed browser save and optional continuation | review-router | implemented | 3/2/2/? |
 | FD01 | Timed LAN discovery and unverified candidates | operator-tool | implemented | 2/2/1/? |
 | FD02 | Explicit local federation node identity | operator-tool | implemented | 2/2/1/? |
 | FD03 | Proof of node key possession | operator-tool | implemented | 3/2/2/? |
@@ -303,15 +329,15 @@ V2 covers only the stated `evidence.scope`. Neighboring edges inherit no executi
 | AI05 | Single-item export and confirmed text append | local-draft | implemented | 3/2/2/? |
 | AI06 | Model assistance in a conversation | external-proposal | planned | 1/0/0/? |
 | EV01 | Transactional resource outbox and delivery target | internal-preparation | prepared | 2/1/1/? |
-| OP03 | Public API, SDK and declared module compatibility | teaching-app | implemented | 2/2/1/? |
+| OP03 | Public API, SDK and declared module compatibility | teaching-app | implemented | 2/2/2/? |
 | OP01 | Startup, diagnostics and SSH package operations | operator-tool | implemented | 2/2/1/? |
 | OP02 | Owner telemetry and bounded event recovery | teaching-app | implemented | 2/2/1/? |
 | OP04 | Tag-bound packaging and installation smoke check | operator-tool | implemented | 3/2/2/? |
 | TM01 | Owned UTC and PostgreSQL compatibility | shared | implemented | 2/2/2/? |
-| MS01 | Participant inbox, outbox and activity | review-router | prepared | 3/1/2/? |
-| MS02 | Two-party text, history and private read positions | review-router | prepared | 3/1/2/? |
-| MS03 | Conversation list and foreground refresh | review-router | prepared | 3/1/2/? |
-| MS04 | Conversations independent of one share | external-proposal | planned | 1/0/0/? |
+| MS01 | Participant inbox, outbox and activity | review-router | implemented | 3/2/2/? |
+| MS02 | Two-party text, history and private read positions | review-router | implemented | 3/2/2/? |
+| MS03 | Conversation list and foreground refresh | review-router | implemented | 3/2/2/? |
+| MS04 | Independent group discussion and audience check | group-host | implemented | 3/2/2/? |
 | WK11 | Single personal draft and offline restart | local-draft | implemented | 3/2/2/? |
 | ID06 | One membership model for people, AI and organizations | external-proposal | planned | 1/0/0/? |
 | OR01 | Autonomous organizations with multiple affiliations | external-proposal | planned | 1/0/0/? |
@@ -324,34 +350,41 @@ V2 covers only the stated `evidence.scope`. Neighboring edges inherit no executi
 | UI09 | Progressive configuration and Copilot previews | external-proposal | planned | 1/0/0/? |
 | OP05 | Independent, self-hosted group collaboration | external-proposal | planned | 1/0/0/? |
 | ID07 | Silvortex product entitlements | external-proposal | planned | 1/0/0/? |
-| ID08 | Independent work identity and acting capacity | external-proposal | planned | 1/0/0/? |
+| ID08 | Offline work identity and per-action proof | group-host | implemented | 3/2/2/? |
 | ID09 | Owner recovery with an offline credential | external-proposal | planned | 1/0/0/? |
 | ID10 | Pre-authorized independent recovery by helpers | external-proposal | planned | 1/0/0/? |
-| WK12 | Local coordination of delivery and reconciliation | external-proposal | planned | 1/0/0/? |
+| WK12 | Owner handoff preview and original receipt check | private-host | implemented | 3/2/2/? |
 | WK13 | Personal custody and per-version selection | external-proposal | planned | 1/0/0/? |
 | WK14 | Per-version readability and permanent loss | external-proposal | planned | 1/0/0/? |
-| OR05 | Organization archives and named administrator grants | external-proposal | planned | 1/0/0/? |
-| OR06 | Archive handover preview, read check and revocation | external-proposal | planned | 1/0/0/? |
+| OR05 | Named custody of one local group text archive | group-host | implemented | 3/2/2/? |
+| OR06 | Named trial reads and explicit custody transfer | group-host | implemented | 3/2/2/? |
 | CT01 | Replaceable, self-hosted Cloud Twin | external-proposal | planned | 1/0/0/? |
 | CT02 | Private Pro work-account links and slots | external-proposal | planned | 1/0/0/? |
 | CT03 | Scoped Cloud Twin access, decryption and revocation | external-proposal | planned | 1/0/0/? |
 | CT04 | Retained backup and independent restore | external-proposal | planned | 1/0/0/? |
 | CT05 | Multi-device sync, conflicts and deletion | external-proposal | planned | 1/0/0/? |
 | CT06 | Migration between providers and exit | external-proposal | planned | 1/0/0/? |
+| WK15 | Independent page sessions for private records | shared | prepared | 3/1/2/? |
+| FL06 | Private library, saved references and offline restart | local-library | implemented | 3/2/2/? |
+| FL07 | Selected .cyanrex snapshot and manual import | local-library | implemented | 3/2/2/? |
+| FL08 | One snapshot in an active conversation | review-router | implemented | 3/2/2/? |
+| FL09 | Private original upload and sender continuation | review-router | implemented | 3/2/2/? |
+| FL10 | Separate original grant and withdrawal | review-router | implemented | 3/2/2/? |
+| OR07 | Independent group invitations and membership terms | group-host | implemented | 3/2/2/? |
+| OR08 | Revocable speaking mandate within one group | group-host | implemented | 3/2/2/? |
+| WK16 | Group operation ledger and receipt reconciliation | group-host | implemented | 3/2/2/? |
+| MS06 | Text continuity between two autonomous groups | external-proposal | planned | 1/0/0/? |
 <!-- current-network:end -->
 
 ### Evidence index
 
-**Working-tree sample for WK11, E100 and E120 only.** The [local coordinator](../../frontend/src/features/tasks/localDraft/coordinator.ts) under [proposal #8](https://github.com/Team-silvortex/cyanrex-lab/issues/8) manages the open copy only. Linux x86_64, Node 24.21.0, Chrome 159.0.8154.112, Playwright 1.62.1, loopback sites, temporary profiles and synthetic minutes. All 16 relevant unit checks and all 109 browser checks passed. The 109 cover the whole suite, including [personal entry tests](../../frontend/tests/personalEntry.browser.mjs).
+**v0.8.8.** [Main](https://github.com/Team-silvortex/cyanrex-lab/actions/runs/52055989663) and [tag](https://github.com/Team-silvortex/cyanrex-lab/actions/runs/52067854432) each passed eight jobs. Both [candidate jobs](https://github.com/Team-silvortex/cyanrex-lab/actions/runs/52067854414) passed. OP04 evidence A identifies only the [candidate archive 17959069016](https://github.com/Team-silvortex/cyanrex-lab/actions/runs/52067854414/artifacts/17959069016), 783289382 bytes, SHA-256 `60791a895e65d403d649fc21abf2960480a2b413851928b02aeaa02d04bdf143`. Deployment remains unassessed.
 
-- E120 starts from the sign-in page. Prepare a bookmark, save, close the browser and reopen the confirmed revision offline in the same profile. Separate checks cover dashboard entry, interrupted writes, stale tabs and a stopped server. No physical power loss, replacement device or real Android acceptance.
-- E100 downloads JSON from the ordinary editor with a mock workspace identity, imports it in another profile after review and saves separately. After an offline restart it checks local revision 1 and the entire re-exported JSON object. No workspace write occurs.
-- Sample identifier `sha256:309ba418e2eca449364024e2e9c50e929e72ab70f2e6b281b87da276c1af34ca`. Combine the 21 relative paths from WK11 `sources` and `tests`, sort in byte order, run `sha256sum` on those files from the repository root and hash the full output including paths and LF with SHA-256. This identifies only those reviewed files. The tag evidence follows.
-
-- [Main CI](https://github.com/Team-silvortex/cyanrex-lab/actions/runs/51559736171) and [tag CI](https://github.com/Team-silvortex/cyanrex-lab/actions/runs/51874399234) each passed eight jobs. R follows the tag's [job selections](../../.github/workflows/ci.yml), including [review SQL](../../scripts/test-platform-review-preflight.sh), [platform browser](../../scripts/test-platform-browser-ci.sh), [draft and plugin](../../scripts/frontend-task-browser-ci.mjs) and SDK cases. Repeated runs and unselected ignored tests add no credit.
-- [Candidate validation](https://github.com/Team-silvortex/cyanrex-lab/actions/runs/51874399169) passed both jobs. OP04's A applies only to the [checked bundle](https://github.com/Team-silvortex/cyanrex-lab/actions/runs/51874399169/artifacts/17883602285). Field installation, recovery and performance qualification need separate evidence.
-- The [frontend job](https://github.com/Team-silvortex/cyanrex-lab/actions/runs/51874399234/job/160378882561) passed all 86 Task and Lese browser checks, including [takeover and late replies](../../frontend/tests/leseTaskHost.browser.mjs). UI06, E094 and E095 now use tag evidence. AI01 uses separate settings unit tests in that job.
-- The [Rust job](https://github.com/Team-silvortex/cyanrex-lab/actions/runs/51874399234/job/160378883004) checks workspace-qualified identities for ID01, a non-teaching task with no run for DM01 and the limits of management grants on private reviews for WK03.
+- The [frontend job](https://github.com/Team-silvortex/cyanrex-lab/actions/runs/52067854432/job/160995557270) passed 144 task browser checks. E100 uses a simulated workspace to download JSON. Another profile reviews the import, saves it, restarts offline and compares the full object. E120 covers the signed-out entry. The E101 export check ends at a simulated host.
+- The [Rust job](https://github.com/Team-silvortex/cyanrex-lab/actions/runs/52067854432/job/160995557094) was checked against the [workflow](../../.github/workflows/ci.yml), [test selection](../../scripts/test-platform-browser-ci.sh) and step results. Remote raw logs were unavailable. [A lost reply after a real write](../../engine/tests/platform_browser_task_first_body/delivery.rs) and [three-session review and file delivery](../../scripts/test-platform-browser-collaboration.sh) have independent checks. Local tag verification separately ran the [combined two-library handoff](../../scripts/test-platform-browser-library.sh) outside routine CI.
+- **Post-tag working tree.** Linux x86_64, Chrome 159.0.8154.112, Playwright 1.62.1. Retained records cover 147 frontend browser checks and 181 selected PostgreSQL integration cases on the reviewed sources. This review also ran 236 checks in `node scripts/check-collaboration-ui.mjs` and 30 in `bash scripts/test-platform-browser-groups.sh --with-draft`. The latter includes a real offline revision 3, restart, locking, revocation and succession. These suites overlap.
+- **Local evidence boundary.** `sha256:d1ad2452972cbcc00f06b89710b54118dd418bc85c9ab7e3d52fbedcf7a1ab12` identifies the 31 distinct source and test paths carrying that revision in the evidence ledger. Sort the paths by byte order, form lines with each file's SHA-256, two spaces, repository path and LF, then hash the complete list. This covers those paths only. Of 58 V2 coordinates, 35 have only tag checks, 22 have both tag and local evidence, and only WK15 relies on the working tree alone. All O ratings remain unassessed.
+- **Historical comparison.** The [fourth inventory pinned by v0.8.8](https://github.com/Team-silvortex/cyanrex-lab/blob/5167d6c97a8d080702b97ee1c1a962a01245931c/docs/current-capability-network.json) has SHA-256 `ae5ff55ae66d3a8afea420bcb7db036f4c3ede14da4816149b809771384fef22`. That review used [v0.8.5](https://github.com/Team-silvortex/cyanrex-lab/commit/da100393fe6a9cb7c013aad6e40ec62fb62e4750) [main](https://github.com/Team-silvortex/cyanrex-lab/actions/runs/51559736171), [tag](https://github.com/Team-silvortex/cyanrex-lab/actions/runs/51874399234) and [candidate 17883602285](https://github.com/Team-silvortex/cyanrex-lab/actions/runs/51874399169/artifacts/17883602285). The 2026-12-26 draft sample of 21 files retains its own digest `sha256:309ba418e2eca449364024e2e9c50e929e72ab70f2e6b281b87da276c1af34ca`.
 - **Historical comparison.** [v0.8.4](https://github.com/Team-silvortex/cyanrex-lab/commit/4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b) has separate [main](https://github.com/Team-silvortex/cyanrex-lab/actions/runs/51521069090), [tag](https://github.com/Team-silvortex/cyanrex-lab/actions/runs/51533273827) and [candidate](https://github.com/Team-silvortex/cyanrex-lab/actions/runs/51533273863) runs. The six-file UI06 digest `afdc236ec3c098fbeea829e6979778416c9d488aff33ce4a858c765a8900ceaa` identifies the December 24 local sample only.
 - See the [testing guide](testing-guide.md) for fixture and deployment boundaries. This inventory adds no physical Android, live provider, geographically separate node or production acceptance.
 
@@ -369,11 +402,15 @@ Team IDs and local three-digit edge IDs have separate namespaces. These interfac
 
 ```bash
 node scripts/check-current-capability-network.mjs
+node scripts/check-current-capability-network.mjs --summary en
+node scripts/check-current-capability-network.mjs --verify-local
 node scripts/check-current-capability-network.mjs --chains en
 node scripts/check-current-capability-network.mjs --markdown en
 node --test scripts/tests/currentCapabilityNetwork*.test.mjs
 node frontend/scripts/sync-course-docs.mjs --check
 ```
+
+The optional --verify-local compares current file bytes against this sample. Later edits can make the comparison fail.
 
 The structural check reads the graph, validates references and checks historical mappings. It runs none of the referenced product tests.
 Edit the machine graph and both reading views in `docs/`. Regenerate the course mirror with `npm --prefix frontend run sync:course`.

@@ -1,3 +1,4 @@
+import { assertStorageSplit, assertWorkspaceProfile } from "./helpers/workspaceAssembly.mjs";
 import { assertDocumentationReference } from "./helpers/documentation-navigation.mjs";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
@@ -7,19 +8,6 @@ const root = new URL("../../", import.meta.url);
 const read = path => readFile(new URL(path, root), "utf8");
 const code = source => source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
 const compact = source => code(source).replace(/\s+/g, "");
-const splitFunction = (source, name) => {
-  const start = source.indexOf(`pub(crate)fn${name}(`);
-  assert.ok(start >= 0, `known private split: ${name}`);
-  const opening = source.indexOf("{", start);
-  assert.ok(opening > start, `split body: ${name}`);
-  let end = opening + 1, depth = 1;
-  for (; end < source.length && depth; end++) {
-    if (source[end] === "{") depth++;
-    else if (source[end] === "}") depth--;
-  }
-  assert.equal(depth, 0, `bounded split body: ${name}`);
-  return source.slice(start, end);
-};
 const ordered = (source, values) => {
   let offset = -1;
   for (const value of values) {
@@ -99,6 +87,8 @@ test("pool-free reader copies only original descriptors and owns worker admissio
 
 test("shared content reopening retains exact owned text and optional payload without requiring code or execution", async () => {
   const source = compact(await read("engine/src/services/auth_service/durable_source/task_content_transaction.rs"));
+  assert.ok(source.includes("TaskWorkspace::with_content(task,artifacts,scope,reader.scope())?"));
+  assert.ok(source.includes("letworkspace=&binding.target;"));
   ordered(source, ["PrivateWorkContext::begin_index_for(", "read_owned_content_task(",
     "context.finish_retained_for(authority_id,tx).await?", "Ok(Self{"]);
   assert.ok(source.includes(".finish_from_source_for(self.authority_id,tx).await?"));
@@ -154,27 +144,8 @@ test("workspace host preserves content reads beside empty creation and manifest 
   assert.equal([...source.matchAll(/\.fallback\(/g)].length, 1);
   assert.doesNotMatch(source, /build_task_content_router|build_text_artifact_router|\.await|PgPool/);
   const pair = compact(await read("engine/src/platform_host/session_pair.rs"));
-  const split = splitFunction(pair, "split_platform_content_connectors");
-  assert.equal([...split.matchAll(/Arc::new\(storage\)/g)].length, 1);
-  assert.equal([...split.matchAll(/Arc::clone\(&storage\)/g)].length, 3);
-  assert.ok(split.includes("PlatformTaskContentConnector::from_shared(storage)"));
-  assert.doesNotMatch(split, /TaskCreate|task_create|TaskReplace|task_replace/);
-  assert.doesNotMatch(split, /inspect_|verify_|\.connect\(|std::(?:env|fs)/);
-  const createSplit = splitFunction(pair, "split_platform_task_create_connectors");
-  assert.equal([...createSplit.matchAll(/Arc::new\(storage\)/g)].length, 1);
-  assert.equal([...createSplit.matchAll(/Arc::clone\(&storage\)/g)].length, 4);
-  assert.deepEqual([...createSplit.matchAll(/(Platform\w+Connector)::from_shared\(/g)].map(match => match[1]),
-    ["PlatformLoginConnector", "PlatformSessionConnector", "PlatformTaskIndexConnector", "PlatformTaskContentConnector", "PlatformTaskCreateConnector"]);
-  assert.ok(createSplit.includes("PlatformTaskCreateConnector::from_shared(storage)"));
-  assert.doesNotMatch(createSplit, /TaskReplace|task_replace/);
-  assert.doesNotMatch(createSplit, /inspect_|verify_|\.connect\(|std::(?:env|fs)/);
-  const replaceSplit = splitFunction(pair, "split_platform_task_replace_connectors");
-  assert.equal([...replaceSplit.matchAll(/Arc::new\(storage\)/g)].length, 1);
-  assert.equal([...replaceSplit.matchAll(/Arc::clone\(&storage\)/g)].length, 5);
-  assert.deepEqual([...replaceSplit.matchAll(/(Platform\w+Connector)::from_shared\(/g)].map(match => match[1]),
-    ["PlatformLoginConnector", "PlatformSessionConnector", "PlatformTaskIndexConnector", "PlatformTaskContentConnector", "PlatformTaskCreateConnector", "PlatformTaskReplaceConnector"]);
-  assert.ok(replaceSplit.includes("PlatformTaskReplaceConnector::from_shared(storage)"));
-  assert.doesNotMatch(replaceSplit, /inspect_|verify_|\.connect\(|std::(?:env|fs)/);
+  assertStorageSplit(pair, 6);
+  assertWorkspaceProfile(source, 6);
   const session = compact(await read("engine/src/platform_http/session_router/mod.rs"));
   assert.equal([...session.matchAll(/\.merge\(/g)].length, 2);
   assert.doesNotMatch(session, /TaskContentRead|task_content_read::routes|TaskCreate|task_create|TaskReplace|task_content_replace/);

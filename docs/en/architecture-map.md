@@ -20,7 +20,7 @@ scoped plain/prefix/isolated-TLS checks are not normal-app/SDK, late-ACK/BFCache
 Module groups describe ownership; the live Engine still combines control with privileged Linux execution.
 
 Read this map for responsibilities, [detailed architecture](architecture.md) for decisions, [current capability network](current-capability-network.md) for the source projection, [platform network](platform-network.md) for detailed edges and [capability maturity](capability-maturity.md) for dated scores. [Project status](project-status.md) and [testing guide](testing-guide.md) retain
-their own progress and evidence scopes; no aggregate completion score is implied here.
+their own progress and evidence scopes. There is no aggregate score. For groups, reviews and file transfers, see the [collaboration UI guide](architecture.md#collaboration-ui).
 
 ## Runtime wiring
 

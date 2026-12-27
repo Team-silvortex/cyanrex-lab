@@ -1,8 +1,7 @@
 //! One Task-first guard and one source transaction, not a detached GET followed by publication.
 use super::{
-    private_work::{valid_namespace, PrivateWorkContext},
-    text_artifact_transaction::TextArtifactPublishWorkspace,
-    *,
+    private_work::PrivateWorkContext, task_workspace::TaskWorkspace,
+    text_artifact_transaction::TextArtifactPublishWorkspace, *,
 };
 use crate::{
     models::collaboration::{
@@ -16,32 +15,20 @@ use crate::{
 
 type Result<T> = std::result::Result<T, SessionTaskError>;
 
-pub(crate) struct TaskTextArtifactPublishWorkspace {
-    task: String,
-    artifacts: String,
-    scope: WorkspaceRef,
+pub(crate) struct TaskTextArtifactPublishWorkspace<'a> {
+    target: TaskWorkspace<'a>,
     writer: ArtifactContentWriter,
 }
 
-impl TaskTextArtifactPublishWorkspace {
+impl<'a> TaskTextArtifactPublishWorkspace<'a> {
     pub(crate) fn new(
-        task: &str,
-        artifacts: &str,
+        task: &'a str,
+        artifacts: &'a str,
         scope: WorkspaceRef,
         writer: ArtifactContentWriter,
     ) -> Result<Self> {
-        if !valid_namespace(task) || !valid_namespace(artifacts) || task == artifacts {
-            return Err(SessionTaskError::InvalidNamespace);
-        }
-        if writer.scope() != scope {
-            return Err(TaskStoreError::ScopeMismatch.into());
-        }
-        Ok(Self {
-            task: task.into(),
-            artifacts: artifacts.into(),
-            scope,
-            writer,
-        })
+        let target = TaskWorkspace::with_content(task, artifacts, scope, writer.scope())?;
+        Ok(Self { target, writer })
     }
 
     /// Only structural/profile checks before I/O. Actual ownership is derived in prepare.
@@ -92,24 +79,25 @@ impl PreparedTaskTextArtifactPublish {
         authority_id: AuthorityId,
         tx: &mut Transaction<'_, Postgres>,
         token: &str,
-        workspace: &TaskTextArtifactPublishWorkspace,
+        binding: &TaskTextArtifactPublishWorkspace<'_>,
         expected: TaskContentSnapshot,
         artifact: ArtifactId,
         revision: ArtifactRevisionId,
         draft: ArtifactDraft,
     ) -> Result<Self> {
+        let workspace = &binding.target;
         if !valid_token(token) {
             return Err(SessionCommandError::InvalidSession.into());
         }
-        if authority_id != workspace.scope.authority_id {
+        if authority_id != workspace.scope().authority_id {
             return Err(DurableAuthError::SourceMismatch.into());
         }
         let mut context = PrivateWorkContext::begin_index_for(
             authority_id,
             tx,
             token,
-            &workspace.task,
-            workspace.scope,
+            workspace.task(),
+            workspace.scope(),
         )
         .await?;
         // The baseline owner is only a consistency pin. Never dispatch bytes into a different
@@ -118,7 +106,7 @@ impl PreparedTaskTextArtifactPublish {
             return Err(TaskStoreError::NotFound.into());
         }
         let reference = expected.task.reference;
-        let old = get_content_in_transaction(tx, workspace.scope, None, reference, context.owner)
+        let old = get_content_in_transaction(tx, workspace.scope(), None, reference, context.owner)
             .await?
             .ok_or(TaskStoreError::NotFound)?;
         if old.task.revision != expected.task.revision {
@@ -132,17 +120,17 @@ impl PreparedTaskTextArtifactPublish {
         }
         // A Task lock wait may have consumed the original Session's remaining lifetime.
         context.recheck_selected_for(authority_id, tx).await?;
-        context.select_target(tx, &workspace.artifacts).await?;
-        let pending = workspace
+        context.select_target(tx, workspace.artifacts()).await?;
+        let pending = binding
             .writer
             .create_in_transaction(tx, artifact, revision, context.owner, draft)
             .await?;
         sqlx::query("SET CONSTRAINTS ALL IMMEDIATE")
             .execute(&mut **tx)
             .await?;
-        workspace.writer.verify_in_transaction(tx, &pending).await?;
-        context.select_target(tx, &workspace.task).await?;
-        if get_content_in_transaction(tx, workspace.scope, None, reference, context.owner)
+        binding.writer.verify_in_transaction(tx, &pending).await?;
+        context.select_target(tx, workspace.task()).await?;
+        if get_content_in_transaction(tx, workspace.scope(), None, reference, context.owner)
             .await?
             .as_ref()
             != Some(&old)

@@ -50,6 +50,59 @@ async fn thread_capability_is_opt_in_and_independent_of_roster_mode() {
 }
 
 #[tokio::test]
+async fn receipt_file_assets_and_markers_require_the_same_complete_feature_set() {
+    for mask in 0..16 {
+        let features = ui::PageFeatures {
+            threads: mask & 1 != 0,
+            messages: mask & 2 != 0,
+            collaboration: mask & 4 != 0,
+            files: mask & 8 != 0,
+            ..ui::PageFeatures::default()
+        };
+        let app = ui::workspace_routes(ORIGIN, features);
+        let enabled = mask == 15;
+        for name in [
+            "receipt-files.js",
+            "file-api.js",
+            "file-panel.js",
+            "file-reference.js",
+            "file-labels.js",
+            "file-checkpoint.js",
+            "file-output.js",
+            "vendor/sha256.js",
+            "files.css",
+        ] {
+            let request = Request::get(format!("{PAGE}/{name}"))
+                .body(Body::empty())
+                .unwrap();
+            let response = app.clone().oneshot(request).await.unwrap();
+            assert_eq!(
+                response.status(),
+                if enabled { S::OK } else { S::NOT_FOUND },
+                "{mask}: {name}"
+            );
+        }
+        for path in [PAGE, RECEIPT, CENTER] {
+            let request = Request::get(path).body(Body::empty()).unwrap();
+            let response = app.clone().oneshot(request).await.unwrap();
+            if path == CENTER && mask & 3 != 3 {
+                assert_eq!(response.status(), S::NOT_FOUND);
+                continue;
+            }
+            assert_eq!(response.status(), S::OK);
+            let body = to_bytes(response.into_body(), 128 * 1024).await.unwrap();
+            let html = std::str::from_utf8(&body).unwrap();
+            assert_eq!(html.contains(" data-workspace"), features.collaboration);
+            assert_eq!(html.contains(" data-files"), enabled && path != PAGE);
+            assert_eq!(
+                html.contains("/platform/reviews/files.css"),
+                enabled && path != PAGE
+            );
+        }
+    }
+}
+
+#[tokio::test]
 async fn message_center_adds_only_its_marker_and_stylesheet_to_the_receipt() {
     for listed in [false, true] {
         let app = ui::routes(ORIGIN, listed, true, true);
@@ -94,42 +147,36 @@ async fn message_center_adds_only_its_marker_and_stylesheet_to_the_receipt() {
 
 #[tokio::test]
 async fn review_page_is_fixed_same_origin_and_contains_no_session_or_runtime_configuration() {
-    for (path, mime, destination) in [
+    let scripts: Vec<_> = ui::base_scripts().collect();
+    for entry in [
+        "reviewers.js",
+        "review.js",
+        "receipt.js",
+        "receipt-api.js",
+        "receipt-contracts.js",
+        "receipt-views.js",
+        "receipt-flow.js",
+        "receipt-live.js",
+        "receipt-labels.js",
+    ] {
+        assert!(
+            scripts.contains(&format!("{PAGE}/{entry}").as_str()),
+            "{entry}"
+        );
+    }
+    let documents_and_styles = [
         (PAGE, "text/html", "document"),
-        (
-            "/platform/reviews/reviewers.js",
-            "text/javascript",
-            "script",
-        ),
-        ("/platform/reviews/review.js", "text/javascript", "script"),
         ("/platform/reviews/review.css", "text/css", "style"),
         (RECEIPT, "text/html", "document"),
         (CENTER, "text/html", "document"),
         (CENTER_CSS, "text/css", "style"),
         (CENTER_JS, "text/javascript", "script"),
         ("/platform/reviews/receipt.css", "text/css", "style"),
-        ("/platform/reviews/receipt.js", "text/javascript", "script"),
-        (
-            "/platform/reviews/receipt-api.js",
-            "text/javascript",
-            "script",
-        ),
-        (
-            "/platform/reviews/receipt-flow.js",
-            "text/javascript",
-            "script",
-        ),
-        (
-            "/platform/reviews/receipt-live.js",
-            "text/javascript",
-            "script",
-        ),
-        (
-            "/platform/reviews/receipt-labels.js",
-            "text/javascript",
-            "script",
-        ),
-    ] {
+    ];
+    let modules = scripts
+        .into_iter()
+        .map(|path| (path, "text/javascript", "script"));
+    for (path, mime, destination) in documents_and_styles.into_iter().chain(modules) {
         let req = Request::get(path)
             .header("cookie", "cyanrex_platform_session=private-fixture")
             .header("sec-fetch-site", "same-origin")

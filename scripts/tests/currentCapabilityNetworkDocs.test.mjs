@@ -15,10 +15,12 @@ const network = async () => JSON.parse(await read("docs/current-capability-netwo
 const archive = "capability-network-2026-12-07.json";
 const december7 = async () => JSON.parse(await read("docs/" + archive));
 const previousTag = "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b";
-const tag = "da100393fe6a9cb7c013aad6e40ec62fb62e4750";
-const review = "2026-12-26";
+const tag = "5167d6c97a8d080702b97ee1c1a962a01245931c";
+const fourthTag = "da100393fe6a9cb7c013aad6e40ec62fb62e4750";
+const review = "2026-12-27";
+const localSample = "sha256:d1ad2452972cbcc00f06b89710b54118dd418bc85c9ab7e3d52fbedcf7a1ab12";
 const draftSample = "sha256:309ba418e2eca449364024e2e9c50e929e72ab70f2e6b281b87da276c1af34ca";
-const localIds = new Set(["WK11", "E100", "E120"]);
+const draftIds = new Set(["WK11", "E100", "E120"]);
 const locales = ["en", "zh-CN"];
 const legacyDigests = {
   [`docs/${archive}`]: "073cf24b7e1b909b9213115e2abd3f1edeb86f92463082162ddb3a5b3697f978",
@@ -48,12 +50,12 @@ test("the archived network still describes the original 0.7.2 working tree", asy
   assert.ok(data.paradigm.references.length > 0, "project-local paradigm retains its explicit design references");
 });
 
-test("the fourth review retains all three topologies and changes only the reviewed file handoff", async () => {
+test("the fifth review retains four topologies and changes only four verified explicit edges", async () => {
   const { checkCurrentCapabilityNetwork } = await import("../check-current-capability-network.mjs");
   const { data } = await checkCurrentCapabilityNetwork(root);
   const old = await december7();
   assert.equal(data.snapshot.date, review);
-  assert.equal(data.snapshot.source_version, "0.8.5");
+  assert.equal(data.snapshot.source_version, "0.8.8");
   assert.equal(data.snapshot.base_commit, tag);
   assert.equal(data.snapshot.tree_state, "working-tree");
   assert.match(data.snapshot.scope, /UI06/);
@@ -69,11 +71,22 @@ test("the fourth review retains all three topologies and changes only the review
     "55158b02038573f98bccf46b8b4a1d52cbabdebd1e6bcfc1b9bf0506a8a38fd7");
   const third = [
     data.cells.slice(0, 73).map(c => c.id),
-    data.edges.slice(0, 119).map(({ id, from, to, status }) => [id, from, to, id === "E100" ? "missing" : status]),
+    data.edges.slice(0, 119).map(({ id, from, to, status }) => [id, from, to, ["E100", "E101"].includes(id) ? "missing" : status]),
     data.chains.slice(0, 40).map(({ id, cells, edges }) => [id, cells, edges]),
   ];
   assert.equal(createHash("sha256").update(JSON.stringify(third)).digest("hex"),
     "a2037866d89bf288838bc49c83969a950d56e1759b84151f8832363b5e3f38bb");
+  // Restore the four old statuses for the fourth-review hash in 5167d6c.
+  // Check the actual new values independently.
+  const changed = new Set(["E101", "E121", "E128", "E136"]);
+  const fourth = [
+    data.cells.slice(0, 89).map(c => c.id),
+    data.edges.slice(0, 154).map(({ id, from, to, status }) => [id, from, to, changed.has(id) ? "missing" : status]),
+    data.chains.slice(0, 59).map(({ id, cells, edges }) => [id, cells, edges]),
+  ];
+  assert.equal(createHash("sha256").update(JSON.stringify(fourth)).digest("hex"),
+    "235c824f4a4c84abb759c95485540ac20a41fd88b032d705bda93f3ef877e982");
+  for (const id of changed) assert.equal(data.edges.find(e => e.id === id)?.status, "explicit", id);
   assert.deepEqual(data.paradigm.references, old.paradigm.references);
   for (const cell of old.cells) assert.ok(data.cells.some(x => x.id === cell.id), cell.id);
   for (const { id, from, to } of old.edges)
@@ -109,8 +122,10 @@ test("both inventories report graph-derived counts and keep protected cuts visib
   for (const locale of locales) {
     const guide = await read(`docs/${locale}/current-capability-network.md`);
     for (const [i, count] of sizes(data).entries())
-      assert.ok(guide.includes(`| ${baseline[i]} | ${[63, 99, 30, 30][i]} | ${[73, 119, 40, 50][i]} | ${count} |`), locale);
+      assert.ok(guide.includes(`| ${baseline[i]} | ${[63, 99, 30, 30][i]} | ${[73, 119, 40, 50][i]} | ${[89, 154, 59, 83][i]} | ${count} |`), locale);
     assert.ok(guide.includes(draftSample), locale);
+    assert.ok(guide.includes(localSample), locale);
+    assert.ok(guide.includes("ae5ff55ae66d3a8afea420bcb7db036f4c3ede14da4816149b809771384fef22"), locale);
     for (const id of ["E025", "E040", "E048", "E062", "E068", "E069", "E113"]) assert.ok(guide.includes(id), id);
     assert.ok(guide.includes("afdc236ec3c098fbeea829e6979778416c9d488aff33ce4a858c765a8900ceaa"));
     const book = await read(`docs/${locale}/next-architecture.md`);
@@ -133,29 +148,126 @@ test("the 0.7.2 archive retains the original source-only scores", async () => {
   }
 });
 
+test("the fifth review counts distinct coverage and separates refusal from missing work", async () => {
+  const { summarizeCurrentNetwork } = await import("../check-current-capability-network.mjs");
+  const data = await network(), current = summarizeCurrentNetwork(data);
+  assert.deepEqual(current.states, { implemented: 51, prepared: 16, planned: 32 });
+  assert.deepEqual(current.verification, { 0: 32, 1: 9, 2: 58, 3: 0, unknown: 0 });
+  assert.deepEqual(current.edges, { connected: 42, explicit: 56, missing: 85 });
+  assert.deepEqual(current.gaps, { protected: 13, open: 67, separate: 5, unclassified: 0 });
+  const byEndpoint = current.openByLeastReadyEndpoint;
+  assert.deepEqual(byEndpoint.implemented, ["E053", "E122"]);
+  assert.deepEqual(byEndpoint.prepared, ["E058", "E092"]);
+  assert.equal(byEndpoint.planned.length, 63);
+  assert.deepEqual(Object.values(byEndpoint).flat().sort(),
+    data.edges.filter(edge => edge.gap_kind === "open").map(edge => edge.id).sort());
+  assert.deepEqual(current.chains, { connected: 9, explicit: 21, protected: 9, open: 31, separate: 6, unclassified: 0 });
+  assert.equal(current.usedCells, 92);
+  assert.equal(current.usedEdges, 156);
+  assert.deepEqual(current.uncoveredGaps, ["E013", "E024", "E029", "E030", "E046", "E053", "E087"]);
+  const byKind = kind => data.edges.filter(e => e.gap_kind === kind).map(e => e.id);
+  assert.deepEqual(byKind("separate"), ["E014", "E083", "E089", "E126", "E139"]);
+  assert.deepEqual(byKind("protected"), ["E024", "E025", "E029", "E034", "E039", "E040", "E046",
+    "E048", "E085", "E113", "E168", "E179", "E183"]);
+  const added = data.cells.slice(89);
+  assert.deepEqual(added.map(c => c.id), ["WK15", "FL06", "FL07", "FL08", "FL09", "FL10", "OR07", "OR08", "WK16", "MS06"]);
+  for (const cell of added) {
+    const state = cell.id === "WK15" ? "prepared" : cell.id === "MS06" ? "planned" : "implemented";
+    assert.equal(cell.state, state, cell.id);
+    assert.deepEqual(cell.scores, state === "planned" ? { D: 1, C: 0, V: 0, O: null }
+      : { D: 3, C: state === "implemented" ? 2 : 1, V: 2, O: null }, cell.id);
+    assert.ok(data.chains.slice(59).some(p => p.cells.includes(cell.id)), cell.id);
+  }
+  for (const edge of data.edges.slice(154)) {
+    assert.ok(data.chains.slice(59).some(p => p.edges.includes(edge.id)), edge.id);
+    if (edge.status !== "missing") assert.ok(edge.evidence.some(p => p.kind === "R"), edge.id);
+  }
+});
+
+test("owner delivery, review entry and file retrieval have separate decisions and independent evidence", async () => {
+  const data = await network(), steps = new Map(data.edges.map(edge => [edge.id, edge]));
+  const chain = id => data.chains.find(path => path.id === id).edges;
+  const endpoint = id => {
+    const { from, to, status } = steps.get(id);
+    return [from, to, status];
+  };
+  assert.deepEqual(chain("owner-receipt"), ["E155", "E121", "E128", "E062", "E063", "E064"]);
+  assert.deepEqual(endpoint("E083"), ["WK06", "WK07", "missing"]);
+  assert.deepEqual(endpoint("E158"), ["WK06", "WK07", "explicit"]);
+  assert.match(steps.get("E158").contract, /--review-config/);
+  assert.deepEqual(chain("card-round-trip"), ["E157", "E159", "E161", "E163", "E160"]);
+  assert.deepEqual(chain("conversation-file-delivery"), ["E158", "E162", "E164", "E165", "E166", "E167"]);
+  assert.deepEqual(chain("recipient-check"), ["E169", "E166"]);
+  assert.deepEqual(endpoint("E089"), ["FL04", "FL05", "missing"]);
+  assert.deepEqual(endpoint("E166"), ["FL10", "FL05", "explicit"]);
+  assert.deepEqual(endpoint("E168"), ["FL08", "FL05", "missing"]);
+  for (const [id, file] of [["E019", "capacity.rs"], ["E128", "delivery.rs"], ["E158", "collaboration.mjs"],
+    ["E161", "test-platform-browser-library.sh"], ["E166", "files.mjs"], ["E168", "reviewFiles.browser.mjs"]]) {
+    assert.ok(steps.get(id).evidence.some(p => p.kind === "R" && p.path.endsWith("/" + file)), id);
+  }
+});
+
+test("restoring a group credential is distinct from account recovery and cross-group discussion", async () => {
+  const data = await network(), steps = new Map(data.edges.map(e => [e.id, e]));
+  const route = id => data.chains.find(c => c.id === id).edges;
+  assert.deepEqual(route("membership-post"), ["E170", "E171", "E177"]);
+  assert.deepEqual(route("attributed-post"), ["E170", "E172", "E173"]);
+  assert.deepEqual(route("archive-succession"), ["E120", "E174", "E136", "E176"]);
+  assert.deepEqual(route("independent-discussions"), ["E171", "E180", "E182"]);
+  assert.deepEqual(route("bilateral-authority"), ["E181", "E182"]);
+  assert.ok(steps.get("E174").evidence.some(e => e.kind === "R" && e.environment.includes("--with-draft")));
+  for (const id of ["E122", "E129", "E130", "E131", "E132", "E137", "E138", "E180", "E181", "E182"]) {
+    assert.equal(steps.get(id).gap_kind, "open", id);
+    assert.deepEqual(steps.get(id).evidence.map(p => p.kind), ["D"], id);
+  }
+  for (const c of data.cells.filter(c => ["MS04", "ID08", "OR05", "OR06", "OR07", "OR08", "WK16"].includes(c.id))) {
+    assert.equal(c.plane, "group-host", c.id);
+    assert.ok(c.evidence.some(p => p.kind === "R" && p.environment.includes("loopback")), c.id);
+  }
+});
+
 test("execution credit is tied to the reviewed tree, with no joint or field acceptance", async () => {
   const data = await network();
+  const localIds = new Set(), localPaths = new Set();
   for (const item of [...data.cells, ...data.edges]) {
+    const sources = new Set(item.evidence.filter(p => p.kind === "I").map(p => p.revision));
     for (const proof of item.evidence) {
       assert.ok(["D", "I", "R", "A"].includes(proof.kind), item.id);
       assert.ok(proof.scope.trim(), item.id);
-      if (proof.kind !== "D") assert.equal(proof.revision, localIds.has(item.id) ? draftSample : tag, item.id);
-      if (["R", "A"].includes(proof.kind)) {
-        assert.equal(proof.date, data.snapshot.date, item.id);
-        if (localIds.has(item.id)) {
-          assert.match(proof.environment, /Linux.*Node 24\.21\.0/);
-          if (proof.path.endsWith(".browser.mjs")) assert.match(proof.environment, /Chrome 159\.0\.8154\.112.*Playwright 1\.62\.1/);
-          else assert.equal(proof.path, "frontend/tests/localDraft.test.mjs");
-          assert.doesNotMatch(proof.environment, /GitHub/);
-        } else if (item.id === "OP04") assert.match(proof.environment, /51874399169 \/ 160378949834/, item.id);
-        else assert.match(proof.environment, /51874399234 \/ 16037888(2561|2841|2909|3004)/, item.id);
+      if (proof.kind === "D") continue;
+      assert.ok([tag, localSample].includes(proof.revision), item.id);
+      if (proof.revision === localSample) {
+        localIds.add(item.id);
+        localPaths.add(proof.path);
       }
+      if (proof.kind === "I") continue;
+      assert.ok(sources.has(proof.revision), item.id);
+      assert.equal(proof.date, data.snapshot.date, item.id);
+      if (proof.revision === localSample) {
+        assert.match(proof.environment, /^Local working tree · Linux x86_64/);
+        assert.doesNotMatch(proof.environment, /GitHub/);
+        if (proof.path.endsWith(".browser.mjs")) assert.match(proof.environment, /Chrome 159/);
+        if (proof.path.startsWith("scripts/tests/work")) assert.match(proof.environment, /Node 24\.21\.0.*--with-draft/);
+      } else if (proof.path === "scripts/test-platform-browser-library.sh") {
+        assert.match(proof.environment, /^Local v0\.8\.8 validation .*optional combined library gate/);
+      } else if (item.id === "OP04") assert.match(proof.environment, /52067854414 \/ 160995627621/, item.id);
+      else assert.match(proof.environment, /52067854432 \/ 160995557(094|270|271|335)/, item.id);
       if (proof.kind === "A") assert.equal(item.id, "OP04");
     }
     if (item.scores) {
       assert.equal(item.scores.O, null, item.id);
       assert.equal(item.scores.V === 2, item.evidence.some(e => e.kind === "R"), item.id);
     }
+  }
+  assert.equal(localPaths.size, 31);
+  assert.deepEqual(localIds, new Set([
+    "WK01", "WK05", "WK06", "WK07", "WK09", "WK10", "FL05", "MS01", "MS02", "MS03", "MS04", "WK11",
+    "ID08", "OR05", "OR06", "WK15", "FL06", "FL08", "FL09", "FL10", "OR07", "OR08", "WK16",
+    "E019", "E020", "E121", "E128", "E155", "E156", "E158", "E162", "E164", "E166", "E168", "E170",
+    "E171", "E172", "E173", "E174", "E177", "E178",
+  ]));
+  for (const id of ["E100", "E120"]) {
+    assert.ok(data.edges.find(e => e.id === id).evidence.filter(p => p.kind !== "D").every(p => p.revision === tag));
   }
 });
 
@@ -165,7 +277,7 @@ test("Lese handoff and the selected contract regressions use the tag jobs that e
   for (const id of ["UI02", "UI06", "E094", "E095"]) {
     const proof = items.get(id).evidence.find(e => e.kind === "R");
     assert.equal(proof.path, "frontend/tests/leseTaskHost.browser.mjs", id);
-    assert.match(proof.environment, /160378882561/);
+    assert.match(proof.environment, /160995557270/);
   }
   for (const [id, file] of [["ID01", "collaboration_contract_tdd.rs"], ["DM01", "task_catalog_tdd.rs"],
     ["WK03", "session_review_tdd.rs"], ["AI01", "aiAgentSettings.test.mjs"]]) {
@@ -173,17 +285,17 @@ test("Lese handoff and the selected contract regressions use the tag jobs that e
     const proof = cell.evidence.find(e => e.kind === "R");
     assert.equal(cell.scores.V, 2);
     assert.ok(proof.path.endsWith("/" + file) && cell.tests.includes(proof.path), id);
-    assert.ok(proof.environment.includes(id === "AI01" ? "160378882561" : "160378883004"), id);
+    assert.ok(proof.environment.includes(id === "AI01" ? "160995557270" : "160995557094"), id);
   }
   const artifact = items.get("OP04").evidence.find(e => e.kind === "A");
-  assert.match(artifact.scope, /cyanrex-lab-v0\.8\.5.*17883602285.*782491486.*addfd987c8b76c0950bd0a09ead906850d1e0a5172ce7525e79cabe21c0ce434/);
+  assert.match(artifact.scope, /cyanrex-lab-v0\.8\.8.*17959069016.*783289382.*60791a895e65d403d649fc21abf2960480a2b413851928b02aeaa02d04bdf143/);
 });
 
 test("local draft recovery does not promote membership, autonomy or personal delegation", async () => {
   const data = await network();
   const additions = ["WK11", "ID06", "OR01", "OR02", "OR03", "OR04", "AI07", "MS05", "UI08", "UI09"];
   const cells = new Map(data.cells.map(c => [c.id, c]));
-  const edges = data.edges.slice(100, 119);
+  const edges = data.edges.slice(101, 119);
   const paths = data.chains.slice(30, 40);
   assert.deepEqual(data.cells.slice(63, 73).map(c => c.id).sort(), [...additions].sort());
   for (const id of additions.slice(1)) {
@@ -202,7 +314,7 @@ test("local draft recovery does not promote membership, autonomy or personal del
   const link = id => data.edges.find(e => e.id === id);
   for (const [id, from, to] of [["E101", "WK11", "WK01"], ["E109", "ID06", "AI07"],
     ["E111", "ID06", "MS05"], ["E113", "MS05", "AI07"], ["E114", "UI06", "UI08"]]) {
-    assert.deepEqual([link(id).from, link(id).to, link(id).status], [from, to, "missing"]);
+    assert.deepEqual([link(id).from, link(id).to, link(id).status], [from, to, id === "E101" ? "explicit" : "missing"]);
   }
   for (const locale of locales) {
     const book = await read(`docs/${locale}/next-architecture.md`);
@@ -217,11 +329,11 @@ test("the personal editor has an independent entry and a reviewed, manual file p
   assert.equal(draft.state, "implemented");
   assert.deepEqual(draft.actors, ["human"]);
   assert.deepEqual(draft.scores, { D: 3, C: 2, V: 2, O: null });
-  assert.equal(new Set([...draft.sources, ...draft.tests]).size, 21);
+  assert.equal(new Set([...draft.sources, ...draft.tests]).size, 25);
   assert.ok(draft.sources.includes("frontend/src/features/tasks/localDraft/coordinator.ts"));
   assert.ok(draft.tests.includes("frontend/tests/personalEntry.browser.mjs"));
   const byId = new Map([...data.cells, ...data.edges].map(row => [row.id, row]));
-  for (const id of localIds) {
+  for (const id of draftIds) {
     const row = byId.get(id);
     assert.ok(row.evidence.some(p => p.kind === "I" && draft.sources.includes(p.path)), id);
     assert.ok(row.evidence.some(p => p.kind === "R" && p.path === "frontend/tests/personalEntry.browser.mjs"), id);
@@ -233,26 +345,37 @@ test("the personal editor has an independent entry and a reviewed, manual file p
   const path = id => data.chains.find(c => c.id === id).edges;
   assert.deepEqual(path("personal-offline-restart"), ["E120"]);
   assert.deepEqual(path("file-to-personal-restart"), ["E009", "E100"]);
-  assert.equal(path("local-restart-to-share").find(id => byId.get(id).status === "missing"), "E101");
-  for (const id of ["E014", "E083", "E101"]) assert.equal(byId.get(id).status, "missing");
+  assert.deepEqual(path("local-restart-to-share").map(id => byId.get(id).status),
+    ["connected", "explicit", "explicit", "explicit"]);
+  for (const id of ["E014", "E083", "E122"]) assert.equal(byId.get(id).status, "missing");
 });
 
-test("self-hosting, work identity, asset custody and optional hosting have design evidence only", async () => {
+test("only four bounded capabilities from the fourth design block gain local evidence", async () => {
   const data = await network();
   const additions = ["OP05", "ID07", "ID08", "ID09", "ID10", "WK12", "WK13", "WK14", "OR05", "OR06",
     "CT01", "CT02", "CT03", "CT04", "CT05", "CT06"];
-  const paths = data.chains.slice(40);
-  assert.deepEqual(data.cells.slice(73).map(c => c.id), additions);
-  for (const cell of data.cells.slice(73)) {
+  const paths = data.chains.slice(40, 59);
+  assert.deepEqual(data.cells.slice(73, 89).map(c => c.id), additions);
+  for (const cell of data.cells.slice(73, 89)) {
+    assert.ok(paths.some(p => p.cells.includes(cell.id)), cell.id);
+    if (["ID08", "WK12", "OR05", "OR06"].includes(cell.id)) {
+      assert.equal(cell.state, "implemented");
+      assert.deepEqual(cell.scores, { D: 3, C: 2, V: 2, O: null });
+      continue;
+    }
     assert.equal(cell.state, "planned", cell.id);
     assert.deepEqual(cell.scores, { D: 1, C: 0, V: 0, O: null }, cell.id);
     assert.deepEqual(cell.tests, []);
     assert.deepEqual(cell.evidence.map(e => e.kind), ["D"], cell.id);
-    assert.ok(paths.some(p => p.cells.includes(cell.id)), cell.id);
   }
-  for (const edge of data.edges.slice(120)) {
-    assert.equal(edge.status, "missing", edge.id);
-    assert.deepEqual(edge.evidence.map(e => e.kind), ["D"], edge.id);
+  for (const edge of data.edges.slice(120, 154)) {
+    if (["E121", "E128", "E136"].includes(edge.id)) {
+      assert.equal(edge.status, "explicit");
+      assert.ok(edge.evidence.some(p => p.kind === "R"), edge.id);
+    } else {
+      assert.equal(edge.status, "missing", edge.id);
+      assert.deepEqual(edge.evidence.map(e => e.kind), ["D"], edge.id);
+    }
     assert.ok(paths.some(p => p.edges.includes(edge.id)), edge.id);
   }
   for (const locale of locales) {
@@ -286,11 +409,11 @@ test("the design keeps both recovery choices, group authority and decryption ind
 
 test("the new inventory includes current content identity file federation agent and operating families", async () => {
   const data = await network();
-  for (const prefix of ["UI", "TA", "ID", "WK", "DM", "RN", "FL", "FD", "AI", "OP", "TM", "MS", "EV"]) {
+  for (const prefix of ["UI", "TA", "ID", "WK", "DM", "RN", "FL", "FD", "AI", "OP", "TM", "MS", "EV", "OR", "CT"]) {
     assert.ok(data.cells.some(cell => cell.id.startsWith(prefix)), `${prefix}: current family missing`);
   }
   const planes = new Set(data.facets.planes);
-  for (const plane of ["teaching-app", "local-draft", "private-host", "operator-tool", "internal-preparation", "external-proposal", "review-router"]) {
+  for (const plane of ["teaching-app", "local-draft", "private-host", "operator-tool", "internal-preparation", "external-proposal", "review-router", "group-host", "local-library"]) {
     assert.ok(planes.has(plane), `${plane}: independently declared execution plane`);
   }
 });
@@ -338,12 +461,12 @@ test("bounded review, replication, mappings and BYOK have their own paths and st
   const cells = new Map(data.cells.map(c => [c.id, c]));
   const edge = id => data.edges.find(e => e.id === id);
   for (const id of ["WK07", "WK09", "WK10", "MS01", "MS02", "MS03", "FD08"]) {
-    assert.equal(cells.get(id).scores.C, 1, id);
+    assert.equal(cells.get(id).scores.C, id === "FD08" ? 1 : 2, id);
     assert.equal(cells.get(id).scores.V, 2, id);
   }
-  for (const id of ["FD03", "FD04", "FD07", "AI04", "AI05", "DM03", "DM04"])
+  for (const id of ["FD03", "FD04", "FD07", "AI04", "AI05", "DM03", "DM04", "MS04", "FL05"])
     assert.equal(cells.get(id).state, "implemented", id);
-  for (const id of ["WK08", "FD05", "FD06", "AI03", "AI06", "DM02", "UI07", "MS04", "ID05"]) {
+  for (const id of ["WK08", "FD05", "FD06", "AI03", "AI06", "DM02", "UI07", "MS06", "ID05"]) {
     assert.equal(cells.get(id).state, "planned", id);
     assert.ok(data.edges.some(e => e.status === "missing" && e.to === id), id);
   }
@@ -362,7 +485,7 @@ test("bounded review, replication, mappings and BYOK have their own paths and st
 
 test("bilingual current reading views link the machine graph historical context and each other", async () => {
   const data = await network();
-  const { renderCurrentNetworkRows, renderCurrentNetworkChains } = await import("../check-current-capability-network.mjs");
+  const { renderCurrentNetworkRows, renderCurrentNetworkChains, renderCurrentNetworkSummary } = await import("../check-current-capability-network.mjs");
   const start = "<!-- current-network:start -->", end = "<!-- current-network:end -->";
   for (const locale of locales) {
     const relative = `docs/${locale}/current-capability-network.md`;
@@ -370,7 +493,8 @@ test("bilingual current reading views link the machine graph historical context 
     assert.match(source, /2026-12-07/);
     assert.match(source, /0\.7\.2/);
     for (const fragment of ["2026-12-24", "0.8.4", previousTag, "51521069090", "51533273827", "51533273863",
-      review, "0.8.5", tag, "51559736171", "51874399234", "51874399169", "17883602285",
+      review, "0.8.8", tag, "52055989663", "52067854432", "52067854414", "17959069016",
+      "2026-12-26", "0.8.5", fourthTag, "51559736171", "51874399234", "51874399169", "17883602285",
       "E04", "E05", "E11", "E014", "E083", "UI06", "WK10", "FD08"]) assert.ok(source.includes(fragment), fragment);
     assert.ok(parseDocumentation(source).links.includes("../" + archive));
     assert.ok(parseDocumentation(source).links.includes("../current-capability-network.json"), `${locale}: machine graph link`);
@@ -382,6 +506,11 @@ test("bilingual current reading views link the machine graph historical context 
     assert.ok(source.indexOf(start) < source.indexOf(end), `${locale}: ordered reading-view markers`);
     const actual = source.slice(source.indexOf(start) + start.length, source.indexOf(end)).trim();
     assert.equal(actual, renderCurrentNetworkRows(data, locale), `${locale}: current machine coordinates and scores`);
+    const summary = source.split("<!-- current-summary:start -->");
+    assert.equal(summary.length, 2);
+    const sections = summary[1].split("<!-- current-summary:end -->");
+    assert.equal(sections.length, 2);
+    assert.equal(sections[0].trim(), renderCurrentNetworkSummary(data, locale));
     const split = source.split("<!-- current-chains:start -->");
     assert.equal(split.length, 2);
     const [rows, ...rest] = split[1].split("<!-- current-chains:end -->");

@@ -5,6 +5,7 @@ Cyanrex 的开发、验证、运维和分发工具，覆盖现有教学运行时
 
 | 需要 | 从这里开始 |
 |---|---|
+| 快速检查小组、审阅或文件面板 | `node scripts/check-collaboration-ui.mjs` · [模块和选项](../docs/zh-CN/architecture.md#collaboration-ui) |
 | 按模块和边界选择测试 | [当前测试指南](../docs/zh-CN/testing-guide.md) |
 | 区分现用服务和准备层 | [平台关系图](../docs/zh-CN/platform-network.md) |
 | 初始化或检查新的协作权威来源 | [原生初始化指南](../docs/zh-CN/collaboration-provisioning.md) |

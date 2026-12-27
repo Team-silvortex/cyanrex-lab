@@ -853,6 +853,26 @@ The frontend gate also runs `test:private-request` for the shared transport life
 retain their response/acknowledgement policies; explicit component-browser fixtures check Settings,
 Metrics, Runner, Events and Runtime state separately. A cancelled browser wait is not server rollback.
 
+<a id="local-workspace"></a>
+
+### Local coordinator and workspace services
+
+Choose a command from the repository root using Bash. The first group checks [offline records and handoff copies](next-architecture.md#local-coordinator) with a Node build that supports TypeScript stripping. The second checks [workspace assembly](platform-loopback-host.md#workspace-service-assembly). The third runs the Rust configuration and router tests. All three work without PostgreSQL.
+
+```bash
+(cd frontend && node --experimental-strip-types --test \
+  tests/{localDraft,localCollection,personalEntry,fileSnapshots,filePreviews,taskDraft}.test.mjs)
+
+node --test scripts/tests/platform{HttpConfiguration,Loopback*Host,RetainedTextHttp,ReviewPreflight,SessionRouter}.test.mjs \
+  scripts/tests/platform{Task*Connection,*TextPublicationHost,TextArtifactConnection}.test.mjs scripts/tests/sessionReviewHttp.test.mjs
+
+cargo test --manifest-path engine/Cargo.toml --locked --lib -- \
+  platform_http::workspace_router platform_http::session_router platform_http::config \
+  services::auth_service::durable_source::task_workspace
+```
+
+For page exit, reopen or download changes, build the frontend and run `bash scripts/test-frontend-task-browser-ci.sh`. Check that a late read cannot start a download or clear the next operation’s busy state. For lane changes, run `bash scripts/test-platform-task-text-publication-host.sh` in the disposable environment below to exercise unequal limits, shared lanes and permit release. Run the full gate before submitting.
+
 ## Explicit database suites
 
 Use a newly provisioned disposable PostgreSQL instance with a dedicated test database and private

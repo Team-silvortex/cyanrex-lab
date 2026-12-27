@@ -9,7 +9,8 @@ use super::{
 };
 use crate::platform_host::{
     split_platform_task_replace_connectors, split_platform_task_text_publication_connectors,
-    split_platform_text_publication_connectors, PlatformStorageConnector,
+    split_platform_text_publication_connectors, PlatformStorageConnector, PublicationConnectors,
+    WorkspaceConnectors,
 };
 use axum::{
     http::StatusCode,
@@ -108,34 +109,16 @@ impl PlatformWorkspaceHttpState {
         create_capacity: usize,
         replace_capacity: usize,
     ) -> Result<Self, TaskContentHttpConfigError> {
-        // Validate every supplied capacity before allocating the shared binding or any lane.
-        // Origin, namespaces and scope can only come from this same original storage handle.
-        config::validate(
-            storage.origin(),
-            &[
-                login_capacity,
-                lifecycle_capacity,
-                index_capacity,
-                content_capacity,
-                create_capacity,
-                replace_capacity,
-            ],
-        )?;
-        let (login, lifecycle, index, content, create, replace) =
-            split_platform_task_replace_connectors(storage);
-        Ok(Self {
-            login: SessionLoginHttpState::with_capacity(login, login_capacity)?,
-            lifecycle: SessionLifecycleHttpState::with_platform_connector(
-                lifecycle,
-                lifecycle_capacity,
-            )?,
-            index: TaskContentIndexHttpState::with_platform_connector(index, index_capacity)?,
-            content: TaskContentReadHttpState::with_capacity(content, content_capacity)?,
-            create: TaskCreateHttpState::with_capacity(create, create_capacity)?,
-            replace: TaskContentReplaceHttpState::with_capacity(replace, replace_capacity)?,
-            text: None,
-            task_text: None,
-        })
+        let capacities = [
+            login_capacity,
+            lifecycle_capacity,
+            index_capacity,
+            content_capacity,
+            create_capacity,
+            replace_capacity,
+        ];
+        config::validate(storage.origin(), &capacities)?;
+        Self::bind_workspace(split_platform_task_replace_connectors(storage), capacities)
     }
 
     /// Explicitly enable new-text publication with a seventh independently bounded lane.
@@ -150,36 +133,20 @@ impl PlatformWorkspaceHttpState {
         replace_capacity: usize,
         publish_capacity: usize,
     ) -> Result<Self, TaskContentHttpConfigError> {
-        config::validate(
-            storage.origin(),
-            &[
-                login_capacity,
-                lifecycle_capacity,
-                index_capacity,
-                content_capacity,
-                create_capacity,
-                replace_capacity,
-                publish_capacity,
-            ],
-        )?;
-        let (login, lifecycle, index, content, create, replace, text) =
-            split_platform_text_publication_connectors(storage);
-        Ok(Self {
-            login: SessionLoginHttpState::with_capacity(login, login_capacity)?,
-            lifecycle: SessionLifecycleHttpState::with_platform_connector(
-                lifecycle,
-                lifecycle_capacity,
-            )?,
-            index: TaskContentIndexHttpState::with_platform_connector(index, index_capacity)?,
-            content: TaskContentReadHttpState::with_capacity(content, content_capacity)?,
-            create: TaskCreateHttpState::with_capacity(create, create_capacity)?,
-            replace: TaskContentReplaceHttpState::with_capacity(replace, replace_capacity)?,
-            text: Some(TextArtifactPublishHttpState::with_capacity(
-                text,
-                publish_capacity,
-            )?),
-            task_text: None,
-        })
+        let capacities = [
+            login_capacity,
+            lifecycle_capacity,
+            index_capacity,
+            content_capacity,
+            create_capacity,
+            replace_capacity,
+            publish_capacity,
+        ];
+        config::validate(storage.origin(), &capacities)?;
+        Self::bind_publication(
+            split_platform_text_publication_connectors(storage),
+            capacities,
+        )
     }
 
     /// Explicit Task-bound publication with an eighth independent response lane. Earlier
@@ -212,25 +179,45 @@ impl PlatformWorkspaceHttpState {
 
     pub(super) fn with_shared_publication(
         storage: std::sync::Arc<PlatformStorageConnector>,
-        [login_capacity, lifecycle_capacity, index_capacity, content_capacity, create_capacity,
-            replace_capacity, publish_capacity, task_publish_capacity]: [usize; 8],
+        capacities: [usize; 8],
     ) -> Result<Self, TaskContentHttpConfigError> {
-        // Validate all eight before allocating any capability; never recapture a baseline.
-        config::validate(
-            storage.origin(),
-            &[
-                login_capacity,
-                lifecycle_capacity,
-                index_capacity,
-                content_capacity,
-                create_capacity,
-                replace_capacity,
-                publish_capacity,
-                task_publish_capacity,
-            ],
-        )?;
-        let (login, lifecycle, index, content, create, replace, text, task_text) =
-            split_platform_task_text_publication_connectors(storage);
+        config::validate(storage.origin(), &capacities)?;
+        let (publication, task_text) = split_platform_task_text_publication_connectors(storage);
+        let [base @ .., task_publish_capacity] = capacities;
+        let mut state = Self::bind_publication(publication, base)?;
+        state.task_text = Some(TaskTextArtifactPublishHttpState::with_capacity(
+            task_text,
+            task_publish_capacity,
+        )?);
+        Ok(state)
+    }
+
+    // The public entry points validate the entire profile before the first split.
+    // Peel off only the extra lane so the remaining limits keep their original order.
+    fn bind_publication(
+        PublicationConnectors { base, text }: PublicationConnectors,
+        capacities: [usize; 7],
+    ) -> Result<Self, TaskContentHttpConfigError> {
+        let [workspace @ .., publish_capacity] = capacities;
+        let mut state = Self::bind_workspace(base, workspace)?;
+        state.text = Some(TextArtifactPublishHttpState::with_capacity(
+            text,
+            publish_capacity,
+        )?);
+        Ok(state)
+    }
+
+    fn bind_workspace(
+        WorkspaceConnectors {
+            login,
+            lifecycle,
+            index,
+            content,
+            create,
+            replace,
+        }: WorkspaceConnectors,
+        [login_capacity, lifecycle_capacity, index_capacity, content_capacity, create_capacity, replace_capacity]: [usize; 6],
+    ) -> Result<Self, TaskContentHttpConfigError> {
         Ok(Self {
             login: SessionLoginHttpState::with_capacity(login, login_capacity)?,
             lifecycle: SessionLifecycleHttpState::with_platform_connector(
@@ -241,14 +228,8 @@ impl PlatformWorkspaceHttpState {
             content: TaskContentReadHttpState::with_capacity(content, content_capacity)?,
             create: TaskCreateHttpState::with_capacity(create, create_capacity)?,
             replace: TaskContentReplaceHttpState::with_capacity(replace, replace_capacity)?,
-            text: Some(TextArtifactPublishHttpState::with_capacity(
-                text,
-                publish_capacity,
-            )?),
-            task_text: Some(TaskTextArtifactPublishHttpState::with_capacity(
-                task_text,
-                task_publish_capacity,
-            )?),
+            text: None,
+            task_text: None,
         })
     }
 }

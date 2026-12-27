@@ -95,6 +95,16 @@ HTTP 不加 Secure。确认退出才清 Cookie。TCP 交付不证明浏览器收
 隔离。应使用可信本地账号，在更广泛的浏览器或局域网部署前规划独立、Cookie 安全的 HTTPS 域名，
 不要把此明文监听转发为 TLS 后端。
 
+### 工作区服务的装配
+
+| 改动范围 | 从哪里开始 | 需要保留的行为 |
+| --- | --- | --- |
+| 响应通道和路由 | [工作区路由](../../engine/src/platform_http/workspace_router/mod.rs) | 旧入口对省略的基础通道补四个名额。整组容量通过校验后才分配能力。第七、第八通道逐层启用。 |
+| 宿主存储 | [连接器装配](../../engine/src/platform_host/session_pair.rs) | 沿用宿主第一次核对的同一存储。只需要 Session 的入口只建登录和会话能力。 |
+| Task 命令 | [工作区配置](../../engine/src/services/auth_service/durable_source/task_workspace.rs) | 创建、读取正文、换版和绑定正文发布共用命名空间及工作区核对。各命令保留所需的读写能力、事务和最终授权核对。 |
+
+新增通道时保留旧入口的默认路由，在[容量测试](../../engine/tests/platform_task_text_publication_host/capacity.rs)中为新通道指定可区分的名额。还要检查克隆路由、同通道的其他端点和释放后的行为。见[局部验证](testing-guide.md#local-workspace)。
+
 ## 可选浏览器 Session 壳
 
 单独启用 `--session-ui` 时，以下十三个资源编译在宿主内。

@@ -27,7 +27,7 @@ Cyanrex 有教学应用、本地 payload 编辑器及显式组合的后端，源
 
 当前职责先读本图，实施决策见[详细架构](architecture.md)，当前源码投影见[功能网络](current-capability-network.md)，详细功能边见[平台网络](platform-network.md)，
 分日期评分见[成熟度](capability-maturity.md)。[项目状态](project-status.md)与[测试指南](testing-guide.md)
-分别保留进度和证据范围；这里不推导总完成度。
+分别记录进度和证据，不推导总完成度。改动小组、审阅或文件面板时，见[协作界面的迭代入口](architecture.md#collaboration-ui)。
 
 <a id="runtime-wiring"></a>
 

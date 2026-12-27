@@ -1,3 +1,4 @@
+import { assertStorageSplit, assertWorkspaceProfile } from "./helpers/workspaceAssembly.mjs";
 // Composition inventories supplement actual SQL and native plain/TLS child tests.
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
@@ -22,20 +23,13 @@ const body = (source, declaration) => {
 test("workspace publication validates seven lanes before one original split and preserves old defaults", async () => {
   const source = compact(await read("engine/src/platform_http/workspace_router/mod.rs"));
   assert.ok(source.includes("text:Option<TextArtifactPublishHttpState>"));
-  const old = body(source, "pubfnwith_replace_capacities(");
-  assert.ok(old.includes("text:None"));
-  assert.doesNotMatch(old, /TextArtifactPublishHttpState|text_artifact_publish|split_platform_text_publication/);
-  const added = body(source, "pubfnwith_text_publication_capacities(");
-  const capacities = "login_capacity,lifecycle_capacity,index_capacity,content_capacity,create_capacity,replace_capacity,publish_capacity";
-  assert.match(added, new RegExp(`config::validate\\(storage.origin\\(\\),&\\[${capacities},?\\],?\\)\\?;`));
-  assert.ok(added.indexOf("config::validate(") < added.indexOf("split_platform_text_publication_connectors(storage)"));
-  assert.ok(added.includes("text:Some(TextArtifactPublishHttpState::with_capacity(text,publish_capacity,)?),"));
+  assertWorkspaceProfile(source, 6);
+  assertWorkspaceProfile(source, 7);
   assert.doesNotMatch(source, /\.await|\.connect\(|PgPool|std::(?:env|fs)|build_text_artifact_router/);
   const router = body(source, "pubfnbuild_platform_workspace_router(");
   assert.equal([...router.matchAll(/\.merge\(/g)].length, 8);
   assert.equal([...router.split("ifletSome(text)=state.text")[0].matchAll(/\.merge\(/g)].length, 6);
   assert.ok(router.includes("router.merge(text_artifact_publish::routes().with_state(text))"));
-  assert.ok(added.includes("task_text:None"), "old publication constructor must not add Task-bound publication");
   assert.ok(router.includes("ifletSome(task_text)=state.task_text"));
   assert.equal([...router.matchAll(/\.fallback\(/g)].length, 1);
   assert.equal([...router.matchAll(/\.layer\(/g)].length, 1);
@@ -43,14 +37,7 @@ test("workspace publication validates seven lanes before one original split and 
 
 test("seven connectors share only one retained storage while text keeps its own actual worker budget", async () => {
   const source = compact(await read("engine/src/platform_host/session_pair.rs"));
-  const split = body(source, "pub(crate)fnsplit_platform_text_publication_connectors(");
-  assert.equal([...split.matchAll(/Arc::new\(storage\)/g)].length, 1);
-  assert.equal([...split.matchAll(/Arc::clone\(&storage\)/g)].length, 6);
-  assert.deepEqual([...split.matchAll(/(Platform\w+Connector)::from_shared\(/g)].map(match => match[1]),
-    ["PlatformLoginConnector", "PlatformSessionConnector", "PlatformTaskIndexConnector", "PlatformTaskContentConnector",
-      "PlatformTaskCreateConnector", "PlatformTaskReplaceConnector", "PlatformTextArtifactConnector"]);
-  assert.ok(split.includes("PlatformTextArtifactConnector::from_shared(storage)"));
-  assert.doesNotMatch(split, /inspect_|verify_|\.connect\(|std::(?:env|fs)|\.clone\(/);
+  assertStorageSplit(source, 7);
   const text = compact(await read("engine/src/platform_host/text_artifact_connection.rs"));
   assert.ok(body(text, "pubfnnew(").includes("Self::from_shared(Arc::new(storage))"));
   const shared = body(text, "pub(super)fnfrom_shared(");

@@ -22,6 +22,7 @@ async fn postgres_platform_task_text_publication_eight_response_lanes_and_capaci
             assert!(matches!(PlatformWorkspaceHttpState::with_task_text_publication_capacities(storage, a,b,c,d,e,g,h,i), Err(TaskContentHttpConfigError::InvalidCapacity)));
             assert!(p.root.restore()); assert_eq!(files, p.files());
         } }
+        distinct_capacities(&p).await;
         let state = PlatformWorkspaceHttpState::with_task_text_publication_capacities(p.storage().await,1,1,1,1,1,1,1,1).unwrap();
         let route = build_platform_workspace_router(state.clone()); let clone = build_platform_workspace_router(state);
         let task_path = format!("/platform/v1/tasks/{}", old.task.reference.task_id); let edit_path = format!("{task_path}/content");
@@ -67,4 +68,107 @@ async fn postgres_platform_task_text_publication_eight_response_lanes_and_capaci
         p.counts(4).await; task_counts(f, 2, 3).await; p.old_files_unchanged(&files, 4); unchanged(&p, 10, 0, &expected).await;
         drop((route, clone, body)); assert!(super::storage_helpers::no_connections(f).await); assert!(p.finish());
     })).await;
+}
+
+// All-ones tests catch shared permits but cannot detect two same-typed arguments
+// wired in reverse. Exercise the real constructors with distinguishable limits.
+// Malformed bodies hold admitted responses without dispatching a storage command.
+async fn distinct_capacities(p: &Prepared<'_>) {
+    use PlatformWorkspaceHttpState as State;
+    let task = format!("/platform/v1/tasks/{}", task_id(10));
+    let edit = format!("{task}/content");
+    let publish = format!("{task}/text-artifacts");
+    let receipt = format!("{task}/delivery-receipts/8");
+    // The second endpoint, when present, must share the first endpoint's permit.
+    let routes = [
+        ("POST", "/platform/v1/session/login", None),
+        (
+            "GET",
+            "/platform/v1/session",
+            Some(("POST", "/platform/v1/session/logout")),
+        ),
+        ("GET", "/platform/v1/task-index", None),
+        ("GET", task.as_str(), None),
+        ("POST", "/platform/v1/tasks", None),
+        ("PUT", edit.as_str(), None),
+        ("POST", PATH, None),
+        ("POST", publish.as_str(), Some(("GET", receipt.as_str()))),
+    ];
+    for (profile, limits) in [
+        (0, [4, 4, 4, 4, 4, 4, 0, 0]),
+        (3, [1, 2, 3, 4, 4, 4, 0, 0]),
+        (4, [1, 2, 3, 5, 4, 4, 0, 0]),
+        (5, [1, 2, 3, 5, 6, 4, 0, 0]),
+        (6, [1, 2, 3, 5, 6, 7, 0, 0]),
+        (7, [1, 2, 3, 5, 6, 7, 8, 0]),
+        (8, [1, 2, 3, 5, 6, 7, 8, 9]),
+    ] {
+        let storage = p.storage().await;
+        let state = match profile {
+            0 => State::new(storage),
+            3 => State::with_capacities(storage, 1, 2, 3),
+            4 => State::with_content_capacities(storage, 1, 2, 3, 5),
+            5 => State::with_create_capacities(storage, 1, 2, 3, 5, 6),
+            6 => State::with_replace_capacities(storage, 1, 2, 3, 5, 6, 7),
+            7 => State::with_text_publication_capacities(storage, 1, 2, 3, 5, 6, 7, 8),
+            8 => State::with_task_text_publication_capacities(storage, 1, 2, 3, 5, 6, 7, 8, 9),
+            _ => unreachable!(),
+        }
+        .unwrap();
+        let route = build_platform_workspace_router(state.clone());
+        let clone = build_platform_workspace_router(state);
+        let mut held = Vec::new();
+        for ((method, path, shared), limit) in routes.into_iter().zip(limits) {
+            let make = |(method, path): (&str, &str), body| {
+                let mut req = request(p, 0, method, path, body);
+                if path.ends_with("/login") {
+                    req.headers_mut().remove("cookie");
+                }
+                req
+            };
+            let primary = (method, path);
+            let endpoints = std::iter::once(primary).chain(shared);
+            for slot in 0..limit {
+                let reply = within(route.clone().oneshot(make(primary, Body::from("{}"))))
+                    .await
+                    .unwrap();
+                assert_eq!(
+                    reply.status(),
+                    StatusCode::BAD_REQUEST,
+                    "profile {profile}, {method} {path}, slot {slot}"
+                );
+                headers(&reply);
+                held.push(reply);
+            }
+            let (status, code) = if limit == 0 {
+                (StatusCode::NOT_FOUND, "not_found")
+            } else {
+                (StatusCode::SERVICE_UNAVAILABLE, "capacity_exhausted")
+            };
+            for endpoint in endpoints.clone() {
+                error(
+                    &clone,
+                    make(endpoint, unread()),
+                    status,
+                    code,
+                    "not_attempted",
+                )
+                .await;
+            }
+            if limit == 0 {
+                continue;
+            }
+            drop(held.pop().unwrap());
+            for endpoint in endpoints {
+                error(
+                    &clone,
+                    make(endpoint, Body::from("{}")),
+                    StatusCode::BAD_REQUEST,
+                    "invalid_request",
+                    "not_attempted",
+                )
+                .await;
+            }
+        }
+    }
 }

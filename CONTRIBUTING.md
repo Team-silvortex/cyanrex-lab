@@ -71,6 +71,10 @@ Use the [current testing guide](docs/en/testing-guide.md) for service, transacti
 real external-boundary coverage. Default Cargo tests deliberately skip opt-in database/kernel cases;
 browser fixtures with mocked Engine responses do not establish production authorization or server saving.
 
+For groups, reviews and conversation files, start with `node scripts/check-collaboration-ui.mjs`.
+The [collaboration UI map](docs/en/architecture.md#collaboration-ui) lists state ownership,
+focused checks and local browser options.
+
 Run the full local quality gate before submitting a pull request:
 
 ```bash

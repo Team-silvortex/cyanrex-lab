@@ -17,7 +17,7 @@ Code and execution are optional. Plugin compatibility depends on where the opera
 
 [Replay 13s](.github/media/stargazing-en.webp) · [Still image](.github/media/stargazing-en.png) · [Sample JSON](examples/stargazing-en.json)
 
-Version: `0.8.8`
+Version: `0.8.9`
 
 The demo uses the review UI with sample data offline. **Conversations require a host with messaging enabled.**
 The default Docker setup gives you the local draft editor and the teaching app.

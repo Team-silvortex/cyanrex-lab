@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
+import { runToCleanup } from "./failure.mjs";
 import { thirdEdition } from "../../../scripts/tests/helpers/thirdEdition.mjs";
 
 const lines = createInterface({ input: process.stdin, terminal: false });
@@ -384,10 +385,11 @@ async function run(config) {
     await center(other);
     await resumeFiles({ ...checks, owner, reviewer, other, large, previous, withdraw: () => revoke(yun, "invited") });
     await signOut();
-    stage="offline-import";
-    if (library) await library.importLibrary(directory);
+    // No workspace context or process is needed during the cold offline import.
+    stage = "workspace-close";
     await browser.close(); browser = null;
-    emit({ phase: "complete" });
+    stage = "offline-import";
+    if (library) await library.importLibrary(directory);
     return;
   }
   assert.equal(await owner.locator("#thread-files").count(), 0);
@@ -464,18 +466,19 @@ async function run(config) {
   await inbox(other, null);
   emit({ phase: "withdrawn" }); await advance();
   await signOut();
+  stage = "workspace-close";
   await browser.close(); browser = null;
-  emit({ phase: "complete" });
 }
 
-try { await run(await read()); }
-catch (error) {
-  const line = /(?:collaboration|files|fileScale)\.mjs:(\d{1,4}):\d+\)?(?:\n|$)/.exec(error?.stack ?? "")?.[1];
-  emit({ phase: "failure", stage: stage + (line ? "-" + line : ""), check: error?.name === "TimeoutError" ? "browser-wait-timeout" : "fixture-assertion" });
-  process.exitCode = 1;
-} finally {
-  await persistent?.close().catch(() => {});
-  await browser?.close().catch(() => {});
-  lines.close();
-  if (directory) await rm(directory, { recursive: true, force: true });
-}
+const failure = await runToCleanup({
+  run: async () => run(await read()),
+  stage: () => stage,
+  async cleanup() {
+    await persistent?.close().catch(() => {});
+    await browser?.close().catch(() => {});
+    lines.close();
+    if (directory) await rm(directory, { recursive: true, force: true });
+  },
+});
+if (failure) process.exitCode = 1;
+emit(failure ?? { phase: "complete" });

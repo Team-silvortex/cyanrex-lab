@@ -1193,6 +1193,51 @@ by responsibility before reaching the limit. The CI gate verifies file length, R
 tests, frontend builds, permission regressions, the security audit, and a real installation smoke
 test performed from a newly built and extracted offline distribution archive.
 
+### Collaboration UI
+
+Groups use an independent work identity. Reviews use a workspace session. Locate the owner of
+the state before editing a panel. Group files live in `engine/src/bin/cyanrex-platform/session_ui/groups/`.
+Review and conversation files live in `engine/src/platform_http/review/ui/`.
+
+| Change | Start here | Behavior to preserve |
+|---|---|---|
+| Group navigation, messages, membership or custody | `view.js` composes `lobby.js`, `discussion.js`, `members.js` and `archive.js` with shared `controls.js` | `app.js` owns the unlocked client and receipts. Each panel receives the operations it needs. The entry point supplies the text format to `handoff.js`. |
+| Drafts, refresh and lock | `drafts.js` reconciles the sender, audience and receipts. `updates.js` manages refresh and idle deadlines. | Refresh and re-entry use the same rules. A draft cannot cross a membership change or lock. |
+| Mailboxes, threads and review decisions | `receipt.js` connects `receipt-mailboxes.js`, `receipt-thread-view.js` and `receipt-decision-view.js` with `receipt-dom.js` | Keep transitions in `receipt-flow.js`. A language change or redraw cannot submit, accept or revoke. |
+| Review requests and replies | `receipt-api.js` owns transport. `receipt-work.js`, `receipt-activity.js` and `receipt-thread.js` check work, listings and message history. | Pin the selection and reply check before dispatch. Preserve single requests, size limits, cancellation and redacted errors. |
+| Snapshots and originals | `receipt-files.js` manages confirmation. `file-card.js` renders previews and shares the same rules for buttons and their handlers. `file-jobs.js` owns transfer lifetime. | Keep one operation per panel. Late progress cannot overwrite a new selection. Stopping readback after a save leaves verification incomplete. |
+
+Run `node scripts/check-collaboration-ui.mjs` from the repository root. Choose `groups`, `reviews`
+or `files` to narrow the scope. The default checks all three with Node alone. Add `--list` to preview
+the selected paths. No database or Rust build is needed for the default checks.
+
+```bash
+node scripts/check-collaboration-ui.mjs groups
+node scripts/check-collaboration-ui.mjs reviews --browser
+node scripts/check-collaboration-ui.mjs files --browser --list
+```
+
+`--browser` adds local checks with `CYANREX_PLAYWRIGHT_MODULE` and `CYANREX_CHROMIUM_PATH`.
+Reviews and files use synthetic replies. Groups use Bash and Cargo to build the loopback host.
+For cross-page authorization changes, follow the [testing guide](testing-guide.md) with a disposable
+database and independent sessions. For offline draft delivery also run
+`bash scripts/test-platform-browser-groups.sh --with-draft`.
+
+Register new group scripts in `engine/src/bin/cyanrex-platform/groups/assets.rs`.
+For reviews, choose the base, message center or file inventory in `engine/src/platform_http/review/ui.rs`
+and update the browser fixture in `scripts/tests/reviewPageAssets.mjs`. The base page can load optional
+entry points dynamically only when their features are enabled.
+
+To split a source file without adding a page request, use `identity.js` or `session.js` for groups.
+For reviews, use `receipt-contracts.js`, `receipt-views.js` or `file-panel.js`.
+List independent sources in the same order in the re-exports and the Rust asset registry.
+Rust concatenates them at compile time. Keep top-level bindings and import names distinct.
+There is no generation step.
+
+Fast checks cover source order, combined syntax and static dependencies. Browser tests also count
+actual script requests. The cold startup limits are 13 for groups and six for receipts. File support
+can add up to seven. The message center loads only on its own page.
+
 ## 8. Intentional Limitations
 
 - The platform direction remains trusted self-hosted/LAN collaboration; the deployed runtime is still

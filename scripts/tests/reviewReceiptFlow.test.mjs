@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { receiptScripts, scriptSource } from "./reviewPageAssets.mjs";
 import { receiptFlow } from "../../engine/src/platform_http/review/ui/receipt-flow.js";
 import { labels } from "../../engine/src/platform_http/review/ui/receipt-labels.js";
 
@@ -478,8 +479,8 @@ test("receipt UI is local, translated and explicitly selected for CI", async () 
     assert.equal(row.length, 4);
     assert.ok(row.every(s => s.trim()));
   }
-  for (const name of ["receipt.js", "receipt-api.js", "receipt-flow.js", "receipt-live.js", "receipt-center.js"]) {
-    assert.doesNotMatch(await read(name), /innerHTML|insertAdjacentHTML|document\.cookie|localStorage|sessionStorage|indexedDB|console\.|sendBeacon|XMLHttpRequest/);
+  for (const name of [...receiptScripts, "receipt-center.js"]) {
+    assert.doesNotMatch(await scriptSource(name), /innerHTML|insertAdjacentHTML|document\.cookie|localStorage|sessionStorage|indexedDB|console\.|sendBeacon|XMLHttpRequest/);
   }
   const ci = await readFile(new URL("../test-platform-browser-ci.sh", import.meta.url), "utf8");
   assert.match(ci, /^node --test scripts\/tests\/reviewReceipt\.browser\.mjs$/m);

@@ -74,6 +74,7 @@ fn independent_group_host_uses_the_requested_tls_identity_and_only_the_group_api
                     .await
                     .unwrap()
                     .contains("/platform/groups/app.js"));
+                check_group_assets(&client, &page).await;
                 let absent = client
                     .get(format!("{page}v1/session"))
                     .send()
@@ -132,4 +133,44 @@ fn independent_group_host_uses_the_requested_tls_identity_and_only_the_group_api
             });
         assert!(cert.unchanged(&original));
     });
+}
+
+async fn check_group_assets(client: &Client, page: &str) {
+    for module in [
+        "identity",
+        "session",
+        "controls",
+        "lobby",
+        "discussion",
+        "members",
+    ] {
+        let url = format!("{page}groups/{module}.js");
+        let script = client
+            .get(&url)
+            .header("sec-fetch-site", "same-origin")
+            .header("sec-fetch-dest", "script")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(script.status(), StatusCode::OK, "{module}");
+        assert_eq!(
+            script.headers()["content-type"],
+            "text/javascript; charset=utf-8"
+        );
+        assert_eq!(script.headers()["cache-control"], "no-store");
+        assert!(!script.headers().contains_key("set-cookie"));
+        assert!(!script.bytes().await.unwrap().is_empty());
+        let foreign = client
+            .get(&url)
+            .header("sec-fetch-site", "cross-site")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(foreign.status(), StatusCode::FORBIDDEN, "{module}");
+    }
+    for source in ["drafts", "handoff"] {
+        let url = format!("{page}groups/{source}.js");
+        let response = client.get(url).send().await.unwrap();
+        assert_eq!(response.status(), StatusCode::NOT_FOUND, "{source}");
+    }
 }

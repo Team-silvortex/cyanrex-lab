@@ -1,8 +1,5 @@
 //! Shared borrowed content read and retained-host finalization; no pool, publication or commit.
-use super::{
-    private_work::{valid_namespace, PrivateWorkContext},
-    *,
-};
+use super::{private_work::PrivateWorkContext, task_workspace::TaskWorkspace, *};
 use crate::{
     models::collaboration::{TaskId, TaskRef, WorkspaceRef},
     services::{
@@ -15,32 +12,20 @@ use crate::{
 
 type TaskResult<T> = std::result::Result<T, SessionTaskError>;
 
-pub(crate) struct TaskContentReadWorkspace {
-    task: String,
-    artifacts: String,
-    scope: WorkspaceRef,
+pub(crate) struct TaskContentReadWorkspace<'a> {
+    target: TaskWorkspace<'a>,
     reader: ArtifactContentReader,
 }
 
-impl TaskContentReadWorkspace {
+impl<'a> TaskContentReadWorkspace<'a> {
     pub(crate) fn new(
-        task: &str,
-        artifacts: &str,
+        task: &'a str,
+        artifacts: &'a str,
         scope: WorkspaceRef,
         reader: ArtifactContentReader,
     ) -> TaskResult<Self> {
-        if !valid_namespace(task) || !valid_namespace(artifacts) || task == artifacts {
-            return Err(SessionTaskError::InvalidNamespace);
-        }
-        if scope != reader.scope() {
-            return Err(TaskStoreError::ScopeMismatch.into());
-        }
-        Ok(Self {
-            task: task.into(),
-            artifacts: artifacts.into(),
-            scope,
-            reader,
-        })
+        let target = TaskWorkspace::with_content(task, artifacts, scope, reader.scope())?;
+        Ok(Self { target, reader })
     }
 
     pub(crate) async fn verify_root(&self) -> TaskResult<()> {
@@ -61,30 +46,31 @@ impl PreparedTaskContentRead {
         authority_id: AuthorityId,
         tx: &mut Transaction<'_, Postgres>,
         token: &str,
-        workspace: &TaskContentReadWorkspace,
+        binding: &TaskContentReadWorkspace<'_>,
         id: TaskId,
     ) -> TaskResult<Self> {
+        let workspace = &binding.target;
         if !valid_token(token) {
             return Err(SessionCommandError::InvalidSession.into());
         }
-        if authority_id != workspace.scope.authority_id {
+        if authority_id != workspace.scope().authority_id {
             return Err(DurableAuthError::SourceMismatch.into());
         }
         let mut context = PrivateWorkContext::begin_index_for(
             authority_id,
             tx,
             token,
-            &workspace.task,
-            workspace.scope,
+            workspace.task(),
+            workspace.scope(),
         )
         .await?;
         let pending = read_owned_content_task(
             tx,
             &mut context,
-            &workspace.task,
-            &workspace.artifacts,
-            workspace.scope,
-            &workspace.reader,
+            workspace.task(),
+            workspace.artifacts(),
+            workspace.scope(),
+            &binding.reader,
             id,
             None,
         )

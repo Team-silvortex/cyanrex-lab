@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdtemp, mkdir, writeFile, symlink, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
 import { validateCurrentNetwork, checkCurrentCapabilityNetwork, renderCurrentNetworkRows,
-  renderCurrentNetworkChains } from "../check-current-capability-network.mjs";
+  renderCurrentNetworkChains, renderCurrentNetworkSummary, summarizeCurrentNetwork,
+  verifyLocalSamples } from "../check-current-capability-network.mjs";
 
 function fixture() {
   const cell = (id, state) => ({ id, label: { en: id, "zh-CN": id }, architecture: "work",
@@ -31,6 +33,96 @@ const errors = (change) => { const data = fixture(); change(data); return valida
 
 test("current network accepts source-scoped sparse facets and unknown operational maturity", () => {
   assert.deepEqual(validateCurrentNetwork(fixture()), []);
+});
+
+test("missing edges keep unclassified history and require a complete classification once used", () => {
+  const data = fixture();
+  assert.equal(summarizeCurrentNetwork(data).gaps.unclassified, 1);
+  assert.match(renderCurrentNetworkSummary(data), /1 unclassified/);
+  assert.match(renderCurrentNetworkSummary(data, "zh-CN"), /1 未分类/);
+  assert.doesNotMatch(renderCurrentNetworkSummary(data), /Open edges by endpoint/);
+  const edge = data.edges[0];
+  data.edges.push({ ...edge, id: "Other", gap_kind: "protected" });
+  assert.match(validateCurrentNetwork(data).join("\n"), /edges\.E\.gap_kind/);
+  edge.gap_kind = "later";
+  assert.match(validateCurrentNetwork(data).join("\n"), /gap_kind/);
+  edge.gap_kind = "separate";
+  assert.deepEqual(validateCurrentNetwork(data), []);
+  edge.status = "explicit";
+  assert.match(validateCurrentNetwork(data).join("\n"), /gap_kind requires a missing edge/);
+});
+
+test("a verified refusal cannot create a connection or borrow evidence from a different source", () => {
+  const data = fixture(), edge = data.edges[0];
+  edge.gap_kind = "protected";
+  const revision = data.snapshot.base_commit;
+  edge.evidence.push({ kind: "I", path: "src/work.rs", scope: "Explicit refusal", revision },
+    { kind: "R", path: "tests/work.rs", scope: "Negative fixture", date: data.snapshot.date,
+      environment: "Local fixture", revision });
+  assert.deepEqual(validateCurrentNetwork(data), []);
+  assert.equal(summarizeCurrentNetwork(data).chains.protected, 1);
+  assert.match(renderCurrentNetworkChains(data), /First gap E .*protected/);
+  edge.evidence[1].revision = "c".repeat(40);
+  assert.match(validateCurrentNetwork(data).join("\n"), /edge source evidence for this revision/);
+});
+
+test("a repeated edge is counted once in coverage and each path uses its first cut", () => {
+  const data = fixture();
+  const start = data.edges[0];
+  start.gap_kind = "separate";
+  data.edges.push({ ...start, id: "Back", from: "B", to: "A", gap_kind: "protected" },
+    { ...start, id: "Outside", gap_kind: "open" });
+  data.chains.push({ ...data.chains[0], id: "Loop", cells: ["A", "B", "A", "B"], edges: ["E", "Back", "E"] });
+  assert.deepEqual(validateCurrentNetwork(data), []);
+  const summary = summarizeCurrentNetwork(data);
+  assert.equal(summary.usedEdges, 2);
+  assert.equal(summary.usedCells, 2);
+  assert.deepEqual(summary.uncoveredGaps, ["Outside"]);
+  assert.equal(summary.chains.separate, 2);
+  assert.equal(summary.chains.protected, 0);
+  assert.equal(summary.gaps.protected, 1);
+  assert.deepEqual(summary.openByLeastReadyEndpoint, { implemented: [], prepared: [], planned: ["Outside"] });
+  assert.match(renderCurrentNetworkChains(data, "zh-CN"), /Back×.*首个断点 E .*另有入口/);
+});
+
+test("only open gaps are grouped by the less ready endpoint in either direction", () => {
+  const data = fixture();
+  const [start] = data.edges;
+  start.gap_kind = "open";
+  data.cells.push({ ...data.cells[0], id: "C", state: "prepared", scores: { D: 3, C: 1, V: 1, O: null } },
+    { ...data.cells[0], id: "D" });
+  data.edges.push({ ...start, id: "Backward", from: "B", to: "C" },
+    { ...start, id: "Left", from: "C", to: "A" }, { ...start, id: "Right", to: "C" },
+    { ...start, id: "Both", to: "D" }, { ...start, id: "Fence", to: "D", gap_kind: "protected" },
+    { ...start, id: "Elsewhere", to: "C", gap_kind: "separate" });
+  assert.deepEqual(validateCurrentNetwork(data), []);
+  const summary = summarizeCurrentNetwork(data);
+  assert.deepEqual(summary.openByLeastReadyEndpoint, {
+    implemented: ["Both"], prepared: ["Left", "Right"], planned: ["E", "Backward"],
+  });
+  assert.equal(summary.gaps.open, 5);
+  assert.match(renderCurrentNetworkSummary(data), /Open edges by endpoint .*1 .*2 .*2 /);
+  assert.match(renderCurrentNetworkSummary(data, "zh-CN"), /待验证边的两端 .*1 .*2 .*2 /);
+  assert.match(renderCurrentNetworkChains(data), /First gap E .*open/);
+});
+
+test("the optional sample check deduplicates named evidence, sorts by bytes and detects changes", async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "cyanrex-network-sample-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  for (const entry of ["docs", "src", "tests"]) await mkdir(path.join(directory, entry));
+  const data = fixture(), source = data.cells[0].evidence[0];
+  const sha = value => createHash("sha256").update(value).digest("hex");
+  source.revision = "sha256:" + sha(sha("a") + "  src/work.rs\n" + sha("b") + "  tests/work.rs\n");
+  data.cells[0].evidence.push({ ...source, path: "tests/work.rs" }, source);
+  data.cells[0].evidence.reverse();
+  await writeFile(path.join(directory, "src/work.rs"), "a");
+  await writeFile(path.join(directory, "tests/work.rs"), "b");
+  await writeFile(path.join(directory, "docs/current-capability-network.json"), JSON.stringify(data));
+  await writeFile(path.join(directory, "docs/platform-capability-tensor.json"), JSON.stringify({ cells: [{ id: "OLD" }] }));
+  assert.deepEqual(await verifyLocalSamples(directory), [{ revision: source.revision, files: 2 }]);
+  await writeFile(path.join(directory, "tests/work.rs"), "changed");
+  await assert.rejects(verifyLocalSamples(directory), /Local sample mismatch/);
+  assert.equal((await checkCurrentCapabilityNetwork(directory)).counts.cells, 2);
 });
 
 test("current network reports malformed nested data rather than throwing", () => {

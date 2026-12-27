@@ -1,3 +1,4 @@
+import { assertWorkspaceProfile } from "./helpers/workspaceAssembly.mjs";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
@@ -29,15 +30,17 @@ test("Task-bound text publication guards the exact owned Draft before bytes and 
     "self.verify(&muttx).await?", "prepared.finish(&muttx).await?", "tx.commit().await.map_err(DurableAuthError::from)?"]);
   assert.ok(dense.includes("prepared.finish(&muttx).await?;tx.commit().await.map_err(DurableAuthError::from)?"));
   const transaction = compact(await read("engine/src/services/auth_service/durable_source/task_text_artifact_transaction.rs"));
+  assert.ok(transaction.includes("TaskWorkspace::with_content(task,artifacts,scope,writer.scope())?"));
+  assert.ok(transaction.includes("letworkspace=&binding.target;"));
   assert.equal([...transaction.matchAll(/PrivateWorkContext::begin_index_for\(/g)].length, 1);
   assert.equal([...transaction.matchAll(/get_content_in_transaction\(/g)].length, 2);
   assert.ok(transaction.includes("TextArtifactPublishWorkspace::draft(expected.task.title.clone(),text)"));
   ordered(transaction, ["PrivateWorkContext::begin_index_for(", "context.owner!=expected.task.owner",
     "get_content_in_transaction(", "old.task.revision!=expected.task.revision", "old.task.status!=TaskStatus::Draft",
     "old!=expected", "context.recheck_selected_for(authority_id,tx).await?",
-    "context.select_target(tx,&workspace.artifacts).await?", ".create_in_transaction(",
-    'sqlx::query("SETCONSTRAINTSALLIMMEDIATE")', "workspace.writer.verify_in_transaction(tx,&pending).await?",
-    "context.select_target(tx,&workspace.task).await?", "get_content_in_transaction(", "Some(&old)",
+    "context.select_target(tx,workspace.artifacts()).await?", ".create_in_transaction(",
+    'sqlx::query("SETCONSTRAINTSALLIMMEDIATE")', "binding.writer.verify_in_transaction(tx,&pending).await?",
+    "context.select_target(tx,workspace.task()).await?", "get_content_in_transaction(", "Some(&old)",
     "context.finish_retained_for(authority_id,tx).await?", "Ok(Self{"]);
   assert.ok(transaction.includes(".finish_from_source_for(self.authority_id,tx).await?"));
   const authority = compact(await read("engine/src/services/auth_service/durable_source/private_work/authority.rs"));
@@ -63,9 +66,8 @@ test("Task-bound capability stays absent from normal application and SDK while t
   const workspace = compact(await read("engine/src/platform_http/workspace_router/mod.rs"));
   assert.equal([...workspace.matchAll(/\.merge\(/g)].length, 8);
   assert.ok(workspace.includes("with_text_publication_capacities("));
-  const oldProfiles = workspace.slice(0, workspace.indexOf("pubfnwith_task_text_publication_capacities("));
-  assert.equal([...oldProfiles.matchAll(/task_text:None/g)].length, 2);
-  assert.doesNotMatch(oldProfiles, /task_text:Some\(/);
+  assertWorkspaceProfile(workspace, 6);
+  assertWorkspaceProfile(workspace, 7);
   const routes = [];
   for (const name of ["session_login", "session_lifecycle", "task_index", "task_content_read", "task_create", "task_content_replace", "text_artifact_publish"])
     routes.push(...[...compact(await read(`engine/src/platform_http/${name}/mod.rs`)).matchAll(/\.route\("([^"]+)"/g)].map(match => match[1]));

@@ -1,3 +1,4 @@
+import { assertWorkspaceProfile } from "./helpers/workspaceAssembly.mjs";
 // Retained storage HTTP guards are additive; the original pooled adapter guards stay separate.
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
@@ -63,9 +64,7 @@ test("retained text HTTP stays separate from public teaching and pooled routers 
     assert.doesNotMatch(code(await read(file)), /TextArtifactPublishHttpState|build_text_artifact_publish_router|text_artifact_publish/, file);
   const workspace = compact(await read("engine/src/platform_http/workspace_router/mod.rs"));
   assert.ok(workspace.includes("text:Option<TextArtifactPublishHttpState>"));
-  const old = workspace.slice(workspace.indexOf("pubfnwith_replace_capacities("), workspace.indexOf("pubfnwith_text_publication_capacities("));
-  assert.ok(old.includes("text:None"));
-  assert.doesNotMatch(old, /TextArtifactPublishHttpState|text_artifact_publish|split_platform_text_publication/);
+  assertWorkspaceProfile(workspace, 6);
   assert.doesNotMatch(workspace, /build_text_artifact_publish_router|build_text_artifact_router/);
 });
 

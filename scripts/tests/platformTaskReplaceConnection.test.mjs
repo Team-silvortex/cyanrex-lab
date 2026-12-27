@@ -1,3 +1,4 @@
+import { assertStorageSplit, assertWorkspaceProfile } from "./helpers/workspaceAssembly.mjs";
 import { assertDocumentationReference } from "./helpers/documentation-navigation.mjs";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
@@ -36,12 +37,14 @@ test("retained replacement validates input before one original connection and co
 
 test("replacement flushes deferred work before the complete old new byte union and expected pair recheck", async () => {
   const source = compact(await read("engine/src/services/auth_service/durable_source/task_replace_transaction.rs"));
+  assert.ok(source.includes("TaskWorkspace::with_content(task,artifacts,scope,reader.scope())?"));
+  assert.ok(source.includes("letworkspace=&binding.target;"));
   ordered(source, ["PrivateWorkContext::begin_index_for(", "get_content_in_transaction(",
-    "replacement_content_checks(", "context.select_target(tx,&workspace.artifacts).await?",
-    "verify_pinned_contents(", "context.select_target(tx,&workspace.task).await?",
+    "replacement_content_checks(", "context.select_target(tx,workspace.artifacts()).await?",
+    "verify_pinned_contents(", "context.select_target(tx,workspace.task()).await?",
     "replace_manual_content_in_transaction(", 'sqlx::query("SETCONSTRAINTSALLIMMEDIATE")',
-    "context.select_target(tx,&workspace.artifacts).await?", "verify_pinned_contents(",
-    "context.select_target(tx,&workspace.task).await?", "get_content_in_transaction(", "Some(&pending)",
+    "context.select_target(tx,workspace.artifacts()).await?", "verify_pinned_contents(",
+    "context.select_target(tx,workspace.task()).await?", "get_content_in_transaction(", "Some(&pending)",
     "context.finish_retained_for(authority_id,tx).await?", "Ok(Self{"]);
   assert.ok(source.includes(".finish_from_source_for(self.authority_id,tx).await?"));
   assert.doesNotMatch(source, /PgPool|\.pool|\.connect\(|\.begin\(|\.commit\(|create_session_artifact|revise_session_artifact|TaskProvider|Runner|std::(?:env|fs)/);
@@ -79,17 +82,12 @@ test("replacement adds only an independent sixth workspace lane and leaves reado
   const workspace = compact(await read("engine/src/platform_http/workspace_router/mod.rs"));
   assert.equal([...workspace.split("ifletSome(text)=state.text")[0].matchAll(/\.merge\(/g)].length, 6);
   assert.equal([...workspace.matchAll(/\.fallback\(/g)].length, 1);
-  ordered(workspace, ["config::validate(", "replace_capacity,", "split_platform_task_replace_connectors(storage)",
-    "SessionLoginHttpState::with_capacity("]);
+  assertWorkspaceProfile(workspace, 6);
   for (const value of ["with_capacities(", "with_content_capacities(", "with_create_capacities(", "with_replace_capacities(",
     "TaskContentReplaceHttpState::with_capacity(replace,replace_capacity)", "task_content_replace::routes().with_state(state.replace)"])
     assert.ok(workspace.includes(value), value);
   const pair = compact(await read("engine/src/platform_host/session_pair.rs"));
-  const split = pair.slice(pair.indexOf("pub(crate)fnsplit_platform_task_replace_connectors("))
-    .split("pub(crate)fnsplit_platform_task_text_publication_connectors(")[0];
-  assert.ok(split.includes("PlatformTaskReplaceConnector::from_shared(storage)"));
-  assert.equal([...split.matchAll(/Arc::new\(storage\)/g)].length, 1);
-  assert.equal([...split.matchAll(/Arc::clone\(&storage\)/g)].length, 5);
+  assertStorageSplit(pair, 6);
   for (const path of ["engine/src/platform_host/task_content_connection.rs", "engine/src/platform_http/task_content_read/mod.rs",
     "engine/src/platform_http/task_create/mod.rs", "engine/src/platform_http/session_router/mod.rs"])
     assert.doesNotMatch(code(await read(path)), /PlatformTaskReplaceConnector|TaskContentReplaceHttpState|task_content_replace/, path);

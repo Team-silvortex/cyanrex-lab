@@ -1,7 +1,8 @@
 //! Retained-host Draft replacement; one caller-owned transaction, no publication or commit API.
 use super::{
     content_payload::{replacement_content_checks, verify_pinned_contents},
-    private_work::{valid_namespace, PrivateWorkContext},
+    private_work::PrivateWorkContext,
+    task_workspace::TaskWorkspace,
     *,
 };
 use crate::{
@@ -17,32 +18,20 @@ use crate::{
 
 type TaskResult<T> = std::result::Result<T, SessionTaskError>;
 
-pub(crate) struct TaskContentReplaceWorkspace {
-    task: String,
-    artifacts: String,
-    scope: WorkspaceRef,
+pub(crate) struct TaskContentReplaceWorkspace<'a> {
+    target: TaskWorkspace<'a>,
     reader: ArtifactContentReader,
 }
 
-impl TaskContentReplaceWorkspace {
+impl<'a> TaskContentReplaceWorkspace<'a> {
     pub(crate) fn new(
-        task: &str,
-        artifacts: &str,
+        task: &'a str,
+        artifacts: &'a str,
         scope: WorkspaceRef,
         reader: ArtifactContentReader,
     ) -> TaskResult<Self> {
-        if !valid_namespace(task) || !valid_namespace(artifacts) || task == artifacts {
-            return Err(SessionTaskError::InvalidNamespace);
-        }
-        if scope != reader.scope() {
-            return Err(TaskStoreError::ScopeMismatch.into());
-        }
-        Ok(Self {
-            task: task.into(),
-            artifacts: artifacts.into(),
-            scope,
-            reader,
-        })
+        let target = TaskWorkspace::with_content(task, artifacts, scope, reader.scope())?;
+        Ok(Self { target, reader })
     }
 
     pub(crate) fn validate_manifest(
@@ -77,11 +66,12 @@ impl PreparedTaskContentReplace {
         authority_id: AuthorityId,
         tx: &mut Transaction<'_, Postgres>,
         token: &str,
-        workspace: &TaskContentReplaceWorkspace,
+        binding: &TaskContentReplaceWorkspace<'_>,
         id: TaskId,
         revision: RevisionNumber,
         manifest: TaskContentManifest,
     ) -> TaskResult<Self> {
+        let workspace = &binding.target;
         if !valid_token(token) {
             return Err(SessionCommandError::InvalidSession.into());
         }
@@ -90,25 +80,25 @@ impl PreparedTaskContentReplace {
             authority_id,
             tx,
             token,
-            &workspace.task,
-            workspace.scope,
+            workspace.task(),
+            workspace.scope(),
         )
         .await?;
         let reference = TaskRef {
-            workspace: workspace.scope,
+            workspace: workspace.scope(),
             task_id: id,
         };
         // Lock the owned Task first, before any Artifact work. Foreign and absent Tasks agree.
-        let old = get_content_in_transaction(tx, workspace.scope, None, reference, context.owner)
+        let old = get_content_in_transaction(tx, workspace.scope(), None, reference, context.owner)
             .await?
             .ok_or(TaskStoreError::NotFound)?;
         let checks = replacement_content_checks(&old, revision, &manifest)?;
-        context.select_target(tx, &workspace.artifacts).await?;
-        verify_pinned_contents(tx, &workspace.reader, context.owner, &checks, false).await?;
-        context.select_target(tx, &workspace.task).await?;
+        context.select_target(tx, workspace.artifacts()).await?;
+        verify_pinned_contents(tx, &binding.reader, context.owner, &checks, false).await?;
+        context.select_target(tx, workspace.task()).await?;
         let pending = replace_manual_content_in_transaction(
             tx,
-            workspace.scope,
+            workspace.scope(),
             reference,
             context.owner,
             revision,
@@ -120,10 +110,10 @@ impl PreparedTaskContentReplace {
         sqlx::query("SET CONSTRAINTS ALL IMMEDIATE")
             .execute(&mut **tx)
             .await?;
-        context.select_target(tx, &workspace.artifacts).await?;
-        verify_pinned_contents(tx, &workspace.reader, context.owner, &checks, false).await?;
-        context.select_target(tx, &workspace.task).await?;
-        if get_content_in_transaction(tx, workspace.scope, None, reference, context.owner)
+        context.select_target(tx, workspace.artifacts()).await?;
+        verify_pinned_contents(tx, &binding.reader, context.owner, &checks, false).await?;
+        context.select_target(tx, workspace.task()).await?;
+        if get_content_in_transaction(tx, workspace.scope(), None, reference, context.owner)
             .await?
             .as_ref()
             != Some(&pending)
@@ -141,13 +131,13 @@ impl PreparedTaskContentReplace {
 
     fn validate(
         authority_id: AuthorityId,
-        workspace: &TaskContentReplaceWorkspace,
+        workspace: &TaskWorkspace<'_>,
         manifest: &TaskContentManifest,
     ) -> TaskResult<()> {
-        if authority_id != workspace.scope.authority_id {
+        if authority_id != workspace.scope().authority_id {
             return Err(DurableAuthError::SourceMismatch.into());
         }
-        TaskContentReplaceWorkspace::validate_manifest(workspace.scope, manifest)
+        TaskContentReplaceWorkspace::validate_manifest(workspace.scope(), manifest)
     }
 
     pub(crate) async fn finish(

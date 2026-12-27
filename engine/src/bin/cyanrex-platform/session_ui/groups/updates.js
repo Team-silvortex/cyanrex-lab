@@ -91,39 +91,3 @@ export function unlockedPage(lock,{
   schedule();
   return Object.freeze({active,close});
 }
-
-// One cache per unlocked identity. No file, other member's content or browser storage.
-// A draft never acquires a new audience or sender without an explicit check.
-export function composeCache() {
-  const byGroup=new Map();
-  return Object.freeze({
-    remember(room,draft) {
-      if (!room) return;
-      const {group,me,audience}=room;
-      const {composer,speaker,review,hold}=draft;
-      if (composer) byGroup.set(group,{me,audience,composer,speaker,review,hold});
-      else byGroup.delete(group);
-    },
-    take(room) {
-      const saved=byGroup.get(room.group);
-      byGroup.delete(room.group);
-      if (!saved || saved.me!==room.me) return {};
-      const {composer,review,speaker=""}=saved;
-      const lost=!!speaker && !room.mandates.some(g=>g.to===room.me && g.mandate===speaker);
-      return {composer,...(saved.hold?{hold:saved.hold}:{}),speaker:lost?"":speaker,review:!!review || lost || saved.audience!==room.audience};
-    },
-    settle(operation,committed) {
-      for (const [key,draft] of byGroup) {
-        if (draft.hold!==operation) continue;
-        if (committed) byGroup.delete(key);
-        else { delete draft.hold; draft.review=true; }
-      }
-    },
-    prune(groups) {
-      for (const [key,entry] of byGroup) {
-        if (!groups.some(g=>g.group===key && g.term===entry.me)) byGroup.delete(key);
-      }
-    },
-    clear() { byGroup.clear(); },
-  });
-}

@@ -106,6 +106,16 @@ loopback HTTP omits Secure. Confirmed logout alone clears it. TCP delivery does 
 receipt. Cookies are not isolated by port: use a trusted local account and plan a separate Cookie-safe
 HTTPS host before broader browser or LAN deployment. Do not forward this plaintext listener as a TLS backend.
 
+### Workspace service assembly
+
+| Change | Starting point | Behavior to preserve |
+| --- | --- | --- |
+| Response limits and routes | [Workspace router](../../engine/src/platform_http/workspace_router/mod.rs) | Older entry points supply four slots for each omitted base lane. Validate the entire profile before splitting capabilities. Enable the seventh and eighth lanes explicitly, in order. |
+| Host storage | [Connector assembly](../../engine/src/platform_host/session_pair.rs) | Keep the original checked storage binding. A Session-only entry point constructs only login and lifecycle capabilities. |
+| Task commands | [Workspace configuration](../../engine/src/services/auth_service/durable_source/task_workspace.rs) | Create, content read, replacement and Task-bound text publication share namespace and workspace checks. Each command retains its own reader or writer as needed, transaction steps and final authorization checks. |
+
+When adding a lane, preserve the routes of older entry points and give the new lane a distinct limit in the [capacity tests](../../engine/tests/platform_task_text_publication_host/capacity.rs). Check cloned routers, other endpoints sharing that lane and admission after release. See [focused checks](testing-guide.md#local-workspace).
+
 ## Optional browser Session shell
 
 With `--session-ui` alone, the host serves thirteen compiled assets including `/platform/`, `/platform/ui/app.js`,

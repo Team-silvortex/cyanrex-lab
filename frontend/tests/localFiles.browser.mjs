@@ -420,6 +420,31 @@ test("only an explicit share gesture hands the snapshot to an available system s
   assert.equal(calls[1][4], false);
 });
 
+test("history retains an unsaved selection but clears it and both fields during passphrase setup", async t => {
+  const page = await pageWithShelf(t);
+  const title = "整理中";
+  await upload(page, "original-input", source);
+  await by(page, "title").fill(title);
+  const restore = () => page.evaluate(() => {
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+    const inputs = document.querySelectorAll('input[type="password"],[data-testid="files-row"]').length;
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    return inputs;
+  });
+  assert.equal(await restore(), 1);
+  assert.equal(await by(page, "title").inputValue(), title);
+  await by(page, "save-copy").waitFor();
+  await go(page, "persist");
+  for (const field of ["key", "repeat"]) await by(page, field).fill("fixture only phrase");
+  assert.equal(await restore(), 0);
+  await by(page, "add").waitFor();
+  assert.equal(await by(page, "row").count(), 0);
+  assert.equal(await by(page, "key").count(), 0);
+  await upload(page, "original-input", other);
+  assert.notEqual(await by(page, "title").inputValue(), title);
+  assert.equal(await by(page, "row").count(), 1);
+});
+
 test("a later tab restoration cannot resume verification or an old download confirmation", async t => {
   const page = await pageWithShelf(t);
   await upload(page, "original-input", source);

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { discussionUpdates, composeCache, unlockedPage } from "../../engine/src/bin/cyanrex-platform/session_ui/groups/updates.js";
+import { composeCache } from "../../engine/src/bin/cyanrex-platform/session_ui/groups/drafts.js";
+import { discussionUpdates, unlockedPage } from "../../engine/src/bin/cyanrex-platform/session_ui/groups/updates.js";
 
 const initial = {group:"a", me:"term1", audience:2, mandates:[{mandate:"m",to:"term1"}]};
 const draft = {composer:"writing",speaker:"m","delivery-file":"private", "invite-id":"someone"};

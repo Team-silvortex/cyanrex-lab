@@ -4,6 +4,13 @@ All notable changes to Cyanrex Lab are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.8.9] - 2026-12-27
+
+- Recheck the sender and audience of an unsent message when a discussion updates or you return to it during the same unlocked session. Late transfer updates no longer overwrite newer operations, and a delayed file list change cannot interrupt download confirmation.
+- Keep local drafts and file collections independently locked while sharing the logic for reopening, saving and cancelling. Workspace routes use a common setup with per-route limits, and task reads and writes share workspace checks.
+- Run [focused collaboration UI checks](docs/en/architecture.md#collaboration-ui) or [local and workspace tests](docs/en/testing-guide.md#local-workspace) when changing one part of the workflow.
+- Trace 76 paths in the [fifth capability review](docs/en/current-capability-network.md). It distinguishes work still to verify, features reached through another entry point and boundaries that should stay closed.
+
 ## [0.8.8] - 2026-12-27
 
 - Share a [file snapshot](docs/en/conversation-files.md) in a two-person review. Grant access to the original separately. Recipients choose a destination and confirm before downloading. With saved checkpoints they can resume on the same host after a restart.
@@ -1925,7 +1932,8 @@ cross-user collaboration. The frozen public API compatibility baseline remains 0
 The canonical package metadata advanced directly from `0.2.9` to `0.3.1`. Version `0.3.0` identifies
 the frozen API compatibility snapshot only; it was not a package release and must not be tagged.
 
-[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.8...HEAD
+[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.9...HEAD
+[0.8.9]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.8...v0.8.9
 [0.8.8]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.7...v0.8.8
 [0.8.7]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.6...v0.8.7
 [0.8.6]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.5...v0.8.6
