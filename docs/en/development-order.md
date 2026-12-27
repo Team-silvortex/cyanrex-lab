@@ -2,7 +2,7 @@
 
 [简体中文](../zh-CN/development-order.md) · [Project status](project-status.md) · [Capability network](current-capability-network.md) · [Target architecture](next-architecture.md)
 
-**Discussion draft, 2026-12-26**
+**Discussion draft, 2026-12-27**
 
 Start with one person returning to work the next day. Then let two people finish a handoff. Carry the same workflow into groups and across nodes.
 **How should new requests enter the queue?** Fix data loss, unauthorized access and regressions first. Then favor connecting existing capabilities, one demonstrable outcome at a time. A new design should address a specific obstacle in the current step.
@@ -16,6 +16,8 @@ Use the same minutes, a whiteboard photo, a 20 GiB recording and a private note 
 | **1 · Locally checked** | Alex recovers a private collection after an offline restart. Blair gets only the selected snapshot | Closing the library used to lose unexported work. Make one device useful over time |
 | **2 · Locally checked** | Alex saves a chosen revision of the minutes to a self-hosted workspace and verifies the outcome | Both parties need to know which revision an invitation covers |
 | **3 · Locally checked** | Blair reviews that revision, Alex explicitly accepts it and revoking Casey leaves Blair unaffected | Check the different rights to share, discuss and decide with the fewest participants |
+| **4 · Locally checked in 0.8.8** | Blair can inspect the snapshot before obtaining and confirming access to the original | Verify the peer, size, destination and interruption handling before moving large files |
+| **5 · Locally checked in 0.8.8** | Three independent work IDs can collaborate, deliver, hand over a group and restart on one computer | Check membership, posting delegation and custody separately |
 
 Local files and local drafts have separate entry points. Step 1 preserves how someone organizes files. Step 2 hands off the minutes as text. They can be built independently. Daily loss of personal work takes priority.
 
@@ -47,12 +49,22 @@ The Linux test `scripts/test-platform-browser-collaboration.sh` starts the host 
 
 After a host restart, all three sign in again and check their own mailboxes and receipts. A new revision starts with an empty discussion and requires a new review. After Alex accepts the new version and withdraws the invitation, Blair cannot reopen the text or messages. PostgreSQL retains both acceptance records unchanged. These are isolated browser sessions on one machine. Cross-device transport and group publication remain separate work.
 
-## After the first three steps
+## 4. Share materials in a conversation
+
+Follow [Files in a conversation](conversation-files.md). The owner selects one item from Local files and sends a snapshot to the verified recipient. Private upload, grant and receipt each require separate confirmation. A snapshot is separate from text messages. Save it to open it while the original is offline.
+
+`scripts/test-platform-browser-library.sh` links two offline libraries to a three-session loopback host using actual exports and downloads. It checks selection, permission, receipt, relinking, denied reads, cancellation, revocation during transfer and the whole digest. The sender only fills missing blocks after restart. Opting in to plaintext recipient checkpoints lets a fresh browser reuse two blocks and request the remaining seven. The browser download uses 4 MiB plus 19 bytes. Direct writing uses 32 MiB plus 19 bytes. Two further runs transferred 1 GiB and 4 GiB, each with 19 extra bytes, in 257 and 1,025 blocks each way respectively. Both reopened the saved file and independently compared each block to the source, including the 19 bytes starting at the 4 GiB boundary. A separate scale check reads every block of a sparse 20 GiB file plus 19 bytes and cancels before confirming upload. Full transfer at that size remains untested.
+
+## 5　Work as an independent group
+
+Follow [work identities and self-managed groups](work-groups.md). Three offline credentials enter a Linux loopback host without product sign-in. Invite, post and withdraw delegations independently across two groups. A member who leaves and rejoins sees discussion only from the latest admission.
+
+Deliver the saved meeting notes from Local draft. The incoming owner checks each archived revision before accepting. Stop, restart and unlock again. Check that the former owner has left and other groups are unchanged. Also test lost receipts, unsent text across membership changes and access after cancelling a handover. These checks cover a trusted local host with plaintext records. Custom hierarchies, joint recovery and cross-node cooperation remain open.
+
+## What comes next
 
 | Order | When to start and what to demonstrate |
 | --- | --- |
-| 4 · Share materials in a conversation | Reuse the verified recipient. Send a lightweight snapshot separately from plain text, then connect [large-file delivery](large-file-distribution.md). A received snapshot remains visible while the source is offline. Require separate access and confirmation of size and destination for originals. Interruption or revocation must never present a partial file as complete |
-| 5 · Work as an independent group | Separate work identity and membership from individual invitations. Define how to handle lost credentials and removal before opening a three-person room. Start a fresh self-hosted service with external access disabled. Check pre-join history, removal, handoff and restart without a product account |
 | 6 · Collaborate across autonomous nodes | Once a group can work on its own, disconnect two nodes, continue locally, reconcile on reconnection and revoke access on one side. Start with text, then snapshots, then originals on demand |
 
 Use the same permission checks for manual actions and new LeseLang actions at each step. A personal assistant acts under an individual's delegation. An independent participant acts under membership. Revoke one and check the other separately.

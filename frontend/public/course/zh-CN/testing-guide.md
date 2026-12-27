@@ -134,11 +134,21 @@ Linux 下的[设备同步](review-http.md#已配对设备间的只读消息同�
 ### 同一工作区的三份登录会话
 
 在 Linux 上验证[显式协作宿主](platform-loopback-host.md#可选的邀请与审阅)时，用前述三个显式测试变量和 OpenSSL。测试进程须非 root，且 effective、permitted、inheritable、ambient 能力均为空。
-运行 `node --test scripts/tests/platformTaskInvitation.browser.mjs` 检查界面，再用 `bash scripts/test-platform-browser-collaboration.sh` 在一次性 PostgreSQL 上验证三组场景。
+运行 `node --test scripts/tests/platformTaskInvitation.browser.mjs` 检查界面，再用 `bash scripts/test-platform-browser-collaboration.sh` 在一次性 PostgreSQL 上验证五组场景。
 
 - 存储标识、成员映射或授权有误时，在监听前拒绝启动。
 - 普通客户端应拒绝临时证书。仅在测试客户端信任临时 CA 后，登录读取收件人名单。命令角色权限变化时，即使复用连接也应拒绝下一次读取。
 - 三个隔离的 Chrome 上下文通过本机明文回环分别登录。核对交付、只读分享和独立邀请、确认中撤销、讨论、提交意见及接纳。重启宿主并重新登录，再改版。新邀请不会沿用旧版决定或讨论。接纳后撤销会停止后续访问，数据库中两版决定都应原样保留。
+- [会话文件](conversation-files.md)启用前，拒绝错误的存储配置、额外权限与不匹配的账本。
+- 在三个会话中查看同一邀请。先验证快照和原件授权相互独立，再核对重启后分块上传、下载前取消、撤权中断、逐字节保存和第三方拒绝。
+
+运行 `node --test scripts/tests/reviewFiles.browser.mjs` 检查四种界面语言、窄屏、会话失效和失败反馈。生成前端本机页面后，运行 `node --test frontend/tests/localHandoff.browser.mjs` 验证离线导出、导入和重新关联。前者使用模拟宿主，两项都需要 Chrome 和 Playwright。
+
+可选规模检查 `node --test scripts/tests/reviewFileScale.browser.mjs` 需要 Linux、Chrome、Playwright 和支持稀疏文件的临时目录。将 `TMPDIR` 指向空闲空间充足的本机测试目录。它生成 20 GiB 加 19 字节的合成文件，分别在 4 GiB、16 GiB 和文件末尾附近写入不同内容。发送方从界面顺序读取 5,121 段，最大 4 MiB，分块指纹和整件摘要与 Node 独立计算结果一致。测试在确认前取消，工作区响应由测试提供。此项不测网络吞吐量。
+
+当 Rust 和前端依赖都已装好时，运行 `bash scripts/test-platform-browser-library.sh`。这会先构建资料库书签，再运行上述五组检查。第五组直接使用断网资料库导出的清单，接收方用工作区下载的快照和原件，在另一个离线配置中改名、保存、重启并确认关联。宿主、浏览器进程和登录会话都重新建立过。已保留 2 块的 9 块文件只应请求余下 7 块。另查目标名不符、权限已撤销和本机副本内容变化时均停止。系统目录选择器由临时浏览器的独立文件系统替代，写入、取消和重启后的校验都在真实 Chrome 上运行。另用零字节原件区分授权下载的空文件与中断留下的空目标。
+
+在上述双工具链命令前设置 `CYANREX_TEST_GIB_HANDOFF=1` 或 `CYANREX_TEST_GIB_HANDOFF=4`，可额外收发 1 GiB 或 4 GiB 加 19 字节的文件。分别用 257 或 1,025 块核对原件，后一项的末块从第 4,294,967,296 字节偏移处开始。请把 `TMPDIR` 指向符合[暂存目录要求](conversation-files.md#宿主准备)的独占磁盘目录，分别留出至少 5 GiB 或 20 GiB 可用空间。测试每传输 64 MiB 报告一次进度，本机核对大样本时每经过 1 GiB 也会报告进度。仅此样本所在的协作测试启用 `profile.test.package.sha2.opt-level=3`，避免未优化的双重摘要计算耗尽单阶段时限。断言和时限保持一致。写入完成后重新打开文件，用 Web Crypto 逐块核对独立生成的摘要。若中止，请确认专用测试进程已退出，再检查临时目录。此项不进入默认 CI。
 
 TLS 验证使用独立 HTTP 客户端，不安装系统证书。这些检查不覆盖跨设备组网。
 
@@ -899,6 +909,8 @@ bash scripts/test-session-task-revisions.sh
 失败不构成自动删除残留内容的许可。
 
 ## 浏览器与传输套件
+
+[独立身份与小组](work-groups.md)用 `bash scripts/test-platform-browser-groups.sh` 在 Linux 启动临时回环宿主。设置 `CYANREX_PLAYWRIGHT_MODULE` 与 `CYANREX_CHROMIUM_PATH`。加 `--with-draft` 还会从离线草稿交付已保存版本。覆盖独立成员资格、委托、试读、撤权、回执和重启，无需应用数据库。基础套件中的 `workGroupAccess.browser.mjs` 还检查键盘切换、取消后焦点、长文预览、消息到达时的草稿选区和六种语言下的窄屏大字布局。
 
 ### 插件适配和模型文本交换
 

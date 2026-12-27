@@ -31,6 +31,9 @@ const center = live && document.documentElement.hasAttribute("data-center")
   : null;
 show("receipt-link", center);
 const workspace = live && workspaceAccess({ el, node, center });
+const files = live && document.documentElement.hasAttribute("data-files")
+  ? (await import("./receipt-files.js")).filePanel({ el, locale, node, show, expire: () => reset("sessionEnded") })
+  : null;
 const pin = value => value.name + " · v" + value.version;
 function node(tag, value) {
   const element = document.createElement(tag);
@@ -451,6 +454,7 @@ function render(state, focus = true) {
   displayActivity(phase === "activity" ? state.page : undefined);
   if (live) displayConversations(phase === "conversations" ? state.page : undefined, chosenReviewer, center);
   displayThread(state);
+  files?.bind(state, chosenReviewer);
   show("activity-choices", phase === "chooseActivity");
   el("activity-title").textContent = t(browsing ? "conversationList" : "activityTitle");
   el("activity-inbox").querySelector(".hint").textContent = t(browsing ? "incomingChats" : "incomingHelp");
@@ -521,10 +525,10 @@ function count() {
   el("count").textContent = length + " / 8192 " + t("bytes");
   el("count").toggleAttribute("data-over", length > 8192);
 }
-function reset() {
+function reset(reason) {
   receipt.value = comment.value = verdict.value = "";
   count();
-  flow.clear();
+  flow.clear(reason);
 }
 function language() {
   document.documentElement.lang = locale.value;

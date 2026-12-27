@@ -20,6 +20,7 @@ pub(crate) struct ReviewThreadTables {
 }
 
 pub(crate) enum ReviewThreadAction {
+    Files(Box<review_files::Operation>),
     Inspect,
     Page(MessageWindow),
     MarkSystemRead,
@@ -88,6 +89,7 @@ impl ThreadScope {
 }
 
 pub(crate) enum ReviewThreadReply {
+    Files(review_files::Output),
     Ready {
         item: Box<SessionReviewActivityItem>,
         messages: Option<Vec<ThreadMessage>>,
@@ -131,9 +133,11 @@ impl DurableAuthSource {
         {
             Some(ReviewThreadReply::Page { page, .. }) => Ok(Some(page)),
             None => Ok(None),
-            Some(ReviewThreadReply::Conflict | ReviewThreadReply::Ready { .. }) => {
-                Err(Error::Unavailable)
-            }
+            Some(
+                ReviewThreadReply::Files(_)
+                | ReviewThreadReply::Conflict
+                | ReviewThreadReply::Ready { .. },
+            ) => Err(Error::Unavailable),
         }
     }
 
@@ -153,10 +157,11 @@ impl DurableAuthSource {
             revision,
             action,
         } = request;
-        let writing = !matches!(
-            action,
-            ReviewThreadAction::Inspect | ReviewThreadAction::Page(_)
-        );
+        let writing = match &action {
+            ReviewThreadAction::Inspect | ReviewThreadAction::Page(_) => false,
+            ReviewThreadAction::Files(operation) => operation.writing(),
+            _ => true,
+        };
         let mark = matches!(action, ReviewThreadAction::MarkSystemRead);
         let table = tables.reads;
         tokio::time::timeout(Duration::from_secs(10), async {
@@ -227,7 +232,24 @@ impl DurableAuthSource {
                     .await
                     .map_err(|_| Error::Unavailable)?;
             }
+            let mut window = (
+                intent.validity().not_before(),
+                intent.validity().expires_at(),
+            );
+            let mut files = None;
             let operation = match &action {
+                ReviewThreadAction::Files(command) => {
+                    if tables.messages.is_none() || !matches!(&item, Active { .. }) {
+                        return Ok(None);
+                    }
+                    files = Some(
+                        command
+                            .execute(&mut tx, &mut context, store, grant, side, &mut window)
+                            .await?,
+                    );
+                    context.select_target(&mut tx, store.namespace()).await?;
+                    ThreadMessageAction::Read
+                }
                 ReviewThreadAction::Inspect | ReviewThreadAction::MarkSystemRead => {
                     ThreadMessageAction::Read
                 }
@@ -242,6 +264,7 @@ impl DurableAuthSource {
             };
             // Do not expose conflicts to a participant whose access expired during the command.
             let history = match tables.messages {
+                _ if files.is_some() => Ok(None),
                 Some(pins) => store
                     .thread_messages(&mut tx, pins, grant, actor, operation)
                     .await
@@ -296,13 +319,22 @@ impl DurableAuthSource {
             {
                 return Ok(None);
             }
-            let window = intent.validity();
             if !context
-                .finish_in_window(self, &mut tx, window.not_before(), window.expires_at())
+                .finish_in_window(self, &mut tx, window.0, window.1)
                 .await?
             {
                 // Drop the transaction, including any provisional message or marker.
                 return Ok(None);
+            }
+            if let Some(result) = files {
+                use review_files::Outcome;
+                let output = match result {
+                    Outcome::Missing => return Ok(None),
+                    Outcome::Conflict => return Ok(Some(ReviewThreadReply::Conflict)),
+                    Outcome::Ready(value) => value,
+                };
+                tx.commit().await.map_err(|_| Error::Unavailable)?;
+                return Ok(Some(ReviewThreadReply::Files(output)));
             }
             let history = match history {
                 Ok(history) => history,

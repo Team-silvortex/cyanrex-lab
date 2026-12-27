@@ -5,6 +5,7 @@ use ReviewDelegationStoreError::UnsupportedSchema;
 
 #[derive(Clone, Copy)]
 pub(super) enum ThreadTable {
+    Files,
     Reads,
     Messages,
     Receipts,
@@ -13,6 +14,7 @@ pub(super) enum ThreadTable {
 impl ThreadTable {
     fn name(self) -> &'static str {
         match self {
+            Self::Files => "collaboration_review_thread_files",
             Self::Reads => "collaboration_review_thread_reads",
             Self::Messages => "collaboration_review_thread_messages",
             Self::Receipts => "collaboration_review_thread_receipts",
@@ -21,6 +23,17 @@ impl ThreadTable {
 
     fn columns(self) -> &'static [&'static str] {
         match self {
+            Self::Files => &[
+                "installation_id:uuid",
+                "delegation_id:uuid",
+                "sequence:int4",
+                "snapshot_id:uuid",
+                "upload_id:uuid",
+                "file_id:uuid",
+                "version_id:uuid",
+                "document:bytea",
+                "binding:bytea",
+            ],
             Self::Reads => &[
                 "installation_id:uuid",
                 "delegation_id:uuid",
@@ -51,7 +64,7 @@ impl ThreadTable {
     fn primary(self) -> &'static [i16] {
         match self {
             Self::Reads => &[1, 2, 3, 4],
-            Self::Messages => &[1, 2, 3],
+            Self::Messages | Self::Files => &[1, 2, 3],
             Self::Receipts => &[1, 2, 3, 4, 5],
         }
     }
@@ -127,7 +140,7 @@ impl ReviewDelegationStore {
         .bind(table.name())
         .bind(table.columns())
         .bind(table.primary())
-        .bind(matches!(table, ThreadTable::Messages))
+        .bind(matches!(table, ThreadTable::Messages | ThreadTable::Files))
         .fetch_optional(&mut **tx)
         .await?;
         table.map(|_| ()).ok_or(UnsupportedSchema)

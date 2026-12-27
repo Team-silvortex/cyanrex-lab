@@ -173,11 +173,21 @@ Verify host login, TLS and deployed LAN behavior separately.
 ### One workspace, three sign-ins
 
 For the [opt-in collaboration host](platform-loopback-host.md#optional-invitations-and-reviews) on Linux, use the same three explicit test variables, OpenSSL and a non-root process with no effective, permitted, inheritable or ambient capabilities.
-Run `node --test scripts/tests/platformTaskInvitation.browser.mjs` for the UI cases and `bash scripts/test-platform-browser-collaboration.sh` for three independent checks against disposable PostgreSQL.
+Run `node --test scripts/tests/platformTaskInvitation.browser.mjs` for the UI cases and `bash scripts/test-platform-browser-collaboration.sh` for five independent checks against disposable PostgreSQL.
 
 - Invalid pins, member mappings or grants must prevent startup before binding.
 - A client with only the usual public roots must reject the temporary TLS certificate. A client that explicitly trusts the test CA can sign in and read the roster. A changed command role must block the next read, even on a reused connection.
 - Three real Chrome contexts sign in over plain loopback. Check the handoff, independent read-only and review invitations, revocation during confirmation, discussion, submission and acceptance. Restart the host, sign in again, then change the revision. A new invitation must start without the old decision or messages. Revoking after acceptance must block further reads and preserve both decisions in PostgreSQL.
+- Before enabling [conversation files](conversation-files.md), reject invalid storage settings, excess privileges and mismatched ledgers.
+- Verify that a snapshot carries no original grant. Cover upload resumption after a restart, cancellation before download, revocation during transfer, byte-for-byte output and denial to the third account.
+
+Run `node --test scripts/tests/reviewFiles.browser.mjs` for four locales, narrow screens, session expiry and failed requests with a mock host. After building the local pages, run `node --test frontend/tests/localHandoff.browser.mjs` for offline export, import and relinking. Both require Chrome and Playwright.
+
+The optional scale check `node --test scripts/tests/reviewFileScale.browser.mjs` needs Linux, Chrome, Playwright and sparse-file support. Set `TMPDIR` to a local test directory with ample space. The fixture generates 20 GiB plus 19 bytes with distinct content around 4 GiB, 16 GiB and the end. The sender UI reads 5,121 consecutive slices of at most 4 MiB. Compare its block fingerprint and whole digest with independent Node calculations. Workspace replies are synthetic. Cancellation at confirmation leaves network throughput untested.
+
+With both the Rust and frontend dependencies installed, run `bash scripts/test-platform-browser-library.sh`. It first builds the library bookmarks and runs all five checks. The last uses an export from the offline library. The recipient opens the downloaded snapshot in a separate offline profile, renames the collection, saves, restarts and links the downloaded original. The host, Chrome process and sign-in sessions all restart. For nine blocks, two retained pieces should leave just seven requests. Check rejection on changed output name, revoked permission and changed local contents. The picker returns a disposable origin-private directory. Chrome performs the writes, cancellation and restart checks. A separate zero-byte original distinguishes an authorized empty download from an empty destination left by interruption.
+
+Set `CYANREX_TEST_GIB_HANDOFF=1` or `CYANREX_TEST_GIB_HANDOFF=4` on the same combined command to transfer 1 or 4 GiB plus 19 bytes in 257 or 1,025 blocks each way. In the larger sample the final block starts at offset 4,294,967,296. Set `TMPDIR` to a private disk directory meeting the [staging requirements](conversation-files.md#host-preparation), with at least 5 or 20 GiB free respectively. The test reports every 64 MiB during transfer and at each GiB boundary during local verification of the larger file. Only this opt-in collaboration run uses `profile.test.package.sha2.opt-level=3` to keep the block and whole-file checks within the usual phase deadline. Assertions and timeouts stay the same. After saving, the test reopens the file and uses Web Crypto to compare each block against independent source digests. If interrupted, check the temporary directory after the test processes have exited. This extra check runs outside default CI.
 
 The TLS case uses a private HTTP client. It does not install a certificate. These checks do not cover separate devices on a network.
 
@@ -1069,6 +1079,8 @@ prove transaction rollback; inspect the test's assertions and retained evidence.
 Artifact publication or Task replacement is not permission to delete retained content automatically.
 
 ## Browser and transport suites
+
+For [work identities and groups](work-groups.md), set `CYANREX_PLAYWRIGHT_MODULE` and `CYANREX_CHROMIUM_PATH` on Linux and run `bash scripts/test-platform-browser-groups.sh`. Add `--with-draft` for delivery from an offline draft. Temporary loopback hosts check independent memberships, delegations, trial reads, revocation, receipts and restart without an application database. The base suite includes `workGroupAccess.browser.mjs` for keyboard navigation, focus after cancellation, long previews, draft selection during incoming messages and large text on narrow screens in six languages.
 
 ### Plugin eligibility and text exchange
 

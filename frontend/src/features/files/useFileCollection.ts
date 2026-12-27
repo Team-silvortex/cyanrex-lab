@@ -15,7 +15,7 @@ type Sheet =
   | { kind: "copy"; file: File }
   | { kind: "edit" } | { kind: "remove" } | { kind: "review" } | { kind: "save" };
 type Work = { done: number; total: number; stopping?: boolean; sharing?: boolean };
-type Notice = "requested" | "handedOff";
+type Notice = "requested" | "snapshotRequested" | "handedOff";
 export type Collection = ReturnType<typeof useFileCollection>;
 
 function allowShare(snapshot: File) {
@@ -226,7 +226,7 @@ export function useFileCollection(initialTitle: string, saved?: CollectionDraft)
       requestDownload(dialog.kind === "prepared" ? dialog.snapshot : dialog.file);
       if (dialog.kind === "prepared" && dialog.selected.length === items.length) setDirty(false);
       setDialog(undefined);
-      setNotice("requested");
+      setNotice(dialog.kind === "prepared" ? "snapshotRequested" : "requested");
     } catch { setError("download"); }
   }
 

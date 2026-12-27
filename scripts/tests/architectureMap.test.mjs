@@ -5,6 +5,7 @@ import test from "node:test";
 
 const read = path => readFile(new URL(`../../${path}`, import.meta.url), "utf8");
 const groups = {
+  "Independent work groups": ["work_groups"],
   "Live instance services": ["ai_agent_settings", "auth_service", "classroom", "command_dispatcher", "environment_checker", "module_manager"],
   "Teaching and local execution": ["c_header_module", "ebpf_loader", "learning_catalog", "learning_store", "runner_driver", "runner_manager", "script_store"],
   "Signed Runner Agent services": ["runner_agent_authenticator", "runner_agent_client", "runner_agent_executor", "runner_agent_registry", "runner_job_queue"],
@@ -24,10 +25,10 @@ test("service ownership groups retain original visibility and Unix gates plus pu
   const source = await read("engine/src/services/mod.rs");
   const expected = Object.values(groups).flat();
   const actual = modules(source);
-  assert.equal(new Set(expected).size, 48);
+  assert.equal(new Set(expected).size, 49);
   assert.deepEqual(names(actual), [...expected].sort());
   for (const module of actual) {
-    const attributes = ["federation_mdns", "federation_identity"].includes(module.name) ? '#[cfg(target_os = "linux")]' : unix.has(module.name) ? "#[cfg(unix)]" : "";
+    const attributes = ["federation_mdns", "federation_identity", "work_groups"].includes(module.name) ? '#[cfg(target_os = "linux")]' : unix.has(module.name) ? "#[cfg(unix)]" : "";
     assert.equal(module.attributes, attributes, module.name);
     assert.equal(module.public, !internal.has(module.name), module.name);
   }

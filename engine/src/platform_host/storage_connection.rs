@@ -40,6 +40,10 @@ impl PlatformStorageConnector {
         self.original_root.content_reader(workers)
     }
 
+    pub(super) fn artifact_path(&self) -> &std::path::Path {
+        &self.root_path
+    }
+
     pub(super) fn verify_artifact_root(&self) -> Result<()> {
         verify_platform_artifact_root(&self.config, &self.root_path, &self.original_root)
             .map_err(|_| PlatformStorageConnectionError::Unavailable)

@@ -6,6 +6,8 @@ Target repository: `Team-silvortex/cyanrex-lab` · This work does not reset the 
 
 **Cyanrex is a local-first, decentralized collaboration platform.** People can work independently or form workspaces, meeting rooms and autonomous organizations with others. Each organization can choose its own terminology. The teaching example retains teachers, students and eBPF courses.
 
+**Version 0.8.8.** [Work identities and self-managed groups](work-groups.md) implement a small part of the common membership model on one trusted computer. Individuals keep their credentials. Each group grants membership separately from posting delegation. The host stores plaintext archives. Handover requires explicit acceptance by a named member. The broader organization and recovery models remain design goals.
+
 ## 2026-12-26 Common membership, autonomous organizations and LeseLang
 
 The [Space design book](https://chatgpt.com/space/page_df9d171ac64c819198eda0399c8929ed) records the decisions on member autonomy, group self-hosting and optional Cloud Twins. The [fourth capability review](current-capability-network.md) separates v0.8.5 tag evidence, local personal draft checks and proposed work. The original vision of a precursor to the Nuis OS collaboration environment remains historical context.

@@ -42,6 +42,8 @@ The separate loopback hosts are callable only through explicit private configura
 
 ### Explicit host entry points
 
+- [Work identities and self-managed groups](work-groups.md) · offline tool, local startup, three-person handover and recovery
+
 - [Plain loopback Session and private Task host](platform-loopback-host.md)
 - [Native HTTPS loopback host](platform-loopback-tls-host.md)
 - [Optional service state notifications](platform-host-notifications.md)
@@ -115,6 +117,7 @@ Code and execution are optional. Resource publication, input replacement, a Run 
 - [Owner private content metadata index](task-content-index.md)
 - [Current Session content and byte verification](session-task-content.md)
 - [Local files and snapshots](local-files.md)
+- [Share files in a conversation](conversation-files.md)
 - [Local Task payload editor](editor.md)
 - [Reviewed local multi file text import](local-text-file-import.md)
 

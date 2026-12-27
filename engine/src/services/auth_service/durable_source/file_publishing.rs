@@ -18,6 +18,7 @@ use crate::{
 /// Trusted host configuration. Request data cannot select namespaces, roots, scopes or an owner.
 #[derive(Clone)]
 pub struct SessionFilePublishingWorkspace {
+    pub(crate) review_source: Option<[u8; 32]>,
     publisher: FileUploadPublisher,
     grants: SessionFilePublisherGrantWorkspace,
 }
@@ -82,7 +83,11 @@ impl DurableAuthSource {
         {
             return Err(SessionFilePublishingError::InvalidNamespace);
         }
-        Ok(SessionFilePublishingWorkspace { publisher, grants })
+        Ok(SessionFilePublishingWorkspace {
+            publisher,
+            grants,
+            review_source: None,
+        })
     }
 
     /// A trusted host prepares the opaque attempt separately, without claiming Session authority.
@@ -108,7 +113,13 @@ impl DurableAuthSource {
         let (mut context, grant) = publication_sql(async {
             let mut tx = self.publication_transaction().await?;
             let context = self
-                .begin_private_work(&mut tx, token, store.namespace(), store.scope())
+                .begin_private_work_for_transfer(
+                    &mut tx,
+                    token,
+                    store.namespace(),
+                    store.scope(),
+                    workspace.review_source,
+                )
                 .await?;
             let subject = FileAccountRef::new(context.owner, context.account_id());
             if subject != FileAccountRef::new(run.owner(), run.account_id()) {

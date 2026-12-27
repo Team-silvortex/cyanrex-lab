@@ -10,6 +10,10 @@ If the minutes are already saved in the workspace, two people can discuss, revie
 
 **Version 0.8.7, after this review.** [Delivery](editor.md#deliver-one-local-text) appends a text to your own workspace. Hosts explicitly started with `--review-config` now let owners [invite someone from the saved task](review-http.md#invite-someone-from-a-saved-version). Separate browser sessions verify discussion, review, acceptance and revocation on [one loopback host](development-order.md). E083 and E101 below describe the default page and direct publication gaps at review time.
 
+**Version 0.8.8, local file checks.** Tests for [conversation files](conversation-files.md) cover snapshots, private chunked uploads, separate permission, confirmed downloads and revocation during a transfer on one opt-in host. The sender can resume after a restart. With opt-in recipient checkpoints, a fresh Chrome process and host required another sign-in and confirmation, reused two of nine blocks and requested just seven. A different output name or a revoked grant prevented continuation. This local sample covers one E089 path. The table and machine inventory retain the fourth review scores.
+
+**Version 0.8.8, local group checks.** [Self-managed groups](work-groups.md) cover offline identities, three members, discussion, withdrawal of a posting delegation, exact text delivery, named handover after reading and restart on one trusted computer. This local evidence leaves the fourth review scores unchanged. Cross-node operation and joint recovery remain unverified.
+
 ## Follow a set of meeting minutes
 
 | Starting point | What works today | What would establish the next step |

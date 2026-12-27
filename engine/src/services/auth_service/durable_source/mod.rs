@@ -74,6 +74,8 @@ mod review_delegation_preflight;
 #[cfg(unix)]
 mod review_delegation_read;
 #[cfg(unix)]
+pub(crate) mod review_files;
+#[cfg(unix)]
 mod review_pages;
 #[cfg(unix)]
 pub(crate) mod review_preflight_transaction;

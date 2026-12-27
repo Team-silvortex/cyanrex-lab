@@ -7,6 +7,7 @@ use super::{
 };
 use serde_json::json;
 
+mod files;
 mod provision;
 mod tls;
 

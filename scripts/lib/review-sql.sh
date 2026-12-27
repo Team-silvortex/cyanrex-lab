@@ -5,6 +5,12 @@ run_review_sql_tests() {
   shift
   local -a command=(cargo test --manifest-path engine/Cargo.toml --locked --test "$target")
 
+  # This extra sample hashes each GiB twice in the same browser phase. Keep the
+  # deadlines and debug checks and optimize only the digest implementation.
+  if [[ "$target" == platform_browser_collaboration_tdd && "${CYANREX_TEST_GIB_HANDOFF:-}" =~ ^(1|4)$ ]]; then
+    command+=(--config profile.test.package.sha2.opt-level=3)
+  fi
+
   # Compare the complete ignored inventory before any case touches the database.
   inventory="$("${command[@]}" -- --ignored --list)"
   listed="$(sed -n '/: test$/p' <<< "$inventory" | LC_ALL=C sort)"

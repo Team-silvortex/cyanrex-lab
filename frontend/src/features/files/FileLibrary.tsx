@@ -219,7 +219,10 @@ export function Shelf({ state, m, actions, status, tip, paused }: Props & ShelfO
         </label>
       </div>
       {!dialog && warning && <p ref={alert} role="alert" data-testid="files-error" data-code={warning}>{m[warning]}</p>}
-      {!dialog && notice && <p role="status">{m[notice]}</p>}
+      {!dialog && notice && <p role="status">
+        {notice === "snapshotRequested" ? <>{m.requested}{" "}
+          <span data-testid="files-handoff-hint">{m.handoffHint}</span></> : m[notice]}
+      </p>}
       {empty ? <section className="empty">
         <div className="folder" aria-hidden="true"><span /><i /><b /></div>
         <h2>{m.intro}</h2>

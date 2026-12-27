@@ -1,0 +1,83 @@
+<dialog id="files-panel" aria-labelledby="files-title" aria-describedby="files-context">
+  <div class="line files-bar">
+    <h2 id="files-title" data-file-label="files"></h2>
+    <div class="files-links">
+      <button type="button" id="files-refresh" data-file-label="refresh" hidden></button>
+      <button type="button" id="files-close" data-file-label="close" autofocus></button>
+    </div>
+  </div>
+  <div class="files-body">
+    <p id="files-context"></p>
+    <p id="files-peer" class="hint"></p>
+    <div id="files-choose" hidden>
+      <label for="files-list" data-file-label="shared"></label>
+      <select id="files-list"></select>
+    </div>
+    <article id="files-card" hidden>
+      <canvas id="file-cover" width="96" height="60" aria-hidden="true" hidden></canvas>
+      <div class="file-description">
+        <small id="file-group"></small>
+        <h3><bdi id="file-name"></bdi></h3>
+        <p id="file-bytes"></p>
+        <bdi id="file-note"></bdi>
+      </div>
+      <details id="file-annotation" hidden>
+        <summary data-file-label="note"></summary>
+        <bdi id="file-long-note"></bdi>
+      </details>
+      <details id="file-details">
+        <summary data-file-label="identity"></summary>
+        <small data-file-label="fingerprint"></small>
+        <code id="file-fingerprint"></code>
+        <small id="file-sha-label" data-file-label="whole"></small>
+        <code id="file-sha"></code>
+      </details>
+    </article>
+    <p id="files-state" role="status" tabindex="-1" aria-live="polite" aria-atomic="true"></p>
+    <p id="file-destination" hidden></p>
+    <p class="hint" id="file-expiry" hidden></p>
+    <div class="buttons" id="file-actions" hidden>
+      <button type="button" id="save-snapshot" data-file-label="save"></button>
+      <button type="button" id="download-original" data-file-label="download" class="primary"></button>
+      <button type="button" id="allow-original" class="primary" data-file-label="allow"></button>
+      <button type="button" id="revoke-original" data-file-label="revoke"></button>
+    </div>
+    <p id="snapshot-handoff" class="hint" role="status" hidden></p>
+    <details id="file-settings" hidden>
+      <summary data-file-label="settings"></summary>
+      <label for="output-name" data-file-label="outputName"></label>
+      <input type="text" id="output-name" maxlength="128" autocomplete="off" spellcheck="false" aria-describedby="file-format">
+      <p id="file-format" class="hint" data-file-label="format"></p>
+      <div id="file-resume" hidden>
+        <label for="keep-progress"><input type="checkbox" id="keep-progress" aria-describedby="parts-info">
+          <span data-file-label="keepProgress"></span></label>
+        <p id="parts-info" class="hint" data-file-label="partsInfo"></p>
+      </div>
+      <p id="folder-hint" class="hint" data-file-label="folderHint" hidden></p>
+      <button type="button" id="pick-destination" aria-describedby="folder-hint" data-file-label="chooseDestination"></button>
+    </details>
+    <div id="file-attach" hidden>
+      <label for="original-input" data-file-label="original"></label>
+      <input type="file" id="original-input">
+      <button type="button" id="prepare-upload" data-file-label="check"></button>
+    </div>
+    <div id="file-import" hidden>
+      <label for="snapshot-input" data-file-label="share"></label>
+      <p class="hint" data-file-label="source"></p>
+      <input type="file" id="snapshot-input" accept=".cyanrex">
+    </div>
+    <div id="file-selection" hidden>
+      <label for="snapshot-choice" data-file-label="one"></label>
+      <select id="snapshot-choice"></select>
+      <button type="button" id="snapshot-preview" data-file-label="preview"></button>
+    </div>
+    <div id="file-progress" hidden>
+      <progress id="file-meter" max="1" value="0" aria-labelledby="files-state"></progress>
+      <small id="file-position"></small>
+    </div>
+    <div class="buttons files-footer">
+      <button type="button" id="files-cancel" data-file-label="cancel" hidden></button>
+      <button type="button" id="files-confirm" class="primary" aria-describedby="files-context files-peer file-name file-bytes files-state file-destination" hidden></button>
+    </div>
+  </div>
+</dialog>

@@ -1,6 +1,7 @@
 //! Owner preflight stays on the retained low-privilege connection. Only the explicitly
 //! provisioned command lane has a separate pool. Neither path installs a ledger.
 pub(super) mod commands;
+pub(super) mod files;
 mod ledger;
 mod roster;
 use super::{PlatformStorageConnectionError as ConfigError, PlatformStorageConnector};

@@ -11,13 +11,15 @@ mod tls;
 use super::config::{self, StorageExpectation};
 use cyanrex_engine::{
     platform_host::{
-        inspect_platform_artifact_root, open_platform_storage_expected, PlatformProcessStartup,
+        inspect_platform_artifact_root, open_platform_storage_expected,
+        PlatformArtifactRootObservation, PlatformDatabaseEndpoint, PlatformHostPreflightConfig,
+        PlatformProcessStartup, PlatformReviewCommandPlan, PlatformStorageMarkerExpectation,
     },
     platform_http::{build_platform_workspace_router, PlatformWorkspaceHttpState},
 };
 use std::{
     net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
-    path::Path,
+    path::{Path, PathBuf},
     time::Duration,
 };
 
@@ -74,6 +76,24 @@ pub(super) fn run_tls(
     )
 }
 
+// Keep database configuration out of the independent group startup path.
+struct Workspace {
+    config: PlatformHostPreflightConfig,
+    endpoint: PlatformDatabaseEndpoint,
+    password: String,
+    root: PathBuf,
+    expected: PlatformStorageMarkerExpectation,
+}
+
+enum Prepared {
+    Groups(axum::Router),
+    Workspace {
+        input: Box<Workspace>,
+        original: PlatformArtifactRootObservation,
+        review_plan: Option<Box<PlatformReviewCommandPlan>>,
+    },
+}
+
 fn run_with_transport(
     path: &super::ServeInput,
     bind: SocketAddr,
@@ -90,42 +110,59 @@ fn run_with_transport(
     let checked = process.verify_before_runtime().map_err(|_| ());
     let notifier = prepared?;
     checked?;
-    let review = match path {
-        super::ServeInput::Workspace(_) => None,
+    let load_workspace = |path: &Path| {
+        let loaded = config::load(path);
+        // Recheck even on failed input access, before propagating either failure.
+        let checked = process.verify_before_runtime().map_err(|_| ());
+        let input = loaded?;
+        checked?;
+        let StorageExpectation::Markers(expected) = input.storage_expectation else {
+            return Err(());
+        };
+        Ok(Box::new(Workspace {
+            config: input.config,
+            endpoint: input.endpoint,
+            password: input.password,
+            root: input.artifact_root,
+            expected,
+        }))
+    };
+    let scheme = if tls_paths.is_some() { "https" } else { "http" };
+    let workspace = match path {
+        super::ServeInput::Groups(_) => None,
+        super::ServeInput::Workspace(file) => Some((load_workspace(file)?, None)),
         super::ServeInput::Reviews(file) => {
             if !session_ui || !task_text_publication {
                 return Err(());
             }
             let loaded = config::reviews::load(file);
             process.verify_before_runtime().map_err(|_| ())?;
-            Some(loaded?)
+            let review = loaded?;
+            Some((load_workspace(&review.workspace_config)?, Some(review)))
         }
     };
-    let path = match path {
-        super::ServeInput::Workspace(file) => file,
-        super::ServeInput::Reviews(_) => &review.as_ref().ok_or(())?.workspace_config,
+    let workspace = if let Some((input, review)) = workspace {
+        if input.config.origin() != format!("{scheme}://{bind}") {
+            return Err(());
+        }
+        let review_plan = review
+            .map(|mut review| {
+                let files = review.take_files()?;
+                let plan = review
+                    .bind(input.config.scope().authority_id)?
+                    .prepare(&input.config, &input.expected, &input.endpoint)
+                    .map_err(|_| ())?;
+                match files {
+                    Some(files) => plan.with_files(files).map_err(|_| ()),
+                    None => Ok(plan),
+                }
+            })
+            .transpose()?
+            .map(Box::new);
+        Some((input, review_plan))
+    } else {
+        None
     };
-    let loaded = config::load(path);
-    // Recheck even on failed input access, before propagating either failure.
-    let checked = process.verify_before_runtime().map_err(|_| ());
-    let input = loaded?;
-    checked?;
-    let StorageExpectation::Markers(expected) = input.storage_expectation else {
-        return Err(());
-    };
-    // This deliberately narrow mode neither resolves localhost nor infers TLS/proxy policy.
-    let scheme = if tls_paths.is_some() { "https" } else { "http" };
-    if input.config.origin() != format!("{scheme}://{bind}") {
-        return Err(());
-    }
-    let review_plan = review
-        .map(|review| {
-            review
-                .bind(input.config.scope().authority_id)?
-                .prepare(&input.config, &expected, &input.endpoint)
-                .map_err(|_| ())
-        })
-        .transpose()?;
     let tls_config = if let Some((cert, key)) = tls_paths {
         let identity = tls::load_tls_identity(cert, key, bind.ip());
         let checked = process.verify_before_runtime().map_err(|_| ());
@@ -135,9 +172,28 @@ fn run_with_transport(
     } else {
         None
     };
-    // Existing-root metadata is synchronous, before runtime/dial; no installer or repair.
-    let original =
-        inspect_platform_artifact_root(&input.config, &input.artifact_root).map_err(|_| ())?;
+    // Finish all synchronous checks before starting the runtime. No database
+    // or workspace is opened for a group, even when a group ledger is missing.
+    let backend = match (path, workspace) {
+        (super::ServeInput::Groups(file), None) if session_ui && !task_text_publication => {
+            let loaded = super::groups::prepare(file, &format!("{scheme}://{bind}"));
+            process.verify_before_runtime().map_err(|_| ())?;
+            Prepared::Groups(loaded?)
+        }
+        (
+            super::ServeInput::Workspace(_) | super::ServeInput::Reviews(_),
+            Some((input, review_plan)),
+        ) => {
+            let original =
+                inspect_platform_artifact_root(&input.config, &input.root).map_err(|_| ())?;
+            Prepared::Workspace {
+                input,
+                original,
+                review_plan,
+            }
+        }
+        _ => return Err(()),
+    };
     process.verify_before_runtime().map_err(|_| ())?;
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_io()
@@ -145,50 +201,60 @@ fn run_with_transport(
         .build()
         .map_err(|_| ())?;
     let result = runtime.block_on(async {
-        let opened = open_platform_storage_expected(
-            input.config,
-            input.endpoint,
-            &input.password,
-            expected,
-            &input.artifact_root,
-            original,
-        )
-        .await;
-        // Compute the current-thread check even if opening/observing storage failed.
-        let checked = process.verify_current_thread().map_err(|_| ());
-        let storage = opened.map_err(|_| ())?;
-        checked?;
-        let router = if let Some(plan) = review_plan {
-            let opened =
-                cyanrex_engine::platform_http::build_hosted_collaboration_router(storage, plan)
+        let router = match backend {
+            Prepared::Groups(router) => router,
+            Prepared::Workspace {
+                input,
+                original,
+                review_plan,
+            } => {
+                let opened = open_platform_storage_expected(
+                    input.config,
+                    input.endpoint,
+                    &input.password,
+                    input.expected,
+                    &input.root,
+                    original,
+                )
+                .await;
+                // Compute the current-thread check even if opening/observing storage failed.
+                let checked = process.verify_current_thread().map_err(|_| ());
+                let storage = opened.map_err(|_| ())?;
+                checked?;
+                if let Some(plan) = review_plan {
+                    let opened = cyanrex_engine::platform_http::build_hosted_collaboration_router(
+                        storage, *plan,
+                    )
                     .await;
-            process.verify_current_thread().map_err(|_| ())?;
-            opened
-                .map_err(|_| ())?
-                .merge(super::session_ui::with_collaboration(&format!(
-                    "{scheme}://{bind}"
-                )))
-        } else {
-            let state = if task_text_publication {
-                PlatformWorkspaceHttpState::with_task_text_publication_capacities(
-                    storage, 4, 4, 4, 4, 4, 4, 4, 4,
-                )
-            } else {
-                PlatformWorkspaceHttpState::with_text_publication_capacities(
-                    storage, 4, 4, 4, 4, 4, 4, 4,
-                )
+                    process.verify_current_thread().map_err(|_| ())?;
+                    opened
+                        .map_err(|_| ())?
+                        .merge(super::session_ui::with_collaboration(&format!(
+                            "{scheme}://{bind}"
+                        )))
+                } else {
+                    let state = if task_text_publication {
+                        PlatformWorkspaceHttpState::with_task_text_publication_capacities(
+                            storage, 4, 4, 4, 4, 4, 4, 4, 4,
+                        )
+                    } else {
+                        PlatformWorkspaceHttpState::with_text_publication_capacities(
+                            storage, 4, 4, 4, 4, 4, 4, 4,
+                        )
+                    }
+                    .map_err(|_| ())?;
+                    let router = build_platform_workspace_router(state);
+                    let router = if session_ui {
+                        router.merge(super::session_ui::with_task_text_publication(
+                            &format!("{scheme}://{bind}"),
+                            task_text_publication,
+                        ))
+                    } else {
+                        router
+                    };
+                    router
+                }
             }
-            .map_err(|_| ())?;
-            let router = build_platform_workspace_router(state);
-            let router = if session_ui {
-                router.merge(super::session_ui::with_task_text_publication(
-                    &format!("{scheme}://{bind}"),
-                    task_text_publication,
-                ))
-            } else {
-                router
-            };
-            router
         };
         // Register both signals before the final bind. No background signal task or runtime.
         use tokio::signal::unix::{signal, SignalKind};

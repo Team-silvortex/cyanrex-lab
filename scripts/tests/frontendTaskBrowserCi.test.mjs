@@ -16,7 +16,7 @@ test("frontend CI selects the built task payload suite, including Lese, once", a
   assert.deepEqual(browserFiles, packageJson.scripts["test:task-payload-browser"].split(" ").slice(2));
   assert.equal(browserFiles.filter(file => file === "tests/leseTaskHost.browser.mjs").length, 1);
   for (const testFile of ["tests/localDraftPreview.browser.mjs", "tests/localDraftStore.browser.mjs", "tests/personalEntry.browser.mjs",
-    "tests/localFiles.browser.mjs", "tests/localCollection.browser.mjs"]) {
+    "tests/localFiles.browser.mjs", "tests/localCollection.browser.mjs", "tests/localHandoff.browser.mjs"]) {
     assert.equal(browserFiles.filter(file => file === testFile).length, 1, testFile);
   }
   assert.ok(packageJson.scripts["test:editor-languages"].split(" ").includes("tests/localDraft.test.mjs"));

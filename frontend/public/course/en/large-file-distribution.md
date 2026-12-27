@@ -1,5 +1,7 @@
 # Large file transfer and distribution proposal
 
+**Version 0.8.8.** [Files in a conversation](conversation-files.md) connects snapshots, private uploads, separate grants and confirmed downloads for an explicitly enabled pair. The proposal and implementation notes below retain their historical scope.
+
 Included in source release **0.5.6**. The dated implementation and verification below retain their
 original 0.5.5/Unreleased scope; source inclusion does not enable network transfer or public APIs.
 

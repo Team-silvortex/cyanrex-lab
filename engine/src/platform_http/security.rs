@@ -17,7 +17,7 @@ pub(crate) fn validate_origin(value: &str) -> Result<(), TaskContentHttpConfigEr
     crate::platform_origin::validate(value).map_err(|_| TaskContentHttpConfigError::InvalidOrigin)
 }
 
-fn single<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a HeaderValue> {
+pub(super) fn single<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a HeaderValue> {
     let mut all = headers.get_all(name).iter();
     let first = all.next()?;
     if all.next().is_some() {
@@ -117,7 +117,7 @@ pub(super) async fn bounded_request_bytes(
     .map_err(|_| HttpError::new(StatusCode::REQUEST_TIMEOUT, "request_timeout"))?
 }
 
-async fn collect_body(mut body: Body, limit: usize) -> Result<Bytes, HttpError> {
+pub(super) async fn collect_body(mut body: Body, limit: usize) -> Result<Bytes, HttpError> {
     let mut bytes = Vec::new();
     while let Some(frame) = poll_fn(|cx| Pin::new(&mut body).poll_frame(cx)).await {
         let chunk = frame

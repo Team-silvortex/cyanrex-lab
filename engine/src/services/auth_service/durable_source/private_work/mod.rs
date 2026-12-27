@@ -63,6 +63,34 @@ pub(super) struct PrivateWorkContext {
     selected: usize,
 }
 impl DurableAuthSource {
+    /// The dedicated workspace command role only has the account columns needed
+    /// for a Session. Use its retained source identity and the review index locks,
+    /// never a table-wide users grant or a retry after a failed full check.
+    #[cfg(unix)]
+    pub(super) async fn begin_private_work_for_transfer(
+        &self,
+        tx: &mut Transaction<'_, Postgres>,
+        token: &str,
+        target: &str,
+        scope: WorkspaceRef,
+        review_source: Option<[u8; 32]>,
+    ) -> WorkResult<PrivateWorkContext> {
+        match review_source {
+            Some(pin) => {
+                PrivateWorkContext::begin_index_for_review(
+                    self.authority_id,
+                    tx,
+                    token,
+                    target,
+                    scope,
+                    pin,
+                )
+                .await
+            }
+            None => self.begin_private_work(tx, token, target, scope).await,
+        }
+    }
+
     /// Caller owns one source transaction and its timeout, then finishes this guard before commit.
     pub(super) async fn begin_private_work(
         &self,

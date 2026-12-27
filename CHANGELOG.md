@@ -4,6 +4,12 @@ All notable changes to Cyanrex Lab are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.8.8] - 2026-12-27
+
+- Share a [file snapshot](docs/en/conversation-files.md) in a two-person review. Grant access to the original separately. Recipients choose a destination and confirm before downloading. With saved checkpoints they can resume on the same host after a restart.
+- Create an [independent work identity](docs/en/work-groups.md) offline. On an explicitly configured local host, invite members, discuss work, delegate posting, deliver a saved revision and hand archives to a named successor. The host stores group records in plaintext.
+- Navigate group discussions, member actions and long previews with the keyboard. Jump to the first new message without losing a draft, and check a missing receipt without sending again.
+
 ## [0.8.7] - 2026-12-26
 
 - Save an encrypted [local file collection](docs/en/local-files.md), reopen it offline and share selected entries as a lightweight `.cyanrex` snapshot. Originals stay on the device.
@@ -133,12 +139,9 @@ This minor version collects the staged owned UTC timestamp boundary, compatible 
 
 - Prepare a UTC value boundary backed by `time 0.3.55` (`large-dates`, Rust 1.88+), with checked calendar/epoch constructors, legacy leap representation/order and AutoSi JSON output. Extend it with four distinct parsing grammars, serde and bounded `SignedDuration`-backed arithmetic, retaining raw leap behavior and fixed string errors. Migrate release archive/metadata parsing and evidence validation with original lexical gates/error labels. Add a checked SQLx TIMESTAMPTZ codec with pinned built-in OIDs/strict type checks, exact-width binary decoding, finite/range checks, old signed epoch-relative microsecond truncation and a separate SQL text grammar. Real disposable PostgreSQL checks have an exact CI selector. Add checked SystemTime conversion and a separate native clock preserving pre-epoch rejection, plus fixed-three-digit millis output without rounding.
   Release evidence generation now uses them; release sources no longer call Chrono. Migrate `UserScript.created_at`/`updated_at` and its save clock to `UtcTimestamp`, a Rust source-type change preserving successful HTTP JSON and SDK timestamp strings. Cold legacy JSON reads do not rewrite snapshots. Script SQL preserves BC/offset values, signed epoch-relative microsecond truncation and leap folding; save returns sampled nanoseconds while a cold SQL reload reflects stored microseconds.
-  Migrate `ArtifactRevision.created_at` and native Artifact create/revise clocks to the same owned type. Its revision/outbox snapshots remain TEXT JSON: old lexical forms are read without rewriting, retaining nanoseconds and independent leap claims rather than script SQL quantization/folding.
-  Keep full revision/event equality, mismatch rejection, 16 KiB bounds, owner/digest and file checks.
-  Migrate `ReviewRecord.created_at` and its create/amend clocks separately, retaining TEXT JSON nanoseconds/raw leaps without rewriting old snapshots or applying the TIMESTAMPTZ codec.
-  Preserve exact history/supersedes, same-subject checks, full record/event equality, 64 KiB bounds, namespace/reviewer/evidence and current-Session boundaries; a Review is not Task acceptance.
-  Migrate both `TaskSnapshot` times, the six existing Task clocks, content-index values/projection and Task-bound publication's map-only expected snapshot to the same owned type. Schema 2/3 snapshots/outboxes remain TEXT JSON with full nanoseconds/raw leaps and no read-time rewriting.
-  Preserve whole expected/head/event equality, UUID paging with checked lookahead, required and duplicate-field rejection, revision/state guards and original current-Session transactions. Neither creation/update chronology nor a new freshness rule is introduced.
+  Migrate `ArtifactRevision.created_at` and native Artifact create/revise clocks to the same owned type. Its revision/outbox snapshots remain TEXT JSON: old lexical forms are read without rewriting, retaining nanoseconds and independent leap claims rather than script SQL quantization/folding. Keep full revision/event equality, mismatch rejection, 16 KiB bounds, owner/digest and file checks.
+  Migrate `ReviewRecord.created_at` and its create/amend clocks separately, retaining TEXT JSON nanoseconds/raw leaps without rewriting old snapshots or applying the TIMESTAMPTZ codec. Preserve exact history/supersedes, same-subject checks, full record/event equality, 64 KiB bounds, namespace/reviewer/evidence and current-Session boundaries; a Review is not Task acceptance.
+  Migrate both `TaskSnapshot` times, the six existing Task clocks, content-index values/projection and Task-bound publication's map-only expected snapshot to the same owned type. Schema 2/3 snapshots/outboxes remain TEXT JSON with full nanoseconds/raw leaps and no read-time rewriting. Preserve whole expected/head/event equality, UUID paging with checked lookahead, required and duplicate-field rejection, revision/state guards and original current-Session transactions. Neither creation/update chronology nor a new freshness rule is introduced.
   Migrate prepared `EventEnvelope.occurred_at`/`recorded_at` to owned time values only: omitted/null occurrence stays `None` and serializes as null; recording time remains required, never defaulted to now. Preserve old JSON precision/raw leaps and whole-value equality. No EventBus, resource outbox, database, dispatcher or online-service connection is introduced by this envelope slice.
   Migrate only `LegacyPolicyAuditEntry.recorded_at` and all six policy-audit range bindings to the checked owned SQL timestamp boundary. Preserve mandatory finite/max projection guards, database `DEFAULT NOW()` and microseconds, sequence/state history, current-manager replay checks and exact error classifications. Later value migrations retain their separate storage/authorization boundaries.
   Separately migrate only `LegacyIdentityAuditEntry.recorded_at` and its six audit range bindings; keep database recording time/precision and exact lifecycle history. Preserve command digests, current-manager replay and final Session transactions through the later nullable-retirement step.
@@ -1890,48 +1893,30 @@ cross-user collaboration. The frozen public API compatibility baseline remains 0
 
 ### Added
 
-- Generated TypeScript inputs, responses, access tiers, transports, and runtime descriptors for all
-  56 browser-facing OpenAPI operation IDs.
-- Added `CyanrexClient.operation()` without removing the stable task-oriented SDK namespaces; JSON,
-  event-download, and WebSocket transports are supported while signed Runner Agent calls stay isolated.
+- Generated TypeScript inputs, responses, access tiers, transports, and runtime descriptors for all 56 browser-facing OpenAPI operation IDs.
+- Added `CyanrexClient.operation()` without removing the stable task-oriented SDK namespaces; JSON, event-download, and WebSocket transports are supported while signed Runner Agent calls stay isolated.
 - Added operation-generator regressions, compile-time SDK fixtures, and packaged `/operations` exports.
-- Added a release preflight that rejects dirty candidates, reused/lightweight tags, version drift, and
-  missing dated changelog entries, plus automatic validation for future pushed version tags.
-- Added an additive-only compatibility baseline for 77 public `CyanrexClient` member paths and a packaged
-  stability/deprecation policy.
-- Added machine-readable offline-package metadata that records Git source state, matching annotated Tag,
-  image references, build mode, and the streamed SHA-256 of the bundled image archive.
-- Added a Tag candidate workflow that binds a clean source revision to a locally built distribution,
-  runs the extracted-package installation smoke, and retains the accepted archive without publishing it.
-- Bound every packaged image reference to its Docker content ID and made installation acceptance reject
-  inherited image overrides or loaded image identities that differ from the candidate metadata.
-- Added privileged Tag-candidate acceptance that loads the built-in Aya `sched_switch` ring-buffer
-  program, requires a uniquely bound real kernel event, detaches its exact pin, rejects residue, and
-  retains checksum-addressed evidence bound to the candidate metadata and kernel environment.
-- Added a packaged, strict live-kernel evidence CLI that creates self-contained v2 reports, preserves
-  v1 verification, and rejects schema drift, duplicate JSON keys, tampering, or candidate mismatches.
-- Added a single downloaded-candidate verifier that streams the outer archive without extraction,
-  rejects unsafe members, checks every packaged file, and cross-binds release metadata to kernel evidence.
-- Added non-overwriting verified extraction for both two-file offline packages and complete candidates;
-  CI and Tag acceptance no longer pass release archives directly to `tar`.
-- Added deterministic course-document mirror validation so stale committed frontend lessons fail every
-  quality-gate mode instead of being repaired only as a build side effect.
+- Added a release preflight that rejects dirty candidates, reused/lightweight tags, version drift, and missing dated changelog entries, plus automatic validation for future pushed version tags.
+- Added an additive-only compatibility baseline for 77 public `CyanrexClient` member paths and a packaged stability/deprecation policy.
+- Added machine-readable offline-package metadata that records Git source state, matching annotated Tag, image references, build mode, and the streamed SHA-256 of the bundled image archive.
+- Added a Tag candidate workflow that binds a clean source revision to a locally built distribution, runs the extracted-package installation smoke, and retains the accepted archive without publishing it.
+- Bound every packaged image reference to its Docker content ID and made installation acceptance reject inherited image overrides or loaded image identities that differ from the candidate metadata.
+- Added privileged Tag-candidate acceptance that loads the built-in Aya `sched_switch` ring-buffer program, requires a uniquely bound real kernel event, detaches its exact pin, rejects residue, and retains checksum-addressed evidence bound to the candidate metadata and kernel environment.
+- Added a packaged, strict live-kernel evidence CLI that creates self-contained v2 reports, preserves v1 verification, and rejects schema drift, duplicate JSON keys, tampering, or candidate mismatches.
+- Added a single downloaded-candidate verifier that streams the outer archive without extraction, rejects unsafe members, checks every packaged file, and cross-binds release metadata to kernel evidence.
+- Added non-overwriting verified extraction for both two-file offline packages and complete candidates; CI and Tag acceptance no longer pass release archives directly to `tar`.
+- Added deterministic course-document mirror validation so stale committed frontend lessons fail every quality-gate mode instead of being repaired only as a build side effect.
 
 ## [0.3.1] - 2026-08-31
 
 ### Added
 
-- Added a generated OpenAPI 3.1 contract served publicly from `/openapi.json`, with exact Engine route,
-  access-tier, SDK coverage, operation metadata, and schema-reference drift checks.
-- Added OpenAPI-generated JavaScript SDK wire types, explicit `/openapi` package export, and package
-  manifest/declaration/consumer smoke tests.
-- Added repository-wide semantic-version synchronization across Engine, frontend, SDK, lockfiles,
-  generated API metadata, and release-facing documentation.
-- Added a dynamically discovered, versioned v1 module manifest catalog with strict schema and semantic
-  validation, duplicate detection, deterministic ordering, and state-only lifecycle control.
+- Added a generated OpenAPI 3.1 contract served publicly from `/openapi.json`, with exact Engine route, access-tier, SDK coverage, operation metadata, and schema-reference drift checks.
+- Added OpenAPI-generated JavaScript SDK wire types, explicit `/openapi` package export, and package manifest/declaration/consumer smoke tests.
+- Added repository-wide semantic-version synchronization across Engine, frontend, SDK, lockfiles, generated API metadata, and release-facing documentation.
+- Added a dynamically discovered, versioned v1 module manifest catalog with strict schema and semantic validation, duplicate detection, deterministic ordering, and state-only lifecycle control.
 - Added catalog-backed module command/API behavior, Terminal catalog visibility, and module fixture tests.
-- Added a frozen `0.3.0` OpenAPI compatibility baseline that rejects removed operations, access changes,
-  narrowed requests, and weakened successful responses.
+- Added a frozen `0.3.0` OpenAPI compatibility baseline that rejects removed operations, access changes, narrowed requests, and weakened successful responses.
 
 ### Changed
 
@@ -1940,7 +1925,8 @@ cross-user collaboration. The frozen public API compatibility baseline remains 0
 The canonical package metadata advanced directly from `0.2.9` to `0.3.1`. Version `0.3.0` identifies
 the frozen API compatibility snapshot only; it was not a package release and must not be tagged.
 
-[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.7...HEAD
+[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.8...HEAD
+[0.8.8]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.7...v0.8.8
 [0.8.7]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.6...v0.8.7
 [0.8.6]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.5...v0.8.6
 [0.8.5]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.4...v0.8.5

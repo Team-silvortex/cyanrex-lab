@@ -17,6 +17,7 @@ use crate::{
 /// Inert trusted host configuration. No installation or permission is created by construction.
 #[derive(Clone)]
 pub struct SessionFileDownloadWorkspace {
+    pub(crate) review_source: Option<[u8; 32]>,
     pub(super) publication: FileUploadPublicationStore,
     pub(super) recipients: SessionFileRecipientGrantWorkspace,
 }
@@ -77,6 +78,7 @@ impl DurableAuthSource {
         recipients: SessionFileRecipientGrantWorkspace,
     ) -> DownloadResult<SessionFileDownloadWorkspace> {
         let workspace = SessionFileDownloadWorkspace {
+            review_source: None,
             publication,
             recipients,
         };
@@ -115,7 +117,13 @@ impl DurableAuthSource {
             let recipients = &workspace.recipients.store;
             let publication = &workspace.publication;
             let mut context = self
-                .begin_private_work(&mut tx, token, recipients.namespace(), recipients.scope())
+                .begin_private_work_for_transfer(
+                    &mut tx,
+                    token,
+                    recipients.namespace(),
+                    recipients.scope(),
+                    workspace.review_source,
+                )
                 .await?;
             let recipient = FileAccountRef::new(context.owner, context.account_id());
             let pending = recipients

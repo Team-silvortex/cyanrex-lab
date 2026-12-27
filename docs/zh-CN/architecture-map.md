@@ -117,6 +117,7 @@ F0／F1a 保持纯计算；Linux 浏览／单播／probe／重试／保留复核
 | 签名Runner Agent服务 | 认证计算协议、库存、执行与作业，不是AI身份 |
 | 事件遥测 | 在线EventBus及私人持久化／过滤／策略辅助 |
 | 准备层身份与SQL支持 | 显式身份注册、离线legacy预览及私人存储机制 |
+| [自治小组](work-groups.md) | `engine/src/models/collaboration/group.rs` 定义请求，`engine/src/services/work_groups` 核对成员与回执。显式启用的 `engine/src/bin/cyanrex-platform/groups` 独占目录并提供回环页面。离线工具复用页面的凭据模块 |
 | 准备层联合 | 发现负责解码、缓存、探测与复核。操作者另行发起节点配对。不会自动连接业务 |
 | 准备层Task与内容 | 纯目录／内容计划，显式Task／Artifact／Review／journal存储及独立审阅委托元数据账本 |
 | 准备层文件分发 | 流／描述符核验、上传／发布／grant账本、receiver与client |

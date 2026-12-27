@@ -17,6 +17,8 @@ the platform to a LAN, add TLS, or serve as a supported TLS reverse-proxy backen
 Included in 0.6.4, [retained text publication](platform-text-artifact-connection.md) is explicit in both
 CLI hosts. This separate unbound POST remains independent of the Task-bound browser path and older pooled router.
 
+Version 0.8.8 adds a [self-managed group entry](work-groups.md). `init-groups` only initializes a new ledger. `--group-config` with `--session-ui` serves only the group application. The ordinary Session and review configurations below remain independent.
+
 ## Explicit startup
 
 The fixed command shape is:
@@ -243,7 +245,7 @@ The companion JSON uses the same [private file checks](platform-startup-input.md
 
 | Field | Value from provisioning |
 | --- | --- |
-| `format_version`, `workspace_config` | Number `1` and the absolute path to the original format 3 file |
+| `format_version`, `workspace_config` | Number `1` and the absolute path to the original format 3 file. Only [conversation files](conversation-files.md#host-preparation) uses companion format `2` with the additional `files` field |
 | `commands` | A separate non-owning database login, with `role`, `role_oid` and `password` |
 | `owner`, `reviewers` | One object with `principal_id` and `account_id`, then 1–8 entries with a `member` of the same shape and a unique `label`. The workspace supplies the authority. |
 | `policy` | The bound `name` and positive `version` |

@@ -15,6 +15,7 @@ The [complete reference index](reference-index.md) contains implementation topic
 | Workflow | Current entry and boundary |
 |---|---|
 | Organize files offline | [Local files](local-files.md) can save one encrypted list on the website and reopen it offline. Both website and standalone HTML can export snapshots. Originals stay in place. |
+| Work under an independent identity | [Self-managed groups](work-groups.md) support invitations, discussion, delivery and handover on one trusted computer. This mode runs on a separate local host. |
 | Teach or learn eBPF | The existing teaching application connects accounts, learning records, feedback and Linux execution. |
 | Author general Task content | The browser editor owns local drafts and reviewed text-file imports; it does not save them to the platform server. |
 | Use the independent platform backend | An explicitly configured low-privilege Linux host exposes limited login, Session and owner-private Task routes on loopback, optionally with native TLS. |

@@ -16,7 +16,7 @@ Cyanrex 是一个自托管的协作与教学平台。你可以在手机、平板
 
 [重看 13 秒](.github/media/stargazing-zh.webp) · [静态图](.github/media/stargazing-zh.png) · [示例 JSON](examples/stargazing-zh.json)
 
-版本：`0.8.7`
+版本：`0.8.8`
 
 演示使用真实审阅界面和离线示例数据。**双人会话需要宿主单独启用消息功能。**
 默认 Docker 环境可以体验本地草稿和教学应用。
@@ -90,10 +90,11 @@ Linux [配对设备同步库](docs/zh-CN/review-http.md#已配对设备间的只
 | 想做什么 | 从哪里开始 |
 | --- | --- |
 | 学习或授课 | 在 `/learn` 查看五个入门实验，在 `/ebpf` 动手练习。参阅[学生指南](docs/zh-CN/student-guide.md)或[教师指南](docs/zh-CN/teacher-guide.md)。 |
+| 用自己的身份组队 | 在可信电脑上[离线建身份、邀请成员、交接会议纪要](docs/zh-CN/work-groups.md)。单独启动本机小组宿主，无需产品账号。 |
 | 自己部署 | 教学使用 [Docker 环境](docker/README.zh-CN.md)。管理本机私有任务可以单独启动[低权限 Linux 宿主](docs/zh-CN/platform-loopback-host.md)，仅监听本机回环地址。 |
 | 配对两台电脑 | [Linux 桌面面板](docs/zh-CN/federation-discovery.md)显示附近节点。配对前请[核对双方身份](docs/zh-CN/federation-node-identity.md#f2f-双节点配对命令)，工作区访问需另行授权。 |
 | 接入应用或 AI 助手 | 从引擎的 [OpenAPI 契约](engine/openapi/openapi.json)和 [JavaScript SDK](sdk-js/README.zh-CN.md)开始。由接入方选择开放哪些工具、如何调用模型服务。 |
-| 分发大文件 | 开发者可以接入[发布、授权和分块校验下载](docs/zh-CN/large-file-distribution.md)。默认应用尚无文件分发界面。 |
+| 分发大文件 | 在启用文件的宿主上[向审阅人分享快照](docs/zh-CN/conversation-files.md)。原件单独授权，由收件人确认下载。详见[分发指南](docs/zh-CN/large-file-distribution.md)。 |
 
 主网页、登录会话与任务管理页、Linux 桌面面板支持简体中文、繁體中文、English、Español、日本語和 한국어。
 审阅页提供简体中文、繁體中文、英语和韩语，课程正文提供简体中文和英语。详见[翻译覆盖范围](docs/zh-CN/localization.md)。

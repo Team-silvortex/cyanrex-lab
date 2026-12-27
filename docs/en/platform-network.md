@@ -4,6 +4,8 @@ Start with the [v0.8.5 capability network and design targets](current-capability
 source-scoped census and explicit missing edges. This detailed guide retains dated component stages;
 its 0.5.4 tensor counts below are historical, not the current network's totals.
 
+Version 0.8.8 adds [conversation files](conversation-files.md) to an opt-in review host. [Work identities and self-managed groups](work-groups.md) use a separate local host. A group membership grants no access to an original shared in a review.
+
 Version 0.8.7 adds [local draft delivery and receipts](platform-loopback-host.md#local-draft-delivery-and-receipts). Save one text from the offline editor, review your own identity and destination on the independent host, then confirm the append to a private draft. After a lost reply, sign in again to check the original workspace revision without writing. No invitation is sent. The thirteen assets in historical entries are the base UI. Delivery adds three on-demand modules.
 
 **Source 0.6.8 includes F1j–o, reviewed 2026-11-13:** [federation discovery](federation-discovery.md) adds explicit diagnostics, TXT/cache/wire, original-bound review, pure announcement/query analysis and response-byte preparation:

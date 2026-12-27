@@ -1,25 +1,26 @@
 # Project status
 
-Reviewed **2026-12-26**. Source version is **0.8.7**. The API compatibility baseline remains **0.3.0**. Fixed-slot Session-page saving requires both default-off publication/UI flags.
-
-Version 0.8.5 opens a simpler workspace with direct access to drafts and the [Lese plan](editor.md#use-lese-on-the-current-draft). Users grant access and start the action separately. Taking over preserves completed edits. Event filters and operation details open on demand.
+Reviewed **2026-12-27**. Source version is **0.8.8**. The API compatibility baseline remains **0.3.0**. Fixed-slot Session-page saving requires both default-off publication/UI flags.
 
 Cyanrex is a local-first **collaboration platform** that can be self-hosted. A Task can contain notes, configuration or code. Users can edit text without running it or requesting assessment. The existing eBPF teaching workflow remains supported.
+
+- **Groups in 0.8.8.** [Create a work identity offline](work-groups.md) and use a separate host on one trusted Linux computer. Members can discuss work, deliver a saved revision and hand archives to a named successor. The host can read the group ledger.
+- **Files in 0.8.8.** [A file-enabled review host](conversation-files.md) connects snapshots, private uploads, separate grants and confirmed downloads for an explicitly configured conversation pair. Local loopback tests cover upload and opt-in download resumption after restart.
 - **Local library in 0.8.7.** [Local files](local-files.md) on the website supports one encrypted collection, offline restart, conflict detection and interrupted saves. Both editions support selective `.cyanrex` export and local file verification. Group delivery and remote retrieval remain separate work.
 - **Delivery in 0.8.7.** [Deliver one local text](editor.md#deliver-one-local-text) appends one text to your own private draft on a self-hosted workspace. A check file lets you verify the original revision after losing a reply.
 - **Review in 0.8.7.** On a [host using `--review-config`](platform-loopback-host.md#optional-invitations-and-reviews), a saved version can be [shared, discussed, reviewed and explicitly accepted](review-http.md#invite-someone-from-a-saved-version). An owner can revoke one invitation independently. The default workspace stays private.
 - **Local editing in 0.8.6.** Sign-in and dashboard pages open a [local draft](editor.md#local-draft). Once prepared, its bookmark opens offline and the owner decides how to handle unconfirmed revisions. The [local coordinator](next-architecture.md#local-coordinator) manages only the personal copy and makes no cloud uploads.
+- **Workspace in 0.8.5.** Open drafts or [preview a Lese plan](editor.md#use-lese-on-the-current-draft) directly. Grant access and start the action separately. Taking over preserves completed edits. Filters and operation details open on demand.
+- **Messages in 0.8.4.** Open the [message center](review-http.md#message-center) or opt into [read-only sync for paired devices](review-http.md#read-only-message-sync-between-paired-devices) in the Linux library. Local drafts use [Lese 0.5.1](editor.md#use-lese-on-the-current-draft).
+- **Activity in 0.8.3.** Track [share activity](review-http.md#collaboration-activity), revoke a share in the outbox and use optional [two-way messages](review-http.md#conversations-and-message-history) with personal unread markers, paged history and foreground updates.
+- **Devices in 0.8.2.** Compare [nearby fingerprints](federation-node-identity.md#recognize-nearby-fingerprints) with local pairing records and reopen a remembered identity directory. Discovery still requires confirmation. On [Android](editor.md#android-phones-and-tablets), switch between touch input and Monaco and restore a downloaded draft.
 - **Design goals.** [Group self-hosting](next-architecture.md#groups-run-their-own-collaboration-services) should work even if nobody has a Silvortex account. Individuals can opt into a [Cloud Twin](next-architecture.md#cloud-twins-and-replaceable-hosting-services), run their own hosting service or change providers. Cross-organization identities, delegated delivery and Cloud Twins still need separate acceptance tests.
 
-The December 26 [fourth review of the schema 2 network](current-capability-network.md) separates v0.8.5 tag jobs from working-tree checks of the personal draft. Autonomous work identity, archive handover and Cloud Twins have design evidence only. The [0.7.2 snapshot](../capability-network-2026-12-07.json) retains its original [verification scope](testing-guide.md).
+The December 26 [fourth review of the schema 2 network](current-capability-network.md) separates v0.8.5 tag jobs from working-tree checks of the personal draft. The local identity and handover checks in 0.8.8 came after that review. Cloud Twins remain a design goal. The [0.7.2 snapshot](../capability-network-2026-12-07.json) retains its original [verification scope](testing-guide.md).
 
 The mainline has an explicit low-privilege private Task host; the normal browser still edits local drafts.
 The [federated direction](federation-discovery.md) includes F0/F1a–F1o in 0.6.8 and F1p/F1q in 0.7.8. Version 0.7.9 adds three opt-in Linux commands. Use `announce-lan` to announce, `presence-lan` for a final list of peers or `watch-lan` for live updates. The [F1u Linux desktop panel](federation-discovery.md#f1u-linux-desktop-panel) stays open between timed runs. Each run requires confirmation. Candidates remain unverified.
 [Node identity](federation-node-identity.md) includes F2a local keys since 0.7.0. Source 0.8.0 includes F2b–F2f. F2b/F2c verify possession offline or on one dedicated TLS 1.3 connection. F2d lets both operators approve the same F2c round. F2e lets each side save its pairing, rotate keys and revoke peers offline. The F2f Linux command `cyanrex-pair` supports loopback rehearsal and one pairing on a selected private LAN. Operators exchange approval signatures manually. In 0.8.1, [F2g](federation-node-identity.md#f2g-desktop-pairing-and-key-management) adds LAN pairing and local key management to the desktop panel. Federated collaboration, traversal/relay transport, generic execution and deployed-LAN acceptance remain open.
-
-Version 0.8.4 adds a [message center](review-http.md#message-center), optional [read-only sync for paired devices](review-http.md#read-only-message-sync-between-paired-devices) in the Linux library, and [Lese 0.5.1](editor.md#use-lese-on-the-current-draft) for local drafts.
-
-Version 0.8.3 added [share activity](review-http.md#collaboration-activity), individual revocation from the outbox and optional [two-way messages](review-http.md#conversations-and-message-history) with personal unread markers, paged history and foreground updates. Version 0.8.2 compares [nearby fingerprints](federation-node-identity.md#recognize-nearby-fingerprints) with local pairing records and can reopen a remembered identity directory. Discovery still requires confirmation. On [Android](editor.md#android-phones-and-tablets), users can switch between touch input and Monaco and restore a downloaded draft.
 
 ## Current operating boundaries
 
@@ -237,7 +238,7 @@ without one whole-project completion percentage.
 
 ## Next Decision Points
 
-The first step in the [proposed development order](development-order.md) has browser restart coverage. Step two covers self-delivery and receipt recovery. Step three verifies invitations, independent decisions and revocation with three sessions on one host. Physical devices, loss of site data and switching devices require separate checks.
+The first three steps in the [proposed development order](development-order.md) cover offline restart, self-delivery and receipt recovery, then independent invitations, decisions and revocation with three sessions on one host. Version 0.8.8 adds local checks for [conversation files](conversation-files.md) and [self-managed groups](work-groups.md), including three-person discussion, exact version handover and restart. The group host can read the records. Physical devices, site data loss, switching devices, cross-node synchronization and joint recovery need separate checks.
 
 **Reusable collaboration capabilities.** The 0.7.4 [R1a/R1b/R1c ledger](review-delegation-store.md) stores exact-version claims with optional SQL origins and Session owner metadata read/revoke. [R1d preflight](review-delegation-intent.md) checks an R0 intent against the participants, current Task, configured root and pinned bytes. The 0.7.5 R1e engine command lets owners issue a delegation in a separate ledger. The [R2a reviewer read](review-delegation-store.md) checks a separate Session before sharing the exact Task and pinned contents. With an explicit invitation, [R2b](review-delegation-store.md) records one independent human opinion for the owner to inspect. [R3](review-delegation-store.md) lets the original owner explicitly accept the exact revision on the basis of a current human approval. In 0.7.8, [fixed compatibility cases](testing-guide.md#timestamp-compatibility) replace the remaining Chrono test dependencies. The [delegation event outbox](review-delegation-store.md#delegation-events) adds explicit owner reads of committed issue and revoke events.
 The optional [R4b2 router](review-http.md) in 0.7.6 handles sharing, invitations and revocation. In 0.7.7, R4b3–R4b6 add review and acceptance by receipt, an inbox and an outbox. The owner can choose one available reviewer at a time from up to eight configured by the host and track each recipient separately. With messaging enabled, verify replies, unread status and loss of access after revocation using two separate accounts.
@@ -305,9 +306,7 @@ Desktop/360px screenshots were checked; this is not Task saving or TLS-browser a
 
 The [0.6.9 report](../../reports/releases/0.6.9/README.md) covers specific local checks only. The [changelog](../../CHANGELOG.md) details the 0.7.1–0.7.3 time migrations across teaching, authentication, Classroom and Runner. Versions 0.7.4–0.7.7 added [owner preflight](review-delegation-intent.md), [two-person review](review-http.md), invitations, revocation, receipts and mailboxes. Hosts may configure up to eight reviewers.
 
-Detailed former status content is archived with its original versions, dates, hashes, failure
-counts and Unreleased labels. The labels describe their implementation stage; later source inclusion
-does not rewrite those runs as new release checks.
+Archived status reports preserve the original versions, dates, hashes, failure counts and Unreleased labels. Later releases need their own verification.
 
 | Archive | Original content |
 |---|---|
@@ -315,5 +314,4 @@ does not rewrite those runs as new release checks.
 | [October 8–11 validation](history/project-status-validation-2026-10-08-11.md) | Former lines 239–1046: dated release and implementation records |
 | [October 7 and earlier validation](history/project-status-validation-2026-10-07-and-earlier.md) | Former lines 1047–2000: earlier evidence and the then-current roadmap |
 
-The [reference index](reference-index.md) lists all topics; the [documentation index](README.md) supplies
-role-based entry points. Use current architecture/network views, not historical snapshots, for implementation navigation.
+Use the [reference index](reference-index.md) for all topics and the [documentation index](README.md) for role-based guides. For current implementation details, follow the architecture and network guides.

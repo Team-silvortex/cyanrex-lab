@@ -71,6 +71,8 @@ content fingerprints. Keep personal details out of those fields. Automatic field
 contents, credentials and access grants. Sharing a snapshot does not publish originals, post a message or create
 a download address.
 
+In a workspace with [Files in a conversation](conversation-files.md) enabled, the owner can open the discussion for a saved revision, choose an exported snapshot and send one entry. Upload and grant access to the original separately if needed.
+
 ## Receive a snapshot
 
 1. Choose **Open .cyanrex**. If a collection is open, confirm replacement. Invalid or oversized snapshots and

@@ -1,6 +1,6 @@
 {
   "name": "@cyanrex/frontend",
-  "version": "0.8.7",
+  "version": "0.8.8",
   "private": true,
   "scripts": {
     "postinstall": "node scripts/sync-monaco-assets.mjs",
@@ -37,7 +37,7 @@
     "test:localization-browser": "node --test tests/editorLocalization.browser.mjs tests/runtimeLocalization.browser.mjs tests/koreanLocale.browser.mjs tests/traditionalChinese.browser.mjs",
     "test:korean-browser": "node --test tests/koreanLocale.browser.mjs",
     "test:multi-language-editor-browser": "node --test tests/multiLanguageEditor.browser.mjs",
-    "test:task-payload-browser": "node --test tests/taskPayloadEditor.browser.mjs tests/editorFilenameImport.browser.mjs tests/taskNavigation.browser.mjs tests/taskTextFiles.browser.mjs tests/taskPayloadImport.browser.mjs tests/taskPluginPlatform.browser.mjs tests/ebpfTeachingPayload.browser.mjs tests/textJob.browser.mjs tests/leseTaskHost.browser.mjs tests/localDraftStore.browser.mjs tests/localDraftPreview.browser.mjs tests/personalEntry.browser.mjs tests/localFiles.browser.mjs tests/localCollection.browser.mjs",
+    "test:task-payload-browser": "node --test tests/taskPayloadEditor.browser.mjs tests/editorFilenameImport.browser.mjs tests/taskNavigation.browser.mjs tests/taskTextFiles.browser.mjs tests/taskPayloadImport.browser.mjs tests/taskPluginPlatform.browser.mjs tests/ebpfTeachingPayload.browser.mjs tests/textJob.browser.mjs tests/leseTaskHost.browser.mjs tests/localDraftStore.browser.mjs tests/localDraftPreview.browser.mjs tests/personalEntry.browser.mjs tests/localFiles.browser.mjs tests/localCollection.browser.mjs tests/localHandoff.browser.mjs",
     "test:lese-task-browser": "node --test tests/leseTaskHost.browser.mjs",
     "test:task-client-browser": "node --test --test-concurrency=1 tests/aiAgentSettings.browser.mjs tests/taskPluginPlatform.browser.mjs tests/textJob.browser.mjs",
     "test:task-text-import-browser": "node --test tests/taskTextFiles.browser.mjs",

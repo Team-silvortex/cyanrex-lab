@@ -36,7 +36,7 @@ fn open_at(parent: &File, name: &OsStr, directory: bool) -> std::io::Result<File
     Ok(unsafe { File::from_raw_fd(fd) })
 }
 
-fn parent(path: &Path) -> std::io::Result<(File, &OsStr)> {
+pub(super) fn parent(path: &Path) -> std::io::Result<(File, &OsStr)> {
     let invalid = || std::io::Error::from(std::io::ErrorKind::PermissionDenied);
     let text = path.to_str().ok_or_else(invalid)?;
     if !super::config::canonical_path(text) {

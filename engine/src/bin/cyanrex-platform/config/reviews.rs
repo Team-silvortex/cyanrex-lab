@@ -3,11 +3,12 @@
 use super::{canonical_path, MapOnly};
 use cyanrex_engine::{
     models::collaboration::{
-        AuthorityId, LegacyAccountId, PrincipalId, PrincipalRef, ReviewParticipantRef,
+        AuthorityId, FileGrantId, LegacyAccountId, PrincipalId, PrincipalRef, ReviewParticipantRef,
         VersionedName,
     },
     platform_host::{
-        PlatformReviewLedgerExpectation, PlatformReviewProvision, PlatformReviewRoster,
+        PlatformFileNamespace, PlatformReviewFiles, PlatformReviewLedgerExpectation,
+        PlatformReviewProvision, PlatformReviewRoster,
     },
 };
 use serde::Deserialize;
@@ -25,6 +26,8 @@ pub(crate) struct Input {
     owner: MapOnly<Member>,
     reviewers: Vec<MapOnly<Reviewer>>,
     policy: MapOnly<VersionedName>,
+    #[serde(default, deserialize_with = "file_settings")]
+    files: Option<Files>,
 }
 
 #[derive(Deserialize)]
@@ -97,13 +100,84 @@ fn parse(bytes: &[u8]) -> Result<Input, ()> {
     let input = serde_json::from_slice::<MapOnly<Input>>(bytes)
         .map_err(|_| ())?
         .0;
-    if input.format_version != 1 || !canonical_path(input.workspace_config.to_str().ok_or(())?) {
+    if input.format_version != if input.files.is_some() { 2 } else { 1 }
+        || !canonical_path(input.workspace_config.to_str().ok_or(())?)
+    {
         return Err(());
     }
     Ok(input)
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Files {
+    root: PathBuf,
+    thread_oid: u32,
+    publisher_grant_id: FileGrantId,
+    max_bytes: u64,
+    max_files: u32,
+    max_chunks: u32,
+    max_grants: u32,
+    uploads: MapOnly<Store>,
+    journal: MapOnly<Store>,
+    publications: MapOnly<Store>,
+    publishers: MapOnly<Store>,
+    recipients: MapOnly<Store>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Store {
+    namespace: String,
+    namespace_oid: u32,
+    installation_id: String,
+    relation_oids: Vec<u32>,
+}
+
+impl Store {
+    fn bind(self) -> Result<PlatformFileNamespace, ()> {
+        let id = uuid::Uuid::parse_str(&self.installation_id).map_err(|_| ())?;
+        if self.installation_id != id.to_string() {
+            return Err(());
+        }
+        Ok(PlatformFileNamespace {
+            namespace: self.namespace,
+            namespace_oid: self.namespace_oid,
+            installation_id: id,
+            relation_oids: self.relation_oids,
+        })
+    }
+}
+
+// Missing selects v1. A present value must be a map, never null or positional.
+fn file_settings<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Files>, D::Error> {
+    MapOnly::<Files>::deserialize(d).map(|value| Some(value.0))
+}
+
 impl Input {
+    pub(crate) fn take_files(&mut self) -> Result<Option<PlatformReviewFiles>, ()> {
+        let Some(f) = self.files.take() else {
+            return Ok(None);
+        };
+        if !canonical_path(f.root.to_str().ok_or(())?) {
+            return Err(());
+        }
+        Ok(Some(PlatformReviewFiles {
+            root: f.root,
+            thread_oid: f.thread_oid,
+            publisher_grant_id: f.publisher_grant_id,
+            max_bytes: f.max_bytes,
+            max_files: f.max_files,
+            max_chunks: f.max_chunks,
+            max_grants: f.max_grants,
+            uploads: f.uploads.0.bind()?,
+            journal: f.journal.0.bind()?,
+            publications: f.publications.0.bind()?,
+            publishers: f.publishers.0.bind()?,
+            recipients: f.recipients.0.bind()?,
+        }))
+    }
+
     pub(crate) fn bind(self, authority: AuthorityId) -> Result<PlatformReviewProvision, ()> {
         let ledger = self.ledger.0;
         let mut binding = [0; 64];

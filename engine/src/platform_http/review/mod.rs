@@ -19,6 +19,7 @@ use std::sync::Arc;
 use tokio::sync::Semaphore;
 
 mod errors;
+mod files;
 mod handlers;
 mod preflight;
 mod response;
@@ -54,6 +55,7 @@ pub struct ReviewHttpState {
     origin: String,
     admission: Arc<Semaphore>,
     threads: Option<ReviewThreadTables>,
+    files: Option<Arc<crate::services::auth_service::durable_source::review_files::FileWorkspace>>,
 }
 
 impl ReviewHttpState {
@@ -104,6 +106,7 @@ impl ReviewHttpState {
             origin: origin.to_owned(),
             admission: Arc::new(Semaphore::new(max_in_flight)),
             threads: None,
+            files: None,
         })
     }
 
@@ -191,7 +194,7 @@ pub async fn build_hosted_collaboration_router(
 ) -> Result<Router, PlatformStorageConnectionError> {
     let commands = plan.open(&storage).await?;
     let [reads, messages, receipts] = commands.threads;
-    let state = ReviewHttpState::with_reviewers(
+    let mut state = ReviewHttpState::with_reviewers(
         commands.source,
         commands.workspace,
         commands.roster,
@@ -201,6 +204,7 @@ pub async fn build_hosted_collaboration_router(
     .and_then(|s| s.with_activity_threads(reads))
     .and_then(|s| s.with_thread_messages(messages, receipts))
     .map_err(|_| PlatformStorageConnectionError::InvalidConfig)?;
+    state.files = commands.files;
     build_platform_collaboration_router(storage, commands.binding, state)
 }
 
@@ -240,8 +244,12 @@ fn review_routes(
         state.threads.is_some(),
         messages,
         collaboration,
+        state.files.is_some(),
     );
     let mut app = commands();
+    if collaboration && state.files.is_some() {
+        app = app.route("/platform/v1/reviews/files/{action}", any(files::dispatch));
+    }
     if collaboration {
         app = app.route(
             "/platform/v1/reviews/audience",

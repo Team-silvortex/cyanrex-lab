@@ -29,7 +29,7 @@ use serde::Serialize;
 
 type Reply = Result<Response, HttpError>;
 
-fn json(status: StatusCode, body: impl Serialize) -> Reply {
+pub(super) fn json(status: StatusCode, body: impl Serialize) -> Reply {
     let bytes = serde_json::to_vec(&body).map_err(|_| unavailable())?;
     Ok((status, [(header::CONTENT_TYPE, "application/json")], bytes).into_response())
 }
@@ -335,6 +335,7 @@ pub(super) fn thread(side: Side, reply: ReviewThreadReply) -> Reply {
                 first_unread: page.first_unread,
             }),
         ),
+        ReviewThreadReply::Files(_) => return Err(unavailable()),
         ReviewThreadReply::Conflict => return Err(super::errors::conflict()),
     };
     let item = *item;

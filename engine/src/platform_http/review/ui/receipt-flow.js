@@ -24,12 +24,12 @@ export function receiptFlow({ send = request, update = () => {}, listed = false,
     reading = undefined;
     previous?.abort();
   }
-  function clear() {
+  function clear(reason) {
     pauseSync();
     active?.abort();
     active = undefined;
     position = undefined;
-    set({ phase: "draft" });
+    set(reason === "sessionEnded" ? { phase: "error", notice: reason } : { phase: "draft" });
   }
   function options() {
     const { messages: history, firstUnread, readThrough, total } = state;

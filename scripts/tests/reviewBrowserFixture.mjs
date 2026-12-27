@@ -32,6 +32,12 @@ const assets = new Map([
   ...["review.css", "receipt.css", "receipt-center.css"].map(k => [k, [k, "text/css"]]),
 ]);
 
+const fileAssets = new Map([
+  ...["receipt-files.js", "file-api.js", "file-reference.js", "file-output.js", "file-checkpoint.js", "file-labels.js", "vendor/sha256.js"]
+    .map(name => [name, [name, "text/javascript"]]),
+  ["files.css", ["files.css", "text/css"]],
+]);
+
 let browser;
 before(async () => {
   const { chromium } = await import(pathToFileURL(process.env.CYANREX_PLAYWRIGHT_MODULE));
@@ -40,7 +46,7 @@ before(async () => {
 after(async () => browser?.close());
 
 async function setup(t, replies, locale = "en", width = 390, listed = false, threads = false, messages = false,
-  live = false, workspace = false) {
+  live = false, workspace = false, files = false) {
   const context = await browser.newContext({ viewport: { width, height: 812 }, locale, serviceWorkers: "block",
     isMobile: width <= 500, hasTouch: width <= 500 });
   const page = await context.newPage();
@@ -48,7 +54,8 @@ async function setup(t, replies, locale = "en", width = 390, listed = false, thr
   const csp = (await readFile(new URL("ui.rs", root), "utf8")).match(/const POLICY: &str = "([^"]+)";/)[1];
   const calls = [], errors = [];
   const flags = (listed ? " data-reviewers" : "") + (threads ? " data-threads" : "")
-    + (messages ? " data-messages" : "") + (messages && live ? " data-live" : "") + (workspace ? " data-workspace" : "");
+    + (messages ? " data-messages" : "") + (messages && live ? " data-live" : "") + (workspace ? " data-workspace" : "")
+    + (files ? " data-files" : "");
   t.after(async () => { await context.close(); assert.deepEqual(errors, []); });
   page.on("pageerror", () => errors.push("script error"));
   await context.route("**/*", async route => {
@@ -57,12 +64,17 @@ async function setup(t, replies, locale = "en", width = 390, listed = false, thr
     const invalid = () => { errors.push("unexpected request"); return route.abort(); };
     if (url.origin !== origin || url.search || url.hash) return invalid();
     if (req.method() === "GET" && url.pathname.startsWith(base)) {
-      const name = url.pathname.slice(base.length), file = assets.get(name);
+      const name = url.pathname.slice(base.length), file = assets.get(name) ?? (files && fileAssets.get(name));
       const center = name === "messages";
       if (!file || (center && !(threads && messages && live))) return invalid();
       let body = await readFile(new URL("ui/" + file[0], root), "utf8");
       if (flags && file[0] === "receipt.html") {
         body = body.replace('<html lang="en">', '<html lang="en"' + flags + (center ? " data-center" : "") + '>');
+      }
+      if (files && file[0] === "receipt.html") {
+        const dialog = await readFile(new URL("ui/files.html", root), "utf8");
+        body = body.replace("</head>", '<link rel="stylesheet" href="/platform/reviews/files.css"></head>')
+          .replace("</body>", dialog + "</body>");
       }
       if (center) body = body.replace("<!--center-assets-->",
         '<link rel="stylesheet" href="/platform/reviews/receipt-center.css">');
@@ -77,10 +89,15 @@ async function setup(t, replies, locale = "en", width = 390, listed = false, thr
     const data = req.postDataJSON();
     calls.push({ action, data });
     const result = await replies[action](data);
-    if (result instanceof Response) {
-      return route.fulfill({ status: result.status, contentType: "application/json", body: await result.text() });
+    const responseHeaders = files && action.startsWith("files/") ? { "cache-control":"no-store" } : {};
+    if (files && action === "files/chunk" && result instanceof Response && result.ok) {
+      return route.fulfill({ status: result.status, headers: { ...Object.fromEntries(result.headers), ...responseHeaders },
+        body: Buffer.from(await result.arrayBuffer()) });
     }
-    return result ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(result) })
+    if (result instanceof Response) {
+      return route.fulfill({ status: result.status, headers: responseHeaders, contentType: "application/json", body: await result.text() });
+    }
+    return result ? route.fulfill({ status: 200, headers: responseHeaders, contentType: "application/json", body: JSON.stringify(result) })
       : route.abort("failed");
   });
   const state = phase => page.locator('#status[data-state="' + phase + '"]').waitFor();

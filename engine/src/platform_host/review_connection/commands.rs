@@ -1,5 +1,6 @@
 //! Optional command lane for an explicitly provisioned workspace. Keep the preflight
 //! connection read-only on the ledger. Neither pool options nor the Source escape to the CLI.
+use super::files::PlatformReviewFiles;
 use super::{
     ConfigError as Error, PlatformReviewBinding, PlatformReviewLedgerExpectation,
     PlatformReviewRoster, PlatformStorageConnector, VersionedName, Work,
@@ -43,8 +44,10 @@ pub struct PlatformReviewCommandPlan {
     checks: Arc<CommandChecks>,
     binding: PlatformReviewBinding,
 }
-struct CommandChecks {
-    config: PlatformHostPreflightConfig,
+pub(super) struct CommandChecks {
+    pub(super) files: Option<PlatformReviewFiles>,
+    pub(super) file_source: [u8; 32],
+    pub(super) config: PlatformHostPreflightConfig,
     expected: PlatformStorageMarkerExpectation,
     ledger: String,
     owner: u32,
@@ -101,6 +104,8 @@ impl PlatformReviewProvision {
             .map_err(|_| invalid)?;
         let options = options(&command, endpoint, &self.password).map_err(|_| invalid)?;
         let checks = CommandChecks {
+            files: None,
+            file_source: self.ledger.binding[..32].try_into().map_err(|_| invalid)?,
             config: command,
             expected,
             ledger: self.ledger.namespace.clone(),
@@ -122,7 +127,7 @@ impl PlatformReviewProvision {
 }
 
 impl CommandChecks {
-    async fn validate(&self, db: &mut PgConnection) -> Result<()> {
+    pub(super) async fn validate(&self, db: &mut PgConnection) -> Result<()> {
         inspect_platform_storage_markers_expected(&self.config, db, &self.expected)
             .await
             .map_err(|_| Error::Unavailable)?;
@@ -136,16 +141,21 @@ impl CommandChecks {
             "collaboration_review_thread_messages",
             "collaboration_review_thread_receipts",
         ]);
+        if self.files.is_some() {
+            relations.push("collaboration_review_thread_files");
+        }
         let oids = self
             .ledger_oids
             .into_iter()
             .chain(self.threads)
+            .chain(self.files.as_ref().map(|f| f.thread_oid))
             .map(i64::from)
             .collect::<Vec<_>>();
         let owners = self
             .ledger_owners
             .into_iter()
             .chain([self.owner; 3])
+            .chain(self.files.as_ref().map(|_| self.owner))
             .map(i64::from)
             .collect::<Vec<_>>();
         let row = query(
@@ -164,7 +174,7 @@ impl CommandChecks {
                       OR (pg_catalog.has_column_privilege(c.oid,a.attnum,'UPDATE')
                         AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_index i WHERE i.indrelid=c.oid
                             AND i.indisprimary AND a.attnum = ANY(i.indkey)))))))
-              AND (SELECT count(*)=8 FROM pg_catalog.unnest($3::text[]) WITH ORDINALITY AS t(name, pos)
+              AND (SELECT count(*)=pg_catalog.cardinality($3::text[]) FROM pg_catalog.unnest($3::text[]) WITH ORDINALITY AS t(name, pos)
                    JOIN pg_catalog.pg_namespace n ON n.nspname=$2 AND n.nspowner::bigint=$4
                    JOIN pg_catalog.pg_class c ON c.relnamespace=n.oid AND c.relname=t.name
                    JOIN pg_catalog.pg_roles r ON r.rolname=current_user
@@ -195,11 +205,14 @@ impl CommandChecks {
         .bind(&oids[..])
         .bind(&owners[..])
         .bind(i64::from(self.namespace_oid))
-        .fetch_one(db).await.map_err(|_| Error::Unavailable)?;
+        .fetch_one(&mut *db).await.map_err(|_| Error::Unavailable)?;
         if row
             .try_get::<bool, _>("restricted")
             .map_err(|_| Error::Unavailable)?
         {
+            if let Some(files) = &self.files {
+                files.verify_acl(db, self.owner).await?;
+            }
             Ok(())
         } else {
             Err(Error::Unavailable)
@@ -208,6 +221,8 @@ impl CommandChecks {
 }
 
 pub(crate) struct BoundReviewCommands {
+    pub(crate) files:
+        Option<Arc<crate::services::auth_service::durable_source::review_files::FileWorkspace>>,
     pub(crate) source: DurableAuthSource,
     pub(crate) workspace: SessionReviewDelegationIssueWorkspace,
     pub(crate) roster: PlatformReviewRoster,
@@ -216,6 +231,26 @@ pub(crate) struct BoundReviewCommands {
 }
 
 impl PlatformReviewCommandPlan {
+    /// Only an explicit, pre-provisioned native workspace can add a file channel.
+    pub fn with_files(mut self, files: PlatformReviewFiles) -> Result<Self> {
+        let checks = Arc::get_mut(&mut self.checks).ok_or(Error::InvalidConfig)?;
+        let names = self.original.namespaces();
+        if checks.files.is_some()
+            || checks.threads.contains(&files.thread_oid)
+            || checks.ledger_oids.contains(&files.thread_oid)
+        {
+            return Err(Error::InvalidConfig);
+        }
+        files.validate_names(&[
+            names.source(),
+            names.task(),
+            names.artifacts(),
+            &checks.ledger,
+        ])?;
+        checks.files = Some(files);
+        Ok(self)
+    }
+
     pub(crate) async fn open(
         self,
         storage: &PlatformStorageConnector,
@@ -234,7 +269,14 @@ impl PlatformReviewCommandPlan {
         // Fail a bad declaration once. Pool creation may otherwise retry an invalid
         // after_connect hook until the entire acquisition deadline has elapsed.
         let mut probe = dial(&self.options).await.map_err(|_| Error::Unavailable)?;
-        let startup = self.checks.validate(&mut probe).await;
+        let startup = async {
+            self.checks.validate(&mut probe).await?;
+            if let Some(files) = &self.checks.files {
+                files.verify_markers(&mut probe, scope).await?;
+            }
+            Ok::<(), Error>(())
+        }
+        .await;
         probe.close().await.map_err(|_| Error::Unavailable)?;
         startup?;
         let checks = Arc::clone(&self.checks);
@@ -254,7 +296,7 @@ impl PlatformReviewCommandPlan {
                 let checks = Arc::clone(&reuse);
                 Box::pin(async move { Ok(checks.validate(db).await.is_ok()) })
             })
-            .connect_with(self.options)
+            .connect_with(self.options.clone())
             .await
             .map_err(|_| Error::Unavailable)?;
         let source = DurableAuthSource::new(pool, scope.authority_id);
@@ -279,7 +321,17 @@ impl PlatformReviewCommandPlan {
             .await
             .map_err(|_| Error::Unavailable)?;
         storage.verify_artifact_root()?;
+        let files = if let Some(config) = &self.checks.files {
+            Some(Arc::new(
+                config
+                    .open(&source, &self.options, &self.checks, storage)
+                    .await?,
+            ))
+        } else {
+            None
+        };
         Ok(BoundReviewCommands {
+            files,
             source,
             workspace,
             roster: self.binding.roster.clone(),

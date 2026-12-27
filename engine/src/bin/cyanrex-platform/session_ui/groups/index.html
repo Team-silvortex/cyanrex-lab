@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>Cyanrex</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/platform/groups/style.css">
+<script type="module" src="/platform/groups/app.js"></script>
+</head>
+<body>
+<header class="bar">
+  <div class="brand"><span class="crest" aria-hidden="true"></span>Cyanrex</div>
+  <div class="controls">
+    <select id="language" aria-label="Language">
+      <option value="en">English</option><option value="zh-CN">简体中文</option>
+      <option value="es">Español</option><option value="ja">日本語</option>
+      <option value="ko">한국어</option><option value="zh-Hant">繁體中文</option>
+    </select>
+    <button id="lock" hidden data-label="lock"></button>
+  </div>
+</header>
+<main>
+  <section id="start" class="entry card" hidden>
+    <div id="eyebrow" class="eyebrow"></div>
+    <h1 data-label="heading"></h1>
+    <p class="muted" id="intro"></p>
+    <div class="switch">
+      <button id="show-open" type="button" data-label="open"></button>
+      <button id="show-create" type="button" data-label="create"></button>
+    </div>
+    <form id="open-form" autocomplete="off" hidden>
+      <label><span data-label="file"></span><input type="file" id="key-file" accept=".json,application/json" required></label>
+      <label><span data-label="phrase"></span><input id="phrase" type="password" autocomplete="off" maxlength="1024" required></label>
+      <button id="unlock-key" class="primary" type="submit"></button>
+      <div class="actions" id="pending-key" hidden>
+        <button type="button" id="resave-key" data-label="resave"></button>
+        <button type="button" id="discard-key" class="danger" data-label="discard"></button>
+      </div>
+    </form>
+    <form id="create-form" autocomplete="off" hidden>
+      <p data-label="warning" class="notice"></p>
+      <label><span data-label="newPhrase"></span><input id="new-phrase" type="password" autocomplete="new-password" maxlength="1024" required></label>
+      <label><span data-label="repeat"></span><input id="repeat-phrase" type="password" autocomplete="new-password" maxlength="1024" required></label>
+      <button id="create-key" class="primary" type="submit" data-label="createKey"></button>
+    </form>
+    <section id="public-card" hidden>
+      <label><span data-label="publicId"></span><textarea id="public-id" rows="3" readonly spellcheck="false"></textarea></label>
+      <p class="muted" data-label="shareId"></p>
+      <button type="button" class="primary" id="save-key" data-label="download"></button>
+      <details id="setup" hidden>
+        <summary data-label="setup"></summary>
+        <form id="setup-form" autocomplete="off">
+          <p class="muted" data-label="setupHint"></p>
+          <label><span data-label="origin"></span><input type="text" id="origin" value="http://127.0.0.1:17483" spellcheck="false" autocomplete="off" required maxlength="64"></label>
+          <button type="submit" id="save-config" data-label="saveConfig"></button>
+          <code id="authority" hidden></code>
+        </form>
+      </details>
+      <button type="button" id="done" data-label="return"></button>
+    </section>
+    <p id="identity-status" role="status" aria-live="polite" aria-atomic="true"></p>
+  </section>
+  <p id="feedback" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></p>
+  <section id="work" hidden></section>
+</main>
+<noscript>Cyanrex · JavaScript required</noscript>
+</body>
+</html>

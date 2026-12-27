@@ -91,6 +91,12 @@ pub(super) struct ValidatedInput {
     pub(super) storage_expectation: StorageExpectation,
 }
 
+pub(super) fn record<'de, T: Deserialize<'de>>(bytes: &'de [u8]) -> Result<T, ()> {
+    Ok(serde_json::from_slice::<MapOnly<T>>(bytes)
+        .map_err(|_| ())?
+        .0)
+}
+
 pub(super) fn check(path: &Path) -> Result<(), ()> {
     validate(&super::private_input::read(path)?)
 }

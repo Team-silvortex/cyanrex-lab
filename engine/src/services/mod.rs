@@ -4,6 +4,11 @@
 //! the latter stay outside teaching AppState; explicit hosts compose selected retained commands.
 //! A declaration here grants no authority or execution.
 
+// Group: Independent work groups
+// Explicit single-host groups. No teaching session or implicit node membership.
+#[cfg(target_os = "linux")]
+pub mod work_groups;
+
 // Group: Live instance services
 pub mod ai_agent_settings;
 pub mod auth_service;

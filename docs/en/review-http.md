@@ -9,6 +9,8 @@ needs a teaching role, a code payload or a Run.
 
 ## Invite someone from a saved version
 
+With [Files in a conversation](conversation-files.md) enabled, share one library snapshot from the discussion. Confirm file transfers separately from text and review decisions.
+
 On a [loopback host](platform-loopback-host.md) started with `--review-config`, both people sign in to the same workspace at `/platform/` with their own accounts. Use separate browser profiles on one device. This mode does not expose the host to the LAN.
 
 1. **Owner** — open the saved task, finish or discard pending edits and select **Share this version**.

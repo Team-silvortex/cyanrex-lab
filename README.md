@@ -17,7 +17,7 @@ Code and execution are optional. Plugin compatibility depends on where the opera
 
 [Replay 13s](.github/media/stargazing-en.webp) · [Still image](.github/media/stargazing-en.png) · [Sample JSON](examples/stargazing-en.json)
 
-Version: `0.8.7`
+Version: `0.8.8`
 
 The demo uses the review UI with sample data offline. **Conversations require a host with messaging enabled.**
 The default Docker setup gives you the local draft editor and the teaching app.
@@ -97,10 +97,11 @@ You can also [prepare a Gewyvern report for review](docs/en/review-http.md#revie
 | I want to… | Where to start |
 | --- | --- |
 | Learn or teach | Open `/learn` for five introductory labs and `/ebpf` for Linux exercises. See the [student guide](docs/en/student-guide.md) or [teacher guide](docs/en/teacher-guide.md). |
+| Start a group | [Create identities offline, invite members and hand over meeting notes](docs/en/work-groups.md) on a trusted computer. Run a separate local host without a product account. |
 | Run my own server | Choose the [Docker setup](docker/README.md) for teaching or the separate [low-privilege Linux host](docs/en/platform-loopback-host.md) for private tasks on loopback. |
 | Pair two computers | The [Linux desktop panel](docs/en/federation-discovery.md) shows nearby nodes. [Confirm both identities](docs/en/federation-node-identity.md#f2f-pair-two-nodes) before pairing. Workspace access requires a separate grant. |
 | Integrate an app or agent | Use the Engine’s [OpenAPI contract](engine/openapi/openapi.json) and [JavaScript SDK](sdk-js/README.md). You choose which tools to expose and how to call the provider. |
-| Distribute large files | Developers can integrate [publication, grants and verified downloads](docs/en/large-file-distribution.md). The default app has no file delivery screen. |
+| Distribute large files | [Share a snapshot in a review](docs/en/conversation-files.md) on a file-enabled host. Grant access separately. The recipient confirms before downloading. See the [distribution guide](docs/en/large-file-distribution.md). |
 
 The main web app, Session and Task pages, and Linux desktop panel support English, 简体中文, 繁體中文,
 Español, 日本語 and 한국어. Review pages support English, both Chinese scripts and Korean.

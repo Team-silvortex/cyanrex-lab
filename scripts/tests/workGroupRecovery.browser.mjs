@@ -1,0 +1,293 @@
+// Induce a lost/late acknowledgement at the browser boundary, after a real host reply.
+// Never log request text or copy private files into the repository.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { groupHost } from "./helpers/groupHost.mjs";
+import { action, click, confirm, create, fixture, idle, invite, joinRoom, open, personAction, post, unlock } from "./helpers/groupPages.mjs";
+
+async function inject(page,mode) {
+  await page.click("#lock");
+  await page.evaluate(mode=>{
+    const send=window.fetch;
+    window.fetch=async (path,options)=>{
+      const response=await send(path,options);
+      if (!response.ok || path!=="/platform/groups/request") return response;
+      const cmd=JSON.parse(JSON.parse(options.body).payload);
+      if (cmd.action?.type!=="post") return response;
+      window.fetch=send;
+      window.effectObserved=true;
+      if (mode==="drop") throw new TypeError("synthetic response loss");
+      return new Promise(resolve=>{window.releaseAcknowledgement=()=>resolve(response);});
+    };
+  },mode);
+}
+
+test("real disk commit, lost acknowledgement, restart, read-only reconciliation, locking and a late reply", async t=>{
+  const {host,page,people,requests}=await fixture(t);
+  let a=await page(0,true);
+  const name="Receipt test";
+  await create(a,name);
+  await inject(a,"drop");
+  await unlock(a,people[0]);
+  await open(a,name);
+  const text="Already delivered before the outage";
+  await a.fill("#composer",text);
+  await click(a,"#post");
+  await a.locator('#status[data-key="unknown"]').waitFor();
+  assert.equal((await host.ledger()).entries.length,2);
+  assert.equal(await a.evaluate(()=>localStorage.length),1);
+  assert.ok(await a.evaluate(text=>!JSON.stringify(localStorage).includes(text),text));
+  await host.stop();
+  await host.launch();
+  a=await page(0,true);
+  await action(a.locator("#pending"),"check").click();
+  await idle(a);
+  await a.locator('#status[data-key="committed"]').waitFor();
+  assert.equal(await a.evaluate(()=>localStorage.length),0);
+  assert.equal(requests.filter(k=>k==="post").length,1);
+  assert.equal(requests.filter(k=>k==="receipt").length,1);
+  await open(a,name);
+  assert.equal(await a.locator("#messages article").filter({hasText:text}).count(),1);
+
+  await inject(a,"hold");
+  await unlock(a,people[0]);
+  await open(a,name);
+  const held="old account success";
+  await a.fill("#composer",held);
+  await a.click("#post");
+  await a.waitForFunction(()=>typeof window.releaseAcknowledgement==="function");
+  await a.click("#lock");
+  await unlock(a,people[1]);
+  await a.evaluate(()=>window.releaseAcknowledgement());
+  await click(a,"#refresh");
+  assert.equal(await a.locator("#groups button, #pending, #messages").count(),0);
+  assert.ok(!(await a.locator("body").innerText()).includes(held));
+  await a.click("#lock");
+  await unlock(a,people[0]);
+  await action(a.locator("#pending"),"check").click();
+  await idle(a);
+  await open(a,name);
+  assert.equal(await a.locator("#messages article").filter({hasText:held}).count(),1);
+  assert.equal(requests.filter(k=>k==="post").length,2);
+  assert.equal((await host.ledger()).entries.length,3);
+});
+
+test("a draft with a lost response stays read-only until the exact receipt is reconciled",async t=>{
+  const {page,people,requests}=await fixture(t);
+  const a=await page(0);
+  const name="Draft holds";
+  await create(a,name);
+  await inject(a,"drop");
+  await unlock(a,people[0]);
+  await open(a,name);
+  const body="Do not send this twice";
+  await a.fill("#composer",body);
+  await click(a,"#post");
+  await a.locator('#status[data-key="unknown"]').waitFor();
+  await click(a,"#refresh");
+  await open(a,name);
+  assert.equal(await a.inputValue("#composer"),body);
+  assert.ok(!(await a.isEditable("#composer")));
+  assert.ok(await a.isDisabled("#post"));
+  await a.press("#composer","Control+Enter");
+  await action(a.locator("#pending"),"check").click();
+  await idle(a);
+  assert.equal(await a.inputValue("#composer"),"");
+  assert.ok(await a.isEditable("#composer"));
+  assert.equal(await a.locator("#messages article").count(),1);
+  assert.equal(requests.filter(k=>k==="post").length,1);
+});
+
+test("no mutation without a receipt store, no signing for an unexpected replacement host",async t=>{
+  const {host,page,people,requests}=await fixture(t);
+  const a=await page(0);
+  await create(a,"Original");
+  await a.evaluate(()=>{
+    const setter=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(...args) {
+      if (!args[0].startsWith("cyanrex.group.")) return setter.apply(this,args);
+      throw new DOMException("Synthetic quota","QuotaExceededError");
+    };
+    window.restoreStore=()=>{Storage.prototype.setItem=setter;};
+  });
+  await a.fill("#composer","must not be sent");
+  await click(a,"#post");
+  await a.locator('#status[data-key="storage"]').waitFor();
+  assert.equal(await a.inputValue("#composer"),"must not be sent");
+  await a.evaluate(()=>window.restoreStore());
+  await host.stop();
+  const replacement=await groupHost(t,people[0].actor,host.bind);
+  await replacement.initialize();
+  await replacement.launch();
+  await click(a,"#post");
+  await a.locator('#status[data-key="changed"]').waitFor();
+  assert.equal(await a.locator("#messages").count(),0);
+  assert.equal(requests.filter(k=>k==="post").length,0);
+  assert.equal((await replacement.ledger()).entries.length,0);
+  assert.equal((await host.ledger()).entries.length,1);
+});
+
+test("concurrent tabs can both submit, without replacing either message or receipt",async t=>{
+  const {page,host,people}=await fixture(t);
+  const a=await page(0);
+  await create(a,"Parallel");
+  const b=await a.context().newPage();
+  b.setDefaultTimeout(6000);
+  await b.goto(host.origin+"/platform/");
+  await unlock(b,people[0]);
+  await open(b,"Parallel");
+  await Promise.all([a.fill("#composer","first tab"),b.fill("#composer","second tab")]);
+  await Promise.all([click(a,"#post"),click(b,"#post")]);
+  await click(a,"#refresh");
+  assert.equal(await a.locator("#messages article").count(),2);
+  assert.equal(await a.evaluate(()=>localStorage.length),0);
+  assert.equal((await host.ledger()).entries.length,3);
+});
+
+test("one work identity can be owner and guest in identically named groups on independent local hosts",async t=>{
+  const a=await fixture(t);
+  const b=await fixture(t,a.people[1]);
+  const name="Weekly review";
+  const owner=await a.page(0);
+  const host=await b.page(0);
+  const guest=await b.page(1);
+  await create(owner,name);
+  await post(owner,"First host only");
+  await create(host,name);
+  await post(host,"Earlier on second host");
+  await guest.click("#lock");
+  await unlock(guest,a.people[0]);
+  assert.equal(await guest.locator("#create-panel,#groups button").count(),0);
+  await invite(host,a.people[0]);
+  await joinRoom(guest,name,"Oak");
+  assert.equal(await guest.locator("#messages article").count(),0);
+  await post(guest,"Second host only");
+  await click(owner,"#refresh");
+  assert.equal(await owner.locator("#messages article").count(),1);
+  assert.ok((await owner.innerText("#messages")).includes("First host only"));
+  await click(host,"#refresh");
+  await host.click("#tab-people");
+  await personAction(host,"Oak","remove");
+  await confirm(host);
+  await click(guest,"#refresh");
+  assert.equal(await guest.locator("#messages,#groups button,#create-panel").count(),0);
+  await owner.click("#lock");
+  await a.host.stop();
+  await a.host.launch();
+  await unlock(owner,a.people[0]);
+  await open(owner,name);
+  await post(owner,"My group is still here");
+  assert.equal(await owner.locator("#messages article").count(),2);
+  assert.equal((await a.host.ledger()).entries.length,3);
+  assert.equal((await b.host.ledger()).entries.length,6);
+});
+
+test("the first action after a suspended page exceeds its idle limit locks the identity",async t=>{
+  const {host,page,people,requests}=await fixture(t);
+  const a=await page(0);
+  await create(a,"Idle");
+  await a.fill("#composer","keep only during this unlock");
+  // Move wall time forward without advancing timers, as on a suspended laptop.
+  const start=await a.evaluate(()=>Date.now());
+  await a.clock.setFixedTime(new Date(start+16*60_000));
+  await a.keyboard.press("Control+Enter");
+  assert.ok(await a.isVisible("#open-form"));
+  assert.equal(await a.getAttribute("#identity-status","data-key"),"idle");
+  assert.equal(await a.locator("#work #composer,#confirm").count(),0);
+  assert.equal(requests.filter(x=>x==="post").length,0);
+  await unlock(a,people[0]);
+  await open(a,"Idle");
+  assert.equal(await a.inputValue("#composer"),"");
+  assert.equal(await a.locator("#messages article").count(),0);
+  await invite(a,people[1]);
+  await a.fill("#invite-id",people[2].actor);
+  await a.click("#invite");
+  await a.locator("#confirm").waitFor();
+  // The page also re-checks the clock when it is made visible again, without input.
+  await a.clock.setFixedTime(new Date(start+32*60_000));
+  await a.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+  assert.ok(await a.isVisible("#open-form"));
+  assert.equal(await a.getAttribute("#identity-status","data-key"),"idle");
+  assert.equal(await a.locator("#confirm").count(),0);
+  assert.equal(requests.filter(x=>x==="invite").length,1);
+  assert.equal((await host.ledger()).entries.length,2);
+});
+
+test("activity keeps an unlock alive, but a suspended write returns to a locked page with a check",async t=>{
+  const {host,page,people,requests}=await fixture(t);
+  const a=await page(0);
+  await create(a,"Return later");
+  await inject(a,"hold");
+  await unlock(a,people[0]);
+  await open(a,"Return later");
+  const start=await a.evaluate(()=>Date.now());
+  const at=minutes=>a.clock.setFixedTime(new Date(start+minutes*60_000));
+  await at(14);
+  await a.fill("#composer","Before suspend");
+  await at(28);
+  await a.click("#post");
+  await a.waitForFunction(()=>typeof window.releaseAcknowledgement==="function");
+  assert.equal((await host.ledger()).entries.length,2);
+  await at(44);
+  await a.evaluate(()=>window.releaseAcknowledgement());
+  await a.locator("#open-form").waitFor();
+  assert.equal(await a.getAttribute("#identity-status","data-key"),"idle");
+  assert.ok(!(await a.textContent("#work")).includes("Before suspend"));
+  assert.equal(await a.evaluate(()=>localStorage.length),1);
+  assert.equal(requests.filter(x=>x==="receipt").length,0);
+  await unlock(a,people[0]);
+  await action(a.locator("#pending"),"check").click();
+  await idle(a);
+  await a.locator('#status[data-key="committed"]').waitFor();
+  await open(a,"Return later");
+  assert.equal(requests.filter(x=>x==="post").length,1);
+  assert.equal(requests.filter(x=>x==="receipt").length,1);
+  assert.equal(await a.locator("#messages article").count(),1);
+});
+
+test("the keyboard shortcut skips a disabled sender during a delegated receipt check without repeating the post",async t=>{
+  const {page,people,requests}=await fixture(t);
+  const a=await page(0), b=await page(1);
+  const name="Shared minutes";
+  await create(a,name);
+  await invite(a,people[1]);
+  await joinRoom(b,name,"Zhou");
+  await click(a,"#refresh");
+  await personAction(a,"Zhou","delegate");
+  await confirm(a);
+  await inject(b,"drop");
+  await unlock(b,people[1]);
+  await open(b,name);
+  await b.selectOption("#speaker",{index:1});
+  await b.fill("#composer","Review once");
+  await b.press("#composer","Control+Enter");
+  await confirm(b);
+  await b.locator('#status[data-key="unknown"]').waitFor();
+  await click(b,"#refresh");
+  await open(b,name);
+  assert.ok(await b.isDisabled("#speaker"));
+  assert.ok(!await b.isEditable("#composer"));
+  await b.press("#tab-chat","Tab");
+  await b.keyboard.press("Enter");
+  assert.ok(await b.locator("#composer").evaluate(el=>document.activeElement===el));
+  assert.match(await b.getAttribute("#composer","aria-describedby"),/\bhold-reason\b/);
+  assert.ok(await b.isVisible("#hold-reason"));
+  await b.keyboard.press("Control+Enter");
+  await idle(b);
+  assert.ok(!await b.isVisible("#confirm"));
+  assert.ok(await b.isDisabled("#post"));
+  await b.keyboard.press("Tab");
+  assert.ok(await b.locator("#locate-receipt").evaluate(el=>document.activeElement===el));
+  await b.keyboard.press("Enter");
+  assert.ok(await action(b.locator("#pending"),"check").evaluate(el=>document.activeElement===el));
+  assert.equal(requests.filter(k=>k==="receipt").length,0);
+  await b.keyboard.press("Enter");
+  await idle(b);
+  assert.equal(await b.locator("#hold-reason").count(),0);
+  assert.ok(await b.isEnabled("#speaker"));
+  assert.ok(await b.isEditable("#composer"));
+  assert.equal(await b.inputValue("#composer"),"");
+  assert.equal(await b.locator("#messages article").count(),1);
+  assert.equal(requests.filter(k=>k==="post").length,1);
+  assert.equal(requests.filter(k=>k==="receipt").length,1);
+});

@@ -40,6 +40,7 @@ pub use process_startup::{
     PlatformProcessStartupError,
 };
 pub use review_connection::commands::{PlatformReviewCommandPlan, PlatformReviewProvision};
+pub use review_connection::files::{PlatformFileNamespace, PlatformReviewFiles};
 pub(crate) use review_connection::PlatformReviewPreflightConnector;
 pub use review_connection::{
     PlatformReviewBinding, PlatformReviewLedgerExpectation, PlatformReviewRoster,

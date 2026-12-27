@@ -3,6 +3,8 @@
 #[cfg(target_os = "linux")]
 mod config;
 #[cfg(target_os = "linux")]
+mod groups;
+#[cfg(target_os = "linux")]
 mod private_input;
 #[cfg(target_os = "linux")]
 mod serve_loopback;
@@ -15,11 +17,13 @@ mod storage_check;
 enum ServeInput {
     Workspace(std::path::PathBuf),
     Reviews(std::path::PathBuf),
+    Groups(std::path::PathBuf),
 }
 
 #[cfg(target_os = "linux")]
 enum Command {
     Process,
+    InitializeGroups(std::path::PathBuf),
     Config(std::path::PathBuf),
     Storage(std::path::PathBuf),
     ServeLoopback(ServeInput, std::net::SocketAddr, bool, bool, bool),
@@ -68,6 +72,9 @@ fn identity() -> Result<
     }
     let serve_input = || match text[7] {
         "--config" => Ok(ServeInput::Workspace(std::path::PathBuf::from(text[8]))),
+        "--group-config" if session_ui && !task_text_publication => {
+            Ok(ServeInput::Groups(std::path::PathBuf::from(text[8])))
+        }
         "--review-config" if session_ui && task_text_publication => {
             Ok(ServeInput::Reviews(std::path::PathBuf::from(text[8])))
         }
@@ -75,6 +82,11 @@ fn identity() -> Result<
     };
     let input = match (text[0], shape) {
         ("check-process", 7) => Command::Process,
+        ("init-groups", 9)
+            if text[7] == "--group-config" && std::path::Path::new(text[8]).is_absolute() =>
+        {
+            Command::InitializeGroups(std::path::PathBuf::from(text[8]))
+        }
         (mode @ ("check-config" | "check-storage"), 9)
             if text[7] == "--config" && std::path::Path::new(text[8]).is_absolute() =>
         {
@@ -188,6 +200,11 @@ fn check(
             *session_ui,
         );
     }
+    if let Command::InitializeGroups(path) = input {
+        let result = groups::initialize(path);
+        checked.verify_before_runtime().map_err(|_| ())?;
+        return result;
+    }
     if let Command::Config(path) = input {
         let result = config::check(path);
         checked.verify_before_runtime().map_err(|_| ())?;
@@ -216,13 +233,16 @@ fn main() {
             Ok(value) => value,
             Err(()) => {
                 eprintln!(
-                    "usage: cyanrex-platform check-process|check-config|check-storage|serve-loopback|serve-loopback-tls --uid N --gid N --groups IDs [--config|--review-config ABS [--bind ADDR [--cert ABS --key ABS] [--task-text-publication] [--notify-systemd] [--session-ui]]]"
+                    "usage: cyanrex-platform check-*|init-groups|serve-loopback[-tls] --uid N --gid N --groups IDs [--config|--review-config|--group-config ABS [--bind ADDR [--cert ABS --key ABS] [--task-text-publication] [--notify-systemd] [--session-ui]]]"
                 );
                 std::process::exit(64);
             }
         };
         if check(&identity, &input).is_err() {
             match input {
+                Command::InitializeGroups(_) => {
+                    eprintln!("platform group initialization failed; no host started")
+                }
                 Command::Process => eprintln!("platform process check failed; no host started"),
                 Command::Config(_) => {
                     eprintln!("platform configuration check failed; no host started")
@@ -235,6 +255,9 @@ fn main() {
             std::process::exit(1);
         }
         match input {
+            Command::InitializeGroups(_) => {
+                println!("platform groups initialized; no host started")
+            }
             Command::Process => println!("platform process check passed; no host started"),
             Command::Config(_) => println!("platform configuration check passed; no host started"),
             Command::Storage(_) => {

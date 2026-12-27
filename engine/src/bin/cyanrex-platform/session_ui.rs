@@ -156,7 +156,7 @@ fn optional_single<'a>(headers: &'a HeaderMap, name: &str) -> Result<Option<&'a 
     Ok(value.map(HeaderValue::as_bytes))
 }
 
-fn preflight(headers: &HeaderMap, origin: &str, dest: &str) -> Result<(), ()> {
+pub(super) fn preflight(headers: &HeaderMap, origin: &str, dest: &str) -> Result<(), ()> {
     if headers.contains_key(header::AUTHORIZATION) {
         return Err(());
     }
@@ -201,7 +201,7 @@ fn error(status: StatusCode, code: &'static str) -> Response {
     response
 }
 
-async fn empty_body(mut body: Body) -> Result<(), ()> {
+pub(super) async fn empty_body(mut body: Body) -> Result<(), ()> {
     while let Some(frame) = poll_fn(|cx| Pin::new(&mut body).poll_frame(cx)).await {
         let data = frame.map_err(|_| ())?.into_data().map_err(|_| ())?;
         if !data.is_empty() {
@@ -258,7 +258,7 @@ async fn dispatch(State(state): State<UiState>, request: Request) -> Response {
     }
 }
 
-async fn response_headers(request: Request, next: Next) -> Response {
+pub(super) async fn response_headers(request: Request, next: Next) -> Response {
     let head = request.method() == Method::HEAD;
     let mut response = next.run(request).await;
     let headers = response.headers_mut();

@@ -40,6 +40,8 @@
 
 ### 显式宿主入口
 
+- [独立工作身份与自治小组](work-groups.md) · 离线工具、回环启动、三人交接与异常恢复
+
 - [普通回环 Session 与私人 Task 宿主](platform-loopback-host.md)
 - [原生 HTTPS 回环宿主](platform-loopback-tls-host.md)
 - [可选服务状态通知](platform-host-notifications.md)
@@ -113,6 +115,7 @@
 - [本人私人内容元数据索引](task-content-index.md)
 - [当前 Session 内容与字节核验](session-task-content.md)
 - [本机资料库与文件快照](local-files.md)
+- [在会话中交接文件](conversation-files.md)
 - [本地任务 payload 编辑器](editor.md)
 - [经确认的本地多文本导入](local-text-file-import.md)
 

@@ -18,6 +18,8 @@
 这是独立 POST，不自动挂接 Task，也不挂旧连接池文本／读取路由。下述 0.6.6 正文编辑切片
 只有同时启用 `--task-text-publication` 和 `--session-ui` 才调用 Task 绑定 POST。
 
+0.8.8 新增[自治小组入口](work-groups.md)。`init-groups` 仅初始化新记录，`--group-config` 配合 `--session-ui` 只加载该小组宿主的页面和请求。下文普通 Session 和审阅配置保持独立。
+
 ## 显式启动
 
 命令形状固定为：
@@ -221,7 +223,7 @@ cyanrex-platform serve-loopback --uid UID --gid GID --groups GID,...|none --revi
 
 | 字段 | 准备时记录的值 |
 | --- | --- |
-| `format_version`、`workspace_config` | 数字 `1` 和原格式 3 文件的绝对路径 |
+| `format_version`、`workspace_config` | 数字 `1` 和原格式 3 文件的绝对路径。仅[会话文件](conversation-files.md#宿主准备)使用配套格式 `2` 并增加 `files` 字段 |
 | `commands` | 独立且不拥有表的数据库登录角色，含 `role`、`role_oid` 和 `password` |
 | `owner`、`reviewers` | 一位所有者，含 `principal_id` 与 `account_id`。另列 1 至 8 位接收人，每项带同样结构的 `member` 和唯一的 `label`。身份域由工作区提供。 |
 | `policy` | 绑定的 `name` 和正整数 `version` |

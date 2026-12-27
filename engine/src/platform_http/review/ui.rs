@@ -102,15 +102,67 @@ const CENTER_ASSETS: &[Asset] = &[
     ),
 ];
 
-fn assets(messages: bool) -> impl Iterator<Item = &'static Asset> {
+const HANDOFF_ASSETS: &[Asset] = &[
+    (
+        "/platform/reviews/receipt-files.js",
+        JS,
+        "script",
+        include_str!("ui/receipt-files.js"),
+    ),
+    (
+        "/platform/reviews/file-api.js",
+        JS,
+        "script",
+        include_str!("ui/file-api.js"),
+    ),
+    (
+        "/platform/reviews/file-reference.js",
+        JS,
+        "script",
+        include_str!("ui/file-reference.js"),
+    ),
+    (
+        "/platform/reviews/file-labels.js",
+        JS,
+        "script",
+        include_str!("ui/file-labels.js"),
+    ),
+    (
+        "/platform/reviews/file-checkpoint.js",
+        JS,
+        "script",
+        include_str!("ui/file-checkpoint.js"),
+    ),
+    (
+        "/platform/reviews/file-output.js",
+        JS,
+        "script",
+        include_str!("ui/file-output.js"),
+    ),
+    (
+        "/platform/reviews/vendor/sha256.js",
+        JS,
+        "script",
+        include_str!("ui/vendor/sha256.js"),
+    ),
+    (
+        "/platform/reviews/files.css",
+        CSS,
+        "style",
+        include_str!("ui/files.css"),
+    ),
+];
+
+fn assets(messages: bool, files: bool) -> impl Iterator<Item = &'static Asset> {
     ASSETS
         .iter()
         .chain(if messages { CENTER_ASSETS } else { &[] })
+        .chain(if files { HANDOFF_ASSETS } else { &[] })
 }
 
 #[cfg(test)]
 pub(super) fn routes(origin: &str, listed: bool, threads: bool, messages: bool) -> Router {
-    workspace_routes(origin, listed, threads, messages, false)
+    workspace_routes(origin, listed, threads, messages, false, false)
 }
 
 pub(super) fn workspace_routes(
@@ -119,9 +171,11 @@ pub(super) fn workspace_routes(
     threads: bool,
     messages: bool,
     collaboration: bool,
+    files: bool,
 ) -> Router {
     let messages = threads && messages;
-    assets(messages)
+    let files = files && collaboration && messages;
+    assets(messages, files)
         .fold(Router::new(), |app, (path, ..)| app.route(path, any(serve)))
         .route_layer(middleware::map_response(page_headers))
         .with_state((
@@ -130,6 +184,7 @@ pub(super) fn workspace_routes(
             threads,
             messages,
             collaboration,
+            files,
         ))
 }
 
@@ -164,8 +219,9 @@ fn optional(headers: &HeaderMap, name: &str, allowed: &[&str]) -> bool {
 }
 
 async fn serve(
-    State((origin, listed, threads, messages, collaboration)): State<(
+    State((origin, listed, threads, messages, collaboration, files)): State<(
         Arc<str>,
+        bool,
         bool,
         bool,
         bool,
@@ -173,7 +229,7 @@ async fn serve(
     )>,
     request: Request,
 ) -> Result<Response, HttpError> {
-    let &(path, mime, dest, body) = assets(messages)
+    let &(path, mime, dest, body) = assets(messages, files)
         .find(|(path, ..)| *path == request.uri().path())
         .ok_or_else(|| HttpError::new(StatusCode::NOT_FOUND, "not_found"))?;
     if request.method() != Method::GET {
@@ -211,8 +267,23 @@ async fn serve(
             ("", "")
         };
         let workspace = if collaboration { " data-workspace" } else { "" };
-        let tag = format!(r#"<html lang="en"{roster}{flags}{center}{workspace}>"#);
-        let html = body.replacen(r#"<html lang="en">"#, &tag, 1);
+        let handoff = files && (path == CENTER || path == "/platform/reviews/receipt");
+        let channel = if handoff { " data-files" } else { "" };
+        let tag = format!(r#"<html lang="en"{roster}{flags}{center}{workspace}{channel}>"#);
+        let mut html = body.replacen(r#"<html lang="en">"#, &tag, 1);
+        if handoff {
+            html = html
+                .replacen(
+                    "</head>",
+                    r#"<link rel="stylesheet" href="/platform/reviews/files.css"></head>"#,
+                    1,
+                )
+                .replacen(
+                    "</body>",
+                    concat!(include_str!("ui/files.html"), "</body>"),
+                    1,
+                );
+        }
         std::borrow::Cow::Owned(html.replacen("<!--center-assets-->", style, 1))
     } else {
         std::borrow::Cow::Borrowed(body)

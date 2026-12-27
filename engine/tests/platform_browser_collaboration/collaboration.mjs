@@ -17,14 +17,15 @@ const read = async () => {
 };
 const emit = value => process.stdout.write(JSON.stringify(value) + "\n");
 const advance = async () => assert.deepEqual(await read(), { continue: true });
-let browser, directory, stage = "launch";
+let browser, persistent, directory, stage = "launch";
 
 async function run(config) {
   const { chromium } = await import(pathToFileURL(process.env.CYANREX_PLAYWRIGHT_MODULE).href);
   directory = await mkdtemp(join(tmpdir(), "cyanrex-collaboration-test-"));
-  browser = await chromium.launch({ executablePath: process.env.CYANREX_CHROMIUM_PATH, headless: true,
+  const launch = { executablePath: process.env.CYANREX_CHROMIUM_PATH, headless: true,
     env: { ...process.env, XDG_CONFIG_HOME: join(directory, "config"), XDG_DATA_HOME: join(directory, "data"),
-      XDG_CACHE_HOME: join(directory, "cache") } });
+      XDG_CACHE_HOME: join(directory, "cache") } };
+  browser = await chromium.launch(launch);
   const origin = new URL(config.origin).origin, task = "/platform/v1/tasks/" + config.empty_id;
   assert.equal(new URL(origin).hostname, "127.0.0.1");
   const review = "/platform/reviews/receipt", api = "/platform/v1/reviews/";
@@ -50,8 +51,15 @@ async function run(config) {
     const pages = [];
     for (let i = 0; i < people.length; i++) {
       stage = "new-context";
-      const context = await browser.newContext({ acceptDownloads: true, ignoreHTTPSErrors: false, locale: "en-US",
-        viewport: { width: i === 1 ? 390 : 1180, height: 820 } });
+      const options = { acceptDownloads: true, ignoreHTTPSErrors: false, locale: "en-US",
+        viewport: { width: i === 1 ? 390 : 1180, height: 820 } };
+      // A disposable profile preserves the reviewer's actual OPFS across a
+      // full Chrome process exit. Every run still signs out and signs in anew.
+      let context;
+      if (config.handoff && !first && i === 1) {
+        persistent = await chromium.launchPersistentContext(join(directory, "recipient"), { ...launch, ...options });
+        context = persistent;
+      } else context = await browser.newContext(options);
       const page = await context.newPage();
       page.setDefaultTimeout(8000);
       page.on("pageerror", () => errors.push("page"));
@@ -132,6 +140,7 @@ async function run(config) {
       await state(page, "unauthenticated");
       assert.ok(await page.isHidden("#review-center"));
       await page.context().close();
+      if (page.context() === persistent) persistent = undefined;
     }
   };
   const center = async page => {
@@ -348,6 +357,40 @@ async function run(config) {
   assert.deepEqual(await reviewer.locator("#thread-messages .message-body").allTextContents(), [question, answer]);
   await safety();
   emit({ phase: "discussed" }); await advance();
+  if (config.handoff) {
+    const { publishFiles, receiveFiles, resumeFiles } = await import("./files.mjs");
+    const phase = async name => { emit({ phase: name }); await advance(); };
+    const checks = { calls, phase, safety, directory, denied, scale: config.scale, mark: value => { stage = value; } };
+    // This opt-in gate adds real offline work at both ends. All normal host,
+    // byte and database assertions run identically in either mode.
+    const linked = process.env.CYANREX_TEST_LOCAL_HANDOFF;
+    assert.ok(linked===undefined || linked==="1");
+    stage="offline-export";
+    const library=linked ? await import("./library.mjs") : undefined;
+    const exported=await library?.exportLibrary(directory);
+    const large = await publishFiles({ ...checks, owner, reviewer, other, exported });
+    await signOut();
+    await phase("granted");
+    await enter(false);
+    await thread(owner, yun, [question, answer]);
+    await thread(reviewer, yun, [question, answer]);
+    await center(other);
+    const previous = await receiveFiles({ ...checks, owner, reviewer, other, large });
+    await signOut();
+    await phase("checkpoint");
+    await enter(false);
+    await thread(owner, yun, [question, answer]);
+    await thread(reviewer, yun, [question, answer]);
+    await center(other);
+    await resumeFiles({ ...checks, owner, reviewer, other, large, previous, withdraw: () => revoke(yun, "invited") });
+    await signOut();
+    stage="offline-import";
+    if (library) await library.importLibrary(directory);
+    await browser.close(); browser = null;
+    emit({ phase: "complete" });
+    return;
+  }
+  assert.equal(await owner.locator("#thread-files").count(), 0);
 
   await reviewer.click("#thread-back");
   await state(reviewer, "inbox");
@@ -427,10 +470,11 @@ async function run(config) {
 
 try { await run(await read()); }
 catch (error) {
-  const line = /collaboration\.mjs:(\d{1,4}):\d+\)?(?:\n|$)/.exec(error?.stack ?? "")?.[1];
+  const line = /(?:collaboration|files|fileScale)\.mjs:(\d{1,4}):\d+\)?(?:\n|$)/.exec(error?.stack ?? "")?.[1];
   emit({ phase: "failure", stage: stage + (line ? "-" + line : ""), check: error?.name === "TimeoutError" ? "browser-wait-timeout" : "fixture-assertion" });
   process.exitCode = 1;
 } finally {
+  await persistent?.close().catch(() => {});
   await browser?.close().catch(() => {});
   lines.close();
   if (directory) await rm(directory, { recursive: true, force: true });

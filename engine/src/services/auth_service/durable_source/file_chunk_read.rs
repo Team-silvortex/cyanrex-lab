@@ -164,7 +164,13 @@ impl DurableAuthSource {
                     .execute(&mut *tx)
                     .await?;
                 let mut context = self
-                    .begin_private_work(&mut tx, token, recipients.namespace(), recipients.scope())
+                    .begin_private_work_for_transfer(
+                        &mut tx,
+                        token,
+                        recipients.namespace(),
+                        recipients.scope(),
+                        workspace.downloads.review_source,
+                    )
                     .await?;
                 let recipient = FileAccountRef::new(context.owner, context.account_id());
                 let pending = recipients

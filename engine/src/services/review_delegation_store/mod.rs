@@ -35,6 +35,10 @@ mod schema;
 mod shape;
 mod sql_origin;
 #[cfg(unix)]
+mod thread_files;
+#[cfg(unix)]
+pub(crate) use thread_files::StoredSnapshot;
+#[cfg(unix)]
 mod thread_messages;
 #[cfg(unix)]
 mod thread_reads;

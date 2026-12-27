@@ -15,12 +15,15 @@ mod content;
 mod event;
 mod file_access;
 mod file_transfer;
+#[cfg(target_os = "linux")]
+pub mod group;
 mod identity;
 mod references;
 mod review;
 mod review_delegation;
 mod scalars;
 mod task;
+mod thread_snapshot;
 mod work;
 
 pub use artifact::*;
@@ -35,6 +38,7 @@ pub use review::*;
 pub use review_delegation::*;
 pub use scalars::*;
 pub use task::*;
+pub use thread_snapshot::*;
 pub use work::*;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
