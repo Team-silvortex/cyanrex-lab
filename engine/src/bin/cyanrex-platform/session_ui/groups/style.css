@@ -92,6 +92,9 @@ label input, label textarea, label select { font-weight: 400; }
 #work .who[open] { flex: 1 0 100%; order: 1; padding: 12px; border-radius: 12px; background: var(--light); }
 #work .who { margin-left: auto; }
 #work .who:first-child { margin-left: 0; }
+.contact-info { margin-top: 8px; }
+#group-contact { white-space: pre-wrap; user-select: all; margin: 8px 0 0; }
+#messages .post details button { margin-block: 0 10px; overflow-wrap: anywhere; }
 #roster { gap: 0; }
 #roster article + article { border-top: 1px solid var(--line); }
 #roster summary { padding: 12px 4px; min-height: 48px; }
@@ -122,6 +125,17 @@ label input, label textarea, label select { font-weight: 400; }
 .post time { display: inline-block; margin-inline-start: 12px; font-size: .78rem; }
 .post strong { color: #15605d; font-size: .9rem; }
 .post p { padding-inline-start: 1em; }
+.quotation { display: inline-block; margin-inline-start: .7em; padding: 2px 8px;
+  border-radius: 8px; background: var(--light); color: var(--accent); font-size: .82rem; }
+#panel-exchange .link-head { background: #f1f8f7; padding: 16px; border-radius: 12px; gap: 8px; }
+.link-head h2, #exchange-state, #link-preview { unicode-bidi: plaintext; }
+.link-actions button, .link-footer button { overflow-wrap: anywhere; }
+.link-footer { border-top: 1px solid var(--line); padding-top: 12px; }
+#work #link-details summary { min-height: 44px; padding-block: 10px; }
+#link-details[open] { flex-basis: 100%; }
+#work #link-details .mono { margin-bottom: 8px; }
+#link-select { width: 100%; text-overflow: ellipsis; }
+#link-preview { border-inline-start: 4px solid var(--accent); }
 .body, .preview, dialog .inset { white-space: pre-wrap; overflow-wrap: anywhere; }
 .invite-row { grid-template-columns: 1fr auto; align-items: end; }
 #invite-error { grid-column: 1 / -1; }

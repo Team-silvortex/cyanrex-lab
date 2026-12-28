@@ -1,6 +1,6 @@
 import { block, identity, node, paragraph, rawButton, short, when } from "./controls.js";
 
-function message(t,p) {
+function message(t,p,room,choosePost) {
   const entry=node("article",null,"post");
   const by=short(p.sender)+(p.on_behalf ? " · "+t("for")+" "+short(p.on_behalf) : "");
   // Attribution belongs to the message. Names and memberships can change later.
@@ -13,6 +13,19 @@ function message(t,p) {
   }
   person("postedBy",p.sender);
   if (p.on_behalf) person("for",p.on_behalf);
+  if (p.source) {
+    summary.append(node("span", t("quoteByline"), "quotation"));
+    for (const [key,value] of [["linkAuthority",p.source.authority],["groupId",p.source.group],
+      ["linkOriginal",p.source.message]]) {
+      details.append(node("span",t(key),"muted"),node("code",value));
+    }
+  }
+  if (room.exchange && p.sender.term===room.me && !p.on_behalf && !p.source) {
+    const b=rawButton(t("linkChoose"),"choose-"+p.message,"",()=>choosePost(p.message,b));
+    b.dataset.action="linkChoose";
+    b.setAttribute("aria-label",t("linkChoose")+" · "+when(p.at)+" · "+p.message.slice(-8));
+    details.append(b);
+  }
   details.ontoggle=()=>{
     if (!details.open || !entry.isConnected) return;
     // Keep the current byline in the log. Scrolling the whole page here also
@@ -61,7 +74,7 @@ function conversation(t,list) {
 
 // Keep the live composer, cursor/IME and scroll position intact. Structural changes
 // need a user-initiated refresh before the next action can use a new projection.
-export function appendUpdates({ t, state }, delta) {
+export function appendUpdates({ t, state, choosePost }, delta) {
   if (delta.changed) {
     state.changed=true;
     document.getElementById("changes").hidden=false;
@@ -78,7 +91,7 @@ export function appendUpdates({ t, state }, delta) {
   }
   const list=document.getElementById("messages");
   const follow=atEnd(list) && !list.querySelector("summary:focus");
-  for (const p of delta.messages) list.append(message(t,p));
+  for (const p of delta.messages) list.append(message(t,p,state.room,choosePost));
   if (follow) list.scrollTop=list.scrollHeight;
   else if (!atEnd(list)) {
     const jump=document.getElementById("show-latest");
@@ -89,13 +102,13 @@ export function appendUpdates({ t, state }, delta) {
   }
 }
 
-export function chat({ t, room, draft, changed, ask, change, notice, hasReceipt, field, form }, root) {
+export function chat({ t, room, draft, choosePost, changed, ask, change, notice, hasReceipt, field, form }, root) {
   const list=block("messages","messages");
   list.tabIndex=0;
   list.setAttribute("role","log");
   list.setAttribute("aria-label",t("chat"));
   list.append(paragraph(t("history")));
-  for (const p of room.messages) list.append(message(t,p));
+  for (const p of room.messages) list.append(message(t,p,room,choosePost));
   root.append(...conversation(t,list));
   requestAnimationFrame(()=>{ if (list.isConnected) list.scrollTop=list.scrollHeight; });
   const f=form("post","post",async()=>{

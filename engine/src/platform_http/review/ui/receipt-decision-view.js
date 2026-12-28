@@ -2,6 +2,15 @@ import { inputBytes } from "./receipt-contracts.js";
 
 const pin = value => value.name + " · v" + value.version;
 
+// Never interpret attachments as markup or as URLs. An empty text is distinct
+// from bytes which cannot be shown as text.
+function plainText(input) {
+  try {
+    const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(inputBytes(input));
+    if (!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/u.test(text)) return text;
+  } catch { /* Only the metadata is available for binary attachments. */ }
+}
+
 export function decisionView({ el, node, show, t, locale, fields, hint }, { cancelRevoke, revoke }) {
   function taskFields(data) {
     return fields(["task", data.task_id], ["revision", data.task_revision],
@@ -13,38 +22,111 @@ export function decisionView({ el, node, show, t, locale, fields, hint }, { canc
       ["reviewRevision", data.review_revision]);
   }
 
+  function readingRegion(label, content) {
+    const text = node("pre", content);
+    text.setAttribute("role", "region");
+    text.setAttribute("aria-labelledby", label.id);
+    return text;
+  }
+
   function judgement(data) {
-    return [fields(["verdict", t(data.verdict)]), node("p", t("comment")), node("pre", data.comment || t("noComment"))];
+    const label = node("p", t("comment"));
+    label.id = "opinion-comment-label";
+    return [fields(["verdict", t(data.verdict)]), label, readingRegion(label, data.comment || t("noComment"))];
   }
 
-  // Payloads are untrusted, including filenames and language hints. Never create a URL,
-  // run an editor or interpret markup. Decode large previews only when expanded.
+  const returnButton = el("return-to-text");
+  let reading;
+  function displayReturnButton() {
+    returnButton.hidden = reading === undefined || el("editor").hidden;
+    if (returnButton.hidden) {
+      returnButton.textContent = "";
+      returnButton.removeAttribute("aria-describedby");
+    } else {
+      returnButton.textContent = t("returnToText").replace("{n}", reading + 1);
+      returnButton.setAttribute("aria-describedby", "attachment-" + reading);
+    }
+  }
+  returnButton.addEventListener("click", () => {
+    if (returnButton.hidden) return;
+    attachments[reading]?.details.querySelector("pre")?.focus();
+  });
+
+  // Decode a preview only on expansion. Closed items retain no rendered body.
   function attachment(input, index, binding) {
-    const details = node("details");
-    const caption = node("summary", (index + 1) + ". ");
+    const details = node("details"), caption = node("summary"), preview = node("div");
+    caption.id = "attachment-" + index;
     const size = input.bytes_base64.length / 4 * 3 - (input.bytes_base64.match(/=+$/)?.[0].length ?? 0);
-    caption.append(node("bdi", binding?.filename ?? t("attachment")), " · " + size.toLocaleString(locale.value) + " " + t("bytes"));
-    details.append(caption, fields(["artifact", input.artifact_id], ["version", input.revision_id], ["digest", input.sha256]));
-    const preview = node("div");
-    details.append(preview);
-    details.addEventListener("toggle", () => {
-      preview.replaceChildren();
-      if (!details.open) return;
-      try {
-        const bytes = inputBytes(input);
-        const content = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
-        const binary = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/u.test(content);
-        preview.append(binary ? hint("binary") : bytes.length ? node("pre", content) : hint("empty"));
-      } catch { preview.append(hint("binary")); }
+    const info = node("dl"), controls = node("div"), toggle = node("button"), write = node("button");
+    info.id = caption.id + "-info";
+    controls.className = "reading-actions";
+    controls.hidden = info.hidden = true;
+    write.type = toggle.type = "button";
+    write.className = toggle.className = "link";
+    for (const button of [write, toggle]) button.setAttribute("aria-describedby", caption.id);
+    toggle.setAttribute("aria-controls", info.id);
+    function showInfo(open) {
+      info.hidden = !open;
+      toggle.setAttribute("aria-expanded", String(open));
+    }
+    toggle.addEventListener("click", () => showInfo(info.hidden));
+    write.addEventListener("click", () => {
+      if (el("editor").hidden || !details.open || !details.isConnected) return;
+      reading = index;
+      displayReturnButton();
+      (el("verdict").value ? el("comment") : el("verdict")).focus();
     });
-    return details;
+    controls.append(write, toggle);
+    details.append(caption, preview, controls, info);
+
+    function localize() {
+      caption.replaceChildren((index + 1) + ". ", node("bdi", binding?.filename ?? t("attachment")),
+        " · " + size.toLocaleString(locale.value) + " " + t("bytes"));
+      info.replaceChildren(...fields(["artifact", input.artifact_id], ["version", input.revision_id],
+        ["digest", input.sha256]).children);
+      write.textContent = t("goToOpinion");
+      toggle.textContent = t("attachmentInfo");
+    }
+    details.addEventListener("toggle", () => {
+      if (!details.isConnected) return;
+      preview.replaceChildren();
+      controls.hidden = true;
+      showInfo(false);
+      if (!details.open) {
+        if (reading === index) {
+          reading = undefined;
+          displayReturnButton();
+        }
+        return;
+      }
+      const content = plainText(input);
+      if (content) {
+        preview.append(readingRegion(caption, content));
+        controls.hidden = false;
+        return;
+      }
+      const reason = content === "" ? "empty" : "binary";
+      const message = hint(reason);
+      message.dataset.t = reason;
+      preview.append(message);
+      showInfo(true);
+    });
+    return { details, localize, write };
   }
 
-  let shownWork;
+  let shownWork, language;
+  let attachments = [];
   function displayWork(work) {
-    if (shownWork === work) return;
-    shownWork = work;
-    el("inputs").replaceChildren();
+    if (shownWork === work && language === locale.value) return;
+    language = locale.value;
+    // Keep the same scrollable nodes during translation, never across openings.
+    if (shownWork !== work) {
+      shownWork = work;
+      reading = undefined;
+      displayReturnButton();
+      attachments = work?.inputs.map((input, i) => attachment(input, i, work.manifest?.payload[i])) ?? [];
+      el("inputs").replaceChildren(...attachments.map(item => item.details));
+    }
     el("task-title").textContent = work?.title ?? "";
     el("task-meta").replaceChildren();
     el("definition").replaceChildren();
@@ -53,11 +135,13 @@ export function decisionView({ el, node, show, t, locale, fields, hint }, { canc
       ["state", t(work.status === "draft" ? "draftStatus" : work.status)]).children);
     if (work.definition) {
       const { title, summary, reference } = work.definition;
-      el("definition").append(node("h3", t("definition")), node("p", title), node("pre", summary),
+      const name = node("p", title);
+      name.id = "definition-name";
+      el("definition").append(node("h3", t("definition")), name, readingRegion(name, summary),
         node("code", pin(reference.package)), node("code", pin(reference)));
     }
-    if (!work.inputs.length) el("inputs").append(hint("noAttachments"));
-    work.inputs.forEach((input, i) => el("inputs").append(attachment(input, i, work.manifest?.payload[i])));
+    if (!attachments.length) el("inputs").replaceChildren(hint("noAttachments"));
+    for (const item of attachments) item.localize();
   }
 
   function displayRevocation(target, phase, result, chosenReviewer) {
@@ -93,6 +177,8 @@ export function decisionView({ el, node, show, t, locale, fields, hint }, { canc
     el("preview-details").replaceChildren();
     show("opinion-details", owner && !revocation);
     show("editor", phase === "review");
+    for (const item of attachments) item.write.hidden = phase !== "review";
+    displayReturnButton();
     show("preview-details", pending);
     show("back", phase === "preview" || phase === "confirming");
     el("back").textContent = t(owner ? "cancel" : "back");
@@ -124,6 +210,7 @@ export function decisionView({ el, node, show, t, locale, fields, hint }, { canc
     show("details", !start);
     show("work", work);
     el("subject").textContent = start ? "" : t(work || revocation ? "work" : "signed");
+    if (work) el("subject").append(" " + work.task_revision);
     show("revocation", revocation);
     el("revocation").replaceChildren();
     show("identifiers", selector);
@@ -144,5 +231,5 @@ export function decisionView({ el, node, show, t, locale, fields, hint }, { canc
     }
   }
 
-  return { displayDetails, invalidatePreview: () => { shownWork = undefined; } };
+  return { displayDetails };
 }

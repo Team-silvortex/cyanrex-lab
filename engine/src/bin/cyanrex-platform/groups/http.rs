@@ -108,7 +108,12 @@ async fn dispatch(State(host): State<Host>, req: Request) -> Response {
             let input: Identify = crate::config::record(&bytes).map_err(|_| Error::Invalid)?;
             serde_json::to_value(service.challenge(input.actor)?).map_err(|_| Error::Unavailable)
         } else {
-            service.apply(crate::config::record(&bytes).map_err(|_| Error::Invalid)?)
+            let response =
+                service.apply(crate::config::record(&bytes).map_err(|_| Error::Invalid)?)?;
+            if let Some(job) = service.take_exchange_job() {
+                job.spawn(Arc::downgrade(&host.service));
+            }
+            Ok(response)
         }
     });
     match task.await {

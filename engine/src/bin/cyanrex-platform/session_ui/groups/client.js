@@ -1,4 +1,4 @@
-import { id, hex, validHome, validRoom, validMessages } from "./projection.js";
+import { id, hex, validHome, validRoom, validMessages, validLink } from "./projection.js";
 
 // One proof per read or write. Only a per-operation check may persist after locking.
 // A write response can be lost after the host committed. No automatic resubmission.
@@ -13,6 +13,7 @@ async function digest(value) {
 
 export function groupClient(signer, origin, storage, send = globalThis.fetch.bind(globalThis), active = () => true) {
   const { actor } = signer;
+  const viewer = crypto.randomUUID();
   const controller = new AbortController();
   const outstanding = new Map();
   let authority = null, prefix = null;
@@ -91,14 +92,18 @@ export function groupClient(signer, origin, storage, send = globalThis.fetch.bin
     const check = command.kind === "change" ? {operation:command.operation,digest:await digest(payload)} : null;
     live();
     if (check) remember(check);
-    const {status, data} = await post("request",signed,cancel).catch(() => fail(check ? "unknown" : "unavailable"));
+    // A signed send can release text even if its local reply never arrives.
+    // It has no local ledger operation. The sender reconciles the original instead.
+    const uncertain=check ? "unknown" :
+      command.kind==="exchange" && command.step.type==="send" ? "linkSendUnknown" : "unavailable";
+    const {status, data} = await post("request",signed,cancel).catch(() => fail(uncertain));
     live();
     if (status !== 200) {
       if (errors.has(status) && data.error === errors.get(status) && Object.keys(data).length === 1) {
         if (check) forget(check);
         return fail(data.error);
       }
-      return fail(check ? "unknown" : "unavailable");
+      return fail(uncertain);
     }
     if (check) {
       if (!matches(check,data) || data.result !== "committed") return fail("unknown");
@@ -133,6 +138,25 @@ export function groupClient(signer, origin, storage, send = globalThis.fetch.bin
         || (data.changed ? "messages" in data : !validMessages(data.messages,messages))) return fail("unavailable");
       return data;
     },
+    async link(room, step, cancel) {
+      if (!room.exchange || room.me!==room.owner || room.delivery_paused) return fail("denied");
+      const data=await exchange({
+        kind:"exchange",group:room.group,term:room.me,audience:room.audience,viewer,step,
+      },cancel);
+      const releasing=step.type==="send";
+      const invalid=releasing?"linkSendUnknown":"unavailable";
+      if (!validLink(data,room,actor,authority) || (releasing && data.phase!=="sending")) return fail(invalid);
+      if (data.phase==="preview" && await digest(data.text)!==data.note.digest) return fail("unavailable");
+      if (["offered","approved","sending","sent","checking","unknown","confirmed"].includes(data.phase)) {
+        const original=room.messages.find(p=>p.message===data.note.message && p.sender.term===room.me
+          && !p.on_behalf && !p.source);
+        if (!original || encoder.encode(original.text).length!==data.note.bytes
+          || await digest(original.text)!==data.note.digest) return fail(invalid);
+      }
+      live();
+      cancel?.throwIfAborted();
+      return data;
+    },
     async read(room, archive) {
       const data = await exchange({kind:"read",group:room.group,term:room.me,archive});
       if (data.group !== room.group || data.term !== room.me || data.archive !== archive) return fail("unavailable");
@@ -141,7 +165,8 @@ export function groupClient(signer, origin, storage, send = globalThis.fetch.bin
     },
     async change(command) {
       if (command.kind !== "change" || !id(command.operation)) return fail("invalid");
-      return exchange(command);
+      return command.action.type==="quote"
+        ? exchange({...command,action:{...command.action,viewer}}) : exchange(command);
     },
     async check(check) {
       const data = await exchange({kind:"receipt",operation:check.operation,digest:check.digest});

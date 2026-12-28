@@ -1,6 +1,7 @@
 //! Independent, bounded, single-writer group ledger. The caller owns an exclusive storage
 //! handle for the entire lifetime of this service. No grant is inferred from an account,
 //! a paired device, another group, a document checksum or a previous challenge.
+pub mod exchange;
 mod proof;
 mod rules;
 
@@ -77,6 +78,7 @@ struct Trial {
 }
 
 pub struct Service<J> {
+    exchange: Option<exchange::Desk>,
     trials: BTreeMap<(WorkspaceId, EventId), Trial>,
     journal: J,
     ledger: Ledger,
@@ -138,6 +140,9 @@ impl Book {
         else {
             return Err(Error::Invalid);
         };
+        if matches!(&action,Action::Quote{source,..} if source.authority == config.authority) {
+            return Err(Error::Invalid);
+        }
         let scope = Context {
             actor: entry.proof.actor,
             operation,
@@ -249,6 +254,7 @@ impl<J: Journal> Service<J> {
             ledger,
             challenges: Challenges::default(),
             trials: BTreeMap::new(),
+            exchange: None,
             book,
             failed: false,
             last_time,
@@ -277,7 +283,19 @@ impl<J: Journal> Service<J> {
         self.last_time = at;
         let response = match request {
             Request::Home {} => self.book.home(actor, self.ledger.config.founder, at),
-            Request::Open { group } => self.book.room(group)?.open(actor, at),
+            Request::Open { group } => {
+                let room = self.book.room(group)?;
+                let mut data = room.open(actor, at)?;
+                if self
+                    .exchange
+                    .as_ref()
+                    .is_some_and(|d| d.visible(room, actor, group, at))
+                {
+                    data["exchange"] = json!(true);
+                }
+                Ok(data)
+            }
+            Request::Exchange { .. } => self.exchange_step(actor, at, request),
             Request::Sync {
                 group,
                 term,
@@ -336,6 +354,7 @@ impl<J: Journal> Service<J> {
                 return Err(Error::Stale);
             }
         }
+        let approval = self.approval(entry.proof.actor, entry.at, &request)?;
         let plan = self
             .book
             .prepare_write(&self.ledger.config, &entry, request)?;
@@ -358,14 +377,19 @@ impl<J: Journal> Service<J> {
                 return Err(Error::Full);
             }
         };
-        self.check()?;
+        if let Err(e) = self.check().and_then(|()| self.recheck(&approval)) {
+            self.ledger.entries.pop();
+            return Err(e);
+        }
         if self.journal.save(&bytes, false).is_err() || self.journal.check().is_err() {
             self.failed = true;
             return Err(Error::Unknown);
         }
         let result =
             json!({"operation":plan.scope.operation,"digest":plan.digest,"result":"committed"});
+        let scope = plan.scope;
         self.book.publish(plan);
+        self.after_publish(scope, approval);
         Ok(result)
     }
 }

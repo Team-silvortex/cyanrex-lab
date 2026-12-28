@@ -203,6 +203,14 @@ layoutTest("touch file operations confirm replacement, keep mixed line endings a
   for await (const chunk of await download.createReadStream()) chunks.push(chunk);
   assert.equal(download.suggestedFilename(), "notes.txt");
   assert.equal(Buffer.concat(chunks).toString("utf8"), raw);
+  await body.tap();
+  await body.evaluate(node => {
+    const start = node.value.indexOf("末尾");
+    node.setSelectionRange(start, start + 2);
+  });
+  await page.keyboard.press("Backspace");
+  assert.equal(await body.inputValue(), "第一行\n новая \n\n");
+  assert.equal((await f.export()).payload[0].text, "第一行\r\n новая \r\n\n");
   await pick(replace, "替换");
   await approve(page).tap();
   await confirmation(page).waitFor({ state: "detached" });
@@ -212,6 +220,32 @@ layoutTest("touch file operations confirm replacement, keep mixed line endings a
   await confirmation(page).waitFor({ state: "detached" });
   assert.equal(await body.inputValue(), "");
 }, touchscreen);
+
+layoutTest("a refused touch paste keeps the selection for the next replacement", async f => {
+  const { page } = f;
+  await page.getByTestId("task-payload-add").tap();
+  const body = page.getByTestId("editor-text");
+  await body.fill("开会前\n待定\n会议结束");
+  await page.setViewportSize({ width: 360, height: 305 });
+  assert.ok(await visibleWithoutScroll(body));
+  await body.evaluate(node => {
+    node.scrollIntoView({ block: "end" });
+    node.setSelectionRange(4, 6, "backward");
+  });
+  await page.keyboard.insertText("大".repeat(90000));
+  const notice = page.locator(".editor-notice[role=alert]");
+  await notice.waitFor();
+  assert.ok(await notice.evaluate(node => {
+    const r = node.getBoundingClientRect();
+    return r.top >= -1 && r.bottom <= innerHeight + 1;
+  }), "visible size warning");
+  assert.equal(await body.inputValue(), "开会前\n待定\n会议结束");
+  assert.deepEqual(await body.evaluate(node => [node.selectionStart, node.selectionEnd, node.selectionDirection]),
+    [4, 6, "backward"]);
+  await page.keyboard.insertText("小组讨论");
+  assert.equal((await f.export()).payload[0].text, "开会前\n小组讨论\n会议结束");
+}, touchscreen);
+
 async function seed(f, overrides = {}, title = "Layout task") {
   const item = textItem("layout_owned_text", { revision: 7, filename: "kept.ts", language: "typescript",
     text: "const count: number = 7;\n", ...overrides });

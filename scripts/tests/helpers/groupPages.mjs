@@ -70,7 +70,7 @@ export async function unlock(p,person) {
   await p.click("#unlock-key");
   await idle(p);
 }
-export async function fixture(t,founder) {
+export async function fixture(t,founder,{managedShutdown=false}={}) {
   const people=await Promise.all([founder || identity(),identity(),identity(),identity()]);
   const errors=[],requests=[];
   let persistent, browser;
@@ -82,6 +82,8 @@ export async function fixture(t,founder) {
   await host.launch();
   const {chromium}=await import(pathToFileURL(process.env.CYANREX_PLAYWRIGHT_MODULE).href);
   const launch={headless:true, executablePath:process.env.CYANREX_CHROMIUM_PATH,
+    // The interactive demo must drain both hosts before the launcher exits.
+    ...(managedShutdown?{handleSIGINT:false,handleSIGTERM:false,handleSIGHUP:false}:{}),
     env:{...process.env,XDG_CONFIG_HOME:join(host.directory,"chrome-config"),
       XDG_CACHE_HOME:join(host.directory,"chrome-cache"),XDG_DATA_HOME:join(host.directory,"chrome-data")}};
   browser=await chromium.launch(launch);

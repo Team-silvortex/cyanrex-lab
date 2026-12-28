@@ -1,13 +1,14 @@
 //! All checks here run on a prospective copy of exactly one group while the host owns
 //! its writer slot. The live view changes only after durable publication and readback.
 mod archive;
+mod exchange;
 #[cfg(test)]
 mod tests;
 mod view;
 
 use super::{Error, Result};
 use crate::models::collaboration::{
-    group::{Action, TextCopy, WorkKey},
+    group::{Action, QuoteSource, TextCopy, WorkKey},
     EventId, WorkspaceId,
 };
 use serde::Serialize;
@@ -57,6 +58,8 @@ struct Post {
     message: EventId,
     sender: Member,
     on_behalf: Option<Member>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    source: Option<QuoteSource>,
     text: String,
     at: u64,
     #[serde(skip)]
@@ -110,7 +113,7 @@ pub(super) struct Group {
     handover: Option<Handover>,
 }
 
-fn label(s: &str, limit: usize) -> Result<()> {
+pub(super) fn label(s: &str, limit: usize) -> Result<()> {
     if s.trim().is_empty()
         || s.trim() != s
         || s.len() > limit
@@ -122,7 +125,7 @@ fn label(s: &str, limit: usize) -> Result<()> {
     Ok(())
 }
 
-fn text_valid(s: &str) -> bool {
+pub(super) fn text_valid(s: &str) -> bool {
     !s.chars()
         .any(|c| c.is_control() && !matches!(c, '\r' | '\n' | '\t'))
 }
@@ -308,10 +311,14 @@ impl Group {
                     message: c.operation,
                     sender: me,
                     on_behalf,
+                    source: None,
                     text,
                     at: c.now,
                     audience: c.audience,
                 });
+            }
+            Quote { source, text, .. } if owner && self.offer.is_none() => {
+                self.quote(c, me, source, text)?;
             }
             Deliver { copy } => self.deliver(c, me, copy)?,
             Offer { target, archives } if owner && target != me.term => {

@@ -1,6 +1,6 @@
 # Project status
 
-Reviewed **2026-12-27**. Source version is **0.8.8**. The API compatibility baseline remains **0.3.0**. Fixed-slot Session-page saving requires both default-off publication/UI flags.
+Reviewed **2026-12-28**. Source baseline is **0.8.10**. The API compatibility baseline remains **0.3.0**. Fixed-slot Session-page saving requires both default-off publication/UI flags.
 
 Cyanrex is a local-first **collaboration platform** that can be self-hosted. A Task can contain notes, configuration or code. Users can edit text without running it or requesting assessment. The existing eBPF teaching workflow remains supported.
 
@@ -16,7 +16,7 @@ Cyanrex is a local-first **collaboration platform** that can be self-hosted. A T
 - **Devices in 0.8.2.** Compare [nearby fingerprints](federation-node-identity.md#recognize-nearby-fingerprints) with local pairing records and reopen a remembered identity directory. Discovery still requires confirmation. On [Android](editor.md#android-phones-and-tablets), switch between touch input and Monaco and restore a downloaded draft.
 - **Design goals.** [Group self-hosting](next-architecture.md#groups-run-their-own-collaboration-services) should work even if nobody has a Silvortex account. Individuals can opt into a [Cloud Twin](next-architecture.md#cloud-twins-and-replaceable-hosting-services), run their own hosting service or change providers. Cross-organization identities, delegated delivery and Cloud Twins still need separate acceptance tests.
 
-The December 27 [fifth review of the schema 2 network](current-capability-network.md) separates v0.8.8 tag jobs from subsequent local architecture checks. The library, owner delivery, review, confirmed downloads and independent groups have local paths. Cross-group reconciliation, helper recovery and Cloud Twins remain open. The [0.7.2 snapshot](../capability-network-2026-12-07.json) retains its original [verification scope](testing-guide.md).
+The December 27 [fifth review of the schema 2 network](current-capability-network.md) separates v0.8.8 tag jobs from subsequent local architecture checks. The library, owner delivery, review, confirmed downloads and independent groups have local paths. Version 0.8.10 adds [cross-group sharing and receipt checks](work-groups.md#cross-group-sharing) to each group page. Two loopback hosts and a separate pair of isolated Linux guests exercised two-way sharing, local work during disconnection and receipt checks. An Android 14 phone also exercised the group page in Chrome with both hosts running on one Linux computer. A private LAN check with two physical Linux hosts, helper recovery and Cloud Twins remain open. The [0.7.2 snapshot](../capability-network-2026-12-07.json) retains its original [verification scope](testing-guide.md).
 
 The mainline has an explicit low-privilege private Task host; the normal browser still edits local drafts.
 The [federated direction](federation-discovery.md) includes F0/F1a–F1o in 0.6.8 and F1p/F1q in 0.7.8. Version 0.7.9 adds three opt-in Linux commands. Use `announce-lan` to announce, `presence-lan` for a final list of peers or `watch-lan` for live updates. The [F1u Linux desktop panel](federation-discovery.md#f1u-linux-desktop-panel) stays open between timed runs. Each run requires confirmation. Candidates remain unverified.

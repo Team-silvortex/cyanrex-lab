@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { baseUrl } from "./helpers/taskPayloadEditorBrowser.mjs";
 import { interfaceLocales } from "./helpers/interfaceLocales.mjs";
+import { checkLatePicker, checkSnapshotWarning } from "./helpers/fileKeyboard.mjs";
 
 const path = "/personal/files.html";
 const worker = "/personal/files-offline.js";
@@ -28,9 +29,9 @@ before(async () => {
 });
 after(async () => { await browser?.close(); });
 
-async function open(t, mobile = false) {
-  const context = await browser.newContext(mobile ?
-    { viewport: { width: 320, height: 740 }, isMobile: true, hasTouch: true } : {});
+async function open(t, mobile = false, acceptDownloads = true) {
+  const device = mobile ? { viewport: { width: 320, height: 740 }, isMobile: true, hasTouch: true } : {};
+  const context = await browser.newContext({ ...device, acceptDownloads });
   t.after(() => context.close());
   context.setDefaultTimeout(6000);
   return context.newPage();
@@ -82,11 +83,26 @@ test("the public sign-in page opens an isolated, bookmarkable file shelf before 
   assert.equal(await page.locator("html").getAttribute("lang"), "zh-CN");
 });
 
-async function pageWithShelf(t, mobile = false) {
-  const page = await open(t, mobile);
+async function pageWithShelf(t, mobile = false, acceptDownloads = true) {
+  const page = await open(t, mobile, acceptDownloads);
   await page.goto(baseUrl + path + "#zh-CN");
   await ready(page);
   return page;
+}
+
+for (const action of ["switch", "remove", "return", "suspend", "add", "link", "open"]) {
+  test("a late file choice cannot change a different selection · " + action, async t => {
+    const page = await pageWithShelf(t, true);
+    await page.context().setOffline(true);
+    await checkLatePicker(page, action);
+  });
+}
+
+for (const acceptDownloads of [false, true]) {
+  test("snapshot export keeps unsaved edits protected · " + (acceptDownloads ? "completed" : "refused"), async t => {
+    const page = await pageWithShelf(t, false, acceptDownloads);
+    await checkSnapshotWarning(page, acceptDownloads);
+  });
 }
 
 async function makeSnapshot(page) {
@@ -112,6 +128,27 @@ async function makeSnapshot(page) {
   assert.equal(doc.title, "航行记录");
   return input(result.name, result.data);
 }
+
+test("snapshot undo history stays with the original title until a replacement is approved", async t => {
+  const page = await pageWithShelf(t);
+  const title = by(page, "title"), snapshot = await makeSnapshot(page);
+  await title.fill("航行记");
+  await title.press("End");
+  await page.keyboard.insertText("录");
+  await choose(page, "open", snapshot);
+  await go(page, "cancel");
+  await title.press("ControlOrMeta+z");
+  assert.equal(await title.inputValue(), "航行记");
+  await title.press("ControlOrMeta+Shift+z");
+  assert.equal(await title.inputValue(), "航行记录");
+  await choose(page, "open", snapshot);
+  await go(page, "confirm");
+  await title.press("ControlOrMeta+z");
+  assert.equal(await title.inputValue(), "航行记录");
+  await go(page, "export");
+  await go(page, "confirm");
+  assert.deepEqual((await download(page, "download-snapshot")).data, snapshot.buffer);
+});
 
 test("two separate offline profiles exchange a snapshot and require confirmation to save the verified original", async t => {
   const sender = await pageWithShelf(t);

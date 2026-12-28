@@ -177,7 +177,10 @@
     <fieldset id="start" class="workspace" hidden disabled>
       <section class="card">
         <h2><span class="step">1</span><label for="receipt" data-t="receipt">Paste the receipt</label></h2>
-        <textarea rows="6" id="receipt" spellcheck="false" autocomplete="off" autocapitalize="none" aria-describedby="help" required></textarea>
+        <div class="field-input">
+          <span class="field-error" id="receipt-error" aria-hidden="true" hidden></span>
+          <textarea rows="6" id="receipt" spellcheck="false" autocomplete="off" autocapitalize="none" aria-describedby="help" required></textarea>
+        </div>
         <p class="hint" id="help" data-t="help">Copy the complete JSON from the owner. Keep this receipt private.</p>
       </section>
       <section class="card">
@@ -213,18 +216,25 @@
       </section>
 
       <section class="card decision" aria-labelledby="decision">
-        <h2 id="decision"></h2>
+        <div class="heading decision-heading">
+          <h2 id="decision"></h2>
+          <button type="button" class="link" id="return-to-text" hidden></button>
+        </div>
         <fieldset id="editor" hidden>
-          <label><span data-t="verdict">Verdict</span>
-            <select id="verdict" autocomplete="off">
-              <option value="" data-t="select">Choose a verdict</option>
+          <label class="field-input"><span data-t="requiredVerdict">Verdict (required)</span>
+            <span class="field-error" id="verdict-error" aria-hidden="true" hidden></span>
+            <select id="verdict" autocomplete="off" required>
+              <option value="" data-t="select">Choose…</option>
               <option value="commented" data-t="commented">Comment only</option>
-              <option value="changes_requested" data-t="changes_requested">Request changes</option>
+              <option value="changes_requested" data-t="changes_requested">Request edits</option>
               <option value="approved" data-t="approved">Approve</option>
             </select>
           </label>
           <label for="comment" data-t="comment">Comment</label>
-          <textarea id="comment" dir="auto" autocomplete="off" spellcheck="false" rows="6" aria-describedby="comment-help count"></textarea>
+          <div class="field-input">
+            <span class="field-error" id="comment-error" aria-hidden="true" hidden></span>
+            <textarea id="comment" dir="auto" autocomplete="off" spellcheck="false" rows="6" aria-describedby="comment-help count"></textarea>
+          </div>
           <p id="count" class="hint"></p>
           <p id="comment-help" class="hint" data-t="commentHelp">A comment is required unless you approve.</p>
           <button id="preview" type="button" class="primary full" data-t="previewAction">Preview opinion</button>

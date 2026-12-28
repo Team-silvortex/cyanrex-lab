@@ -1,7 +1,7 @@
 // A timer only exists for a visible, unlocked room with no foreground action.
 // Even an aborted read keeps its slot until settlement. No writes on this path.
 export function discussionUpdates({
-  current, read, append, failed, document=globalThis.document, start=setTimeout, cancel=clearTimeout,
+  current, read, append, failed, delay=()=>8000, document=globalThis.document, start=setTimeout, cancel=clearTimeout,
 }) {
   let next, pending, paused=true, closed=false;
   const enabled=()=>!closed && !paused && !document.hidden && current();
@@ -30,7 +30,7 @@ export function discussionUpdates({
       }
     } finally {
       pending=null;
-      schedule(8000);
+      schedule(delay());
     }
   }
   function visibility() {
@@ -39,7 +39,7 @@ export function discussionUpdates({
   }
   document.addEventListener("visibilitychange",visibility);
   return Object.freeze({
-    schedule() { paused=false; schedule(8000); },
+    schedule() { paused=false; schedule(delay()); },
     pause() { paused=true; stop(); },
     close() { closed=true; stop(); document.removeEventListener("visibilitychange",visibility); },
   });

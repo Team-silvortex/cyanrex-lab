@@ -74,7 +74,7 @@ export default function TaskDraftWorkspace() {
           <label htmlFor="task-title">{t("taskDraft.taskTitle")}</label>
           <span data-testid="task-draft-status" className="meta task-draft-status">{t(dirty ? "taskDraft.unsaved" : "taskDraft.emptyStatus")}</span>
         </div>
-        <input id="task-title" ref={titleField} data-testid="task-title" value={draft.title} maxLength={256} disabled={busy}
+        <input key={generation} id="task-title" ref={titleField} data-testid="task-title" value={draft.title} maxLength={256} disabled={busy}
           placeholder={t("taskDraft.titlePlaceholder")} onChange={event => changeTitle(event.target.value)} />
       </div>
       <TaskDraftActions key={generation} busy={busy} plugins={plugins} importPayload={importPayload} downloadFor={downloadFor}>
@@ -94,7 +94,7 @@ export default function TaskDraftWorkspace() {
         </div>
         <button ref={addButton} {...editorIntent} data-testid="task-payload-add" type="button" className="button-secondary"
           disabled={busy || full} onClick={() => { if (addText()) showBody(); }}><WorkspaceIcon name="plus" size={17} />{t("taskDraft.addText")}</button>
-        <input data-testid="task-text-import" ref={textFiles} hidden type="file" multiple
+        <input key={generation} data-testid="task-text-import" ref={textFiles} hidden type="file" multiple
           accept={TEXT_FILE_ACCEPT}
           disabled={busy || full}
           onChange={event => {

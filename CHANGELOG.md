@@ -4,6 +4,11 @@ All notable changes to Cyanrex Lab are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.8.10] - 2026-12-28
+
+- [Compare two local drafts](docs/en/editor.md#compare-two-local-drafts) before replacing your work, including unsaved edits and whitespace changes. Use the keyboard to read long [file previews](docs/en/local-files.md) and return from a [review comment](docs/en/review-http.md) to your place in an attachment.
+- Share [one selected post](docs/en/work-groups.md#cross-group-sharing) between two paired groups when both Linux hosts opt in. The receiving owner can decline or review the text privately before publishing it. After a restart, check the receipt without sending again. Each group can keep working locally after revocation.
+
 ## [0.8.9] - 2026-12-27
 
 - Recheck the sender and audience of an unsent message when a discussion updates or you return to it during the same unlocked session. Late transfer updates no longer overwrite newer operations, and a delayed file list change cannot interrupt download confirmation.
@@ -1932,7 +1937,8 @@ cross-user collaboration. The frozen public API compatibility baseline remains 0
 The canonical package metadata advanced directly from `0.2.9` to `0.3.1`. Version `0.3.0` identifies
 the frozen API compatibility snapshot only; it was not a package release and must not be tagged.
 
-[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.9...HEAD
+[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.10...HEAD
+[0.8.10]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.9...v0.8.10
 [0.8.9]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.8...v0.8.9
 [0.8.8]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.7...v0.8.8
 [0.8.7]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.6...v0.8.7

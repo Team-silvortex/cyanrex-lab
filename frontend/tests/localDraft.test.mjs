@@ -17,6 +17,122 @@ const sample = (title = "行动记录 🐲", text = "小组发言\r\n검토\n") 
 const phrase = "fixture only 🔑 0123";
 const signal = new AbortController().signal;
 
+test("compare the actual items, including equal revision numbers, moves, missing items and repeated names", async () => {
+  const { compareDrafts } = await import("../src/features/tasks/localDraft/compareDrafts.ts");
+  const a = sample("Minutes", "Saturday");
+  const [minutes, plan] = a.payload;
+  const b = { ...a, payload: [{ ...minutes, text: "Sunday" }, { ...plan, id: "another" }] };
+  const original = structuredClone([a, b]);
+  const { changes, titleChanged } = compareDrafts(a, b);
+  assert.equal(titleChanged, false);
+  assert.deepEqual(changes.map(x => x.kind), ["body", "removed", "added"]);
+  assert.equal(changes[0].before, minutes);
+  assert.equal(changes[0].after, b.payload[0]);
+  assert.equal(changes[1].after, undefined);
+  assert.equal(changes[2].before, undefined);
+  assert.deepEqual([a, b], original);
+  assert.deepEqual(compareDrafts(a, structuredClone(a)), { changes: [], titleChanged: false });
+  assert.deepEqual(compareDrafts(a, { ...a, title: "" }), { changes: [], titleChanged: true });
+  assert.deepEqual(compareDrafts(a, { ...a, payload: [plan, minutes] }).changes.map(x => [x.kind, x.from, x.to]),
+    [["details", 1, 2], ["details", 2, 1]]);
+  for (const patch of [{ revision: 1 }, { language: "plaintext" }, { filename: plan.filename }]) {
+    const result = compareDrafts(a, { ...a, payload: [{ ...minutes, ...patch }, plan] });
+    assert.deepEqual(result.changes.map(x => x.kind), ["details"]);
+  }
+});
+
+test("separated passages retain exact original lines, line endings and one-sided changes", async () => {
+  const { changedPassages } = await import("../src/features/tasks/localDraft/compareDrafts.ts");
+  const part = (line, text) => ({ line, text });
+  assert.deepEqual(changedPassages("📚\r\nold\nkeep\nend", "📚\r\nnew\nnext\nkeep\n"), {
+    grouped: false, passages: [
+      { before: part(2, "old\n"), after: part(2, "new\nnext\n") },
+      { before: part(4, "end"), after: part(5, "") },
+    ],
+  });
+  assert.deepEqual(changedPassages("x\r\n\t\n\n", "x\n \n\n").passages,
+    [{ before: part(1, "x\r\n\t\n"), after: part(1, "x\n \n") }]);
+  assert.deepEqual(changedPassages("same\n", "same\n").passages, []);
+  assert.deepEqual(changedPassages("", "\r").passages, [{ before: part(1, ""), after: part(1, "\r") }]);
+  assert.deepEqual(changedPassages("abc", "abc\n").passages, [{ before: part(1, "abc"), after: part(1, "abc\n") }]);
+});
+
+test("the first changed span opens on the right page without splitting an emoji or CRLF", async () => {
+  const { firstDifference, readingPages } = await import("../src/features/tasks/localDraft/compareDrafts.ts");
+  const edge = "x".repeat(8191);
+  for (const [a, b, left, right, positions] of [
+    ["周六下午", "周日下午", "六", "日", [0, 0]],
+    [edge + "📖读", edge + "📚读", "📖", "📚", [1, 1]],
+    [edge + "\r\n", edge + "\n", "\r\n", "\n", [1, 0]],
+    [edge + "a", edge + "ab", "", "b", [0, 1]],
+    ["x".repeat(20000), "x".repeat(19999) + "!", "x", "!", [2, 2]],
+    ["\n".repeat(1024), "\n".repeat(1024) + "a", "", "a", [0, 1]],
+    ["\r\n".repeat(1024) + "日", "\r\n".repeat(1024) + "六", "日", "六", [1, 1]],
+    ["", "new", "", "new", [0, 0]],
+  ]) {
+    const { before, after } = firstDifference(a, b);
+    for (const [text, focus, value, expected] of [[a, before, left, positions[0]], [b, after, right, positions[1]]]) {
+      const { initial, pages } = readingPages(text, focus);
+      assert.equal(initial, expected);
+      assert.equal(pages.filter(p => p.range).length, 1);
+      const page = pages[initial];
+      assert.equal(page.text.slice(page.range.from, page.range.to), value);
+    }
+  }
+});
+
+test("long documents keep a bounded comparison and never omit the middle of a large change", async () => {
+  const { changedPassages } = await import("../src/features/tasks/localDraft/compareDrafts.ts");
+  const prefix = "\n".repeat(220000), before = "A\n".repeat(20000), after = "B\r".repeat(20000);
+  const result = changedPassages(prefix + before + "end", prefix + after + "end");
+  assert.equal(result.grouped, true);
+  assert.deepEqual(result.passages, [{ before: { line: 220001, text: before }, after: { line: 220001, text: after } }]);
+  assert.equal(changedPassages(prefix + "a", prefix + "b").grouped, false);
+});
+
+test("review pages preserve CRLF and surrogate boundaries with exact original line offsets", async () => {
+  const { readingPages } = await import("../src/features/tasks/localDraft/compareDrafts.ts");
+  for (const text of ["\r\n".repeat(131072), "\n".repeat(262144), "x".repeat(262144),
+    "A".repeat(8191) + "📚" + "B".repeat(8190) + "\r\nends", "图书馆".repeat(8192)]) {
+    const chunks = [];
+    const { pages, initial } = readingPages(text);
+    assert.equal(initial, 0);
+    let lines = 0;
+    for (const page of pages) {
+      assert.equal(page.skipped, lines);
+      assert.ok(page.text.length > 0 && page.text.length <= 8192 && page.text.isWellFormed());
+      if (chunks.at(-1)?.endsWith("\r")) assert.ok(!page.text.startsWith("\n"));
+      chunks.push(page.text);
+      const breaks = page.text.match(/\r\n?|\n/g)?.length ?? 0;
+      assert.ok(breaks <= 1024);
+      lines += breaks;
+    }
+    assert.equal(chunks.join(""), text);
+  }
+});
+
+test("every difference is accounted for even with duplicate lines and mixed separators", async () => {
+  const { changedPassages } = await import("../src/features/tasks/localDraft/compareDrafts.ts");
+  const parts = ["", "A\r", "\r\n", "A\n", "A", "\t ", "📚\n", "B\n"];
+  const samples = parts.flatMap(a => parts.map(b => a + b));
+  const split = value => value ? value.split(/(?<=\n|\r(?!\n))/u) : [];
+  for (const a of samples) for (const b of samples) {
+    const left = split(a), right = split(b);
+    let x = 0, y = 0;
+    for (const { before, after } of changedPassages(a, b).passages) {
+      const i = before.line - 1, j = after.line - 1;
+      assert.ok(i >= x && j >= y);
+      assert.deepEqual(left.slice(x, i), right.slice(y, j));
+      x = i + split(before.text).length;
+      y = j + split(after.text).length;
+      assert.equal(left.slice(i, x).join(""), before.text);
+      assert.equal(right.slice(j, y).join(""), after.text);
+      assert.notEqual(before.text, after.text);
+    }
+    assert.deepEqual(left.slice(x), right.slice(y));
+  }
+});
+
 test("the isolated offline preview translates every label and error in the six client languages", async () => {
   const { localDraftMessages } = await import("../src/i18n/locales/localDraft.ts");
   const { interfaceLocales } = await import("./helpers/interfaceLocales.mjs");

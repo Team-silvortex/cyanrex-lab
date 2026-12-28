@@ -1,4 +1,4 @@
-//! Proof for one dedicated review sync stream. No address selection, connection
+//! Proof for one dedicated text stream. No address selection, connection
 //! setup, Session handling, or work permission is provided by a pairing.
 use super::{boot_time, storage, NodeFingerprint, NodePublicIdentity, Transcript, Window};
 use crate::services::federation_identity::pairing::{Pairings, PeerState};
@@ -19,14 +19,16 @@ use zeroize::Zeroizing;
 
 pub const ALPN: &[u8] = b"cyanrex-review-sync/1";
 const DOMAIN: &[u8] = b"cyanrex.federation.review-sync-proof.v1\0ed25519\0";
+pub(crate) const GROUP_ALPN: &[u8] = b"cyanrex-group-text/1";
+const GROUP_DOMAIN: &[u8] = b"cyanrex.federation.group-text-proof.v1\0ed25519\0";
 const LIFETIME: Duration = Duration::from_secs(15);
 
 type Exporter = Zeroizing<[u8; 32]>;
 
-fn channel<Data>(conn: &mut ConnectionCommon<Data>) -> Result<Exporter, ()> {
+fn channel<Data>(conn: &mut ConnectionCommon<Data>, alpn: &[u8]) -> Result<Exporter, ()> {
     if conn.is_handshaking()
         || conn.protocol_version() != Some(ProtocolVersion::TLSv1_3)
-        || conn.alpn_protocol() != Some(ALPN)
+        || conn.alpn_protocol() != Some(alpn)
         || !matches!(
             conn.handshake_kind(),
             Some(HandshakeKind::Full | HandshakeKind::FullWithHelloRetryRequest)
@@ -49,15 +51,16 @@ fn channel<Data>(conn: &mut ConnectionCommon<Data>) -> Result<Exporter, ()> {
     .map_err(|_| ())
 }
 
-fn binding<S>(tls: &mut TlsStream<S>, server: bool) -> Result<Exporter, ()> {
+fn binding<S>(tls: &mut TlsStream<S>, server: bool, alpn: &[u8]) -> Result<Exporter, ()> {
     match tls {
-        TlsStream::Server(stream) if server => channel(stream.get_mut().1),
-        TlsStream::Client(stream) if !server => channel(stream.get_mut().1),
+        TlsStream::Server(stream) if server => channel(stream.get_mut().1, alpn),
+        TlsStream::Client(stream) if !server => channel(stream.get_mut().1, alpn),
         _ => Err(()),
     }
 }
 
 struct Round<'a> {
+    domain: &'static [u8],
     exporter: Exporter,
     scope: &'a [u8; 32],
     client_key: &'a [u8; 32],
@@ -71,7 +74,7 @@ impl Round<'_> {
     fn transcript(&self, server: bool) -> Transcript {
         Transcript(Zeroizing::new(
             [
-                DOMAIN,
+                self.domain,
                 if server { b"S" } else { b"C" },
                 &self.protocol.to_be_bytes(),
                 self.client_key,
@@ -134,6 +137,10 @@ impl Link {
         })
     }
 
+    pub(crate) fn revision(&self) -> u64 {
+        self.book.revision()
+    }
+
     pub(crate) fn check(&self) -> Result<(), ()> {
         let current = Pairings::read(&self.directory).map_err(|_| ())?;
         (current == self.book).then_some(()).ok_or(())
@@ -153,8 +160,29 @@ impl Link {
         scope: &[u8; 32],
         server: bool,
     ) -> Result<(), ()> {
+        self.authenticate(tls, scope, server, ALPN, DOMAIN).await
+    }
+
+    pub(crate) async fn prove_group<S: AsyncRead + AsyncWrite + Unpin>(
+        &self,
+        tls: &mut TlsStream<S>,
+        scope: &[u8; 32],
+        server: bool,
+    ) -> Result<(), ()> {
+        self.authenticate(tls, scope, server, GROUP_ALPN, GROUP_DOMAIN)
+            .await
+    }
+
+    async fn authenticate<S: AsyncRead + AsyncWrite + Unpin>(
+        &self,
+        tls: &mut TlsStream<S>,
+        scope: &[u8; 32],
+        server: bool,
+        alpn: &'static [u8],
+        domain: &'static [u8],
+    ) -> Result<(), ()> {
         let mut window = Window::new(boot_time().map_err(|_| ())?, LIFETIME);
-        let exporter = binding(tls, server)?;
+        let exporter = binding(tls, server, alpn)?;
         self.observe(&mut window)?;
         let local = self.book.local();
         let (client_key, server_key) = if server {
@@ -179,6 +207,7 @@ impl Link {
             return Err(());
         }
         let round = Round {
+            domain,
             exporter,
             client_key,
             server_key,

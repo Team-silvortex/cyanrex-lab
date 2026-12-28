@@ -4,7 +4,7 @@
 
 **Available in 0.8.8 as an optional local mode.** Start with a Linux computer and no product account. Alex and Blair write meeting notes. Casey joins later. Alex can hand the group and its archives to Casey and leave. Each person can have a different name and responsibilities in another group.
 
-This mode runs on one trusted computer over loopback. Try three independent browser profiles. **The host can read the ledger and supplies the code that opens your key.** Use a computer and page you trust. The group ledger contains plaintext. There is no end-to-end encryption. Private drafts, two-person reviews, original file grants and existing accounts stay separate.
+Each person opens their own group host over loopback on a trusted computer. Try three independent browser profiles. Version 0.8.10 adds [one-post exchanges between two paired groups](#cross-group-sharing). **The host can read the ledger and supplies the code that opens your key.** Use a computer and page you trust. The group ledger contains plaintext. There is no end-to-end encryption. Private drafts, two-person reviews, original file grants and existing accounts stay separate.
 
 ## Keep your identity safe
 
@@ -38,7 +38,9 @@ Run `"$host" init-groups "${identity[@]}"` once for a new installation. It creat
 
 When the host prints `platform loopback host ready`, open `http://127.0.0.1:17483/platform/` locally. Stop it with Ctrl+C or SIGTERM. The example uses the offline tool's default address. At creation you can choose `127.0.0.1` or `[::1]` and port 1024–65535. For [HTTPS](platform-loopback-tls-host.md), select the matching `https` origin in advance, use `serve-loopback-tls` and pass `--cert ABS --key ABS` before `--session-ui`. Scheme, address and port must match the original configuration.
 
-`--group-config` requires `--session-ui` and takes this entry point exclusively. It cannot be combined with `--config`, `--review-config` or `--task-text-publication`. The ordinary host has groups off. Group mode requires no application database, imports no existing workspace and does not expose a LAN listener.
+**Got a 403 before the identity screen?** Opening a link from another app can send `Sec-Fetch-Site: cross-site`. The group host rejects that navigation. On the computer running your host, open a new tab and type the address from your own configuration, including `/platform/`, in the address bar. Check the address before selecting your identity file. On Android, `127.0.0.1` refers to the phone itself.
+
+`--group-config` requires `--session-ui` and takes this entry point exclusively. It cannot be combined with `--config`, `--review-config` or `--task-text-publication`. The ordinary host has groups off. Group mode requires no application database and imports no existing workspace. Its pages and signed requests stay on loopback.
 
 ## Hand over meeting notes with three people
 
@@ -68,6 +70,94 @@ For members with the same name, use the suffix to distinguish rows and check the
 - Lock before switching users. Leaving the page or 15 minutes without activity locks the view and clears unsent text. After suspension, the page checks elapsed time before acting on the first input or processing a reply. A change sent before locking may have been recorded. Unlock and check its receipt. After restart, reopen with the original credential. Current membership determines access. Confirmed reading receipts survive restart. Reopen any unconfirmed copy.
 - Stop the host before protecting a matching, up-to-date copy of the configuration and ledger together. Only one writer may hold the directory. Check storage and time if startup fails because of missing data, an integrity error or a clock moving backwards. Avoid reinitialization, manual edits and overwriting with stale backups. Whole-directory rollback can go undetected and may restore revoked access.
 
+## Cross-group sharing
+
+**Experimental in 0.8.10. Both hosts must opt in.** Editorial (A) and Proofreading (B) open their own group pages. Each controls its own members, posts and history. Each host can configure one pair of groups and their named owners. Without this configuration local work continues and the **Other group** tab stays hidden.
+
+### Share one post as an owner
+
+1. In your group open **My ID → Group contact details**. Compare these three public identifiers with the other operator over a trusted channel. Follow the setup below. Keep your credential, passphrase, ledger and host file private.
+2. Post your own minutes in Discussion. Expand the byline and choose **Select for sharing**, or choose the post later in **Other group**. Selecting a post or switching tabs starts no connection and sends no text. Only your direct posts from your current membership qualify, up to 4096 UTF-8 bytes each. Other members' messages, delegated posts, quotations and archives are excluded.
+3. A selects **Wait for connection** and verifies the nodes, host, group and owner IDs. B checks the same details and selects **Connect to group** within 60 seconds. Either side can then propose a post, one at a time. Each host shares the owner term ID, member count and roster revision. The roster stays local.
+4. A chooses **Ask to share**. The first request contains the original message ID, byte count, digest and round ID. A digest can reveal a predictable short sentence. B can decline or **Allow preview**. After A checks the original and confirms **Send text**, both hosts check consent again. B's owner can then read the preview.
+5. B checks the local audience, then chooses **Post to this group** or withdraws. B's owner signs the local post. Its byline says **Shared from another group**, with the source host, group and message IDs in the details. A can open **Check identities and receipt** for the recorded message ID. To reply, reverse the speaking roles.
+
+**When interrupted, check first.**
+
+- **Sender A** may lose the local reply after confirming a send. The text may already have arrived. The page shows the original message ID. Select **Refresh**, reopen the group and return to cross-group sharing. The same unlocked window and membership term can restore the original selection. After a lock or restart select the original yourself. Reconnect if needed and choose **Check receipt only**. This never resends the body.
+- **Receiver B** can lose the reply to a local publication. Use **Check receipt** with the original browser and identity.
+
+The receiver compares source host, group, message ID and content. Identical text in a new post counts separately. No match does not tell you whether the text arrived. A receipt reports what the other host recorded. It cannot establish that a member read the post or prove acceptance to a third party.
+
+### Configure both hosts
+
+Complete the [FD05 two-node pairing](federation-node-identity.md#f2f-pair-two-nodes) first. Use `cyanrex-pair show` on each side to verify active records, both node fingerprints and matching protocol versions. Use the current local registry `revision` on each side. The numbers can differ. A pairing alone grants no group access.
+
+Stop both hosts and secure a consistent backup of each configuration and ledger. Merge the **`exchange` field** from the corresponding example into each existing top-level configuration. Keep `schema_version`, `origin`, `authority` and `founder` unchanged. Replace the uppercase placeholders. Use your own card's `peer_group` and `peer_owner` for `group` and `owner`. Use all three fields of the other card under their original names. Replace `PIN_A` and `PIN_B` with the full verified node fingerprints. Adjust paths, addresses, interfaces, port, protocol and revisions. The label is local.
+
+**A waits**
+
+```json
+{
+  "exchange": {
+    "group": "GROUP_A",
+    "owner": "OWNER_A",
+    "peer_authority": "AUTHORITY_B",
+    "peer_group": "GROUP_B",
+    "peer_owner": "OWNER_B",
+    "label": "Proofreading",
+    "directory": "/home/alex/node-a",
+    "local_node": "PIN_A",
+    "peer_node": "PIN_B",
+    "revision": 4,
+    "protocol": 3,
+    "endpoint": {
+      "role": "listen",
+      "local_ip": "192.168.1.10",
+      "peer_ip": "192.168.1.11",
+      "port": 4443,
+      "interface": "enp3s0",
+      "cert": "/home/alex/private/group-chain.pem",
+      "key": "/home/alex/private/group-key.pem"
+    }
+  }
+}
+```
+
+**B connects**
+
+```json
+{
+  "exchange": {
+    "group": "GROUP_B",
+    "owner": "OWNER_B",
+    "peer_authority": "AUTHORITY_A",
+    "peer_group": "GROUP_A",
+    "peer_owner": "OWNER_A",
+    "label": "Editorial",
+    "directory": "/home/blair/node-b",
+    "local_node": "PIN_B",
+    "peer_node": "PIN_A",
+    "revision": 7,
+    "protocol": 3,
+    "endpoint": {
+      "role": "connect",
+      "local_ip": "192.168.1.11",
+      "peer_ip": "192.168.1.10",
+      "port": 4443,
+      "interface": "enp4s0",
+      "ca": "/home/blair/private/editorial-ca.pem"
+    }
+  }
+}
+```
+
+- `directory` holds the local node identity and pairing registry. A's dedicated TLS certificate must contain the listening IP in its IP SAN. Keep its key separate from the node signing key. B supplies its trusted CA. Follow the same private PEM path and permission rules as for pairing. Leave system trust unchanged.
+- On two Linux machines use the same private subnet, explicit local interface names and private IPv4 addresses. Use an available port from 1024 through 65535. For a single-computer exercise use separate directories and browser ports, use `127.0.0.1` in both IP fields on both sides, omit both `interface` fields and use a certificate matching loopback.
+- Restart with the original command. Never repeat `init-groups`. Each browser still opens its own loopback address. Only an explicit owner action starts a separate TLS 1.3 exchange that verifies the paired nodes and group bindings. There is no automatic discovery, connection or retry. If the configured interface or certificate file was unavailable at startup, restore it and confirm **Wait for connection** or **Connect to group** again on the same page. Stop and remove `exchange` to resume local use with this build. Earlier binaries may be unable to read a ledger containing quotations.
+- Keep the panel visible. A connection lasts up to five minutes. About 20 seconds without a foreground check, a membership change, starting a handover, a registry change or a restart ends that exchange. The final consent check and the wait for text each have a separate 10-second limit. Owners can take longer to read the preview. Recheck both configurations after key rotation, an ownership change or a registry update. Revocation cannot recall data delivered or in flight.
+- Both hosts can read released text. They verify their respective local owner signatures and each other's node identities. Peers cannot write the other ledger. The receiving host returns the message ID after local publication and storage verification. This path excludes Internet traversal, shared timelines, attachments and instant revocation during a network partition.
+
 ## Limits and local verification
 
 Each host supports up to 16 groups. Group names and member aliases have limits of 128 and 96 UTF-8 bytes respectively. Each group allows 32 members and pending invitations combined, 32 posting delegations, 512 messages of up to 4096 UTF-8 bytes each and 32 archives of up to 256 KiB of text each. Ordinary writes stop at 4096 entries or 16 MiB. Extra space is reserved for departure, revocation and completing an existing handover. Hard limits are 6144 entries and 20 MiB. There is no automatic rotation.
@@ -80,4 +170,35 @@ node --test scripts/tests/work*.test.mjs
 bash scripts/test-platform-browser-groups.sh --with-draft
 ```
 
-These checks use isolated temporary directories and synthetic material. They cover offline identity creation, three users in two groups, membership changes during delivery, withdrawal and readmission, handover, lost acknowledgements, locking and cold restarts. Host tests also check the limits of 16 groups, 32 membership slots and 32 archives and reject a handover missing the last archive check. The same key can own a group on one local host and join a group of the same name on another. Removal on one leaves the other unchanged. The browser suite also checks keyboard focus, same-name members, long previews, delayed responses, double text size in six languages and forced colors. Narrow views use desktop Chrome emulation. Physical phones, screen reader speech, cross-node synchronization and long-running large installations remain unverified.
+These checks use isolated temporary directories and synthetic material. They cover offline identity creation, three users in two groups, membership changes during delivery, withdrawal and readmission, handover, lost acknowledgements, locking and cold restarts. Host tests also check the limits of 16 groups, 32 membership slots and 32 archives and reject a handover missing the last archive check. The same key can own a group on one local host and join a group of the same name on another. Removal on one leaves the other unchanged. The browser suite also checks keyboard focus, same-name members, long previews, delayed responses, double text size in six languages and forced colors. The suite emulates narrow screens in desktop Chrome. Screen reader speech, cross-machine synchronization and sustained use at scale remain unverified.
+
+A separate check used Chrome 159 on an Android 14 phone. The proofreading group’s owner wrote a reply, declined a request, withdrew consent before the text was sent and published a preview to the group. After both hosts restarted, the owners reconnected and verified both receipts without duplicating a post. Both groups could still write locally after one side revoked the pairing. The phone accessed its group page through a temporary ADB connection. Both hosts ran on one Linux computer. The test supplied a synthetic identity file and text through browser automation. It did not cover the Android file picker or manual keyboard input.
+
+The regular group-page suite `workGroupPeer.browser.mjs` also requires `/usr/bin/openssl` and `/usr/bin/setpriv`. It uses temporary certificates and the actual pairing tools to connect two Linux loopback processes. It checks both directions, refusal, identical text under distinct IDs, revocation, membership changes, recovery after restart, mismatched groups, locking and fresh confirmation after restoring a certificate file.
+
+Two isolated Linux guests on virtual Ethernet each ran their own Chrome and local host. Both owners used the regular group page to share and confirm notes in both directions, lock the pages and verify the saved posts after restarting their hosts and unlocking again.
+
+A separate exercise used the production client modules directly. When the sender went offline after the other owner received a preview, that owner could still publish the delivered text. Both groups wrote locally and restarted offline. On explicit reconnection a receipt lookup found a single quotation without retransmission. Both groups kept writing after the receiver revoked the pairing, and the revocation survived a restart. Both exercises used synthetic notes and previously paired nodes. Two physical machines on a private LAN still need verification.
+
+## MS06 local experiment
+
+**Development use only.** One console lets you play both group owners. Each group has two synthetic members, a separate Linux loopback host, work credentials and its own journal. The console uses preset minutes. Closing the window normally or pressing Ctrl+C stops the hosts and cleans up the temporary directories. For each owner’s regular page, see [Cross-group sharing](#cross-group-sharing).
+
+From the repository root, set the browser variables above and use Node 22 or later, Playwright 1.62.1 and local Chrome. No product sign-in, database or existing group configuration is needed. If you use a custom Cargo target directory, point `CYANREX_TEST_GROUP_BINARY` to the built executable.
+
+```bash
+cargo build --manifest-path engine/Cargo.toml --locked --bin cyanrex-platform
+node scripts/group-demo.mjs
+```
+
+1. In the editors' panel choose **申请转述** (request a quotation). In the proofreaders' panel choose **拒绝** (decline). Check that the text did not arrive. Only the local owner's own examples are eligible. Members' internal notes and incoming quotations stay local.
+2. Request again and choose **同意接收** (accept). Choose **暂停交换** (pause), then **补一条示例** (add a sample) in each group. The proofreaders can choose **撤回同意** (withdraw consent). Choose **恢复交换** (resume). Both additions remain local and the old request stays withdrawn.
+3. Request and accept again. Select the checkbox to lose the next acknowledgement and choose **确认转述** (confirm) as the sender. The proofreaders have a copy while the sender still sees an unknown result. Choose **只核对回执** (check receipt only). Verify there is still one copy, then try the other direction.
+
+Run `node scripts/group-demo.mjs --check` without a display. The full group browser suite also runs `workGroupExchange.browser.mjs` for identically named groups, a stopped host, removal and readmission, two lost replies and cold restarts on both sides. A new process requires fresh consent. For a previously shared post the receiving group checks the original operation and digest against its durable receipt. Two distinct posts with identical text count separately.
+
+**What can withdrawal prevent?** Before sending, withdrawal keeps the text in the source group. The full suite also pauses after the receiving owner signs and before local publication. If a member joins then, the host rejects publication to the changed audience. If the receiving group withdraws then, its history also stays unchanged. In both cases the text has already reached the receiving process and the sender sees an unknown outcome.
+
+**What this verifies.** The fixture pins both groups' scopes. Two processes exchange notices and receipts over short-lived loopback TCP connections. A notice contains identifiers and digests. The body crosses only after both approvals. Each side uses existing signed operations on its own host and checks the authority, group, owner term and membership. The receiving owner quotes the selected text under their own identity, up to 4096 UTF-8 bytes including attribution. The sender gains no membership. Delivered copies cannot be recalled.
+
+The console can see both synthetic histories. The exchange processes keep approvals and pending checks in memory. The connection trusts the local fixture. FD05 pairing and encrypted cross-machine transport are separate work. Two physical machines, immediate revocation during a partition, merged history, snapshots and original files remain unverified.

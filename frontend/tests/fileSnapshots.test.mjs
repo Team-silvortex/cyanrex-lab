@@ -158,9 +158,11 @@ test("cancellation before and during an outstanding read never accepts a late di
 test("every independent file shelf locale includes all local confirmation and error messages", () => {
   assert.deepEqual(Object.keys(fileMessages).sort(), [...interfaceLocales].sort());
   const keys = Object.keys(fileMessages.en).sort();
-  assert.equal(keys.length, 76);
+  assert.equal(keys.length, 77);
+  assert.ok(keys.includes("missingName"));
   for (const code of interfaceLocales) {
     assert.deepEqual(Object.keys(fileMessages[code]).sort(), keys);
+    assert.notEqual(fileMessages[code].missingName, fileMessages[code].invalid, code + ".missingName");
     assert.match(fileMessages[code].handoffHint, /\.cyanrex\b/u, code + ".handoffHint");
     for (const key of keys) {
       const text = fileMessages[code][key];

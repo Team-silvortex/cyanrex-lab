@@ -2,10 +2,23 @@
 
 [简体中文](../zh-CN/development-order.md) · [Project status](project-status.md) · [Capability network](current-capability-network.md) · [Target architecture](next-architecture.md)
 
-**Discussion draft, 2026-12-27**
+**Discussion draft, 2026-12-28**
 
 Start with one person returning to work the next day. Then let two people finish a handoff. Carry the same workflow into groups and across nodes.
 **How should new requests enter the queue?** Fix data loss, unauthorized access and regressions first. Then favor connecting existing capabilities, one demonstrable outcome at a time. A new design should address a specific obstacle in the current step.
+
+## Take each feature through prototype → usable product → generalization → polish
+
+When few precedents exist, start by naming the biggest uncertainty and a result that would disprove the idea. Each feature advances independently. Keep scoring implementation, integration and verification separately in the capability network using observed results.
+
+| Stage | Question to answer | Example from [local draft comparison](editor.md#compare-two-local-drafts) |
+| --- | --- | --- |
+| Prototype | Does a small example expose the problem? | Two people each edit the same minutes once. The titles and revisions match, the meeting times differ and Alex has one extra private note. What would a title alone reveal? |
+| Usable product | Can someone finish, cancel, reopen and verify the result from the regular entry point? | Exchange actual JSON downloads between two offline browser profiles. Compare, cancel and restart to check both copies. Separately check that replacing a draft still needs a deliberate save |
+| Generalization | What can a second workflow share? Which decisions stay separate? | Reuse the read-only comparison after a save interruption. Keep separate confirmations for replacing the open draft and choosing the revision to retain |
+| Polish | What reproducible problem improved? What guards against regressions? | Check that Enter on reading controls cannot confirm a replacement. Switch among 32 long items and check narrow screens, double text size and six languages |
+
+Record the scope of each check. The example uses files that people select and exchange manually. It exercises local operations in WK11 and E100. Step six uses separate synthetic minutes to test individual quotations, deduplication on reconnection and unilateral withdrawal in MS06.
 
 ## Start with one meeting
 
@@ -18,6 +31,7 @@ Use the same minutes, a whiteboard photo, a 20 GiB recording and a private note 
 | **3 · Locally checked** | Blair reviews that revision, Alex explicitly accepts it and revoking Casey leaves Blair unaffected | Check the different rights to share, discuss and decide with the fewest participants |
 | **4 · Locally checked in 0.8.8** | Blair can inspect the snapshot before obtaining and confirming access to the original | Verify the peer, size, destination and interruption handling before moving large files |
 | **5 · Locally checked in 0.8.8** | Three independent work IDs can collaborate, deliver, hand over a group and restart on one computer | Check membership, posting delegation and custody separately |
+| **6 · Regular pages connected, two machines pending** | Owners can exchange one post at a time, refuse or reconcile after restart on their own pages | Check independent membership, pairing and durable receipts |
 
 Local files and local drafts have separate entry points. Step 1 preserves how someone organizes files. Step 2 hands off the minutes as text. They can be built independently. Daily loss of personal work takes priority.
 
@@ -59,13 +73,19 @@ Follow [Files in a conversation](conversation-files.md). The owner selects one i
 
 Follow [work identities and self-managed groups](work-groups.md). Three offline credentials enter a Linux loopback host without product sign-in. Invite, post and withdraw delegations independently across two groups. A member who leaves and rejoins sees discussion only from the latest admission.
 
-Deliver the saved meeting notes from Local draft. The incoming owner checks each archived revision before accepting. Stop, restart and unlock again. Check that the former owner has left and other groups are unchanged. Also test lost receipts, unsent text across membership changes and access after cancelling a handover. These checks cover a trusted local host with plaintext records. Custom hierarchies, joint recovery and cross-node cooperation remain open.
+Deliver the saved meeting notes from Local draft. The incoming owner checks each archived revision before accepting. Stop, restart and unlock again. Check that the former owner has left and other groups are unchanged. Also test lost receipts, unsent text across membership changes and access after cancelling a handover. These checks cover a trusted local host with plaintext records. Custom hierarchies and joint recovery remain open.
+
+## 6　Exchange minutes between two independent groups
+
+Can each group retain its own membership and history while sharing one mutually approved post? Try the [MS06 local experiment](work-groups.md#ms06-local-experiment). Stay at the prototype stage if a refusal still lets the body through, a rejoining member inherits an old approval or a lost reply causes a duplicate.
+
+**Product stage.** The owners use their own [group entry points](work-groups.md#cross-group-sharing). Local tests use two independent Linux hosts, FD05 pairing, TLS 1.3 and separate work credentials. Each group keeps its own timeline and can work while the other is offline. The receiving owner decides whether to publish after previewing the text. Synthetic samples cover reconciliation after disconnection in E180 and independent refusal in E181. The published capability network keeps its previous calibration.
 
 ## What comes next
 
 | Order | When to start and what to demonstrate |
 | --- | --- |
-| 6 · MS06 · Collaborate across autonomous nodes | Once a group can work on its own, disconnect two nodes, continue locally, reconcile on reconnection and revoke access on one side. Start with text, then snapshots, then originals on demand |
+| 6 · MS06 · Product verification | Check private LAN pairing, revocation, independent work offline and receipt-only recovery on two authorized Linux machines before E182 snapshots or originals on demand |
 
 Use the same permission checks for manual actions and new LeseLang actions at each step. A personal assistant acts under an individual's delegation. An independent participant acts under membership. Revoke one and check the other separately.
 Defer complex hierarchies, multi-party recovery, cloud twins and additional plugins until a concrete use case needs them. Preserve the eBPF example and compatibility tests.

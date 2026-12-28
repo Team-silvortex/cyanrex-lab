@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>跨组纪要 · Cyanrex 本机演练</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="view.js"></script>
+</head>
+<body>
+  <header>
+    <div><strong><span class="mark" aria-hidden="true"></span>Cyanrex</strong>本机演练</div>
+  </header>
+  <main aria-busy="true">
+    <div class="bar">
+      <div>
+        <h1>跨组纪要</h1>
+        <p>在一台电脑上分别扮演两组负责人。两组各自保存记录，只转述选中的一条。</p>
+      </div>
+      <button id="pause" type="button" disabled>暂停交换</button>
+    </div>
+    <p id="status" role="status">正在打开两个临时小组…</p>
+    <p id="error" role="alert" hidden>演练已停止。请在项目根目录重新运行 <code>node scripts/group-demo.mjs</code>。</p>
+    <div id="groups"></div>
+    <footer>
+      <label><input type="checkbox" id="lose">下次转述时模拟回执丢失</label>
+      <p>仅使用合成样本 · 关闭窗口后清理本次演练数据</p>
+    </footer>
+  </main>
+</body>
+</html>

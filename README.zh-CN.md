@@ -16,7 +16,7 @@ Cyanrex 是一个自托管的协作与教学平台。你可以在手机、平板
 
 [重看 13 秒](.github/media/stargazing-zh.webp) · [静态图](.github/media/stargazing-zh.png) · [示例 JSON](examples/stargazing-zh.json)
 
-版本：`0.8.9`
+版本：`0.8.10`
 
 演示使用真实审阅界面和离线示例数据。**双人会话需要宿主单独启用消息功能。**
 默认 Docker 环境可以体验本地草稿和教学应用。

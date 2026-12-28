@@ -144,6 +144,7 @@ fieldset > .file-actions button.primary { margin-left: auto; }
 .file-list { padding: 7px; max-height: min(68vh, 760px); overflow: auto; overscroll-behavior: contain; }
 .file-list button {
   width: 100%;
+  scroll-margin-block: 7px;
   display: grid;
   grid-template-columns: auto minmax(0,1fr) auto;
   gap: 14px;
@@ -214,7 +215,12 @@ dialog {
 dialog[open] { display: flex; flex-direction: column; }
 dialog::backdrop { background: #123d4459; }
 dialog h2 { padding: 24px 24px 0; }
+dialog h2:focus-visible { outline-offset: -3px; }
 .popup-content { padding: 16px 24px; overflow: auto; display: grid; gap: 16px; }
+/* A wrapped footer can leave less than one message visible. Let the entire
+   dialog scroll on storage errors, keeping previews independently scrollable. */
+.popup-content.storage-feedback { flex: none; overflow: visible; }
+.storage-feedback [role="alert"], dialog footer button { scroll-margin-block: 7px; }
 .popup-content > *, dialog footer > * { min-width: 0; }
 .popup-content p:not([role="alert"]) { color: var(--muted); }
 .popup-content .detail-name { color: var(--ink); font-weight: 600; }

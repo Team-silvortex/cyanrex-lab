@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
   addOriginals, checkName, estimateSnapshot, linkOriginal, MAX_SNAPSHOT_BYTES, openSnapshot, pendingBytes,
   prepareSnapshot, renameEntry, type Item, type Progress, type Snapshot,
@@ -40,8 +40,15 @@ function requestDownload(file: File) {
 
 export function useFileCollection(initialTitle: string, saved?: CollectionDraft) {
   const [title, setTitle] = useState(saved?.title ?? initialTitle);
+  const [titleGeneration, setTitleGeneration] = useState(0);
   const [items, setItems] = useState<Item[]>(() => Array.from(saved?.entries ?? []));
-  const [index, selectIndex] = useState(0);
+  const [index, setIndex] = useState(0);
+  const [pickerGeneration, retirePickers] = useReducer((n: number) => n + 1, 0);
+  function selectIndex(position: number) {
+    // The same index can refer to another file after removal or shelf replacement.
+    setIndex(position);
+    retirePickers();
+  }
   const [dialog, setDialog] = useState<Sheet>();
   const [error, setError] = useState<FileFailure>();
   const [notice, setNotice] = useState<Notice>();
@@ -51,7 +58,7 @@ export function useFileCollection(initialTitle: string, saved?: CollectionDraft)
   const mounted = useRef(true);
   const active = items[index];
   const normalized = title.trim();
-  // An export receipt is independent of a private save. Live File links are never durable.
+  // A download request cannot confirm a local save. Live File links are never durable.
   const modified = saved ? normalized !== saved.title || items.length !== saved.entries.length ||
     items.some((item, i) => {
       const prior = saved.entries[i];
@@ -70,6 +77,7 @@ export function useFileCollection(initialTitle: string, saved?: CollectionDraft)
     mounted.current = true;
     const leave = () => {
       jobs.cancel();
+      retirePickers();
       setDialog(undefined);
       setNotice(undefined);
       setError(undefined);
@@ -145,6 +153,8 @@ export function useFileCollection(initialTitle: string, saved?: CollectionDraft)
   }
 
   function load(doc: Snapshot) {
+    // A matching display title must not carry the previous shelf's native undo stack.
+    setTitleGeneration(value => value + 1);
     setItems(doc.entries);
     setTitle(doc.title);
     setDirty(false);
@@ -224,7 +234,6 @@ export function useFileCollection(initialTitle: string, saved?: CollectionDraft)
     if (jobs.busy() || (dialog?.kind !== "prepared" && dialog?.kind !== "copy")) return;
     try {
       requestDownload(dialog.kind === "prepared" ? dialog.snapshot : dialog.file);
-      if (dialog.kind === "prepared" && dialog.selected.length === items.length) setDirty(false);
       setDialog(undefined);
       setNotice(dialog.kind === "prepared" ? "snapshotRequested" : "requested");
     } catch { setError("download"); }
@@ -262,7 +271,7 @@ export function useFileCollection(initialTitle: string, saved?: CollectionDraft)
   }
 
   return {
-    title, items, index, active, dialog, error, notice, work, invalid, size, modified,
+    title, titleGeneration, items, index, pickerGeneration, active, dialog, error, notice, work, invalid, size, modified,
     select(position: number) { clear(); selectIndex(position); },
     rename(text: string) { clear(); setTitle(text); setDirty(true); },
     add, open, move, show, cancel, load, edit, remove, verify, prepare, save, share, preview, cover,

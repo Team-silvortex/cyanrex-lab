@@ -1,19 +1,24 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import Brand from "../../../components/Brand";
 import WorkspaceIcon from "../../../components/WorkspaceIcon";
 import { localDraftMessages, type LocalMessages } from "../../../i18n/locales/localDraft";
 import type { Locale } from "../../../i18n/translations";
 import { MAX_TASK_PAYLOAD_ITEMS } from "../taskDraft";
+import { useTextEdit } from "../../editor/useTextEdit";
+import { useDialogFeedback, useUnlockFeedback } from "../../personal/formFeedback";
 import { useLocalDraft, type LocalEditor } from "./useLocalDraft";
+import DraftComparison from "./DraftComparison";
 import { isPersonalLocale, languages, preferred } from "../../personal/language";
 
 type Props = { state: LocalEditor; m: LocalMessages; locale: Locale };
 const version = (m: LocalMessages, number: number) => m.version.replace("{n}", String(number));
 const savedTime = (time: number, locale: Locale) => new Date(time).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
 
-function KeyInput({ m, repeat = false, disabled }: { m: LocalMessages; repeat?: boolean; disabled: boolean }) {
+function KeyInput({ m, repeat = false, disabled, input }: {
+  m: LocalMessages; repeat?: boolean; disabled: boolean; input?: ReturnType<typeof useUnlockFeedback>["input"];
+}) {
   return <label className="local-key">{repeat ? m.repeat : m.key}
-    <input type="password" name={repeat ? "repeat" : "phrase"} required autoComplete="off" maxLength={1024}
+    <input {...input} type="password" name={repeat ? "repeat" : "phrase"} required autoComplete="off" maxLength={1024}
       spellCheck={false} disabled={disabled} data-testid={repeat ? "personal-repeat" : "personal-key"} />
   </label>;
 }
@@ -21,11 +26,24 @@ function KeyInput({ m, repeat = false, disabled }: { m: LocalMessages; repeat?: 
 function Review({ state: s, m }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
+  const { attempt, submitted, feedback, headingProps, actionId } = useDialogFeedback(s.error, s.busy);
+  // Close before unmount so the browser can restore the opener. Some browsers
+  // reset the selection on refocus. Keep only coordinates for the title or body.
+  useLayoutEffect(() => {
     const dialog = ref.current!;
+    const field = document.activeElement;
+    const selection = field instanceof HTMLTextAreaElement || (field instanceof HTMLInputElement && field.type === "text")
+      ? { field, start: field.selectionStart, end: field.selectionEnd, direction: field.selectionDirection,
+        top: field.scrollTop, left: field.scrollLeft } : null;
     dialog.showModal();
     cancel.current?.focus();
-    return () => dialog.close();
+    return () => {
+      dialog.close();
+      if (selection && document.activeElement === selection.field) {
+        selection.field.setSelectionRange(selection.start, selection.end, selection.direction ?? undefined);
+        selection.field.scrollTo(selection.left, selection.top);
+      }
+    };
   }, []);
   const labels = {
     first: [m.first, m.setup, m.save], remove: [m.remove, m.removeNote, m.remove],
@@ -37,47 +55,56 @@ function Review({ state: s, m }: Props) {
   const [title, text, action] = labels[s.prompt!];
   const choice = s.edition;
   const copy = s.prompt === "handoff" ? s.handoffItem : undefined;
-  const target = choice?.draft ?? s.incoming ?? s.draft;
-  return <dialog ref={ref} aria-labelledby="review-label" aria-describedby="review-detail" onCancel={event => {
-    event.preventDefault();
-    if (!s.busy) s.close();
-  }}>
-    <form onSubmit={event => {
+  const incoming = s.prompt === "replace" && s.incoming;
+  const target = choice?.draft ?? s.draft;
+  return <dialog ref={ref} className={incoming ? "draft-import" : undefined} aria-labelledby="review-label"
+    aria-describedby="review-detail" aria-busy={s.busy || undefined} onCancel={event => {
       event.preventDefault();
-      const data = new FormData(event.currentTarget);
-      event.currentTarget.reset();
-      s.confirm(String(data.get("phrase") ?? ""), String(data.get("repeat") ?? ""));
+      if (!s.busy) s.close();
     }}>
-      <h2 id="review-label">{title}</h2>
-      <p id="review-detail">{text}</p>
-      <div className="local-target">
+    <h2 {...headingProps} id="review-label">{title}</h2>
+    <p id="review-detail">{text}</p>
+    {/* Reading controls stay outside the form. Enter on a checkbox can submit a form implicitly. */}
+    {incoming ? <DraftComparison before={s.draft} after={incoming} left={m.currentDraft} right={m.incomingDraft} m={m} />
+      : <div className="local-target" id="review-target">
         <WorkspaceIcon name="file" size={17} />
         {choice && <span>{version(m, choice.revision)}</span>}
         <bdi>{copy ? copy.filename : target.title || m.title}</bdi>
         {copy && <bdi>{copy.language}</bdi>}
-      </div>
-      {copy && <pre className="local-copy-text" data-testid="personal-copy-preview" tabIndex={0} dir="auto">{copy.text}</pre>}
+      </div>}
+    {copy && <pre className="local-copy-text" data-testid="personal-copy-preview" tabIndex={0} dir="auto"
+      role="region" aria-labelledby="review-target">{copy.text}</pre>}
+    <form onSubmit={event => {
+      event.preventDefault();
+      const data = new FormData(event.currentTarget);
+      event.currentTarget.reset();
+      submitted();
+      s.confirm(String(data.get("phrase") ?? ""), String(data.get("repeat") ?? ""));
+    }}>
       {s.prompt === "first" && <><KeyInput m={m} disabled={s.busy} /><KeyInput repeat m={m} disabled={s.busy} /></>}
-      {s.error && <p role="alert">{s.error}</p>}
+      {s.error && <p key={attempt} ref={feedback} tabIndex={-1} role="alert">{s.error}</p>}
       <div className="local-confirm">
         <button ref={cancel} type="button" data-testid="personal-cancel" disabled={s.busy} onClick={s.close}>{m.cancel}</button>
         <button type="submit" className={s.prompt === "first" || s.prompt === "export" || copy ? "solid" : "danger"}
-          data-testid="personal-confirm" disabled={s.busy}>{s.busy ? m.wait : action}</button>
+          id={actionId} data-testid="personal-confirm" disabled={s.busy}>{s.busy ? m.wait : action}</button>
       </div>
     </form>
   </dialog>;
 }
 
 function Recovery({ state: s, m, locale }: Props) {
+  const saved = s.view?.saved, pending = s.view?.pending;
   return <section className="local-recovery" data-testid="personal-recovery">
     <h1>{m.recover}</h1>
     <p>{m.pending}</p>
+    {saved && pending && <DraftComparison before={saved.draft} after={pending.draft} m={m} showTitles={false}
+      left={version(m, saved.revision)} right={version(m, pending.revision)} />}
     <div className="local-editions">
-      {([s.view?.saved, s.view?.pending] as const).map((edition, i) => edition && <article key={edition.revision}>
-        <span className="local-stamp">{i ? m.candidate : m.saved} · {version(m, edition.revision)}</span>
+      {[saved, pending].map((edition, i) => edition && <article key={edition.revision}>
+        <span id={"edition-" + i} className="local-stamp">{i ? m.candidate : m.saved} · {version(m, edition.revision)}</span>
         <time>{savedTime(edition.savedAt, locale)}</time>
         <h2 dir="auto">{edition.draft.title || m.title}</h2>
-        <div className="local-contents" tabIndex={0}>
+        <div className="local-contents" tabIndex={0} role="region" aria-labelledby={"edition-" + i}>
           {edition.draft.payload.length === 0 && <p>{m.noItem}</p>}
           {edition.draft.payload.map(item => <div key={item.id}><strong dir="auto">{item.filename}</strong>
             <pre dir="auto">{item.text}</pre></div>)}
@@ -96,9 +123,62 @@ function Recovery({ state: s, m, locale }: Props) {
 }
 
 function Editor({ state: s, m, locale }: Props) {
+  const title = useRef<HTMLInputElement>(null);
+  const body = useRef<HTMLTextAreaElement>(null);
+  const warning = useRef<HTMLParagraphElement>(null);
+  const receipt = useRef<HTMLDivElement>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
+  const returnAfterSave = useRef(false);
+  // A new document can have the same text, IDs and revisions. Keep the implicit
+  // first item on the original textarea so its first keystroke doesn't lose focus.
+  const bodyOwner = s.generation + ":" + (s.current === s.draft.payload[0] ? "" : s.current?.id);
+  useLayoutEffect(() => {
+    // Let the native field populate first. Setting auto direction before a long
+    // initial value makes Chrome re-evaluate direction at every inserted break.
+    if (body.current) body.current.dir = "auto";
+  }, [bodyOwner]);
+  const editTitle = useTextEdit(title, s.title, warning, s.generation);
+  const editBody = useTextEdit(body, s.body, warning, bodyOwner, s.current?.text ?? "");
   const [more, setMore] = useState(false);
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const fileActions = useRef<HTMLDivElement>(null);
+  const returnToMore = useRef<"actions" | "import" | null>(null);
   const picker = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    if (!returnAfterSave.current || s.busy || s.prompt) return;
+    returnAfterSave.current = false;
+    // Only follow the save button. A shortcut or a new selection owns its own focus.
+    if (document.activeElement !== document.body && document.activeElement !== saveButton.current) return;
+    const target = s.error ? warning.current : s.dirty ? saveButton.current : receipt.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "nearest" });
+  }, [s.busy, s.prompt, s.dirty, s.error]);
+  useLayoutEffect(() => {
+    if (more) fileActions.current?.focus();
+  }, [more]);
+  useLayoutEffect(() => {
+    // The file picker can leave the opener disabled while a draft is loading.
+    // Return only after the dialog closes, without stealing a new selection.
+    if (!returnToMore.current || s.busy || s.prompt) return;
+    const source = returnToMore.current;
+    returnToMore.current = null;
+    if (document.activeElement === document.body || fileActions.current?.contains(document.activeElement)) {
+      moreButton.current?.focus();
+      if (source === "import") warning.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [more, s.busy, s.prompt]);
+  function closeMore(source: "actions" | "import" = "actions") {
+    returnToMore.current = source;
+    setMore(false);
+  }
+  function escapeMore(event: ReactKeyboardEvent) {
+    if (more && event.key === "Escape" && !event.nativeEvent.isComposing && !event.defaultPrevented) {
+      event.preventDefault();
+      closeMore();
+    }
+  }
   const saved = s.view?.saved;
+  const issue = s.error && !s.prompt && <p ref={warning} tabIndex={-1} id="local-warning" role="alert">{s.error}</p>;
   const display = (s.current?.text ?? "").replace(/\r\n?/g, "\n");
   const characters = display.length - (display.match(/[\uDC00-\uDFFF]/g)?.length ?? 0);
   useEffect(() => {
@@ -111,9 +191,10 @@ function Editor({ state: s, m, locale }: Props) {
     return () => window.removeEventListener("keydown", save);
   }, [s.save]);
   return <>
+    {!s.sizeWarning && issue}
     <div className="local-tools">
-      <div className="local-status" role="status">
-        <span data-dirty={s.dirty} data-testid={s.dirty || !saved ? "personal-status" : "personal-saved"}
+      <div className="local-status" role="status" ref={receipt} tabIndex={-1} aria-labelledby="personal-save-state">
+        <span id="personal-save-state" data-dirty={s.dirty} data-testid={s.dirty || !saved ? "personal-status" : "personal-saved"}
           data-revision={saved?.revision}>
           {s.dirty ? m.dirty : saved ? m.saved : m.fresh}
           {saved && " · " + version(m, saved.revision)}
@@ -123,42 +204,50 @@ function Editor({ state: s, m, locale }: Props) {
       <div className="local-actions">
         {(saved || s.blocked) && <button type="button" data-testid="personal-lock" disabled={s.busy} onClick={() => s.ask("lock")}>
           {s.blocked ? m.back : m.lock}</button>}
-        <button type="button" data-testid="personal-more" disabled={s.busy} aria-expanded={more}
-          aria-controls="file-actions" onClick={() => setMore(!more)}>{m.more}<WorkspaceIcon name="next" size={15} /></button>
-        <button type="button" className="solid" data-testid="personal-save" disabled={s.busy || !s.dirty || !!s.blocked}
-          onClick={s.save}>{s.busy ? m.wait : m.save}</button>
+        <button type="button" ref={moreButton} id="more-actions" data-testid="personal-more" disabled={s.busy}
+          aria-expanded={more} aria-controls="file-actions" onKeyDown={escapeMore} onClick={() => setMore(!more)}>
+          {m.more}<WorkspaceIcon name="next" size={15} /></button>
+        <button type="button" className="solid" ref={saveButton} data-testid="personal-save"
+          disabled={s.busy || !s.dirty || !!s.blocked} onClick={event => {
+            returnAfterSave.current = document.activeElement === event.currentTarget;
+            s.save();
+          }}>{s.busy ? m.wait : m.save}</button>
       </div>
     </div>
-    <input ref={picker} data-testid="personal-import" type="file" accept="application/json,.json" hidden
+    <input key={s.generation} ref={picker} data-testid="personal-import" type="file" accept="application/json,.json" hidden
       disabled={s.busy || !!s.blocked} onChange={event => {
         const file = event.currentTarget.files?.[0];
         event.currentTarget.value = "";
-        setMore(false);
+        closeMore("import");
         s.load(file);
       }} />
-    <div className="local-more" hidden={!more} id="file-actions">
+    <div className="local-more" hidden={!more} id="file-actions" ref={fileActions} tabIndex={-1}
+      role="group" aria-labelledby="more-actions" onKeyDown={escapeMore}>
       <button type="button" disabled={s.busy || !!s.blocked} onClick={() => picker.current?.click()}>
         <WorkspaceIcon name="file" size={16} />{m.import}</button>
       <button type="button" data-testid="personal-handoff" disabled={s.busy || !s.handoffItem}
-        onClick={() => { setMore(false); s.ask("handoff"); }}>
+        onClick={() => { closeMore(); s.ask("handoff"); }}>
         <WorkspaceIcon name="download" size={16} />{m.copyAction}</button>
-      <button type="button" data-testid="personal-export" disabled={s.busy} onClick={() => { setMore(false); s.ask("export"); }}>
+      <button type="button" data-testid="personal-export" disabled={s.busy} onClick={() => { closeMore(); s.ask("export"); }}>
         <WorkspaceIcon name="download" size={16} />{m.export}</button>
       <button type="button" disabled={s.busy || s.draft.payload.length >= MAX_TASK_PAYLOAD_ITEMS}
-        onClick={() => { setMore(false); s.add(); }}><WorkspaceIcon name="plus" size={16} />{m.add}</button>
+        onClick={() => { closeMore(); s.add(); }}><WorkspaceIcon name="plus" size={16} />{m.add}</button>
       {saved && <button type="button" data-testid="personal-remove" className="danger"
-        disabled={s.busy || s.dirty || !!s.blocked} onClick={() => { setMore(false); s.ask("remove"); }}>{m.remove}</button>}
+        disabled={s.busy || s.dirty || !!s.blocked} onClick={() => { closeMore(); s.ask("remove"); }}>{m.remove}</button>}
       {!s.handoffItem && !s.blocked && <p className="local-copy-hint">{m.copyNeedsSave}</p>}
     </div>
     <section className="local-paper">
-      <input className="local-title" data-testid="personal-title" dir="auto" aria-label={m.title} placeholder={m.title}
-        value={s.draft.title} readOnly={s.busy} autoComplete="off" spellCheck={false} onChange={event => s.title(event.target.value)} />
+      <input key={s.generation} className="local-title" data-testid="personal-title" dir="auto" aria-label={m.titleLabel} placeholder={m.title}
+        aria-describedby={s.sizeWarning ? "local-warning" : undefined}
+        ref={title} value={s.draft.title} readOnly={s.busy} autoComplete="off" spellCheck={false} onChange={editTitle} />
       {s.draft.payload.length > 1 && <select aria-label={m.item} data-testid="personal-items" value={s.current?.id}
         disabled={s.busy || !!s.prompt} onChange={event => s.select(event.target.value)}>
         {s.draft.payload.map((item, i) => <option key={item.id} value={item.id}>{i + 1} · {item.filename}</option>)}
       </select>}
-      <textarea data-testid="personal-body" spellCheck={false} autoComplete="off" dir="auto" aria-label={m.body} placeholder={m.body}
-        value={display} readOnly={s.busy} onChange={event => s.body(event.currentTarget.value)} />
+      {s.sizeWarning && issue}
+      <textarea key={bodyOwner} data-testid="personal-body" spellCheck={false} autoComplete="off" aria-label={m.bodyLabel} placeholder={m.body}
+        aria-describedby={s.sizeWarning ? "local-warning" : undefined}
+        ref={body} value={display} readOnly={s.busy} onChange={editBody} />
       <div className="local-foot">
         <span><WorkspaceIcon name="device" size={16} />{s.current?.filename ?? m.noItem}</span>
         <span>{m.chars.replace("{n}", characters.toLocaleString(locale))}</span>
@@ -170,21 +259,25 @@ function Editor({ state: s, m, locale }: Props) {
 
 function DraftContent({ locale, m }: Omit<Props, "state">) {
   const s = useLocalDraft(m);
+  const locked = s.stage === "locked";
+  const retry = useUnlockFeedback(s.busy, locked && !!s.error);
   const props = { state: s, m, locale };
   return <>
-    {s.error && !s.prompt && <p role="alert">{s.error}</p>}
+    {s.error && !s.prompt && !locked && s.stage !== "editing" && <p role="alert">{s.error}</p>}
     {s.stage === "checking" && <p role="status">{m.wait}</p>}
     {s.stage === "blocked" && <button type="button" data-testid="personal-check" onClick={s.check}>{m.check}</button>}
-    {s.stage === "locked" && <form className="local-locked" onSubmit={event => {
+    {locked && <form className="local-locked" onSubmit={event => {
       event.preventDefault();
       const data = new FormData(event.currentTarget);
       event.currentTarget.reset();
+      retry.submitted();
       s.unlock(String(data.get("phrase") ?? ""));
     }}>
       <div className="local-seal" aria-hidden="true"><WorkspaceIcon name="device" size={28} /></div>
       <h1>{m.resume}</h1>
       <p>{m.unlockHint}</p>
-      <KeyInput m={m} disabled={s.busy} />
+      <KeyInput m={m} disabled={s.busy} input={retry.input} />
+      {s.error && <p {...retry.alert} role="alert">{s.error}</p>}
       <button type="submit" data-testid="personal-unlock" className="solid" disabled={s.busy}>{s.busy ? m.wait : m.unlock}</button>
     </form>}
     {s.stage === "editing" && <Editor {...props} />}

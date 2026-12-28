@@ -58,7 +58,7 @@ pub enum ProofError {
 }
 
 // Use a local clock that includes suspend. No wall clock or peer timestamp is exchanged.
-fn boot_time() -> Result<Duration> {
+pub(crate) fn boot_time() -> Result<Duration> {
     let mut ts = libc::timespec {
         tv_sec: 0,
         tv_nsec: 0,

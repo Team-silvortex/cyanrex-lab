@@ -208,10 +208,20 @@ current Session on every POST. The pages provide no login or message archive for
    Preview and confirm the exact revision and opinion to record the decision. The Task status stays
    unchanged. You can also check the acceptance record without writing a new decision.
 
-For Tasks with attachments, use a secure browser context such as HTTPS or localhost so
-the page can check the SHA-256 digests. Expand UTF-8 text to read it as plain text.
-For binary inputs, the page shows identifiers, size and digest. It neither executes
-attachments nor offers a download.
+Use HTTPS or localhost so the browser can check attachment digests. Check the shared revision
+above the title, then expand an attachment. Press Tab to focus its plain text and use Page Down
+to keep reading. **IDs and checksum** shows the artifact ID, revision ID and SHA-256 digest.
+Binary and empty files show their metadata directly. The preview never executes content or offers a download.
+
+When invited to review, choose **Go to opinion** below the text. Choose a verdict or continue
+your comment if you already chose one. **Back to attachment 2**, for example, returns to your
+place in the second attachment. Switching languages keeps expanded texts open in this view.
+Moving between panels leaves the opinion unsent until you preview and confirm it.
+
+Only **Approve** allows an empty comment. A comment containing only spaces, tabs or line breaks
+counts as empty. If the preview needs a correction, focus returns
+to the field with an explanation just above it. A screen reader can read the explanation
+alongside the field's usual help. Choose **Go back** in the preview to edit your comment.
 
 If a write response is lost, its outcome is unknown. The page never resends a write
 automatically. Reopen the Task to check whether an opinion was submitted, or check
@@ -448,6 +458,9 @@ Already delivered text cannot be recalled.
 revisions shared with you by the configured owner. Check the title, version, owner and
 review state, then choose **Open**. This runs a fresh `open` request. If the summary
 has changed, the page asks you to reopen the inbox. You can still paste a receipt.
+
+When you focus **Open**, its description includes the title, review state, revision and
+sharer. Expand **Receipt details** to check the task and delegation IDs separately.
 
 Only `build_platform_review_router` serves `POST /platform/v1/reviews/inbox`. Both
 standalone routers return 404. Use the headers below and send exactly

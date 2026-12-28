@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { FileMessages } from "../../i18n/locales/localFiles";
 import { estimateSnapshot, MAX_SNAPSHOT_BYTES, pendingBytes, type Item } from "./snapshot";
 import type { Collection } from "./useFileCollection";
@@ -63,16 +63,31 @@ function ReviewExport({ state, hideCovers, m }: Props) {
 function EditItem({ state, m }: Pick<Props, "state" | "m">) {
   const [name, changeName] = useState(state.active.name);
   const [note, changeNote] = useState(state.active.note);
+  const input = useRef<HTMLInputElement>(null);
+  const [attempt, setAttempt] = useState(0);
+  const error = attempt ? state.error : undefined;
+  const missing = error === "invalid" && !name.trim();
+  useLayoutEffect(() => {
+    if (missing) input.current?.focus();
+  }, [attempt, missing]);
   return <Popup heading={m.edit} onCancel={state.cancel} cancelText={m.cancel}
-    problem={state.error && m[state.error]}
-    positive={{ label: m.apply, onClick: () => state.edit(name, note) }}>
+    problem={error && !missing ? m[error] : undefined}
+    positive={{ label: m.apply, onClick: () => { setAttempt(n => n + 1); state.edit(name, note); } }}>
     <label>{m.name}
-      <input autoComplete="off" spellCheck={false} dir="auto" maxLength={255} value={name}
-        data-testid="files-name" onChange={event => changeName(event.target.value)} />
+      <input ref={input} required autoComplete="off" spellCheck={false} dir="auto" maxLength={255} value={name}
+        aria-invalid={missing || undefined} aria-describedby={missing ? "file-name-error" : undefined}
+        data-testid="files-name" onChange={event => {
+          if (!missing || event.target.value.trim()) setAttempt(0);
+          changeName(event.target.value);
+        }} />
     </label>
+    {missing && <p role="alert" id="file-name-error">{m.missingName}</p>}
     <label>{m.note}
       <input autoComplete="off" spellCheck={false} dir="auto" maxLength={512} value={note}
-        data-testid="files-note" onChange={event => changeNote(event.target.value)} />
+        data-testid="files-note" onChange={event => {
+          if (!missing) setAttempt(0);
+          changeNote(event.target.value);
+        }} />
     </label>
   </Popup>;
 }

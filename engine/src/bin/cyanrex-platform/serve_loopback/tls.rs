@@ -1,6 +1,5 @@
 //! Explicit private server identity, never client trust, auto-generation or hot reload.
-mod pem;
-
+use crate::pem;
 use rustls::{
     client::verify_server_name,
     pki_types::ServerName,

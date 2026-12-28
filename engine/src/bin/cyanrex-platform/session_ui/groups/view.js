@@ -19,6 +19,7 @@ export function restoreFocus(before, source, state, committed) {
   else if (source?.id==="preview-delivery") target=find("delivery-file");
   else if (source?.id==="post" && committed) target=find("composer");
   else if (source?.isConnected) target=source;
+  else if (tab==="exchange" && source?.id?.startsWith("link-")) target=find("exchange-state") || find("tab-exchange");
   else {
     const row=source?.closest(".member")?.querySelector("summary");
     target=find(row?.id || source?.id);
@@ -44,6 +45,33 @@ function pending(c,root,checks) {
   root.append(list);
 }
 
+function renderLink(c,root) {
+  const {room,link,exchangePanel,pick}=c.state;
+  if (!link || c.state.changed) return;
+  exchangePanel({
+    room,link,pick,t:c.t,button:c.button,step:c.link,
+    ask:(key,details,options)=>c.ask(key,details,{...options,watch:true}),
+    choose:id=>{ c.state.pick=id; }, publish:action=>c.change(action),
+  },root);
+}
+
+// A remote status change never redraws the toolbar, pending receipts or tab list.
+export function refreshLink(ctx) {
+  const panel=document.getElementById("panel-exchange");
+  if (!panel || panel.hidden) return;
+  const focused=panel.contains(document.activeElement) ? document.activeElement.id : null;
+  const expanded=panel.querySelector("#link-details")?.open;
+  panel.replaceChildren();
+  renderLink({...ctx,...controls(ctx)},panel);
+  const details=panel.querySelector("#link-details");
+  if (expanded && details) details.open=true;
+  if (focused!==null && !document.hidden) {
+    const target=document.getElementById(focused) || document.getElementById("exchange-state") ||
+      document.getElementById("review-changes");
+    target?.focus({preventScroll:target.id===focused});
+  }
+}
+
 function roomView(c,root) {
   const {room,tab}=c.state;
   const {t,button,ask,change,field,form}=c;
@@ -51,12 +79,13 @@ function roomView(c,root) {
   // All writes still go through the same foreground action and receipt handling.
   const shared = { room, t, ask, change, field, form };
   const panels = {
-    chat: target => chat({ ...shared, draft: c.state.draft, notice: c.notice,
+    chat: target => chat({ ...shared, draft: c.state.draft, notice: c.notice, choosePost:c.choosePost,
       changed: () => c.state.changed, hasReceipt: c.hasReceipt }, target),
     people: target => people({ ...shared, button, actor: c.actor }, target),
     archive: target => archives({ ...shared, button, active: c.active, copies: c.copies,
       readArchive: id => c.readArchive(room, id) }, target),
   };
+  if (room.exchange && room.me===room.owner) panels.exchange=target=>renderLink(c,target);
   const panel=block("card stack");
   const me=room.members.find(m=>m.term===room.me);
   const heading=block("row");
@@ -134,9 +163,21 @@ export function draw(ctx,checks) {
   info.append(id,node("code",actor),
     paragraph(location.origin),paragraph(authority || "","mono"));
   if (state.room) info.append(paragraph(t("groupId")+" · "+state.room.group,"mono"));
+  if (state.room && state.room.me===state.room.owner && !state.room.delivery_paused && !state.changed) {
+    const card=node("details",null,"contact-info");
+    const values={peer_authority:authority,peer_group:state.room.group,peer_owner:actor};
+    const fields=node("pre",JSON.stringify(values,null,2),"mono inset","group-contact");
+    fields.setAttribute("aria-label",t("linkCard"));
+    fields.tabIndex=0;
+    card.append(node("summary",t("linkCard")),paragraph(t("linkCardHint")),fields);
+    info.append(card);
+  }
   top.append(info,button("refresh",c.refresh,"refresh"));
   root.append(top);
   const status=paragraph(state.notice?t(state.notice):"",state.error?"danger":"");
+  if (state.notice==="linkSendUnknown" && state.reconcile) {
+    status.append(node("br"),node("code",t("linkOriginal")+" · "+state.reconcile.message,"mono"));
+  }
   status.id="status";
   status.dataset.key=state.notice;
   status.tabIndex=-1;

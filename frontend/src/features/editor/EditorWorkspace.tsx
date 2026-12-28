@@ -3,8 +3,9 @@ import type * as Monaco from "monaco-editor";
 import { useI18n } from "../../i18n/context";
 import { useConfirmedAction } from "../../components/useConfirmedAction";
 import { BUILTIN_LANGUAGES, detectEditorLanguage, getEditorLanguage, resolveEditorLanguage } from "./languages";
-import { decodeEditorBytes, editTextareaText, MAX_EDITOR_IMPORT_BYTES, safeEditorFilename, TEXT_FILE_ACCEPT } from "./document";
+import { decodeEditorBytes, MAX_EDITOR_IMPORT_BYTES, safeEditorFilename, TEXT_FILE_ACCEPT } from "./document";
 import { useEditorSession, type EditorSession } from "./useEditorSession";
+import { useTextEdit } from "./useTextEdit";
 
 const editorTools = [
   ["completion", "editor.action.triggerSuggest"],
@@ -63,8 +64,9 @@ function DocumentEditor({ item, onChange, disabled = false, nativeInput, inputRe
   const container = useRef<HTMLDivElement>(null);
   const upload = useRef<HTMLInputElement>(null);
   const mounted = useRef(true);
-  const live = useRef({ item, onChange, disabled });
-  live.current = { item, onChange, disabled };
+  const [history, setHistory] = useState({ body: 0, name: 0 });
+  const live = useRef({ item, onChange, disabled, generation: history.body });
+  live.current = { item, onChange, disabled, generation: history.body };
   const editorSession = useRef<EditorSession | null>(null);
   const [problems, setProblems] = useState<Monaco.editor.IMarker[]>([]);
   const [notice, setNotice] = useState("");
@@ -82,21 +84,31 @@ function DocumentEditor({ item, onChange, disabled = false, nativeInput, inputRe
     if (safety.isBusy()) throw new Error("taskDraft.stale");
     commit(patch);
   };
+  const replace = (patch: TextEditorPatch, expected: number) => {
+    commit(patch, expected);
+    // Only a successful replacement retires undo. Clearing text leaves the filename alone.
+    setHistory(previous => ({ body: previous.body + 1, name: previous.name + Number(patch.filename !== undefined) }));
+  };
   const commitRef = useRef(commitEdit); commitRef.current = commitEdit;
-  const changed = useCallback((text: string) => {
-    try { commitRef.current({ text }); }
-    catch (error) {
+  const changed = useCallback((text: string | null) => {
+    try {
+      if (text === null) throw new Error("taskDraft.stale");
+      commitRef.current({ text });
+    } catch (error) {
       setNotice(error instanceof Error ? error.message : "taskDraft.invalid");
       const currentSession = editorSession.current;
       const model = currentSession?.editor.getModel();
       queueMicrotask(() => {
         if (mounted.current && currentSession === editorSession.current && currentSession?.editor.getModel() === model) {
-          currentSession?.synchronize(live.current.item.language, live.current.item.text);
+          const { item, generation } = live.current;
+          currentSession?.synchronize(item.language, { text: item.text, generation });
         }
       });
     }
   }, []);
-  const { session, failed } = useEditorSession(container, item, changed, markers => {
+  const content = useMemo(() => ({ language: item.language, text: item.text, generation: history.body }),
+    [item.language, item.text, history.body]);
+  const { session, failed } = useEditorSession(container, content, changed, markers => {
     setProblems(previous => !previous.length && !markers.length ? previous : markers);
   }, disabled || safety.busy);
   editorSession.current = session;
@@ -121,12 +133,16 @@ function DocumentEditor({ item, onChange, disabled = false, nativeInput, inputRe
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
-  useEffect(() => { session?.synchronize(item.language, item.text); }, [session, item.language, item.text]);
+  useEffect(() => {
+    session?.synchronize(content.language, content);
+  }, [session, content]);
   const update = useCallback((patch: TextEditorPatch) => {
-    if (busy) return;
-    try { commitRef.current(patch); }
-    catch (error) { setNotice(error instanceof Error ? error.message : "taskDraft.invalid"); }
+    if (busy) return false;
+    try { commitRef.current(patch); return true; }
+    catch (error) { setNotice(error instanceof Error ? error.message : "taskDraft.invalid"); return false; }
   }, [busy]);
+  const feedback = useRef<HTMLParagraphElement>(null);
+  const editText = useTextEdit(inputRef, text => update({ text }), feedback, history.body, item.text);
 
   const importFile = (file: File | undefined) => {
     if (!file || busy || safety.isBusy()) return;
@@ -143,7 +159,7 @@ function DocumentEditor({ item, onChange, disabled = false, nativeInput, inputRe
       if (signal.aborted || !mounted.current) return;
       if (live.current.item.revision !== expected || session?.editor.getModel() !== model) throw new Error(t("editor.draftChanged"));
       const next = detectEditorLanguage(file.name);
-      try { commit({ language: next.id, text: source, filename: safeEditorFilename(file.name) }, expected); }
+      try { replace({ language: next.id, text: source, filename: safeEditorFilename(file.name) }, expected); }
       catch (error) { throw new Error(t(error instanceof Error ? error.message : "taskDraft.invalid")); }
     });
   };
@@ -151,7 +167,7 @@ function DocumentEditor({ item, onChange, disabled = false, nativeInput, inputRe
     if (busy || safety.isBusy()) return;
     const expected = live.current.item.revision;
     safety.request({ action: t("editor.reset"), description: t("editor.resetConfirm"), targets: [filename] }, () => {
-      try { commit({ text: "" }, expected); }
+      try { replace({ text: "" }, expected); }
       catch (error) { throw new Error(t(error instanceof Error ? error.message : "taskDraft.invalid")); }
     });
   };
@@ -185,9 +201,9 @@ function DocumentEditor({ item, onChange, disabled = false, nativeInput, inputRe
     {dialog}
     <section className="panel language-editor-panel">
       <div className="language-editor-toolbar">
-        <DocumentFields filename={filename} language={language} busy={busy} update={update} />
+        <DocumentFields key={history.name} filename={filename} language={language} busy={busy} update={update} />
         <div className="language-editor-buttons" role="group" aria-label={t("editor.title")}>
-          <input data-testid="editor-import" ref={upload} type="file" accept={TEXT_FILE_ACCEPT} hidden onChange={event => {
+          <input key={history.body} data-testid="editor-import" ref={upload} type="file" accept={TEXT_FILE_ACCEPT} hidden onChange={event => {
             const file = event.target.files?.[0]; event.target.value = ""; actions.current.importFile(file);
           }} />
           <button className="button-secondary" disabled={busy} onClick={() => upload.current?.click()}>{t("editor.import")}</button>
@@ -215,11 +231,11 @@ function DocumentEditor({ item, onChange, disabled = false, nativeInput, inputRe
       </p>}
       {!nativeInput && !session && <p role={failed ? "alert" : "status"}>{t(failed ? "editor.loadFailed" : "editor.loading")}</p>}
       {nativeSource !== undefined
-        ? <textarea ref={inputRef} className="editor-text" data-testid="editor-text" aria-label={t("editor.touchText")}
+        ? <textarea key={history.body} ref={inputRef} className="editor-text" data-testid="editor-text" aria-label={t("editor.touchText")}
             value={nativeSource.replace(/\r\n?/g, "\n")} readOnly={busy} autoCapitalize="off" autoCorrect="off" spellCheck={false}
-            onChange={event => update({ text: editTextareaText(live.current.item.text, event.currentTarget.value) })} />
+            onChange={editText} />
         : <div ref={container} className="language-editor-surface" tabIndex={-1} />}
-      {notice && <p role={notice === "editor.downloadStarted" ? "status" : "alert"} className="editor-notice">{t(notice)}</p>}
+      {notice && <p ref={feedback} role={notice === "editor.downloadStarted" ? "status" : "alert"} className="editor-notice">{t(notice)}</p>}
       <div data-testid="editor-capabilities" className="editor-capabilities">
         {!nativeInput && <>
           <strong>{t(`editor.tier.${profile.tier}`)}</strong>
@@ -242,6 +258,6 @@ function DocumentEditor({ item, onChange, disabled = false, nativeInput, inputRe
       </section>
       <p className="meta">{t("editor.serviceLimits")}</p>
     </>}
-  </div>, [busy, dialog, failed, filename, inputRef, language, locked, nativeInput, nativeSource, notice, onInputModeChange,
+  </div>, [busy, dialog, failed, filename, history, inputRef, language, locked, nativeInput, nativeSource, notice, onInputModeChange,
     problems, profile, safety.isBusy, session, t, unsupportedHint, update]);
 }

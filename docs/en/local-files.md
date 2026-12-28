@@ -20,6 +20,14 @@ The website offers **Save locally**. The standalone HTML edition keeps only the 
 Export a snapshot and check the download before closing it. Neither entry reads originals on restart.
 The [local draft](editor.md#local-draft) has its own encrypted record and passphrase.
 
+When you open a preview or confirmation dialog with the keyboard, focus starts on **Close** or **Cancel**.
+In Chrome, press `Shift+Tab` to enter a long text preview and `Page Down` to read further.
+Press `Esc` to return to the button that opened the dialog. Removing an item moves focus to the
+selected row. After removing the last item, press `Tab` to add originals again.
+
+If you switch entries, remove an item or open another list while choosing a file, select the file again
+for the current entry. Opening a snapshot also starts a fresh undo history for the list name.
+
 ## Continue on this device
 
 1. Open the website library, add files, change names, reorder items or write notes. Choose **Save locally**.
@@ -37,6 +45,10 @@ The [local draft](editor.md#local-draft) has its own encrypted record and passph
    unchanged. **Manage** shows the last saved revision and time. Deleting the list requires confirmation
    and clears this tab. Originals on disk and exported snapshots stay in place.
 
+You can cancel before confirming. Once a local write starts, wait for its result. When you confirm with
+the keyboard, focus moves to the dialog heading. If the dialog reports a write failure, read the message,
+then press Tab to reach **Cancel** and Enter to return to the collection.
+
 **Lock each tab before sharing a device.** Locking discards open file links and unsaved changes in that tab.
 Signing out of the workspace leaves the library open. Choose **Use a temporary list** while locked or if
 storage is unavailable. A temporary list can export snapshots but cannot replace a saved list.
@@ -45,7 +57,7 @@ storage is unavailable. A temporary list can export snapshots but cannot replace
 | --- | --- |
 | Interrupted save | Reopen and unlock. Compare the last confirmed and unconfirmed copies, then choose and confirm one to keep. An interrupted first save may leave only an unconfirmed copy |
 | Another tab saved changes or the result is unknown | The current tab retains edits and blocks writes. Preserve any changes you need before reopening to check the stored revision. There is no automatic retry |
-| Incorrect passphrase or damaged record | The existing record is preserved. The passphrase cannot be reset. Clearing site data, device loss or browser storage eviction may make the list unrecoverable |
+| Incorrect passphrase or damaged record | The field clears and the record stays intact. Check the message and enter the passphrase again. The passphrase cannot be reset. Clearing site data, device loss or browser storage eviction may make the list unrecoverable |
 
 The site uses a dedicated IndexedDB database. The collection is encrypted locally. The revision number,
 save time and ciphertext size remain visible. Storage is specific to this browser profile. Keep separate
@@ -55,13 +67,16 @@ backups of the originals and their organization. Check the selection before expo
 
 1. Choose **Add files** or drop files onto the page. Adding an original records its name and size without reading
    its contents. Dropping a single `.cyanrex` opens it as a snapshot.
-2. Edit the collection name. Select a file and use **Name & note** for single-line text. Use **Move up** or
+2. Edit the collection name. Select a file and choose **Name & note**. Enter a display name and,
+   if useful, a single-line note. Use **Move up** or
    **Move down** to change the order. Optionally choose a cover, such as a still frame for a video. Each adds
    15 KiB. **Hide covers** affects display only. Remove a cover to exclude it from the snapshot.
 3. Select **Export snapshot**. Uncheck private items. Review the title, names, notes, covers and amount to read.
    The first fingerprint requires a full local read of each selected original. Cancel to stop after the current
    block. Existing fingerprints pin their original version. You can pass along a snapshot without the files.
 4. Check the selection and choose **Save .cyanrex**. Your browser gets a request to save `collection.cyanrex`.
+   Your browser may limit downloads in quick succession. Check each file in the downloads list before leaving.
+   Even after a full export, you may see a warning when leaving a list with changes you haven't saved locally.
    If the system supports sharing this file type, **Share snapshot** opens the system share sheet.
    Check delivery in the destination app. Exporting a subset leaves your list intact. Export the whole list
    separately to keep your own copy.

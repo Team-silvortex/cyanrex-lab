@@ -295,6 +295,9 @@ test("a cold offline restart keeps the committed revision and the interrupted ca
     await by(reviewing, "recovery").waitFor();
     assert.deepEqual(await reviewing.locator("article pre").allTextContents(), ["confirmed", "candidate"]);
     assert.equal(await by(reviewing, "saved").count(), 0);
+    await by(reviewing, "compare").click();
+    assert.equal(await by(reviewing, "before-text").textContent(), "confirmed");
+    assert.equal(await by(reviewing, "after-text").textContent(), "candidate");
     await by(reviewing, "use-pending").click();
     await by(reviewing, "cancel").click();
     const unchanged = await restart();
@@ -469,6 +472,9 @@ test("E100 requires a reviewed file transfer and a separate personal save before
     await by(draft, "more").click();
     await by(draft, "import").setInputFiles({ name: "minutes.json", mimeType: "application/json", buffer });
     await by(draft, "confirm").waitFor();
+    assert.equal(await by(draft, "body").inputValue(), "");
+    await by(draft, "compare").click();
+    assert.equal(await by(draft, "after-text").textContent(), body);
     assert.equal(await by(draft, "body").inputValue(), "");
     await by(draft, "confirm").click();
     assert.equal(await by(draft, "body").inputValue(), body);

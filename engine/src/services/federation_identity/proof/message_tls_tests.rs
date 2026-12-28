@@ -154,6 +154,7 @@ async fn pin_protocol_and_the_entire_registry_are_bound_until_completion() {
 fn neither_direction_can_reuse_a_proof_on_another_channel_or_for_another_device() {
     let (a, b, other) = (Node::new(), Node::new(), Node::new());
     let mut round = Round {
+        domain: DOMAIN,
         exporter: Zeroizing::new([1; 32]),
         scope: &[2; 32],
         client_key: a.1.public_key(),
@@ -165,6 +166,9 @@ fn neither_direction_can_reuse_a_proof_on_another_channel_or_for_another_device(
     let proof = storage::sign_proof(a.dir(), &a.1, &round.transcript(false)).unwrap();
     round.verify(false, &proof).unwrap();
     let original = round.transcript(false);
+    round.domain = GROUP_DOMAIN;
+    assert!(round.verify(false, &proof).is_err());
+    round.domain = DOMAIN;
     assert!(round.transcript(true).as_bytes() != original.as_bytes());
     round.server_key = other.1.public_key();
     assert!(round.verify(false, &proof).is_err());
@@ -180,6 +184,42 @@ fn neither_direction_can_reuse_a_proof_on_another_channel_or_for_another_device(
     round.server_nonce[0] ^= 1;
     round.exporter[0] ^= 1;
     assert!(round.verify(false, &proof).is_err());
+}
+
+#[tokio::test]
+async fn group_text_needs_its_own_paired_channel_and_exact_groups() {
+    let material = Material::new();
+    let (a, b) = (Node::new(), Node::new());
+    pair(&a, &b, &material).await;
+    let (left, right) = (a.link(&b).unwrap(), b.link(&a).unwrap());
+    for (alpn, remote, success) in [
+        (GROUP_ALPN, 5, true),
+        (GROUP_ALPN, 6, false),
+        (ALPN, 5, false),
+    ] {
+        let (mut client, mut server) = streams(&material, &TLS13, alpn).await;
+        let scope = [remote; 32];
+        let (l, r) = tokio::time::timeout(Duration::from_secs(5), async {
+            tokio::join!(
+                async {
+                    let result = left.prove_group(&mut client, &[5; 32], false).await;
+                    drop(client);
+                    result
+                },
+                async {
+                    let result = right.prove_group(&mut server, &scope, true).await;
+                    drop(server);
+                    result
+                }
+            )
+        })
+        .await
+        .unwrap();
+        assert_eq!((l.is_ok(), r.is_ok()), (success, success));
+    }
+    let (mut client, mut server) = streams(&material, &TLS13, GROUP_ALPN).await;
+    assert!(left.prove(&mut client, &[5; 32], false).await.is_err());
+    assert!(right.prove(&mut server, &[5; 32], true).await.is_err());
 }
 
 #[tokio::test]
@@ -221,26 +261,26 @@ async fn exporter_rejects_wrong_channel_role_version_protocol_and_resumption() {
     let material = Material::new();
     for (version, alpn) in [(&TLS12, ALPN), (&TLS13, tls::ALPN)] {
         let (mut client, mut server) = streams(&material, version, alpn).await;
-        assert!(binding(&mut client, false).is_err());
-        assert!(binding(&mut server, true).is_err());
+        assert!(binding(&mut client, false, ALPN).is_err());
+        assert!(binding(&mut server, true, ALPN).is_err());
     }
     let initiator = TlsConnector::from(material.client_config(true, vec![ALPN.to_vec()]));
     let mut config = material.raw_server_config();
     Arc::make_mut(&mut config).alpn_protocols = vec![ALPN.to_vec()];
     let responder = TlsAcceptor::from(config);
     let (mut client, mut server) = connect(&initiator, &responder).await;
-    assert!(binding(&mut client, true).is_err());
-    assert!(binding(&mut server, false).is_err());
+    assert!(binding(&mut client, true, ALPN).is_err());
+    assert!(binding(&mut server, false, ALPN).is_err());
     server.write_all(&[1, 2]).await.unwrap();
     server.flush().await.unwrap();
     // Process the session tickets, leaving pending plaintext on the first connection.
     assert_eq!(client.read_u8().await.unwrap(), 1);
-    assert!(binding(&mut client, false).is_err());
+    assert!(binding(&mut client, false, ALPN).is_err());
     let (mut client, mut server) = connect(&initiator, &responder).await;
     assert_eq!(
         client.get_ref().1.handshake_kind(),
         Some(HandshakeKind::Resumed)
     );
-    assert!(binding(&mut client, false).is_err());
-    assert!(binding(&mut server, true).is_err());
+    assert!(binding(&mut client, false, ALPN).is_err());
+    assert!(binding(&mut server, true, ALPN).is_err());
 }

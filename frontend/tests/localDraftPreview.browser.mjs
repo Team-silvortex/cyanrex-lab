@@ -1,70 +1,91 @@
 import assert from "node:assert/strict";
-import { after, before, test } from "node:test";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
-import { buildLocalDraftPreview } from "../scripts/build-local-draft-preview.mjs";
+import { test } from "node:test";
+import { readFile } from "node:fs/promises";
 import { interfaceLocales } from "./helpers/interfaceLocales.mjs";
+import {
+  by, checkCompositionShortcut, checkDraftUnlock, checkFirstSaveError, checkHandoffPreview, checkLongTitle, checkMixedLineBreaks,
+  checkDraftHistory, checkDraftWriteFocus, checkLateDraft, checkRejectedEdit, checkRejectedImport, checkSavedFocus, checkTouchUndo,
+  firstSave, launch, more, phrase, protect, unlock,
+} from "./helpers/offlineDraft.mjs";
+import { doubleText, optionFits } from "../../scripts/tests/helpers/documentReadability.mjs";
+import {
+  checkComparison, checkComparisonBounds, checkComparisonRestore, checkComparisonSwitch, checkComparisonZoom,
+  checkIndependentCopies, checkLongDraft, interruptPromotion,
+} from "./helpers/draftComparison.mjs";
 
-const phrase = "an offline test only 123";
-let chromium, directory, url;
-before(async () => {
-  ({ chromium } = await import(process.env.CYANREX_PLAYWRIGHT_MODULE || "playwright"));
-  directory = await mkdtemp(join(tmpdir(), "cyanrex-offline-preview-"));
-  url = pathToFileURL(await buildLocalDraftPreview(directory)).href;
+test("two offline drafts can be compared before replacement without saving", { timeout: 45000 }, checkComparison);
+test("two offline editors can review divergent copies exchanged as actual files", { timeout: 60000 }, checkIndependentCopies);
+test("draft comparison is lazy, literal and bounded even for large changes", { timeout: 45000 }, checkComparisonBounds);
+test("draft comparison keeps the selected item in view on a short touch screen", { timeout: 30000 }, checkComparisonSwitch);
+test("draft comparison is readable in all six languages at double text", { timeout: 45000 }, checkComparisonZoom);
+test("draft comparison and opening long documents preserve direction and every line", { timeout: 45000 }, checkLongDraft);
+test("draft comparison can inspect an interrupted save without resolving it", { timeout: 45000 }, checkComparisonRestore);
+test("a failed draft unlock keeps the retry field and explanation together", { timeout: 30000 }, checkDraftUnlock);
+test("a short first-save dialog shows repeated errors on Enter", { timeout: 30000 }, checkFirstSaveError);
+test("a refused import leaves the warning and More in view", { timeout: 30000 }, checkRejectedImport);
+test("a late draft picker cannot read into an accepted replacement", { timeout: 30000 }, checkLateDraft);
+test("touch undo preserves exact separators across save, restart and export", { timeout: 30000 }, checkTouchUndo);
+test("a blank line between mixed line endings survives editing, restart and export", { timeout: 30000 }, checkMixedLineBreaks);
+test("a slow draft save keeps focus through failure and cancellation", checkDraftWriteFocus);
+test("a draft save button returns to the revision while the shortcut preserves selection", checkSavedFocus);
+for (const action of ["select", "replace", "title", "redo"])
+  test("personal undo history stays with its owner · " + action, { timeout: 30000 }, t => checkDraftHistory(t, action));
+for (const field of ["title", "body"]) {
+  test(`oversized ${field} input explains the refusal and keeps the original selection`, { timeout: 30000 },
+    t => checkRejectedEdit(t, field));
+}
+test("save waits for IME commit in title and body, then cancellation preserves focus and text", { timeout: 30000 }, checkCompositionShortcut);
+test("keyboard cancellation returns to the text selection or the More disclosure without a download", { timeout: 30000 }, async t => {
+  const f = await launch(t), page = await f.restart();
+  const key = k => page.keyboard.press(k);
+  const focused = name => by(page, name).evaluate(e => document.activeElement === e);
+  const downloads = [];
+  page.on("download", file => downloads.push(file.suggestedFilename()));
+  const text = "读书会纪要\n讨论下一期的选题。\n".repeat(36);
+  await by(page, "title").fill("图书馆读书会纪要");
+  await by(page, "body").fill(text);
+  await page.emulateMedia({ forcedColors: "active" });
+  assert.ok(await page.evaluate(() => matchMedia("(forced-colors: active)").matches));
+  for (const name of ["title", "body"]) {
+    const field = by(page, name);
+    const cursor = () => field.evaluate(e => [e.selectionStart, e.selectionEnd, e.selectionDirection, e.scrollTop]);
+    await field.focus();
+    await field.evaluate((e, start) => { e.setSelectionRange(start, start + 6, "backward"); e.scrollTop = 320; }, name === "title" ? 1 : 110);
+    const before = await cursor();
+    await key("Control+s");
+    await by(page, "cancel").waitFor();
+    assert.ok(await focused("cancel"));
+    await key("Escape");
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    assert.ok(await focused(name));
+    assert.deepEqual(await cursor(), before);
+    const [style, width] = await field.evaluate(e => [getComputedStyle(e).outlineStyle, getComputedStyle(e).outlineWidth]);
+    assert.ok(style === "solid" && parseFloat(width) >= 2, name + " forced-color focus");
+  }
+  await page.emulateMedia({ forcedColors: "none" });
+  await by(page, "more").focus();
+  await key("Enter");
+  assert.ok(await page.locator("#file-actions").evaluate(e => document.activeElement === e));
+  await key("Tab");
+  assert.ok(await page.locator("#file-actions button").first().evaluate(e => e === document.activeElement));
+  await key("Escape");
+  assert.ok(await focused("more"));
+  assert.equal(await by(page, "more").getAttribute("aria-expanded"), "false");
+  await key("Space");
+  await key("Tab");
+  await key("Tab");
+  assert.ok(await focused("export"));
+  await key("Enter");
+  await by(page, "cancel").waitFor();
+  assert.ok(await focused("cancel"));
+  await key("Enter");
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+  assert.ok(await focused("more"));
+  assert.equal(await by(page, "body").inputValue(), text);
+  assert.deepEqual(downloads, []);
 });
-after(async () => { if (directory) await rm(directory, { recursive: true, force: true }); });
 
-async function launch(t, mobile = false) {
-  const dir = await mkdtemp(join(directory, "profile-"));
-  const errors = [];
-  let context;
-  t.after(async () => {
-    await context?.close();
-    assert.deepEqual(errors, []);
-  });
-  async function tab() {
-    const page = await context.newPage();
-    page.setDefaultTimeout(8000);
-    page.on("pageerror", () => errors.push("page error"));
-    page.on("websocket", () => errors.push("network socket"));
-    page.on("request", r => { if (r.url() !== url && !r.url().startsWith("blob:")) errors.push("unexpected resource"); });
-    await page.goto(url);
-    assert.equal(await page.evaluate(() => navigator.onLine), false);
-    await page.getByTestId("personal-app").waitFor();
-    return page;
-  }
-  async function restart() {
-    await context?.close();
-    context = await chromium.launchPersistentContext(dir, { locale: "zh-CN", offline: true, headless: true,
-      executablePath: process.env.CYANREX_CHROMIUM_PATH, acceptDownloads: true,
-      viewport: mobile ? { width: 360, height: 740 } : { width: 1280, height: 800 },
-      hasTouch: mobile, isMobile: mobile });
-    return tab();
-  }
-  return { tab, restart };
-}
-
-const by = (page, name) => page.getByTestId("personal-" + name);
-async function unlock(page) {
-  await by(page, "key").fill(phrase);
-  await by(page, "unlock").click();
-}
-async function protect(page) {
-  await by(page, "save").click();
-  await by(page, "key").fill(phrase);
-  await by(page, "repeat").fill(phrase);
-  await by(page, "confirm").click();
-}
-async function firstSave(page) {
-  await protect(page);
-  await by(page, "saved").waitFor();
-}
-async function more(page, action) {
-  await by(page, "more").click();
-  await by(page, action).click();
-}
+test("the offline handoff has a keyboard-readable source and cancels to a visible control", { timeout: 30000 }, checkHandoffPreview);
 
 test("offline minutes round-trip through the actual file after two browser restarts", { timeout: 45000 }, async t => {
   const f = await launch(t);
@@ -161,18 +182,6 @@ test("a stale tab keeps its unsaved edits and offers an explicit plaintext backu
   assert.equal(await by(c, "title").inputValue(), "New accepted title");
 });
 
-async function interruptPromotion(page, revision) {
-  // Abort the transaction that would drop the previous edition, after staging succeeds.
-  await page.evaluate(revision => {
-    const put = IDBObjectStore.prototype.put;
-    IDBObjectStore.prototype.put = function (record, ...rest) {
-      const result = put.call(this, record, ...rest);
-      if (record.saved?.revision === revision && record.pending === null) this.transaction.abort();
-      return result;
-    };
-  }, revision);
-}
-
 test("the first interrupted save is never presented as confirmed or silently discarded", { timeout: 30000 }, async t => {
   const f = await launch(t), a = await f.restart();
   await by(a, "body").fill("unconfirmed only");
@@ -185,6 +194,7 @@ test("the first interrupted save is never presented as confirmed or silently dis
   await unlock(b);
   await by(b, "recovery").waitFor();
   assert.equal(await by(b, "keep-saved").count(), 0);
+  assert.equal(await by(b, "compare").count(), 0);
   assert.equal(await by(b, "saved").count(), 0);
   await by(b, "lock").click();
   await unlock(b);
@@ -210,6 +220,9 @@ test("an interrupted promotion shows the saved and pending editions after offlin
   assert.match(await by(b, "recovery").innerText(), /interrupted text/);
   assert.equal(await by(b, "save").count(), 0);
   for (const [index, expected] of ["confirmed text", "interrupted text"].entries()) {
+    const panel = by(b, "recovery").getByRole("region", { name: new RegExp("第 " + (index + 1) + " 版") });
+    assert.equal(await panel.count(), 1);
+    assert.match(await panel.innerText(), new RegExp(expected));
     const action = index ? "export-pending" : "export-saved";
     await by(b, action).click();
     assert.match(await b.getByRole("dialog").innerText(), new RegExp("第 " + (index + 1) + " 版"));
@@ -302,6 +315,7 @@ test("portable input is reviewed before replacement and survives native editing 
   };
   await upload(original);
   await by(p, "cancel").tap();
+  assert.ok(await by(p, "more").evaluate(e => e === document.activeElement));
   assert.equal(await by(p, "title").inputValue(), "new idea");
   await upload({ ...original, extra: "rejected" });
   await p.getByRole("alert").waitFor();
@@ -524,4 +538,63 @@ test("locking during handoff preparation retires the download until a fresh conf
   const [file] = await Promise.all([page.waitForEvent("download"), by(page, "confirm").click()]);
   assert.equal(await file.failure(), null);
   assert.deepEqual(downloads, ["cyanrex-handoff-r1.json"]);
+});
+
+test("a filled draft exposes stable field names in each language in keyboard order", { timeout: 30000 }, async t => {
+  const f = await launch(t, true), page = await f.restart();
+  const names = {
+    en: ["Draft title", "Draft text"], es: ["Título del borrador", "Texto del borrador"],
+    ja: ["下書きのタイトル", "下書きの本文"], ko: ["초안 제목", "초안 본문"],
+    "zh-CN": ["草稿标题", "草稿正文"], "zh-Hant": ["草稿標題", "草稿內文"],
+  };
+  await by(page, "title").fill("周六读书会");
+  await by(page, "body").fill("一楼阅读区集合。");
+  for (const lang of interfaceLocales) {
+    await by(page, "locale").selectOption(lang);
+    await by(page, "save").focus();
+    for (const name of names[lang]) {
+      await page.keyboard.press("Tab");
+      const box = page.getByRole("textbox", { name, exact: true });
+      assert.equal(await box.count(), 1, name);
+      assert.ok(await box.evaluate(el => el === document.activeElement));
+    }
+  }
+});
+
+test("double text preserves title navigation and the selected language at 320px", { timeout: 30000 }, async t => {
+  const f = await launch(t, true), page = await f.restart();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await by(page, "title").fill("图书馆纪要");
+  const titleSize = () => by(page, "title").evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+  const normal = await titleSize();
+  await doubleText(page);
+  assert.equal(await titleSize(), normal * 2);
+  await checkLongTitle(page);
+  for (const lang of interfaceLocales) {
+    await by(page, "locale").selectOption(lang);
+    await optionFits(by(page, "locale"));
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
+});
+
+test("double text keeps the handoff filename and language readable at 320px", { timeout: 30000 }, async t => {
+  const f = await launch(t, true), page = await f.restart();
+  await by(page, "body").fill("Saturday book club minutes");
+  await firstSave(page);
+  await doubleText(page);
+  for (const lang of interfaceLocales) {
+    await by(page, "locale").selectOption(lang);
+    await more(page, "handoff");
+    const dialog = page.getByRole("dialog");
+    const labels = dialog.locator("#review-target bdi");
+    assert.deepEqual(await labels.allTextContents(), ["untitled.txt", "plaintext"]);
+    assert.ok(await labels.evaluateAll(elements => elements.every(el =>
+      el.offsetHeight <= parseFloat(getComputedStyle(el).lineHeight) + 1)), lang + " short identifiers wrap by character");
+    assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth));
+    await page.keyboard.press("Shift+Tab");
+    assert.ok(await dialog.getByRole("region").evaluate(el => el === document.activeElement));
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+    assert.ok(await by(page, "more").evaluate(el => el === document.activeElement));
+  }
 });

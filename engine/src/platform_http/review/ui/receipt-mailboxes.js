@@ -31,8 +31,10 @@ export function mailboxView(components, { askRevoke, openMailboxThread, openThre
     } else {
       ids.append(node("summary", t("identifiers")), fields(["task", item.task_id], ["delegation", item.delegation_id]));
     }
-    summary.append(ids);
-    row.append(summary);
+    // A description referencing the whole row would also read collapsed receipt details.
+    const info = node("div");
+    info.append(summary, ids);
+    row.append(info);
     const description = summary.id + " " + participant[box].id;
     const actions = workspace ? threadActions(row, description, t("discuss"), () => openMailboxThread(item)) : row;
     if (!outgoing || listedVerdict(item)) appendOpen(actions, item, outgoing, description);

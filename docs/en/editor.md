@@ -15,9 +15,21 @@ from [proposal #8](https://github.com/Team-silvortex/cyanrex-lab/issues/8). **Ne
 2. Enter a title and some text. Choose **Save locally** or press Ctrl+S or ⌘S. Set a unique passphrase of at least 12 characters.
    Wait for **Saved locally** and a revision number. Changes after that point need another save.
 3. Lock the draft or quit the browser. Reopen the bookmark, unlock the draft and check the saved revision and text.
+   If unlocking fails, the passphrase field clears. Check the message beside it and enter the passphrase again.
    If a save was interrupted, review the unconfirmed copy. You can download each available revision before deciding which to keep.
 4. If another tab has saved changes, the stale tab keeps your edits and blocks overwrites.
    Use **More → Download JSON**, check the downloaded file, then reopen the local copy.
+
+**Using the keyboard.** If you open the first save dialog from the title or body, press Esc to return to your selection.
+After you use **Save**, focus moves to the saved revision. Saving with the shortcut keeps your text selection.
+When you confirm the first save, focus moves to the dialog heading. If the dialog reports a write failure,
+press Tab to move from the message to **Cancel**.
+Open **More** and press Tab to reach the first available file action. Esc inside the group returns to **More**.
+If a JSON file is invalid or too large, your current draft stays intact. Use **More** to choose another file.
+Switching text items starts a fresh undo history for the body. Confirming a new draft also clears the
+title's history, even when the new text looks the same. Canceling the import keeps your edits and undo history.
+In the handoff dialog, focus starts on **Cancel**. Press Shift+Tab to read the selected text and check its filename
+and revision. Esc closes the preview without downloading a copy.
 
 **Use separate browser profiles on shared devices.** The site has one encrypted draft per browser storage area, shared across
 workspace accounts in the same profile. The passphrase unlocks the local copy only. Signing out or switching workspaces
@@ -32,6 +44,17 @@ or changing browser profiles or storage policies.
 **JSON downloads contain the full draft in plain text.** Protect them separately. To move work between editors, choose
 **More → Open JSON draft** in the destination, review the replacement and save it. Version 1 preserves item revisions
 and language labels. Each editor assigns its own local revision. Local saves never publish tasks, run plugins or contact assistants.
+
+### Compare two local drafts
+
+Two people editing copies of the same draft can end up with identical titles and revision numbers but different text.
+
+1. Choose **More → Open JSON draft** and select a full draft. Check both titles, the item counts and the counts unique to each side. Items only in the open draft will leave the editor if you replace it. The comparison includes your unsaved edits.
+2. If items differ, choose **Review changes**. Items are paired by local ID. Two items with the same filename but different IDs appear separately. Expand an item to check its position, filename, language, revision and text. IDs and revisions cannot establish authorship or which copy to keep.
+3. Use **Previous change** and **Next change** to move between passages. Long passages open at the first difference. Page back or forward on either side to read the surrounding text. A highlighted range may include unchanged text between edits. When whitespace is visible, `·`, `⇥`, `␍` and `↵` indicate a space, tab, carriage return and line feed respectively.
+4. Press Esc or choose **Cancel** to keep your edits. **Replace open draft** replaces the entire draft without merging. To keep both, cancel and download your current draft first. Updating the saved local revision still requires **Save locally**.
+
+After a save interruption, use **Review changes** if both the saved and unconfirmed revisions are available. Opening a passage or turning a page leaves the decision pending. If only the unconfirmed revision exists, read it or download it before deciding whether to use it.
 
 ## Deliver one local text
 
@@ -104,7 +127,13 @@ current editor. The mode lasts for this page visit.
 
 Tap **Add text files**, long-press a file in the system picker, select the others and confirm to append
 them together. **Replace from file** changes only the selected item. Cancel keeps the original. Neither
-action needs camera access. Touch edits preserve line endings outside the changed span.
+action needs camera access. After replacing a draft or clearing an item, choose any pending files again.
+Undo cannot bring back text from the previous document.
+
+Local drafts, workspace touch input and Monaco preserve line endings outside the edited ranges.
+Deleting just the text on a line leaves a blank line even in files with mixed line endings.
+In Chrome, undoing a deleted line break restores its original format. If a paste exceeds the
+size limit, the original text stays intact. Chrome keeps your selection so you can paste a shorter passage.
 
 **Download this content** exports just the selected text. To resume later, tap **Download task draft**
 before leaving or switching apps. Check the browser's downloads to confirm it saved the JSON file.

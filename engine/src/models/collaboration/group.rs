@@ -1,6 +1,6 @@
 //! Work keys are portable. Group, operation and membership references are local to one
 //! authority. Parsing a work key or holding an invitation is not a membership check.
-use super::{ContractError, EventId, WorkspaceId};
+use super::{AuthorityId, ContractError, EventId, WorkspaceId};
 use curve25519_dalek::edwards::CompressedEdwardsY;
 use data_encoding::HEXLOWER;
 use serde::{Deserialize, Serialize};
@@ -66,6 +66,13 @@ pub enum Request {
         term: EventId,
         archive: EventId,
     },
+    Exchange {
+        group: WorkspaceId,
+        term: EventId,
+        audience: u32,
+        viewer: EventId,
+        step: Step,
+    },
     Receipt {
         operation: EventId,
         digest: String,
@@ -107,6 +114,12 @@ pub enum Action {
         text: String,
         mandate: Option<EventId>,
     },
+    Quote {
+        source: QuoteSource,
+        text: String,
+        viewer: EventId,
+        version: EventId,
+    },
     Delegate {
         target: EventId,
     },
@@ -133,6 +146,29 @@ pub enum Action {
         offer: EventId,
         verified: Vec<Verified>,
     },
+}
+
+/// Only the local host can bind a tuple to a live, approved preview.
+#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct QuoteSource {
+    pub authority: AuthorityId,
+    pub group: WorkspaceId,
+    pub message: EventId,
+}
+
+/// The browser can choose one existing post. There is no address or payload input.
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Step {
+    View {},
+    Start { version: EventId },
+    End { connection: EventId },
+    Offer { version: EventId, message: EventId },
+    Lookup { version: EventId, message: EventId },
+    Allow { version: EventId },
+    Decline { version: EventId },
+    Send { version: EventId },
 }
 
 #[derive(Deserialize)]

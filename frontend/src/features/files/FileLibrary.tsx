@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type ComponentType, type DragEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type ComponentType, type DragEvent, type ReactNode, type RefObject } from "react";
 import Brand from "../../components/Brand";
 import WorkspaceIcon from "../../components/WorkspaceIcon";
 import { fileMessages, type FileMessages } from "../../i18n/locales/localFiles";
@@ -19,7 +19,7 @@ function chooser(handler: (files: File[]) => void) {
   return (event: ChangeEvent<HTMLInputElement>) => {
     const chosen = Array.from(event.target.files || []);
     event.target.value = "";
-    if (chosen.length) handler(chosen);
+    if (chosen.length && !event.currentTarget.matches(":disabled")) handler(chosen);
   };
 }
 
@@ -27,9 +27,9 @@ function Toolbar({ state, m, actions }: Props & ShelfOptions) {
   const originals = useRef<HTMLInputElement>(null);
   const snapshot = useRef<HTMLInputElement>(null);
   return <div className="file-actions">
-    <input ref={originals} hidden multiple type="file" data-testid="files-original-input"
+    <input key={"add-" + state.pickerGeneration} ref={originals} hidden multiple type="file" data-testid="files-original-input"
       onChange={chooser(state.add)} />
-    <input ref={snapshot} hidden type="file" data-testid="files-snapshot-input"
+    <input key={"open-" + state.pickerGeneration} ref={snapshot} hidden type="file" data-testid="files-snapshot-input"
       onChange={chooser(files => state.open(files[0]))} />
     <button className={state.items.length ? "" : "primary"} onClick={() => originals.current?.click()}
       data-testid="files-add"><WorkspaceIcon name="plus" />{m.add}</button>
@@ -49,7 +49,7 @@ function CoverTools({ state, m, hideCovers }: Props & Display) {
   const image = active.file && previewKind(active.file) === "image" ? active.file : undefined;
   useEffect(() => { reveal(undefined); }, [hideCovers, active]);
   return <section className="cover-tools">
-    <input hidden ref={input} type="file" accept=".jpg,.jpeg,.png" data-testid="files-cover-input"
+    <input key={state.pickerGeneration} hidden ref={input} type="file" accept=".jpg,.jpeg,.png" data-testid="files-cover-input"
       onChange={chooser(files => state.cover(files[0]))} />
     {active.cover ? <>
       <h3>{m.cover}</h3>
@@ -88,7 +88,7 @@ function Details({ state, m, hideCovers }: Props & Display) {
       </div>
     </> : <>
       <p>{active.chunksSha256 ? m.missingHint : m.unverifiedHint}</p>
-      <input key={index} ref={input} hidden type="file" data-testid="files-link-input"
+      <input key={state.pickerGeneration} ref={input} hidden type="file" data-testid="files-link-input"
         onChange={chooser(files => state.show({ kind: "link", file: files[0] }))} />
       <button className="primary" data-testid="files-link" onClick={() => input.current?.click()}>{m.link}</button>
     </>}
@@ -114,10 +114,9 @@ function FileMark({ item }: { item: Item }) {
   </span>;
 }
 
-function FileList({ state, m, hideCovers }: Props & Display) {
+function FileList({ state, m, hideCovers, selected }: Props & Display & { selected: RefObject<HTMLButtonElement | null> }) {
   const { items, active } = state;
   const list = useRef<HTMLOListElement>(null);
-  const selected = useRef<HTMLButtonElement>(null);
   // Move the inner list, not the surrounding page or the toolbar under the user's finger.
   useLayoutEffect(() => {
     const container = list.current;
@@ -132,7 +131,7 @@ function FileList({ state, m, hideCovers }: Props & Display) {
     <div className="collection-bar">
       <label className="collection-title">
         <WorkspaceIcon name="draft" size={19} />
-        <input aria-label={m.title} data-testid="files-title" autoComplete="off" placeholder={m.title}
+        <input key={state.titleGeneration} aria-label={m.title} data-testid="files-title" autoComplete="off" placeholder={m.title}
           value={state.title} maxLength={96} spellCheck={false} dir="auto" onChange={event => state.rename(event.target.value)} />
       </label>
       <div className="totals">
@@ -178,6 +177,24 @@ export function Shelf({ state, m, actions, status, tip, paused }: Props & ShelfO
   const [dragging, drag] = useState(false);
   const warning = error ?? invalid;
   const alert = useRef<HTMLParagraphElement>(null);
+  const selected = useRef<HTMLButtonElement>(null);
+  const intro = useRef<HTMLHeadingElement>(null);
+  const opener = useRef<{ button: HTMLButtonElement; count: number; keyboard: boolean } | null>(null);
+  useLayoutEffect(() => {
+    // Preparing a preview or a stored-list dialog disables the whole fieldset.
+    // Wait through chained dialogs, and respect focus moved by the user.
+    if (paused || work || dialog || !opener.current) return;
+    const { button, count, keyboard } = opener.current;
+    opener.current = null;
+    if (document.activeElement !== document.body && document.activeElement !== button) return;
+    // After removal the same button acts on a different file. At the ends of
+    // the list a move button disables itself. Neither should receive Enter.
+    if (items.length < count || (keyboard && button.disabled)) {
+      (selected.current ?? intro.current)?.focus({ preventScroll: !keyboard });
+    } else if (document.activeElement === document.body && button.isConnected && !button.matches(":disabled")) {
+      button.focus();
+    }
+  });
   useEffect(() => {
     if (error && !dialog) alert.current?.scrollIntoView({ block: "nearest" });
   }, [error, dialog]);
@@ -208,7 +225,10 @@ export function Shelf({ state, m, actions, status, tip, paused }: Props & ShelfO
   }} onDragLeave={event => {
     if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) drag(false);
   }} onDrop={drop} className={dragging ? "dragging" : ""}>
-    <fieldset disabled={!!work || paused}>
+    <fieldset disabled={!!work || paused} onClickCapture={event => {
+      const button = event.target instanceof Element && event.target.closest("button");
+      if (button) opener.current = { button, count: items.length, keyboard: event.detail === 0 };
+    }}>
       <div className="library-head">
         <h1>{m.app}</h1>
         {status}
@@ -225,12 +245,12 @@ export function Shelf({ state, m, actions, status, tip, paused }: Props & ShelfO
       </p>}
       {empty ? <section className="empty">
         <div className="folder" aria-hidden="true"><span /><i /><b /></div>
-        <h2>{m.intro}</h2>
+        <h2 ref={intro} tabIndex={-1}>{m.intro}</h2>
         <Toolbar state={state} m={m} />
         <small>{m.drop}</small>
       </section> : <>
         <Toolbar state={state} m={m} actions={actions} />
-        <FileList state={state} m={m} hideCovers={hideCovers} />
+        <FileList state={state} m={m} hideCovers={hideCovers} selected={selected} />
       </>}
       <p className="temporary"><WorkspaceIcon name="device" size={17} />{tip ?? m.temporary}</p>
     </fieldset>

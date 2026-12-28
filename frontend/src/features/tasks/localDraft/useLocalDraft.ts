@@ -1,7 +1,6 @@
 import { useCallback, useState } from "react";
 import type { LocalMessages } from "../../../i18n/locales/localDraft";
 import { downloadLocalJson } from "../../../utils/downloadLocalJson";
-import { editTextareaText } from "../../editor/document";
 import { useDraftWarning } from "../../editor/useDraftWarning";
 import {
   addPayloadItem, createTaskDraft, createTextPayloadItem, MAX_TASK_DRAFT_BYTES, parseTaskDraft, serializeTaskDraft,
@@ -29,6 +28,7 @@ function addText(draft: TaskDraft) {
 /** The personal page never borrows the identity, membership or grants of an application session. */
 export function useLocalDraft(messages: LocalMessages) {
   const [draft, setDraft] = useState(createTaskDraft);
+  const [generation, setGeneration] = useState(0);
   const [itemID, setItemID] = useState<string>();
   const [dirty, setDirty] = useState(false);
   const [prompt, setPrompt] = useState<Prompt>();
@@ -38,6 +38,7 @@ export function useLocalDraft(messages: LocalMessages) {
     setPrompt(undefined);
   }
   function clear() {
+    setGeneration(value => value + 1);
     setDraft(createTaskDraft());
     setDirty(false);
     setItemID(undefined);
@@ -77,13 +78,10 @@ export function useLocalDraft(messages: LocalMessages) {
       return next;
     } catch (error) { setProblem(failure(error)); }
   }
-  function body(displayed: string) {
-    // A textarea exposes LF, including when the imported file uses CRLF.
+  function body(text: string) {
     // Repeated input events with the same display value are not edits.
-    const prior = current?.text ?? "";
-    const text = editTextareaText(prior, displayed);
-    if (prior === text) return;
-    edit(() => {
+    if ((current?.text ?? "") === text) return true;
+    return !!edit(() => {
       const source = current ? draft : addText(draft);
       const item = current ?? source.payload[0];
       return updatePayloadItem(source, item.id, item.revision, { text });
@@ -154,6 +152,7 @@ export function useLocalDraft(messages: LocalMessages) {
         break;
       case "replace":
         if (incoming) {
+          setGeneration(value => value + 1);
           setDraft(incoming);
           setItemID(undefined);
           setDirty(true);
@@ -173,10 +172,11 @@ export function useLocalDraft(messages: LocalMessages) {
     }
   }
   return {
-    stage, view, draft, current, handoffItem, busy, dirty, blocked, incoming, edition,
+    stage, view, draft, generation, current, handoffItem, busy, dirty, blocked, incoming, edition,
     prompt: prompt === "export-saved" || prompt === "export-pending" ? "export" as const : prompt,
+    sizeWarning: stage === "editing" && !prompt && problem === "tooLarge",
     error: problem ? messages[problem] : blocked && !prompt ? messages[blocked] : undefined,
-    title: (value: string) => { if (value !== draft.title) edit(() => updateTaskTitle(draft, value)); },
+    title: (value: string) => value === draft.title || !!edit(() => updateTaskTitle(draft, value)),
     body, add, select, save, load, unlock, check, confirm, close, ask,
   };
 }

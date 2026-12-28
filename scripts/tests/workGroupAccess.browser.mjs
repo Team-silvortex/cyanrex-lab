@@ -4,10 +4,38 @@ import { pathToFileURL } from "node:url";
 import { buildWorkIdentity } from "../build-work-identity.mjs";
 import { browserProfile } from "../../frontend/tests/helpers/personalBrowser.mjs";
 import { encodeTextHandoff } from "../../engine/src/bin/cyanrex-platform/session_ui/task-save/taskTextHandoff.js";
-import { action, asFile, click, confirm, create, fixture, idle, invite, joinRoom, member, open, phrase, post } from "./helpers/groupPages.mjs";
+import { groupHost } from "./helpers/groupHost.mjs";
+import { action, asFile, click, confirm, create, fixture, identity, idle, invite, joinRoom, member, open, phrase, post } from "./helpers/groupPages.mjs";
 
 const focused = (p, selector) => p.locator(selector).evaluate(el=>el===document.activeElement);
 const current = p=>p.evaluate(()=>document.activeElement.id || document.activeElement.tagName);
+
+test("a cross-site link is refused and direct group navigation still requires an identity",async t=>{
+  const {launch}=await browserProfile(t,{viewport:{width:411,height:756},hasTouch:true,isMobile:true});
+  const host=await groupHost(t,(await identity()).actor);
+  await host.initialize();
+  await host.launch();
+  const context=await launch();
+  const external=await context.newPage();
+  const url=host.origin+"/platform/";
+  // An opaque origin lets Chrome generate the navigation metadata without a second server.
+  await external.goto("data:text/html,"+encodeURIComponent('<a href="'+url+'">Open group</a>'));
+  const [blocked]=await Promise.all([
+    external.waitForResponse(url),
+    external.getByRole("link",{name:"Open group"}).tap(),
+  ]);
+  assert.equal(blocked.status(),403);
+  assert.equal(await blocked.request().headerValue("sec-fetch-site"),"cross-site");
+  assert.equal(blocked.headers()["cache-control"],"no-store");
+  // Chrome may still be rendering its own 403 error page in the first tab.
+  const p=await context.newPage();
+  const direct=await p.goto(url);
+  assert.equal(direct.status(),200);
+  assert.equal(await direct.request().headerValue("sec-fetch-site"),"none");
+  await p.locator("#unlock-key").waitFor();
+  assert.equal(await p.locator("#work").isVisible(),false);
+  assert.equal(await p.locator("#work > *").count(),0);
+});
 
 test("the offline kit points to the field to fix, clears the error and never reopens the file picker",async t=>{
   const {launch,path}=await browserProfile(t,{viewport:{width:320,height:570},hasTouch:true,isMobile:true});

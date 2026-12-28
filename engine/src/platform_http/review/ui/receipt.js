@@ -1,4 +1,5 @@
 import { receiptFlow } from "./receipt-flow.js";
+import { missingComment } from "./receipt-contracts.js";
 import { labels, el, node, receiptComponents, show, timestamp, mailboxes, mailboxView,
   threadView, decisionView, conversationPanel, enableJump, readingPosition, threadActions,
   watchConversations, workspaceAccess } from "./receipt-views.js";
@@ -23,7 +24,7 @@ const t = key => labels[key][locale.selectedIndex];
 const components = receiptComponents(t, locale, flow.select);
 const { displayPager, unreadBadge } = components;
 const { displayThread, updateComposer } = threadView(components, flow, { live, messaging, readingPosition });
-const { displayDetails, invalidatePreview } = decisionView(components, flow);
+const { displayDetails } = decisionView(components, flow);
 const schedule = live && watchConversations(flow);
 if (live) enableJump(el("thread-messages"), el("messages-latest"));
 const displayConversations = live && conversationPanel({ el, t, node, flow, locale, show, displayPager, unreadBadge, timestamp });
@@ -81,39 +82,66 @@ function render(state, focus = true) {
   el("clear").textContent = t(phase === "loading" ? "stop" : "clear");
   status.dataset.state = phase;
   status.toggleAttribute("data-error", Boolean(notice) || phase === "revokeUnknown");
-  status.textContent = t(notice || (state.conversations ? "chooseConversations" : state.sentMessage ? "messageSent" : state.fromList ? "inboxLoading"
+  let message = notice;
+  if (invalid && !verdict.value) message = "missingVerdict";
+  else if (invalid && missingComment(verdict.value, comment.value)) message = "missingComment";
+  status.textContent = t(message || (state.conversations ? "chooseConversations" : state.sentMessage ? "messageSent" : state.fromList ? "inboxLoading"
     : work && opinion ? "sent" : workspace && phase === "draft" ? "workspaceIntro" : phase));
   center?.render(state);
-  receipt.setAttribute("aria-invalid", String(notice === "invalidReceipt"));
-  verdict.setAttribute("aria-invalid", String(invalid && !verdict.value));
-  comment.setAttribute("aria-invalid", String(invalid && !!verdict.value));
+  fieldError(receipt, notice === "invalidReceipt");
+  fieldError(verdict, invalid && !verdict.value);
+  fieldError(comment, invalid && !!verdict.value);
   displayDetails(state, chosenReviewer);
-  if (!start && (phase === "unknown" || phase === "submitted")) { comment.value = ""; verdict.value = ""; count(); }
+  if (!start && (phase === "unknown" || phase === "submitted")) { comment.value = ""; verdict.value = ""; updateComment(); }
   if (!focus || phase === "draft" || phase === "loading" || busy) return;
   if (state.sentMessage && !el("message-text").readOnly) el("message-text").focus();
-  else if (invalid) (verdict.value ? comment : verdict).focus();
-  else if (notice === "invalidReceipt") receipt.focus();
-  else if (phase === "confirmRevoke") el("cancel-revoke").focus();
+  else if (invalid || notice === "invalidReceipt") {
+    const field = notice === "invalidReceipt" ? receipt : (verdict.value ? comment : verdict);
+    field.focus();
+    revealReviewField();
+  } else if (phase === "confirmRevoke") el("cancel-revoke").focus();
   else if (phase === "preview" || phase === "confirming") el("back").focus();
   else status.focus();
 }
 
-function count() {
+function revealReviewField() {
+  // When the keyboard opens, centering just the control can hide a multi-line error.
+  const field = document.activeElement;
+  if (field?.matches(".field-input > [aria-invalid=true]")) {
+    field.parentElement.scrollIntoView({ block: "nearest", inline: "nearest" });
+  } else revealFocusedField();
+}
+
+function fieldError(field, invalid) {
+  // Keep the explanation in view above the keyboard. Only #status is announced.
+  const error = el(field.id + "-error");
+  error.hidden = !invalid;
+  error.textContent = invalid ? status.textContent : "";
+  if (field.getAttribute("aria-invalid") === String(invalid)) return;
+  field.setAttribute("aria-invalid", String(invalid));
+  // Keep the field's own help and byte count when linking the current error.
+  const ids = (field.getAttribute("aria-describedby") || "").split(" ").filter(id => id && id !== "status");
+  if (invalid) ids.unshift("status");
+  if (ids.length) field.setAttribute("aria-describedby", ids.join(" "));
+  else field.removeAttribute("aria-describedby");
+}
+function updateComment() {
+  const required = !!verdict.value && verdict.value !== "approved";
+  if (comment.required !== required) comment.required = required;
   const length = new TextEncoder().encode(comment.value).length;
   el("count").textContent = length + " / 8192 " + t("bytes");
   el("count").toggleAttribute("data-over", length > 8192);
 }
 function reset(reason) {
   receipt.value = comment.value = verdict.value = "";
-  count();
+  updateComment();
   flow.clear(reason);
 }
 function language() {
   document.documentElement.lang = locale.value;
   if (picker) picker.language();
   document.querySelectorAll("[data-t]").forEach(item => { item.textContent = t(item.dataset.t); });
-  invalidatePreview();
-  count();
+  updateComment();
   render(flow.state, false);
 }
 
@@ -161,9 +189,10 @@ el("prepare-accept").addEventListener("click", flow.prepareAccept);
 el("confirm-accept").addEventListener("click", flow.accept);
 el("check-acceptance").addEventListener("click", flow.check);
 el("check-submit").addEventListener("click", flow.check);
-verdict.addEventListener("change", flow.edited);
-comment.addEventListener("input", () => { count(); flow.edited(); });
-window.addEventListener("resize", revealFocusedField);
+function edited() { updateComment(); flow.edited(); }
+verdict.addEventListener("change", edited);
+comment.addEventListener("input", edited);
+window.addEventListener("resize", revealReviewField);
 window.addEventListener("pagehide", reset);
 window.addEventListener("pageshow", event => { if (event.persisted) reset(); });
 language();

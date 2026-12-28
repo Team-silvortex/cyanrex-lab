@@ -4,6 +4,10 @@
 mod config;
 #[cfg(target_os = "linux")]
 mod groups;
+// Loopback and group exchange share strict PEM framing, not trust stores.
+#[cfg(target_os = "linux")]
+#[path = "serve_loopback/tls/pem.rs"]
+mod pem;
 #[cfg(target_os = "linux")]
 mod private_input;
 #[cfg(target_os = "linux")]

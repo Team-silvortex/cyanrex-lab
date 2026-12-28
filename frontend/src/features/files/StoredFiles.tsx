@@ -2,6 +2,7 @@ import { useRef } from "react";
 import WorkspaceIcon from "../../components/WorkspaceIcon";
 import { collectionMessages, type CollectionMessages } from "../../i18n/locales/localCollection";
 import type { Edition } from "../personal/record";
+import { useUnlockFeedback } from "../personal/formFeedback";
 import type { CollectionDraft } from "./collection";
 import { Shelf, type LibraryProps } from "./FileLibrary";
 import { Review } from "./FileDialogs";
@@ -12,18 +13,26 @@ import { useCollectionStore, type CollectionSession } from "./useCollectionStore
 type Props = LibraryProps & { c: CollectionMessages; store: CollectionSession };
 type Revision = Edition<CollectionDraft>;
 
-function Problem({ c, store }: Pick<Props, "c" | "store">) {
+function Problem({ c, store, alert }: Pick<Props, "c" | "store"> & {
+  alert?: ReturnType<typeof useUnlockFeedback>["alert"];
+}) {
   const code = store.problem;
-  return code ? <p role="alert" data-testid="files-local-error" data-code={code}>{c[code]}</p> : null;
+  return code ? <p {...alert} role="alert" data-testid="files-local-error" data-code={code}>{c[code]}</p> : null;
+}
+
+function feedback({ c, store }: Props) {
+  return { busy: store.busy, problemCode: store.problem, problem: store.problem && c[store.problem] };
 }
 
 function Unlock({ m, c, store }: Props) {
-  const field = useRef<HTMLInputElement>(null);
   const locked = store.session.stage === "locked";
+  const retry = useUnlockFeedback(store.busy, locked && !!store.problem);
   function unlock() {
-    if (!field.current || store.busy) return;
-    const phrase = field.current.value;
-    field.current.value = "";
+    const field = retry.input.ref.current;
+    if (!field || store.busy) return;
+    const phrase = field.value;
+    field.value = "";
+    retry.submitted();
     store.run({ kind: "unlock", phrase });
   }
   return <main>
@@ -33,13 +42,13 @@ function Unlock({ m, c, store }: Props) {
       {locked && <>
         <p>{c.unlockHint}</p>
         <label>{c.key}
-          <input type="password" ref={field} data-testid="files-key" autoComplete="off" maxLength={1024}
+          <input type="password" {...retry.input} data-testid="files-key" autoComplete="off" maxLength={1024}
             disabled={store.busy} onKeyDown={event => {
               if (event.key === "Enter" && !event.nativeEvent.isComposing) unlock();
             }} />
         </label>
       </>}
-      <Problem c={c} store={store} />
+      <Problem c={c} store={store} alert={retry.alert} />
       <div className="file-actions">
         {locked
           ? <button className="primary" data-testid="files-unlock" disabled={store.busy}
@@ -52,7 +61,8 @@ function Unlock({ m, c, store }: Props) {
   </main>;
 }
 
-function Save({ store, state, m, c }: Props & { state: Collection }) {
+function Save(props: Props & { state: Collection }) {
+  const { store, state, m, c } = props;
   const key = useRef<HTMLInputElement>(null);
   const repeat = useRef<HTMLInputElement>(null);
   const first = store.prompt === "create";
@@ -67,8 +77,8 @@ function Save({ store, state, m, c }: Props & { state: Collection }) {
     if (!matched) return store.mismatch();
     store.run({ kind: "create", phrase, draft });
   }
-  return <Popup heading={label} cancelText={m.cancel} onCancel={() => store.ask()}
-    positive={{ label: store.busy ? c.working : label, onClick: confirm, disabled: store.busy }}>
+  return <Popup {...feedback(props)} heading={label} cancelText={m.cancel} onCancel={() => store.ask()}
+    positive={{ label: store.busy ? c.working : label, onClick: confirm }}>
     <strong dir="auto">{state.title.trim()} · {m.fileCount} {state.items.length}</strong>
     <p>{c.summary}</p>
     {first ? <>
@@ -78,7 +88,6 @@ function Save({ store, state, m, c }: Props & { state: Collection }) {
       <label>{c.repeat}<input type="password" ref={repeat} maxLength={1024} autoComplete="new-password"
         data-testid="files-repeat" disabled={store.busy} /></label>
     </> : <p>{c.update}</p>}
-    <Problem c={c} store={store} />
   </Popup>;
 }
 
@@ -106,13 +115,12 @@ function Controls(props: Props & { state: Collection }) {
         <p>{c.manageHint}</p>
       </Popup>;
     case "remove":
-      return saved && <Popup {...popup} heading={c.remove} positive={{
-        label: busy ? c.working : c.remove, danger: true, disabled: busy, onClick: () => store.run({ kind: "remove" }),
+      return saved && <Popup {...popup} {...feedback(props)} heading={c.remove} positive={{
+        label: busy ? c.working : c.remove, danger: true, onClick: () => store.run({ kind: "remove" }),
       }}>
         <strong dir="auto">{saved.draft.title}</strong>
         <Stamp entry={saved} c={c} locale={locale} />
         <p>{c.removeHint}</p>
-        <Problem c={c} store={store} />
       </Popup>;
     case "lock":
     case "reopen":
@@ -181,13 +189,12 @@ function Recovery(props: Props) {
       {pending && detail(pending, "candidate", "use")}
     </div>
     {pick && (prompt === "use" || prompt === "keep") &&
-      <Popup heading={c[prompt]} onCancel={() => store.ask()} cancelText={m.cancel} positive={{
-        label: busy ? c.working : c[prompt], disabled: busy,
+      <Popup {...feedback(props)} heading={c[prompt]} onCancel={() => store.ask()} cancelText={m.cancel} positive={{
+        label: busy ? c.working : c[prompt],
         onClick: () => store.run({ kind: "resolve", choice: prompt === "use" ? "use-pending" : "keep-saved" }),
       }}>
         <strong dir="auto">{pick.draft.title} · #{pick.revision}</strong>
         <p>{c.decide}</p>
-        <Problem c={c} store={store} />
       </Popup>}
   </main>;
 }

@@ -66,11 +66,17 @@ function qualified(value, namespace) {
     && /^[a-z][a-z0-9_-]*(?:\.[a-z][a-z0-9_-]*)+$/.test(value));
 }
 
+// Native textarea validity treats spaces as a value. Use the review rule for
+// both validation and the message, without trimming a submitted opinion.
+export function missingComment(verdict, comment) {
+  return verdict !== "approved" && !/[^\p{White_Space}]/u.test(comment);
+}
+
 function review(verdict, comment) {
   valid(verdicts.includes(verdict));
   bounded(comment, 8192);
   valid(!/[\x00-\x08\x0b-\x1f\x7f-\x9f]/u.test(comment));
-  valid(verdict === "approved" || /[^\p{White_Space}]/u.test(comment));
+  valid(!missingComment(verdict, comment));
 }
 
 export function submission(selector, verdict, comment) {

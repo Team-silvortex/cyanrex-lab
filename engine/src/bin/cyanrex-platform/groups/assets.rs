@@ -64,6 +64,7 @@ const UI: &[(&str, &str, &str, &str)] = &[
     asset!("controls.js", "groups/controls.js"),
     asset!("lobby.js", "groups/lobby.js"),
     asset!("discussion.js", "groups/discussion.js"),
+    asset!("exchange.js", "groups/exchange.js"),
     asset!("members.js", "groups/members.js"),
     asset!("view.js", "groups/view.js"),
     asset!("archive.js", "groups/archive.js"),

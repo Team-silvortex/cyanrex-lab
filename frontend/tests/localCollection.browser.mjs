@@ -5,6 +5,10 @@ import { test } from "node:test";
 import { baseUrl } from "./helpers/taskPayloadEditorBrowser.mjs";
 import { bookmarkServer, collectionProfile as profile } from "./helpers/personalBrowser.mjs";
 import { interfaceLocales } from "./helpers/interfaceLocales.mjs";
+import {
+  checkCollectionCommit, checkCollectionDialogs, checkCollectionUnlock, checkCollectionWriteFocus,
+  checkFileDialogs, checkFileError, checkMoveFocus, checkRemoveFocus,
+} from "./helpers/fileKeyboard.mjs";
 
 const by = (page, id) => page.getByTestId("files-" + id);
 const go = (page, id) => by(page, id).click();
@@ -14,6 +18,20 @@ const file = original("private-name.txt", "local text only");
 const phrase = "a synthetic local phrase";
 const title = "会前资料 🐲";
 const dbName = "cyanrex.personal-files";
+
+test("offline file dialogs return keyboard focus after cancellation and preview", checkFileDialogs);
+test("offline collection dialogs return focus after chained confirmations", checkCollectionDialogs);
+test("a slow collection save keeps focus through failure and a fresh save", checkCollectionWriteFocus);
+test("confirmed local writes stop offering cancellation until settlement", async t => {
+  const f = await profile(t);
+  await checkCollectionCommit(await f.restart());
+});
+test("a failed collection unlock keeps the retry field and explanation together", checkCollectionUnlock);
+test("keyboard ordering follows the moved file when it reaches a boundary", checkMoveFocus);
+test("keyboard removal leaves focus off the next destructive action and identifies an empty list", checkRemoveFocus);
+for (const action of ["edit", "persist"]) {
+  test("short file dialogs keep feedback above the footer · " + action, t => checkFileError(t, action));
+}
 
 async function save(page, first = false, passphrase = phrase) {
   await go(page, "persist");

@@ -4,27 +4,29 @@ import { loader, preloadMonacoAssets, transientEditorOptions } from "../../utils
 import { useI18n } from "../../i18n/context";
 import { resolveEditorLanguage } from "./languages";
 import { configureBuiltinLanguageServices, registerBasicLanguageIntelligence } from "./languageServices";
+import { modelLineEndings } from "./document";
+
+type EditorSource = { text: string; generation: number };
 
 export type EditorSession = {
   editor: Monaco.editor.IStandaloneCodeEditor;
   monaco: typeof Monaco;
-  synchronize: (language: string, source: string) => void;
+  synchronize: (language: string, source: EditorSource) => void;
 };
 
 /** One owned, disposable document. No Engine, filesystem, persistence or task dependency. */
 export function useEditorSession(
   container: RefObject<HTMLDivElement | null>,
-  initial: { language: string; text: string },
-  onChange: (source: string) => void,
+  content: EditorSource & { language: string },
+  onChange: (source: string | null) => void,
   onProblems: (markers: Monaco.editor.IMarker[]) => void,
   readOnly: boolean,
 ) {
   const { t } = useI18n();
   const translate = useRef(t);
   translate.current = t;
-  const callbacks = useRef({ onChange, onProblems, readOnly });
-  const initialDocument = useRef(initial);
-  callbacks.current = { onChange, onProblems, readOnly };
+  const callbacks = useRef({ onChange, onProblems, readOnly, content });
+  callbacks.current = { onChange, onProblems, readOnly, content };
   const [session, setSession] = useState<EditorSession | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -63,10 +65,14 @@ export function useEditorSession(
         return monaco.editor.createModel(source, profile.id,
           monaco.Uri.parse(`inmemory://cyanrex-editor/${workspace}/${sequence++}/document${profile.extension}`));
       };
-      let model = create(initialDocument.current.text, initialDocument.current.language);
+      const initial = callbacks.current.content;
+      let model = create(initial.text, initial.language);
       let synchronizing = false;
-      // React echoes accepted edits. Reuse only the latest snapshot of this exact model version.
-      let pending: { model: typeof model; version: number; text: string } | undefined;
+      // The model normalizes line breaks. Keep the source associated with this
+      // exact version so a React echo doesn't reset undo or normalize the payload.
+      const capture = ({ text, generation }: EditorSource) => ({ text, generation, version: model.getVersionId() });
+      let current = capture(initial);
+      let restore = modelLineEndings(current.text, model.getEOL());
       const editor = monaco.editor.create(container.current, {
         model, readOnly: callbacks.current.readOnly, automaticLayout: true, minimap: { enabled: false },
         fontSize: 14, tabSize: 2, scrollBeyondLastLine: false, wordWrap: "on",
@@ -78,11 +84,14 @@ export function useEditorSession(
         if (!active || editor.getModel() !== model || model.isDisposed()) return;
         callbacks.current.onProblems(monaco.editor.getModelMarkers({ resource: model.uri }).slice(0, 100));
       };
-      const changed = editor.onDidChangeModelContent(() => {
+      const changed = editor.onDidChangeModelContent(event => {
         if (!active || synchronizing || editor.getModel() !== model) return;
         callbacks.current.onProblems([]);
-        pending = { model, version: model.getVersionId(), text: model.getValue() };
-        callbacks.current.onChange(pending.text);
+        const value = model.getValue(undefined, true);
+        if (event.isFlush || event.isEolChange) restore = modelLineEndings(value, model.getEOL());
+        const text = restore(value, event, model.getAlternativeVersionId());
+        if (text !== null) current = capture({ text, generation: current.generation });
+        callbacks.current.onChange(text);
       });
       const markers = monaco.editor.onDidChangeMarkers(resources => {
         if (resources.some(uri => uri.toString() === model.uri.toString())) publishMarkers();
@@ -91,32 +100,30 @@ export function useEditorSession(
         key => translate.current(key), model.getLanguageId());
       let intelligence = snippets();
       cleanup = () => {
-        pending = undefined;
         intelligence.dispose(); markers.dispose(); changed.dispose();
         editor.dispose(); model.dispose();
       };
       setSession({ editor, monaco, synchronize(language, source) {
         if (!active || editor.getModel() !== model) return;
         const profile = resolveEditorLanguage(language);
-        const echo = pending;
-        pending = undefined;
-        const sameLanguage = model.getLanguageId() === profile.id;
-        if (sameLanguage) {
-          const text = echo?.model === model && echo.version === model.getVersionId() ? echo.text : model.getValue();
-          if (text === source) return;
-        }
+        // Even an identical imported file starts a new history. A React echo,
+        // locale change or rejected edit keeps the current model.
+        const sameDocument = source.generation === current.generation && model.getLanguageId() === profile.id;
+        if (sameDocument && current.version === model.getVersionId() && current.text === source.text) return;
         // The parent owns content. Reconciliation is not another user edit or save acknowledgement.
         synchronizing = true;
         try {
-          if (sameLanguage) model.setValue(source);
+          if (sameDocument) model.setValue(source.text);
           else {
             const previous = model;
-            model = create(source, language);
+            model = create(source.text, language);
             editor.setModel(model);
             previous.dispose();
             intelligence.dispose();
             intelligence = snippets();
           }
+          current = capture(source);
+          restore = modelLineEndings(source.text, model.getEOL());
           callbacks.current.onProblems([]);
         } finally { synchronizing = false; }
       } });

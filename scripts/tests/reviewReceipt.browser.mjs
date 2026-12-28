@@ -1,8 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mobileViewport, reachable } from "./platformMobile.mjs";
+import { checkReviewFields, checkReviewErrors, checkBlankReview, checkLargeVerdicts, checkReviewKeyboardError,
+  checkMailboxSpeech, checkZoomedKeyboardErrors, checkReviewMetadata } from "./helpers/reviewDocumentAccess.mjs";
 import { accepted, choice, entry, id, markup, opinion, pageUrl, pin, receipt, sent, setup, task, work }
   from "./reviewBrowserFixture.mjs";
+
+test("review requirements track the verdict without changing keyboard order", checkReviewFields);
+test("invalid review fields describe their error until corrected", checkReviewErrors);
+test("all-whitespace opinions explain the missing comment and preserve optional text", checkBlankReview);
+test("the soft keyboard leaves the review error and focused field together on screen", checkReviewKeyboardError);
+test("double text keeps long errors and the editor together above a narrow keyboard", checkZoomedKeyboardErrors);
+test("mailbox actions announce the revision and peer without reading receipt identifiers", checkMailboxSpeech);
+test("double text keeps every review choice readable at 320px", checkLargeVerdicts);
+test("narrow review cards keep metadata words intact and wide cards pair labels with values", checkReviewMetadata);
 
 test("Traditional Chinese receipt language switches keep the original receipt and send no request", async t => {
   const {page, calls, fits} = await setup(t, {}, "zh-Hant", 320);
@@ -350,8 +361,11 @@ test("read-only and submitted invitations show plain text and binary metadata wi
   await page.locator("#inputs pre").waitFor();
   assert.equal(await page.innerText("#inputs pre"), markup);
   assert.equal(await page.locator("#inputs img").count(), 0);
+  assert.equal(await page.getByRole("button", { name: "의견 작성으로 이동" }).count(), 0);
   await page.locator("#inputs summary").last().click();
   await page.locator("#inputs details:last-child .hint").waitFor();
+  assert.ok(await page.locator("#inputs details:last-child dl").isVisible());
+  assert.ok((await page.innerText("#inputs details:last-child dl")).includes(work.inputs[1].sha256));
   await fits();
   mode = "submitted";
   await page.click("#clear");
@@ -424,6 +438,112 @@ test("plain text preserves the first Unicode character and distinguishes empty b
   assert.equal(await page.locator("#inputs details:nth-child(2) .hint").textContent(), "Empty file");
 });
 
+const minutes = "社区图书馆 · 读书会\n\t" + markup + "\n" + "阅读区安排与志愿者分组。\n".repeat(64);
+function meetingNotes() {
+  const inputs = [pin(10, minutes), pin(12, "讨论提纲\n" + minutes), pin(14, "后续安排")];
+  const workspace = { authority_id: id(30), workspace_id: id(31) };
+  const payload = inputs.map(({ artifact_id, revision_id, sha256 }, index) => ({
+    kind: "text", language: "plaintext", filename: ["纪要.txt", "提纲.txt", "安排.txt"][index],
+    artifact: { artifact_id, revision_id, sha256, workspace },
+  }));
+  return { ...work, inputs, manifest: { schema_version: 1, title: work.title, payload } };
+}
+
+test("opening a document puts readable text before optional IDs and keeps both reading positions across languages", async t => {
+  const doc = meetingNotes();
+  const { page, state, calls, fits } = await setup(t, { open: () => doc }, "zh-CN", 320);
+  await page.tap("#open");
+  await state("review");
+  assert.equal(await page.innerText("#subject"), "共享版本 " + doc.task_revision);
+  const attachments = page.locator("#inputs > details");
+  const first = attachments.first(), body = first.locator("pre");
+  await first.locator("summary").tap();
+  await body.waitFor();
+  assert.equal(await body.textContent(), minutes);
+  assert.ok(await body.evaluate(p => p.getBoundingClientRect().top -
+    p.closest("details").querySelector("summary").getBoundingClientRect().bottom < 32));
+  assert.equal(await first.getByRole("region", { name: /纪要\.txt/ }).count(), 1);
+  const ids = first.locator("dl"), toggle = first.locator("button[aria-expanded]");
+  assert.ok(await ids.isHidden());
+  await reachable(toggle);
+  await toggle.tap();
+  assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+  assert.equal(await toggle.getAttribute("aria-controls"), await ids.getAttribute("id"));
+  const fields = doc.inputs[0];
+  assert.deepEqual(await ids.locator("dd").allTextContents(), [fields.artifact_id, fields.revision_id, fields.sha256]);
+  await attachments.nth(1).locator("summary").tap();
+  const texts = page.locator("#inputs pre");
+  await texts.nth(1).waitFor();
+  await texts.evaluateAll(nodes => nodes.forEach((p, i) => { p.scrollTop = 180 + i * 80; }));
+  for (const locale of ["ko", "zh-Hant", "en", "zh-CN"]) {
+    await page.selectOption("#locale", locale);
+    assert.deepEqual(await texts.evaluateAll(nodes => nodes.map(p => p.scrollTop)), [180, 260]);
+    assert.ok(await ids.isVisible());
+    assert.equal(await attachments.last().locator("pre").count(), 0);
+    assert.equal(await page.locator("#inputs img").count(), 0);
+    assert.equal(await toggle.innerText(), { ko: "식별자 및 체크섬", "zh-Hant": "識別碼與摘要",
+      en: "IDs and checksum", "zh-CN": "标识和摘要" }[locale]);
+    await fits();
+  }
+  await first.locator("summary").tap();
+  await body.waitFor({ state: "detached" });
+  await page.tap("#clear");
+  assert.equal(await page.textContent("#inputs"), "");
+  assert.deepEqual(calls, [{ action: "open", data: receipt }]);
+});
+
+test("keyboard users can move between the selected text and an unsent opinion without submitting", async t => {
+  const { page, state, calls } = await setup(t, { open: meetingNotes }, "en", 1120);
+  const key = k => page.keyboard.press(k);
+  const focused = selector => page.locator(selector).evaluate(el => document.activeElement === el);
+  await page.focus("#open");
+  await key("Enter");
+  await state("review");
+  await key("Tab");
+  await key("Tab");
+  const target = "#inputs > details:nth-child(2)";
+  assert.ok(await focused(target + " summary"));
+  await key("Enter");
+  await page.locator(target + " pre").waitFor();
+  await key("Tab");
+  assert.ok(await focused(target + " pre"));
+  await key("End");
+  await page.waitForFunction(sel => document.querySelector(sel).scrollTop > 0, target + " pre");
+  await key("Tab");
+  assert.equal(await page.locator(":focus").textContent(), "Go to opinion");
+  await key("Enter");
+  assert.ok(await focused("#verdict"));
+  await key("End");
+  await key("Tab");
+  assert.ok(await focused("#comment"));
+  await page.keyboard.insertText("Please check paragraph 2.");
+  await key("Shift+Tab");
+  await key("Shift+Tab");
+  assert.equal(await page.locator(":focus").textContent(), "Back to attachment 2");
+  await key("Enter");
+  assert.ok(await focused(target + " pre"));
+  assert.ok(await page.locator(target + " pre").evaluate(p => p.scrollTop > 0));
+  await key("Tab");
+  await key("Enter");
+  assert.ok(await focused("#comment"));
+  assert.equal(await page.inputValue("#comment"), "Please check paragraph 2.");
+  await key("Tab");
+  await key("Enter");
+  await state("preview");
+  assert.ok(await focused("#back"));
+  assert.ok(await page.getByRole("button", { name: "Go to opinion" }).isHidden());
+  await key("Enter");
+  assert.ok(await focused("#verdict"));
+  await page.selectOption("#locale", "zh-Hant");
+  assert.equal(await page.innerText("#return-to-text"), "返回附件 2");
+  await page.click("#return-to-text");
+  assert.ok(await focused(target + " pre"));
+  await page.click(target + " summary");
+  await page.locator("#return-to-text").waitFor({ state: "hidden" });
+  assert.equal(await page.inputValue("#comment"), "Please check paragraph 2.");
+  assert.deepEqual(calls, [{ action: "open", data: receipt }]);
+});
+
 test("owner checks the exact approval after a lost write, never resending confirm", async t => {
   const { page, calls, state, fits } = await setup(t, {
     opinion: () => opinion, accept: () => null, acceptance: () => accepted,
@@ -431,6 +551,7 @@ test("owner checks the exact approval after a lost write, never resending confir
   await page.click("#opinion");
   await state("opinion");
   assert.equal(await page.innerText("#opinion-details pre"), markup);
+  assert.equal(await page.locator("#opinion-details").getByRole("region", { name: "Comment" }).count(), 1);
   await page.click("#prepare-accept");
   await state("confirming");
   for (const value of [task.task_id, opinion.reviewer_id, opinion.review_id]) {

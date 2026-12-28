@@ -74,7 +74,7 @@ test("the optional group entry serves the complete module graph locally, indepen
 });
 
 test("group panels have no transport, credentials or receipt store of their own",async()=>{
-  for (const name of ["view","controls","discussion","lobby","members","archive"]) {
+  for (const name of ["view","controls","discussion","lobby","members","archive","exchange"]) {
     const path=ui+name+".js";
     const source=await read(path);
     assert.doesNotMatch(source,/\b(?:fetch|localStorage|sessionStorage|indexedDB|groupClient|WebSocket|XMLHttpRequest)\b|from ["']\.\/(?:app|client|credential|session|identity)\.js/,name);
@@ -92,10 +92,42 @@ test("the local group instructions and both course mirrors preserve the explicit
       "cyanrex.text-handoff","test-platform-browser-groups.sh --with-draft"]) assert.ok(guide.includes(entry),entry);
     assert.ok(guide.includes(locale==="zh-CN"?"核对回执":"Check receipt"));
     assert.ok(guide.includes(locale==="zh-CN"?"明文":"plaintext"));
+    const guidance=guide.split(/\n\s*\n/).find(p=>p.includes("403") && p.includes("cross-site"));
+    assert.ok(guidance?.includes(locale==="zh-CN"?"地址栏":"address bar"),path+" direct navigation after a blocked link");
     for (const entry of ["README","development-order","reference-index","platform-loopback-host","testing-guide"]) {
       const topic=await read("docs/"+locale+"/"+entry+".md");
       assert.ok(topic.includes("](work-groups.md)"),entry);
     }
     assert.equal(await read("frontend/public/course/"+path),guide);
+  }
+});
+
+test("operators get matching, opt-in contact examples for both ordinary group hosts", async()=>{
+  let previous;
+  for(const lang of ["zh-CN","en"]) {
+    const guide=await read("docs/"+lang+"/work-groups.md");
+    const examples=Array.from(guide.matchAll(/```json\n([^\x60]+)\n```/g),m=>JSON.parse(m[1]))
+      .filter(item=>item.exchange);
+    assert.equal(examples.length,2,lang);
+    const [a,b]=examples.map(item=>item.exchange);
+    assert.equal(a.endpoint.role,"listen");
+    assert.equal(b.endpoint.role,"connect");
+    assert.ok(a.endpoint.cert && a.endpoint.key && b.endpoint.ca);
+    assert.equal(a.endpoint.port,b.endpoint.port);
+    assert.equal(a.protocol,b.protocol);
+    for(const [local,remote] of [[a,b],[b,a]]) {
+      assert.equal(local.group,remote.peer_group);
+      assert.equal(local.owner,remote.peer_owner);
+      assert.equal(local.local_node,remote.peer_node);
+      assert.equal(local.endpoint.local_ip,remote.endpoint.peer_ip);
+      assert.ok(local.revision>0 && local.directory.startsWith("/") && local.endpoint.interface);
+      assert.ok(local.peer_authority && local.peer_authority!==remote.peer_authority);
+    }
+    if(previous) assert.deepEqual(examples,previous);
+    previous=examples;
+    assert.ok(guide.includes("workGroupPeer.browser.mjs"));
+    assert.ok(guide.includes("cyanrex-pair show"));
+    assert.ok(guide.includes("TLS 1.3"));
+    assert.ok(guide.includes(lang==="en"?"Other group":"跨组协作"));
   }
 });

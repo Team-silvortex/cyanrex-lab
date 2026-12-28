@@ -3,7 +3,7 @@ import { createCredential, unlockCredential, validPhrase, newGroupConfig,
 import * as handoff from "./task-save/taskTextHandoff.js";
 import { groupClient, groupLabels, textCopies, discussionUpdates, unlockedPage,
   composeCache, reconcileComposer, settleComposer } from "./session.js";
-import { draw, restoreFocus } from "./view.js";
+import { draw, restoreFocus, refreshLink } from "./view.js";
 import { confirmation } from "./controls.js";
 import { appendUpdates } from "./discussion.js";
 
@@ -20,6 +20,7 @@ function enter(signer, language, lock) {
   const drafts = composeCache();
   const state = { changed:false, unseen:0, home:null, room:null, tab:"chat", draft:{}, notice:"", error:false };
   let closed = false, busy = false, dialog = null, committed = false, canceled = false;
+  let review=null;
   const active = () => { if (!lifetime.active()) throw new Error("locked"); };
 
   function clearView() {
@@ -30,6 +31,7 @@ function enter(signer, language, lock) {
     state.draft = {};
 
     state.tab = "chat";
+    state.link = state.pick = null;
     work.replaceChildren();
   }
   function notice(key,error=false) {
@@ -93,6 +95,12 @@ function enter(signer, language, lock) {
     if (old?.group !== room.group || old?.me !== room.me) {
       clearView();
       state.draft=drafts.take(room);
+      // A lost send acknowledgement retains only the original ID in this unlock.
+      // Never choose it in a different group or membership term.
+      if (state.reconcile?.group===room.group) {
+        if (room.exchange && state.reconcile.term===room.me) state.pick=state.reconcile.message;
+        state.reconcile=null;
+      }
       if (state.draft.review) notice("reviewDraft",true);
     } else {
       const reason = reconcileComposer(state.draft, old.audience, room);
@@ -101,7 +109,27 @@ function enter(signer, language, lock) {
     state.changed=false;
     state.room = room;
     state.home = null;
+    if (state.tab==="exchange") {
+      if (room.exchange) await link({type:"view"});
+      else {
+        state.link = state.pick = null;
+        state.tab = "chat";
+      }
+    }
   }
+  async function link(step) {
+    active();
+    const room=state.room;
+    if (!room?.exchange || state.changed) throw new Error("stale");
+    const data=await client.link(room,step);
+    active();
+    if (step.type==="send" && (data.connection!==state.link.connection ||
+      data.note.round!==state.link.note.round || data.note.message!==state.link.note.message)) {
+      throw new Error("linkSendUnknown");
+    }
+    state.link=data;
+  }
+
   async function refresh() {
     if (state.room) await open(state.room.group);
     else await home();
@@ -123,9 +151,12 @@ function enter(signer, language, lock) {
       await task();
     } catch (error) {
       if (closed) return;
-      const key = ["invalid","stale","busy","full","unknown","proof","changed","denied","storage"].includes(error?.message)
+      const key = ["invalid","stale","busy","full","unknown","linkSendUnknown","proof","changed","denied","storage"].includes(error?.message)
         ? error.message : "unavailable";
-      if (committed || ["unknown","unavailable","denied","changed","proof","stale"].includes(key)) {
+      if (key==="linkSendUnknown" && state.room && state.link?.phase==="approved") {
+        state.reconcile={group:state.room.group,term:state.room.me,message:state.link.note.message};
+      }
+      if (committed || ["unknown","linkSendUnknown","unavailable","denied","changed","proof","stale"].includes(key)) {
         // Drop private projections immediately. A fresh home may restore navigation, never the old room.
         clearView();
         if (key === "denied" || key === "stale") {
@@ -155,15 +186,25 @@ function enter(signer, language, lock) {
 
   function ask(title, details, options={}) {
     active();
-    return new Promise(resolve => {
+    return new Promise((resolve,reject) => {
       const scope=state.room;
       const description=scope && details[0]===scope.name
         ? [scope.name+" · "+scope.group,...details.slice(1)] : details;
       dialog = confirmation(t, title, description, options, answer => {
-        dialog = null;
+        const failure=review?.failure;
+        if (review) updates.pause();
+        dialog = review = null;
         canceled = !answer;
-        resolve(answer && !closed);
+        if (failure) reject(failure);
+        else resolve(answer && !closed);
       });
+      if (options.watch && state.link?.peer) {
+        // Keep one read slot during a long visible review. A changed approval
+        // dismisses this dialog before any decision can use its previous text.
+        const field=options.disconnect?"connection":"version";
+        review={field,expected:state.link[field]};
+        updates.schedule();
+      }
     });
   }
   async function change(action, invitation) {
@@ -192,18 +233,64 @@ function enter(signer, language, lock) {
   const ctx = {
     state, t, ask, perform, change, refresh, open, home, notice, active,
     readArchive: client.read, copies: textCopies(handoff),
-    tab(next) {
+    link,
+    choosePost(id,button) {
+      if (!button.isConnected || !state.room?.exchange || state.changed) return;
+      return perform(async()=>{
+        state.pick=id;
+        await ctx.tab("exchange");
+      },button);
+    },
+    async tab(next) {
+      if (next==="exchange") {
+        const {exchangePanel,phaseLabel}=await import("./exchange.js");
+        active();
+        state.exchangePanel=exchangePanel;
+        state.phaseLabel=phaseLabel;
+        if (!state.changed) await link({type:"view"});
+      } else state.link=null;
       state.tab = next;
       if (next==="chat") state.unseen=0;
     } };
   const updates=discussionUpdates({
     current:()=>state.room,
-    read:client.sync,
-    append:delta=>{
-      appendUpdates({ t, state }, delta);
-      if (delta.changed) feedback.textContent=t("updates");
+    delay:()=>state.tab==="exchange" && state.link?.connection ? 1000 : 8000,
+    async read(room,signal) {
+      if (review) return {link:await client.link(room,{type:"view"},signal)};
+      const delta=await client.sync(room,signal);
+      if (state.tab==="exchange" && !state.changed && !delta.changed) {
+        delta.link=await client.link(room,{type:"view"},signal);
+      }
+      return delta;
     },
-    failed:error=>perform(()=>{throw error;}),
+    append:delta=>{
+      if (review) {
+        if (review.expected!==delta.link[review.field]) {
+          state.link=delta.link;
+          notice("linkChanged",true);
+          dialog.close();
+        }
+        return;
+      }
+      appendUpdates({ t, state, choosePost:ctx.choosePost }, delta);
+      if (delta.changed) feedback.textContent=t("updates");
+      if (state.tab!=="exchange") return;
+      if (delta.changed && state.link) {
+        state.link=state.pick=null;
+        refreshLink(ctx);
+      } else if (delta.link && (state.link?.version!==delta.link.version || delta.messages.length)) {
+        const newPhase=state.link?.phase!==delta.link.phase;
+        state.link=delta.link;
+        refreshLink(ctx);
+        if (newPhase) feedback.textContent=t(state.phaseLabel[state.link.phase]);
+      }
+    },
+    failed(error) {
+      if (review) {
+        review.failure=error;
+        dialog.close();
+      } else void perform(()=>{throw error;});
+    },
   });
   // Do not start until the identity panel has handed off its signer and finished resetting.
   queueMicrotask(() => perform(home));
@@ -218,6 +305,7 @@ function enter(signer, language, lock) {
       dialog?.remove();
       dialog = null;
       clearView();
+      state.reconcile=null;
       drafts.clear();
       feedback.textContent="";
       language.disabled = false;

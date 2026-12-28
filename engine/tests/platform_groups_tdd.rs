@@ -3,6 +3,8 @@
 
 #[path = "platform_groups/archives.rs"]
 mod archives;
+#[path = "platform_groups/exchange.rs"]
+mod exchange;
 #[path = "platform_groups/fixture.rs"]
 mod fixture;
 #[path = "platform_groups/limits.rs"]
