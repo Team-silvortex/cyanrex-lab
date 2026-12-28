@@ -55,6 +55,21 @@ test("release snapshot validation reports every mismatched field and changelog r
   ]);
 });
 
+test("new candidates stop at patch 9 while historical annotated tags remain verifiable", () => {
+  const fixture = createRepositoryFixture("0.8.10");
+  try {
+    assert.throws(
+      () => runReleasePreflight({ mode: "version", value: "0.8.10", projectRoot: fixture }),
+      /single patch digit/,
+    );
+    git(fixture, ["tag", "-a", "v0.8.10", "-m", "fixture 0.8.10"]);
+    const tag = runReleasePreflight({ mode: "tag", value: "v0.8.10", projectRoot: fixture });
+    assert.equal(tag.version, "0.8.10");
+  } finally {
+    rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
 test("release preflight accepts a clean candidate and its annotated immutable tag", () => {
   const fixture = createRepositoryFixture("1.2.3");
   try {

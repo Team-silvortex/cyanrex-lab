@@ -221,6 +221,17 @@ export async function checkLargeVerdicts(t) {
       await fits();
     }
   }
+  // Linux system fonts differ across hosts. Exercise wider glyphs even on a narrow default font.
+  await page.selectOption("#locale", "en");
+  for (const family of ['"DejaVu Sans", sans-serif', "monospace"]) {
+    await verdict.evaluate((el, family) => { el.style.fontFamily = family; }, family);
+    assert.equal(await verdict.evaluate(el => getComputedStyle(el).fontSize), "32px");
+    for (const value of ["commented", "changes_requested", "approved"]) {
+      await verdict.selectOption(value);
+      await optionFits(verdict);
+      await fits();
+    }
+  }
   assert.deepEqual(calls, [{ action: "open", data: receipt }]);
 }
 

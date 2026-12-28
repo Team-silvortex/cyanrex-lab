@@ -136,8 +136,11 @@ cargo clean --manifest-path engine/Cargo.toml --target-dir engine/target --profi
 
 ## 发布流程
 
-`engine/Cargo.toml` 是版本的规范来源。发布时必须更新全部同步版本目标，将相关 `Unreleased`
-条目移入 `CHANGELOG.md` 中注明日期的版本章节，并在给版本提交打 tag 前通过完整质量门禁。
+`engine/Cargo.toml` 是版本的规范来源。第三位补丁号只取 0 到 9。补丁号为 9 时，下一版将次版本号加一，
+补丁号归零。例如 `0.8.9` 的下一版是 `0.9.0`，`0.9.9` 的下一版是 `0.10.0`。
+
+发布时必须同步更新所有版本号，将 `Unreleased` 中的相关条目移入 `CHANGELOG.md` 中注明日期的版本章节。
+给版本提交打 tag 前，必须通过完整质量门禁。
 
 在精确的版本提交上创建带注释的 `v<version>` tag。不要移动已有发布 tag；已发布产物需要
 修正时，应发布后续补丁版本。分支和 tag 的发布仍是显式操作，本地验证不能意外发布：

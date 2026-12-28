@@ -4,7 +4,7 @@
 
 **Available in 0.8.8 as an optional local mode.** Start with a Linux computer and no product account. Alex and Blair write meeting notes. Casey joins later. Alex can hand the group and its archives to Casey and leave. Each person can have a different name and responsibilities in another group.
 
-Each person opens their own group host over loopback on a trusted computer. Try three independent browser profiles. Version 0.8.10 adds [one-post exchanges between two paired groups](#cross-group-sharing). **The host can read the ledger and supplies the code that opens your key.** Use a computer and page you trust. The group ledger contains plaintext. There is no end-to-end encryption. Private drafts, two-person reviews, original file grants and existing accounts stay separate.
+Each person opens their own group host over loopback on a trusted computer. Try three independent browser profiles. Version 0.9.0 adds [one-post exchanges between two paired groups](#cross-group-sharing). **The host can read the ledger and supplies the code that opens your key.** Use a computer and page you trust. The group ledger contains plaintext. There is no end-to-end encryption. Private drafts, two-person reviews, original file grants and existing accounts stay separate.
 
 ## Keep your identity safe
 
@@ -72,7 +72,7 @@ For members with the same name, use the suffix to distinguish rows and check the
 
 ## Cross-group sharing
 
-**Experimental in 0.8.10. Both hosts must opt in.** Editorial (A) and Proofreading (B) open their own group pages. Each controls its own members, posts and history. Each host can configure one pair of groups and their named owners. Without this configuration local work continues and the **Other group** tab stays hidden.
+**Experimental in 0.9.0. Both hosts must opt in.** Editorial (A) and Proofreading (B) open their own group pages. Each controls its own members, posts and history. Each host can configure one pair of groups and their named owners. Without this configuration local work continues and the **Other group** tab stays hidden.
 
 ### Share one post as an owner
 

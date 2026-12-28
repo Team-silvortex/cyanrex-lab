@@ -43,6 +43,10 @@ if [[ ! "$CANONICAL_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   echo "Invalid canonical version in engine/Cargo.toml: ${CANONICAL_VERSION:-<missing>}" >&2
   exit 1
 fi
+if [[ ! "${CANONICAL_VERSION##*.}" =~ ^[0-9]$ ]]; then
+  echo "Use a single patch digit (0-9). After patch 9, advance the minor version and reset the patch to 0." >&2
+  exit 1
+fi
 
 README_VERSION="$(sed -n 's/^Version: `\([^`]*\)`.*/\1/p' "$PROJECT_ROOT/README.md" | head -n 1)"
 assert_version "README.md" "$README_VERSION" "$CANONICAL_VERSION"

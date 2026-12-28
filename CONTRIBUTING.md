@@ -156,9 +156,12 @@ Run `./scripts/check-file-lengths.sh` to verify the line limits directly.
 
 ## Release Workflow
 
-`engine/Cargo.toml` is the canonical version source. A release must update every synchronized version
-target, move the relevant entries from `Unreleased` into a dated `CHANGELOG.md` section, and pass the
-full quality gate before the version commit is tagged.
+`engine/Cargo.toml` is the canonical version source. The patch number is a single digit from 0 to 9.
+After patch 9, increment the minor version and reset the patch to 0. For example, `0.8.9` advances
+to `0.9.0`, and `0.9.9` advances to `0.10.0`.
+
+Update every synchronized version target and move the relevant entries from `Unreleased` into a dated
+`CHANGELOG.md` section. The full quality gate must pass before you tag the version commit.
 
 Create an annotated `v<version>` tag on the exact version commit. Do not move an existing release tag;
 publish a follow-up patch release when a released artifact needs correction. Branch and tag publication

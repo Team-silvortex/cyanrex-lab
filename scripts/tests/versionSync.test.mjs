@@ -7,13 +7,12 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 const projectRoot = fileURLToPath(new URL("../../", import.meta.url));
-const version = "1.2.3";
 const documents = [
   "docs/en/runner-agent.md", "docs/zh-CN/runner-agent.md",
   "frontend/public/course/en/runner-agent.md", "frontend/public/course/zh-CN/runner-agent.md",
 ];
 
-function fixture(run) {
+function fixture(run, version = "1.2.3") {
   const root = mkdtempSync(path.join(tmpdir(), "cyanrex-version-sync-"));
   const read = file => readFileSync(path.join(root, file), "utf8");
   const write = (file, value) => writeFileSync(path.join(root, file), value);
@@ -88,6 +87,20 @@ test("version sync accepts the complete synchronized bilingual metadata fixture"
     assert.equal(result.stderr, "");
     assert.equal(result.stdout, "Version metadata is synchronized at 1.2.3.\n");
   });
+});
+
+test("release patches roll over from 9 to 0 without limiting the minor number", () => {
+  for (const version of ["0.8.9", "0.9.0", "0.10.0"]) {
+    fixture(({ root }) => {
+      const result = check(root);
+      assert.equal(result.status, 0, result.stderr);
+    }, version);
+  }
+  fixture(({ root }) => {
+    const result = check(root);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /single patch digit/);
+  }, "0.8.10");
 });
 
 test("version sync rejects a stale Chinese README even when all other targets match", () => {

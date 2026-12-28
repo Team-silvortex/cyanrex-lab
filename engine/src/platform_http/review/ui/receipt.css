@@ -164,6 +164,9 @@ textarea[aria-invalid=true] { border-color: #ae3542; }
 .full { width: 100%; margin-top: 16px; }
 #verdict { margin-bottom: 16px; }
 @media (max-width: 360px) {
+  /* Native options cannot wrap. Leave 8px outside each card and 10px inside at 320px. */
+  #details { margin-inline: -6px; }
+  #details > .card { padding-inline: 10px; }
   #verdict { padding-inline: 5px; }
 }
 #count { text-align: end; font-variant-numeric: tabular-nums; }

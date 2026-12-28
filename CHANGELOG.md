@@ -4,10 +4,16 @@ All notable changes to Cyanrex Lab are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-28
+
+- Share [one selected post](docs/en/work-groups.md#cross-group-sharing) between two paired groups when both Linux hosts opt in. The receiving owner can decline or review the text privately before publishing it. After a restart, check the receipt without sending again. Each group can keep working locally after revocation.
+- [Compare two local drafts](docs/en/editor.md#compare-two-local-drafts) before replacing your work, including unsaved edits and whitespace changes. Use the keyboard to read long [file previews](docs/en/local-files.md) and return from a [review comment](docs/en/review-http.md) to your place in an attachment.
+- Read every review verdict at double text size on a 320 px screen, including with wider system fonts. The review cards give the native selector more space without shrinking the text.
+- Release checks now require a single patch digit. After patch 9 the minor version advances and the patch resets to 0.
+
 ## [0.8.10] - 2026-12-28
 
-- [Compare two local drafts](docs/en/editor.md#compare-two-local-drafts) before replacing your work, including unsaved edits and whitespace changes. Use the keyboard to read long [file previews](docs/en/local-files.md) and return from a [review comment](docs/en/review-http.md) to your place in an attachment.
-- Share [one selected post](docs/en/work-groups.md#cross-group-sharing) between two paired groups when both Linux hosts opt in. The receiving owner can decline or review the text privately before publishing it. After a restart, check the receipt without sending again. Each group can keep working locally after revocation.
+This tag used a two-digit patch number and failed the narrow-screen review check. [0.9.0] supersedes it and includes the [original changes](https://github.com/Team-silvortex/cyanrex-lab/blob/v0.8.10/CHANGELOG.md).
 
 ## [0.8.9] - 2026-12-27
 
@@ -190,43 +196,17 @@ See [local release validation](reports/releases/0.6.9/README.md).
 
 ### Added
 
-- Extend the dual-flag Session editor to append exactly one text to an opened nonempty manual Draft.
-  Preserve unchanged old labels, bytes, order and Artifact pins; publish only the new final item, then
-  separately confirm Task replacement. Keep full-draft budgets, Cancel-focused review and terminal
-  partial/unknown outcomes. No removal/reorder, new API/schema/grant, retry or normal-app/SDK cutover.
-- Let an explicitly reopened empty manual Draft add its first optional text payload in the dual-flag
-  Session UI. Review defaults to Cancel; one Task-bound POST/strict 201 precedes an independent
-  original-revision PUT/strict 200, including empty text. Reuse the unchanged shared planner, receipt
-  validation, terminal partial/unknown outcomes and private DOM quarantine. The separate bounded
-  append path above does not enable arbitrary removal/reorder, new API/schema/grant, Run or normal-app/SDK cutover.
-  Add strict pure contracts, five-language controls and separate mocked Chrome/real plain SQL-browser coverage.
-- Add explicit empty manual Task creation to the optional Session page: title-only, Cancel-focused
-  review, one strict collection POST/201 receipt and an explicit GET before editing. Preserve observed
-  Session-context workspace/owner comparisons across local discard, terminal unknown outcomes and
-  denial quarantine. Code, payload and Run remain optional; no new API, schema, grant or startup mode.
-  Add five-language controls, strict contract/transport and mocked Chrome regressions, with a separate
-  real plain-host SQL/browser selector. Normal Next.js/SDK creation and broader payload attachment stay separate.
+- Extend the dual-flag Session editor to append exactly one text to an opened nonempty manual Draft. Preserve unchanged old labels, bytes, order and Artifact pins; publish only the new final item, then separately confirm Task replacement. Keep full-draft budgets, Cancel-focused review and terminal partial/unknown outcomes. No removal/reorder, new API/schema/grant, retry or normal-app/SDK cutover.
+- Let an explicitly reopened empty manual Draft add its first optional text payload in the dual-flag Session UI. Review defaults to Cancel; one Task-bound POST/strict 201 precedes an independent original-revision PUT/strict 200, including empty text. Reuse the unchanged shared planner, receipt validation, terminal partial/unknown outcomes and private DOM quarantine. The separate bounded append path above does not enable arbitrary removal/reorder, new API/schema/grant, Run or normal-app/SDK cutover. Add strict pure contracts, five-language controls and separate mocked Chrome/real plain SQL-browser coverage.
+- Add explicit empty manual Task creation to the optional Session page: title-only, Cancel-focused review, one strict collection POST/201 receipt and an explicit GET before editing. Preserve observed Session-context workspace/owner comparisons across local discard, terminal unknown outcomes and denial quarantine. Code, payload and Run remain optional; no new API, schema, grant or startup mode. Add five-language controls, strict contract/transport and mocked Chrome regressions, with a separate real plain-host SQL/browser selector. Normal Next.js/SDK creation and broader payload attachment stay separate.
 
 ### Fixed
 
-- Synchronize the selected payload label immediately when its display filename changes, without
-  rebuilding text inputs or losing local content. Cover rename and language-switch behavior in Chrome.
-- Reduce unrelated-owner EventBus history/unread contention with bounded owner-hash shards, preserving
-  owner admission, complete owner keys, cancellation atomicity and persistence barriers. Share warmed
-  admission-registry reads without key allocation and skip fallback-policy lookup on memory-only buses.
-  Add isolation, collision, cold-admission and blocked-owner progress regressions without changing
-  database or authorization behavior.
-- Replace scheduled single-run debug/old-JSON performance comparisons with same-host paired release
-  measurements, isolated empty build directories, prefilled histories, warmup, alternating rounds and
-  source/toolchain metadata. Preserve the existing regression limits and reject failed, partial or
-  incompatible measurements without retries.
-  [Local paired results](reports/benchmarks/2026-12-02-event-bus-owner-shards/result.json) cover the
-  memory-only publication workload, not durable or platform end-to-end acceptance.
-- Update locked `quinn-proto` to 0.11.19 and `quinn-udp` to 0.5.16 for
-  RUSTSEC-2026-0523, RUSTSEC-2026-0524 and RUSTSEC-2026-0538. Add offline regression guards
-  for both UDP patched ranges without enabling HTTP/3, adding audit exceptions or changing release tags.
-- Upgrade Next.js and its platform companions to 15.5.29 for GHSA-7qx7-33qx-rqx2,
-  GHSA-f3mh-rxg3-f5g2 and GHSA-pc58-hwjq-p385, retaining the reviewed 15.x branch and audit thresholds.
+- Synchronize the selected payload label immediately when its display filename changes, without rebuilding text inputs or losing local content. Cover rename and language-switch behavior in Chrome.
+- Reduce unrelated-owner EventBus history/unread contention with bounded owner-hash shards, preserving owner admission, complete owner keys, cancellation atomicity and persistence barriers. Share warmed admission-registry reads without key allocation and skip fallback-policy lookup on memory-only buses. Add isolation, collision, cold-admission and blocked-owner progress regressions without changing database or authorization behavior.
+- Replace scheduled single-run debug/old-JSON performance comparisons with same-host paired release measurements, isolated empty build directories, prefilled histories, warmup, alternating rounds and source/toolchain metadata. Preserve the existing regression limits and reject failed, partial or incompatible measurements without retries. [Local paired results](reports/benchmarks/2026-12-02-event-bus-owner-shards/result.json) cover the memory-only publication workload, not durable or platform end-to-end acceptance.
+- Update locked `quinn-proto` to 0.11.19 and `quinn-udp` to 0.5.16 for RUSTSEC-2026-0523, RUSTSEC-2026-0524 and RUSTSEC-2026-0538. Add offline regression guards for both UDP patched ranges without enabling HTTP/3, adding audit exceptions or changing release tags.
+- Upgrade Next.js and its platform companions to 15.5.29 for GHSA-7qx7-33qx-rqx2, GHSA-f3mh-rxg3-f5g2 and GHSA-pc58-hwjq-p385, retaining the reviewed 15.x branch and audit thresholds.
 
 ## [0.6.8] - 2026-11-13
 
@@ -1937,7 +1917,8 @@ cross-user collaboration. The frozen public API compatibility baseline remains 0
 The canonical package metadata advanced directly from `0.2.9` to `0.3.1`. Version `0.3.0` identifies
 the frozen API compatibility snapshot only; it was not a package release and must not be tagged.
 
-[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.10...HEAD
+[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.9...v0.9.0
 [0.8.10]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.9...v0.8.10
 [0.8.9]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.8...v0.8.9
 [0.8.8]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.7...v0.8.8

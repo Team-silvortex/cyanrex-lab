@@ -78,6 +78,10 @@ export function runReleasePreflight(options) {
 
 function validateCandidate(root, version) {
   if (!SEMVER.test(version)) throw new Error(`invalid semantic version ${version}`);
+  // Enforce rollover on new candidates. Existing tags still validate against their own release tree.
+  if (version.split(".")[2].length !== 1) {
+    throw new Error("Use a single patch digit (0-9). After patch 9, advance the minor version and reset the patch to 0.");
+  }
   const status = git(root, ["status", "--porcelain"]);
   if (status.trim()) throw new Error("release candidate requires a clean working tree");
 
