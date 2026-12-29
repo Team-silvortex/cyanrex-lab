@@ -285,17 +285,25 @@ test("long discussions keep every body in the accessibility tree and both finder
     }),"jump to the actual match in row "+index);
   }
   await a.press("#message-text","Escape");
-  for(const index of [16,0,31,8]){
+  async function checkById(index){
     await a.click("#message-finder summary");
     await a.fill("#message-id",ids[index]);
+    const row=log.locator("article").nth(index);
+    // A frame can precede the queued toggle that scrolls the log a second time.
+    await row.locator("details").evaluate(el=>{
+      el.addEventListener("toggle",()=>{ el.dataset.opened=String(el.open); },{once:true});
+    });
     await a.press("#message-id","Enter");
+    await row.locator('details[open][data-opened="true"] .message-id').waitFor({state:"visible"});
     await frames(a);
-    assert.ok(await log.locator("article").nth(index).locator("summary:focus").evaluate(el=>{
+    assert.ok(await row.locator("summary:focus").evaluate(el=>{
       const viewport=el.closest("#messages").getBoundingClientRect();
       const box=el.getBoundingClientRect(), id=el.parentElement.querySelector(".message-id").getBoundingClientRect();
-      return box.top>=viewport.top && id.bottom<=viewport.bottom;
+      return [box,id].every(rect=>rect.width>0 && rect.height>0 &&
+        rect.top>=Math.max(0,viewport.top) && rect.bottom<=Math.min(innerHeight,viewport.bottom));
     }),"keep byline and ID together in row "+index);
   }
+  for(const index of [16,0,31,8]) await checkById(index);
   const target=log.locator("article .body").nth(16);
   await target.evaluate(el=>el.scrollIntoView({block:"start"}));
   await frames(a);
@@ -320,6 +328,15 @@ test("long discussions keep every body in the accessibility tree and both finder
   await frames(a);
   assert.ok(Math.abs((await anchor())-top)<2,"return to the byline even when its details exceed the viewport");
   assert.equal(await byline.locator("details[open] .message-id").innerText(),ids[8]);
+
+  // Opening a previously collapsed, much taller post queues a second scroll.
+  // A flush top edge can clip the heading when scrollTop rounds a subpixel.
+  await a.setViewportSize({width:360,height:720});
+  await a.evaluate(()=>{ document.documentElement.style.fontSize="150%"; });
+  await checkById(12);
+  const room=await log.locator("article").nth(12).locator("summary:focus").evaluate(el=>
+    el.getBoundingClientRect().top-el.closest("#messages").getBoundingClientRect().top);
+  assert.ok(room>=1,"keep space above a long post after its details toggle, got "+room);
   assert.equal(await a.inputValue("#message-id"),"");
   assert.deepEqual(requests.slice(before).filter(k=>k!=="sync"),[]);
 });

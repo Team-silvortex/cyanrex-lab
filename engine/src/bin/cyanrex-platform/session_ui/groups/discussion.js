@@ -1,6 +1,10 @@
 import { block, identity, node, paragraph, rawButton, short, when } from "./controls.js";
 import { id } from "./projection.js";
 
+// Match the scroll margin of .post summary. Keep a little space above the
+// byline even when accumulated line heights land between CSS pixels.
+const bylineInset=6;
+
 function message(t,p,room,choosePost,restoreByline=false) {
   const entry=node("article",null,"post");
   const by=short(p.sender)+(p.on_behalf ? " · "+t("for")+" "+short(p.on_behalf) : "");
@@ -42,7 +46,10 @@ function message(t,p,room,choosePost,restoreByline=false) {
     // moves the mobile composer, and a full message may be taller than the log.
     const log=entry.parentElement;
     const bounds=log.getBoundingClientRect(), row=entry.getBoundingClientRect();
-    const above=row.top-bounds.top, below=row.bottom-bounds.bottom;
+    // A queued toggle must not undo the ID lookup's inset for an oversized
+    // post. Short posts still scroll only as far as needed to fit in full.
+    const inset=row.height>bounds.height ? bylineInset : 0;
+    const above=row.top-bounds.top-inset, below=row.bottom-bounds.bottom;
     if (above<0 || below>0) log.scrollTop+=Math.min(above,Math.max(0,below));
   };
   entry.append(details,node("p",p.text,"body"));
@@ -86,7 +93,7 @@ function focusMessage(list,entry,reference) {
     byline.addEventListener("blur",()=>byline.removeAttribute("aria-describedby"),{once:true});
   }
   byline.focus({preventScroll:true});
-  list.scrollTop+=byline.getBoundingClientRect().top-list.getBoundingClientRect().top-6;
+  list.scrollTop+=byline.getBoundingClientRect().top-list.getBoundingClientRect().top-bylineInset;
   // The control may be in view while the discussion itself is above the fold.
   reference?.scrollIntoView({block:"nearest"});
   byline.scrollIntoView({block:"nearest",inline:"nearest"});
@@ -313,7 +320,7 @@ function conversation(t,list,messages,reading) {
     }
     const row=list.children[index+1];
     if (reading.firstNew) {
-      list.scrollTop+=row.getBoundingClientRect().top-list.getBoundingClientRect().top-6;
+      list.scrollTop+=row.getBoundingClientRect().top-list.getBoundingClientRect().top-bylineInset;
       return;
     }
     const anchor=row.querySelector(reading.byline?"details":".body");

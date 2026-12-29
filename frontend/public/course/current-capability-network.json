@@ -3513,20 +3513,20 @@
           "kind": "I",
           "path": "engine/src/bin/cyanrex-platform/session_ui/groups/discussion.js",
           "scope": "Preserve a reading anchor while the same authorized conversation grows. Replace it on an audience change.",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86"
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a"
         },
         {
           "kind": "I",
           "path": "engine/src/bin/cyanrex-platform/session_ui/groups/app.js",
           "scope": "Keep the current reading position only for the selected local group in this unlock.",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86"
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a"
         },
         {
           "kind": "R",
           "path": "scripts/tests/workGroupReading.browser.mjs",
           "scope": "A refresh, posted reply and tab change keep the correct passage or first new message. Changing the audience discards the prior log.",
           "date": "2026-12-29",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86",
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · Chrome 159 · Playwright 1.62.1 · loopback group suite with --with-draft"
         },
         {
@@ -3534,7 +3534,7 @@
           "path": "scripts/tests/workGroupViews.test.mjs",
           "scope": "Changing an earlier byline or message invalidates incremental reuse.",
           "date": "2026-12-29",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86",
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · group unit tests"
         }
       ],
@@ -4991,27 +4991,27 @@
           "path": "scripts/test-platform-browser-library.sh",
           "scope": "Offline author and recipient use actual downloads from the three-session loopback host. This optional profile runs separately from tag CI.",
           "date": "2026-12-29",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86",
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a",
           "environment": "Local working tree · Linux x86_64 · PostgreSQL 16 · Chrome 159 · three sessions on loopback · optional combined library gate"
         },
         {
           "kind": "I",
           "path": "engine/src/platform_http/review/ui/receipt-files.js",
           "scope": "Require an explicit choice at the file panel boundary in the local three-session fixture.",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86"
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a"
         },
         {
           "kind": "I",
           "path": "frontend/src/features/files/useFileCollection.ts",
           "scope": "Reopen the actual exported card in an independent personal collection.",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86"
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a"
         },
         {
           "kind": "R",
           "path": "engine/tests/platform_browser_collaboration/library.mjs",
           "scope": "Exercise downloaded card import and explicit relinking with the local offline library.",
           "date": "2026-12-29",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86",
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a",
           "environment": "Local working tree · Linux x86_64 · PostgreSQL 16 · Chrome 159 · three sessions on loopback · optional combined library gate"
         }
       ],
@@ -5474,14 +5474,14 @@
           "kind": "I",
           "path": "engine/src/bin/cyanrex-platform/session_ui/groups/exchange.js",
           "scope": "Keep the previous receipt distinct when selecting another original with the same text.",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86"
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a"
         },
         {
           "kind": "R",
           "path": "scripts/tests/workGroupPeer.browser.mjs",
           "scope": "An interrupted send retains the original selection for lookup. Independent local IDs distinguish duplicate wording.",
           "date": "2026-12-29",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86",
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · Chrome 159 · Playwright 1.62.1 · loopback group suite with --with-draft"
         }
       ],
@@ -5629,20 +5629,20 @@
           "kind": "I",
           "path": "engine/src/bin/cyanrex-platform/session_ui/groups/app.js",
           "scope": "Keep an uncertain original ID only in the same unlocked context.",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86"
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a"
         },
         {
           "kind": "I",
           "path": "engine/src/bin/cyanrex-platform/session_ui/groups/exchange.js",
           "scope": "Distinguish the selected original, the previous lookup and the local receipt.",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86"
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a"
         },
         {
           "kind": "R",
           "path": "scripts/tests/workGroupPeer.browser.mjs",
           "scope": "After a cold restart the owner finds the original by its full ID and checks the existing receipt without a second release.",
           "date": "2026-12-29",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86",
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · Chrome 159 · Playwright 1.62.1 · loopback group suite with --with-draft"
         },
         {
@@ -5650,7 +5650,7 @@
           "path": "scripts/tests/helpers/groupMessageLookup.mjs",
           "scope": "Find the recorded quotation by the receiving ID while retaining the exact original in the byline.",
           "date": "2026-12-29",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86",
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · Chrome 159 · Playwright 1.62.1 · loopback group suite with --with-draft"
         }
       ],
@@ -5699,44 +5699,44 @@
           "kind": "I",
           "path": "engine/src/bin/cyanrex-platform/session_ui/groups/discussion.js",
           "scope": "Match literal phrases or an exact local ID. Track the first unread arrival without replacing the whole visible log.",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86"
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a"
         },
         {
           "kind": "I",
           "path": "engine/src/bin/cyanrex-platform/session_ui/groups/controls.js",
           "scope": "Mark full local and original message IDs as selectable, untranslated text.",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86"
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a"
         },
         {
           "kind": "I",
           "path": "engine/src/bin/cyanrex-platform/session_ui/groups/view.js",
           "scope": "Scope visible panels to the selected group and restore the local reading context.",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86"
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a"
         },
         {
           "kind": "I",
           "path": "engine/src/bin/cyanrex-platform/session_ui/groups/style.css",
           "scope": "Keep the focused passage visible under text enlargement and narrow viewports.",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86"
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a"
         },
         {
           "kind": "I",
           "path": "engine/src/bin/cyanrex-platform/session_ui/groups/labels.js",
           "scope": "Provide search and position labels in six interface languages.",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86"
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a"
         },
         {
           "kind": "I",
           "path": "engine/src/bin/cyanrex-platform/session_ui/groups/app.js",
           "scope": "Scope reading state to the current group view and unlocked page.",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86"
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a"
         },
         {
           "kind": "R",
           "path": "scripts/tests/workGroupReading.browser.mjs",
-          "scope": "Search distinguishes equal bodies and local IDs. Six locales at double text, a full log of 512 bodies in the accessibility tree, refresh, context and tab changes are exercised.",
+          "scope": "Search distinguishes equal bodies and local IDs. Six locales at double text, 32 bodies in the accessibility tree, refresh, context and tab changes are exercised. Opening a long post by ID at 150% text keeps its byline and ID in view.",
           "date": "2026-12-29",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86",
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · Chrome 159 · Playwright 1.62.1 · loopback group suite with --with-draft"
         },
         {
@@ -5744,7 +5744,7 @@
           "path": "scripts/tests/workGroupPeer.browser.mjs",
           "scope": "A cold restart allows exact local lookup before a separate manual receipt check.",
           "date": "2026-12-29",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86",
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · Chrome 159 · Playwright 1.62.1 · loopback group suite with --with-draft"
         },
         {
@@ -5752,7 +5752,7 @@
           "path": "scripts/tests/workGroupUpdates.browser.mjs",
           "scope": "Full-ID lookup and live additions preserve keyboard access and the local composer. Changed audiences require review.",
           "date": "2026-12-29",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86",
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · Chrome 159 · Playwright 1.62.1 · loopback group suite with --with-draft"
         },
         {
@@ -5760,7 +5760,7 @@
           "path": "scripts/tests/workGroups.browser.mjs",
           "scope": "Recheck group selection, keyboard access and focus in ordinary pages.",
           "date": "2026-12-29",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86",
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · Chrome 159 · Playwright 1.62.1 · loopback group suite with --with-draft"
         },
         {
@@ -5768,15 +5768,15 @@
           "path": "scripts/test-platform-browser-groups.sh",
           "scope": "Run the reading and peer suites alongside the offline draft handoff using synthetic minutes only.",
           "date": "2026-12-29",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86",
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · Chrome 159 · Playwright 1.62.1 · loopback group suite with --with-draft"
         },
         {
           "kind": "R",
           "path": "scripts/bench-group-reading.mjs",
-          "scope": "One Linux computer, full log, 3 warm-ups and 21 measured refreshes per viewport. The comparison is to an earlier working tree, not a tagged benchmark.",
+          "scope": "One Linux computer, 3 warm-ups and 21 measured refreshes per viewport. After timing, all 512 bodies remain in the accessibility tree.",
           "date": "2026-12-29",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86",
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · Chrome 159 · loopback refresh benchmark"
         }
       ],
@@ -10135,27 +10135,27 @@
           "path": "scripts/test-platform-browser-library.sh",
           "scope": "Offline author and recipient use actual downloads from the three-session loopback host. This optional profile runs separately from tag CI.",
           "date": "2026-12-29",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86",
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a",
           "environment": "Local working tree · Linux x86_64 · PostgreSQL 16 · Chrome 159 · three sessions on loopback · optional combined library gate"
         },
         {
           "kind": "I",
           "path": "engine/src/platform_http/review/ui/receipt-files.js",
           "scope": "Require an explicit choice at the file panel boundary in the local three-session fixture.",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86"
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a"
         },
         {
           "kind": "I",
           "path": "frontend/src/features/files/useFileCollection.ts",
           "scope": "Reopen the actual exported card in an independent personal collection.",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86"
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a"
         },
         {
           "kind": "R",
           "path": "engine/tests/platform_browser_collaboration/library.mjs",
           "scope": "Exercise downloaded card import and explicit relinking with the local offline library.",
           "date": "2026-12-29",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86",
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a",
           "environment": "Local working tree · Linux x86_64 · PostgreSQL 16 · Chrome 159 · three sessions on loopback · optional combined library gate"
         }
       ],
@@ -10241,27 +10241,27 @@
           "path": "scripts/test-platform-browser-library.sh",
           "scope": "Offline author and recipient use actual downloads from the three-session loopback host. This optional profile runs separately from tag CI.",
           "date": "2026-12-29",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86",
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a",
           "environment": "Local working tree · Linux x86_64 · PostgreSQL 16 · Chrome 159 · three sessions on loopback · optional combined library gate"
         },
         {
           "kind": "I",
           "path": "engine/src/platform_http/review/ui/receipt-files.js",
           "scope": "Require an explicit choice at the file panel boundary in the local three-session fixture.",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86"
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a"
         },
         {
           "kind": "I",
           "path": "frontend/src/features/files/useFileCollection.ts",
           "scope": "Reopen the actual exported card in an independent personal collection.",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86"
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a"
         },
         {
           "kind": "R",
           "path": "engine/tests/platform_browser_collaboration/library.mjs",
           "scope": "Exercise downloaded card import and explicit relinking with the local offline library.",
           "date": "2026-12-29",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86",
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a",
           "environment": "Local working tree · Linux x86_64 · PostgreSQL 16 · Chrome 159 · three sessions on loopback · optional combined library gate"
         }
       ],
@@ -10433,7 +10433,7 @@
           "path": "scripts/test-platform-browser-library.sh",
           "scope": "Offline author and recipient use actual downloads from the three-session loopback host. This optional profile runs separately from tag CI.",
           "date": "2026-12-29",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86",
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a",
           "environment": "Local working tree · Linux x86_64 · PostgreSQL 16 · Chrome 159 · three sessions on loopback · optional combined library gate"
         },
         {
@@ -10454,20 +10454,20 @@
           "kind": "I",
           "path": "engine/src/platform_http/review/ui/receipt-files.js",
           "scope": "Require an explicit choice at the file panel boundary in the local three-session fixture.",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86"
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a"
         },
         {
           "kind": "I",
           "path": "frontend/src/features/files/useFileCollection.ts",
           "scope": "Reopen the actual exported card in an independent personal collection.",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86"
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a"
         },
         {
           "kind": "R",
           "path": "engine/tests/platform_browser_collaboration/library.mjs",
           "scope": "Exercise downloaded card import and explicit relinking with the local offline library.",
           "date": "2026-12-29",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86",
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a",
           "environment": "Local working tree · Linux x86_64 · PostgreSQL 16 · Chrome 159 · three sessions on loopback · optional combined library gate"
         }
       ],
@@ -10981,14 +10981,14 @@
           "kind": "I",
           "path": "engine/src/bin/cyanrex-platform/session_ui/groups/discussion.js",
           "scope": "Keep the eligible original selectable in context after local lookup.",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86"
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a"
         },
         {
           "kind": "R",
           "path": "scripts/tests/workGroupPeer.browser.mjs",
           "scope": "The exact original can be selected by ID after restart without resending identical text.",
           "date": "2026-12-29",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86",
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · Chrome 159 · Playwright 1.62.1 · loopback group suite with --with-draft"
         }
       ],
@@ -11190,14 +11190,14 @@
           "kind": "I",
           "path": "engine/src/bin/cyanrex-platform/session_ui/groups/discussion.js",
           "scope": "Display the quotation as a local post with a separate original ID.",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86"
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a"
         },
         {
           "kind": "R",
           "path": "scripts/tests/workGroupPeer.browser.mjs",
           "scope": "Look up the recorded copy separately from the original and distinguish two posts with identical text.",
           "date": "2026-12-29",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86",
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · Chrome 159 · Playwright 1.62.1 · loopback group suite with --with-draft"
         }
       ],
@@ -11233,14 +11233,14 @@
           "kind": "I",
           "path": "engine/src/bin/cyanrex-platform/session_ui/groups/exchange.js",
           "scope": "Keep receipt-only lookup distinct from a new offer.",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86"
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a"
         },
         {
           "kind": "R",
           "path": "scripts/tests/workGroupPeer.browser.mjs",
           "scope": "A cold-start owner chooses the existing original and obtains the receipt without a second body transfer.",
           "date": "2026-12-29",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86",
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · Chrome 159 · Playwright 1.62.1 · loopback group suite with --with-draft"
         }
       ],
@@ -11262,14 +11262,14 @@
           "kind": "I",
           "path": "engine/src/bin/cyanrex-platform/session_ui/groups/discussion.js",
           "scope": "Separate exact identifiers from literal text and preserve the visible reading anchor.",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86"
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a"
         },
         {
           "kind": "R",
           "path": "scripts/tests/workGroupReading.browser.mjs",
           "scope": "New arrivals, identical text, long passages, narrow screens, panel changes and a full accessible log.",
           "date": "2026-12-29",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86",
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · Chrome 159 · Playwright 1.62.1 · loopback group suite with --with-draft"
         },
         {
@@ -11277,7 +11277,7 @@
           "path": "scripts/tests/workGroupUpdates.browser.mjs",
           "scope": "Keyboard lookup uses full local IDs without posting or saving a query.",
           "date": "2026-12-29",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86",
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · Chrome 159 · Playwright 1.62.1 · loopback group suite with --with-draft"
         }
       ],
@@ -11299,14 +11299,14 @@
           "kind": "I",
           "path": "engine/src/bin/cyanrex-platform/session_ui/groups/discussion.js",
           "scope": "Locate the local record in its own group and label the source separately.",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86"
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a"
         },
         {
           "kind": "R",
           "path": "scripts/tests/helpers/groupMessageLookup.mjs",
           "scope": "The found byline preserves both identifiers.",
           "date": "2026-12-29",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86",
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · Chrome 159 · Playwright 1.62.1 · loopback group suite with --with-draft"
         },
         {
@@ -11314,7 +11314,7 @@
           "path": "scripts/tests/workGroupPeer.browser.mjs",
           "scope": "After a lost local reply the recorded quotation can be located without sending a new post.",
           "date": "2026-12-29",
-          "revision": "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86",
+          "revision": "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · Chrome 159 · Playwright 1.62.1 · loopback group suite with --with-draft"
         }
       ],

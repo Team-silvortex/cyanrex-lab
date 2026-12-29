@@ -19,7 +19,7 @@ const tag = "f840f72b021540b24aaecfc43bfb9ba3fe427800";
 const fifthTag = "5167d6c97a8d080702b97ee1c1a962a01245931c";
 const fourthTag = "da100393fe6a9cb7c013aad6e40ec62fb62e4750";
 const review = "2026-12-29";
-const localSample = "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86";
+const localSample = "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a";
 const reviewSample = "sha256:9a553f0bf050feea64707661d7ad6399e4233763dcd62dd8628454b64edaea1d";
 const readingSample = "sha256:bf0422e132827fe3779e042c5574bf7d19fecb4d4dd5a3b06d5c827e6bf6d918";
 const fifthSample = "sha256:d1ad2452972cbcc00f06b89710b54118dd418bc85c9ab7e3d52fbedcf7a1ab12";
@@ -306,6 +306,9 @@ test("execution credit is tied to the reviewed tree, with no joint or field acce
   assert.deepEqual(localIds, new Set([
     "MS04", "FL07", "MS06", "MS07", "UI10", "E161", "E163", "E167", "E180", "E187", "E188", "E189", "E190",
   ]));
+  const reading = data.cells.find(c => c.id === "UI10").evidence;
+  assert.match(reading.find(p => p.path === "scripts/tests/workGroupReading.browser.mjs").scope, /32 bodies.*150%.*byline and ID/);
+  assert.match(reading.find(p => p.path === "scripts/bench-group-reading.mjs").scope, /512 bodies.*accessibility tree/);
   for (const id of ["E100", "E120"]) {
     assert.ok(data.edges.find(e => e.id === id).evidence.filter(p => p.kind !== "D").every(p => p.revision === tag));
   }
