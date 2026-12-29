@@ -3,7 +3,152 @@ import test from "node:test";
 import { thirdEdition } from "./helpers/thirdEdition.mjs";
 import { action, asFile, click, confirm, create, fixture, idle, invitation, invite, joinRoom, personAction, open, post, unlock } from "./helpers/groupPages.mjs";
 
+test("find a message by its full local ID with the keyboard, without posting, leaving the room or saving a query",async t=>{
+  const {page,requests,people,host}=await fixture(t);
+  const a=await page(0);
+  const note="Minutes · venue agreed";
+  await create(a,"Planning");
+  await post(a,note);
+  await click(a,"#home");
+  await create(a,"Editing");
+  await post(a,note);
+  await post(a,"Appendix\n"+"A long agenda.\n".repeat(45));
+  await a.fill("#composer",note);
+  await click(a,"#post");
+  const ids=(await host.ledger()).entries.map(e=>JSON.parse(e.proof.payload))
+    .filter(e=>e.action.type==="post").map(e=>e.operation);
+  const [foreign,first,,last]=ids;
+  assert.equal(new Set(ids).size,4);
+  const before=requests.length;
+  const draft="Unsent draft";
+  await a.fill("#composer",draft);
+  await a.locator("#composer").evaluate(el=>el.setSelectionRange(2,5));
+  await a.press("#tab-chat","Tab");
+  await a.keyboard.press("Tab");
+  assert.ok(await a.locator("#message-finder > summary:focus").count());
+  await a.keyboard.press("Enter");
+  await a.keyboard.press("Tab");
+  const query=a.getByRole("textbox",{name:"Message ID in this group"});
+  assert.ok(await query.evaluate(e=>document.activeElement===e && e.autocomplete==="off"));
+  const error=a.locator("#message-error");
+  for (const bad of ["",note,first.slice(-8),first+"x",first.slice(0,12)+"\n"+first.slice(12),foreign]) {
+    await query.fill(bad);
+    await query.press("Enter");
+    assert.equal(await query.getAttribute("aria-invalid"),"true");
+    assert.ok((await query.getAttribute("aria-describedby")).split(" ").includes("message-error"));
+    assert.match(await error.innerText(),bad===foreign?/not found/i:/full message ID/i);
+    assert.ok(!bad || !(await error.innerText()).includes(bad));
+    assert.equal(await a.locator("#messages details[open],#confirm").count(),0);
+  }
+  await query.fill(first);
+  assert.equal(await error.textContent(),"");
+  await query.dispatchEvent("keydown",{key:"Enter",isComposing:true,bubbles:true});
+  assert.equal(await query.inputValue(),first,"IME confirmation must not navigate");
+  await query.press("Escape");
+  assert.ok(await a.locator("#message-finder:not([open]) > summary:focus").count());
+  assert.equal(await a.inputValue("#message-id"),"");
+  for (const [value,index] of [[first,0],[last,2],[first,0]]) {
+    await a.press("#message-finder > summary","Enter");
+    await query.fill(" "+value+" ");
+    await query.press("Enter");
+    const row=a.locator("#messages article").nth(index);
+    assert.equal(await row.locator("details[open] .message-id").innerText(),value);
+    assert.equal(await row.locator(".body").innerText(),note);
+    assert.ok(await row.locator("summary:focus").count());
+    assert.ok(await row.locator("summary").evaluate((el,id)=>{
+      const label=document.getElementById(el.getAttribute("aria-describedby"));
+      return label?.innerText.includes("Message ID in this group") && label.innerText.includes(id);
+    },value),"announce the matched local ID even when author and timestamp are identical");
+    assert.ok(!(await a.textContent("#feedback")).includes(value));
+    assert.ok(await row.locator("summary").evaluate(el=>{
+      const box=el.getBoundingClientRect(), log=el.closest("#messages").getBoundingClientRect();
+      return box.top>=Math.max(0,log.top) && box.bottom<=Math.min(innerHeight,log.bottom);
+    }));
+    assert.equal(await a.inputValue("#message-id"),"");
+  }
+  assert.equal(await a.inputValue("#composer"),draft);
+  assert.deepEqual(await a.locator("#composer").evaluate(e=>[e.selectionStart,e.selectionEnd]),[2,5]);
+  assert.equal(await a.evaluate(()=>localStorage.length+sessionStorage.length),0);
+  assert.deepEqual(requests.slice(before).filter(k=>k!=="sync"),[]);
+  await a.click("#message-finder > summary");
+  assert.equal(await a.locator("#messages summary[aria-describedby]").count(),0);
+  await query.fill(first);
+  await a.click("#lock");
+  assert.equal(await a.locator("#message-finder,#messages").count(),0);
+  await unlock(a,people[0]);
+  await open(a,"Editing");
+  assert.equal(await a.inputValue("#message-id"),"");
+  assert.equal(await a.locator("#messages details[open],#message-finder[open]").count(),0);
+});
+
 // Use actual visibility, input focus, the ordinary update interval and the production host.
+test("mobile ID lookup handles a live addition and all six locales at double text size", {timeout:45000},async t=>{
+  const {page,people,requests}=await fixture(t);
+  const a=await page(0), b=await page(1);
+  await create(a,"Review");
+  await post(a,"Minutes before joining");
+  const previous=await a.textContent("#messages .message-id");
+  await invite(a,people[1]);
+  await joinRoom(b,"Review","Zhou");
+  await click(a,"#refresh");
+  await b.bringToFront();
+  await b.setViewportSize({width:320,height:640});
+  await b.evaluate(()=>{document.documentElement.style.fontSize="200%";});
+  await b.fill("#composer","Private draft");
+  await b.tap("#message-finder > summary");
+  await b.fill("#message-id",previous);
+  await b.tap("#locate-message");
+  assert.match(await b.innerText("#message-error"),/not found/i);
+  await post(a,"Minutes after joining");
+  const message=await a.locator("#messages .message-id").last().textContent();
+  await b.locator("#messages article").waitFor({timeout:16000});
+  assert.equal(await b.inputValue("#message-id"),previous);
+  assert.equal(await b.locator("#messages details[open]").count(),0);
+  assert.doesNotMatch(await b.innerText("#messages"),/before joining/);
+  // Resolve the appended row before a language change can rebuild the log.
+  await b.fill("#message-id",message);
+  await b.tap("#locate-message");
+  assert.equal(await b.innerText("#messages details[open] .message-id"),message);
+  const fits=()=>b.evaluate(()=>{
+    const elements=document.querySelectorAll("#message-finder, #message-finder summary, #locate-message, #messages, .post, .message-id");
+    return document.documentElement.scrollWidth<=320 && Array.from(elements).filter(el=>el.getClientRects().length)
+      .every(el=>el.scrollWidth<=el.clientWidth+1 && el.getBoundingClientRect().right<=320);
+  });
+  for (const lang of ["es","en","ja","ko","zh-CN","zh-Hant"]) {
+    await b.selectOption("#language",lang);
+    await b.tap("#message-finder > summary");
+    await b.fill("#message-id",previous);
+    await b.tap("#locate-message");
+    assert.ok(await b.isVisible("#message-error"));
+    assert.ok(await fits(),lang+" lookup");
+    await b.fill("#message-id",message);
+    assert.ok(await b.locator("#message-id").evaluate(el=>el.scrollHeight<=el.clientHeight+1),
+      lang+" the full ID fits before submission");
+    await b.tap("#locate-message");
+    assert.equal(await b.innerText("#messages details[open] .message-id"),message);
+    assert.ok(await b.locator("#messages summary:focus").count());
+    assert.ok(await fits(),lang+" message");
+    assert.ok(await b.locator("#messages details[open]").evaluate(async details=>{
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      const log=details.closest("#messages").getBoundingClientRect();
+      const top=details.querySelector("summary").getBoundingClientRect().top;
+      const bottom=details.querySelector(".message-id").getBoundingClientRect().bottom;
+      return top>=Math.max(log.top,0)-1 && bottom<=Math.min(log.bottom,innerHeight)+1;
+    }),lang+" a touch lookup reveals the byline and complete local message ID");
+    assert.equal(await b.inputValue("#composer"),"Private draft");
+    assert.equal(await b.locator("#messages [data-action=linkChoose]").count(),0);
+  }
+  await b.emulateMedia({forcedColors:"active"});
+  await b.tap("#message-finder > summary");
+  await b.fill("#message-id",message);
+  await b.tap("#locate-message");
+  assert.ok(await b.locator("#messages summary:focus").evaluate(el=>{
+    const style=getComputedStyle(el);
+    return style.outlineStyle!=="none" && parseFloat(style.outlineWidth)>=2 && parseFloat(style.outlineOffset)<0;
+  }),"touch navigation still marks the result when the system replaces its background color");
+  assert.equal(requests.filter(k=>k==="post").length,2);
+});
+
 test("live additions keep the mobile composer intact and a changed audience needs review",
   {timeout:80000},async t=>{
     const {people,page,requests}=await fixture(t);
@@ -54,6 +199,7 @@ test("live additions keep the mobile composer intact and a changed audience need
     await click(c,"#refresh");
     assert.equal(await c.locator("#messages article").count(),1);
     assert.ok((await c.innerText("#messages")).includes(body));
+    const previous=await b.textContent("#messages article:last-child .message-id");
     await click(a,"#refresh");
     await a.click("#tab-people");
     await b.fill("#composer","private unsent");
@@ -66,6 +212,12 @@ test("live additions keep the mobile composer intact and a changed audience need
     await joinRoom(b,name,"Zhou again");
     assert.equal(await b.inputValue("#composer"),"");
     assert.equal(await b.locator("#messages article").count(),0);
+    await b.click("#message-finder > summary");
+    await b.fill("#message-id",previous);
+    await b.press("#message-id","Enter");
+    assert.match(await b.innerText("#message-error"),/not found/i);
+    assert.equal(await b.locator("#messages article").count(),0);
+    assert.equal(requests.filter(k=>k==="post").length,2);
   });
 
 test("a failed refresh retains only the personal unsent text for the same identity and term",async t=>{
@@ -75,14 +227,21 @@ test("a failed refresh retains only the personal unsent text for the same identi
   await create(a,name);
   await post(a,"other content");
   await a.fill("#composer","nothing to send yet");
+  await a.click("#text-finder summary");
+  await a.fill("#message-text","other");
+  await a.press("#message-text","Enter");
+  assert.equal(await a.locator("#messages mark").textContent(),"other");
   await host.stop();
   await click(a,"#refresh");
   await a.locator('#status[data-key="unavailable"]').waitFor();
   assert.ok(!(await a.textContent("#work")).includes("other content"));
+  assert.equal(await a.locator("#messages,#message-text,#match-count,mark").count(),0);
   await host.launch();
   await click(a,"#refresh");
   await open(a,name);
   assert.equal(await a.inputValue("#composer"),"nothing to send yet");
+  assert.equal(await a.inputValue("#message-text"),"");
+  assert.equal(await a.locator("#messages mark").count(),0);
   assert.equal(requests.filter(k=>k==="post").length,1);
   await a.click("#lock");
   await unlock(a,people[0]);

@@ -1,6 +1,6 @@
 # Cyanrex Next Generation Architecture
 
-Long-term architecture proposal v0.5 · Initial draft 2026-09-27 · Historical comparison 2026-10-03 · Network review **2026-12-27**
+Long-term architecture proposal v0.5 · Initial draft 2026-09-27 · Historical comparison 2026-10-03 · Network review **2026-12-29**
 
 Target repository: `Team-silvortex/cyanrex-lab` · This work does not reset the Cyanrex software version line.
 
@@ -8,9 +8,32 @@ Target repository: `Team-silvortex/cyanrex-lab` · This work does not reset the 
 
 **Version 0.8.8.** [Work identities and self-managed groups](work-groups.md) implement a small part of the common membership model on one trusted computer. Individuals keep their credentials. Each group grants membership separately from posting delegation. The host stores plaintext archives. Handover requires explicit acceptance by a named member. The broader organization and recovery models remain design goals.
 
+## 2026-12-29 Step into a disagreement and hand the remaining work back
+
+“Get the minutes ready to deliver. Keep the budget figures. Ask me if the date is disputed.” A person can give that instruction without knowing which tools handle search or formatting. When they return, they should be able to tell **who received which revision, where people disagree, what needs their decision and who carries on afterwards**. A local correction should affect only the commitments it changes.
+
+**What exists.** The author delivered the third edition of the minutes and kept the fourth private. In v0.9.0, [delivery checks](editor.md#deliver-one-local-text), [review of a specific revision](review-http.md#invite-someone-from-a-saved-version) and [quoting a single post in another group](work-groups.md#cross-group-sharing) each refer to a specific object and outcome. The receiving group publishes a separate copy with its own ID. Version 0.9.1 adds local passage lookup (UI10) and [a way to return to one discussion](review-http.md#conversations-and-message-history) (MS03). A reader can check formal activity, find the first unread message, compare two originals and return to a draft. A previous jump to a long passage left its first line above the screen. A text match alone tells us little about whether a reader can start at the beginning, check the wording and return to their own draft.
+
+**When to interrupt.** In one synthetic case on the real host, the author’s third edition of the minutes was task revision 2. A reader may just need to know that a colleague has yesterday’s delivery and today's draft is still private. The shared task revision is available for closer inspection regardless of the filename. A Thursday submission and Friday venue access may both be correct. Establish what each date refers to before treating different dates as a dispute.
+
+**Prototype in 0.9.1.** In [Compare messages](review-http.md#conversations-and-message-history) a reader can follow two dates for the same item to both originals, keep one, keep both or leave the item undecided. Other dates, such as layout and room access, stay in the preview. After an explicit insertion, changing a choice revises only the corresponding untouched lines from this comparison. A person retains control of a line even if they edit it back to its original wording. Other choices still work. This tests how far a single intervention should reach. The preview recognizes a small set of date formats and cannot establish whether two speakers actually disagree.
+
+**Matching words are reading cues.** In a synthetic meeting, an entry equivalent to “Copy: wait for sign-off” withdrew the two-date shortcut. A sentence saying that copy required approval left both dates available. Readers can now follow the exact wording to another loaded message, check the condition and return with the same choice and unsent reply. Literal matches can miss a renamed item or include unrelated remarks. People can inspect the source without first having to explain why they changed their minds.
+
+**What remains to test.** The table describes the broader goal. Date comparison runs on the page. No model receives the messages. An assistant that can independently revise the minutes and resume after the reader leaves remains future work.
+
+| Moment | Desired outcome | Boundary |
+| --- | --- | --- |
+| The author leaves | Continue formatting within the original remit, preserve the budget and set the two proposed dates side by side | Unrelated work can proceed. Keep unsupported claims open and the private fourth revision out of the discussion |
+| The author returns | Show changes since the last decision. Let the reader follow “Thursday or Friday?” to both original statements on the same revision and expand the context | Distinguish speakers, revisions, quotes and interpretations. Preserve dissent. Agreement in chat cannot submit a review |
+| The author corrects one point | “Leave the date blank for now. Carry on with the rest.” Keep the delivered third revision, the budget and the unsent personal draft intact | Preserve the delivery record. Review a new revision separately. Carry over neither approval nor a lasting preference inferred from a single exception |
+| The author leaves again | Continue the remaining authorized work. Next time show new results, unresolved questions and any reason work stopped | Recheck the revision and participation rights. Pause affected work if either changed. Check the original receipt for uncertain delivery and leave it unresolved if no evidence is available |
+
+**How to disprove it.** If a reader must reread the entire chat to describe the dispute or take over every step after changing the date, the experience falls short. Someone proofreading a contract may want to read every line. Keep the full source accessible. Validate one handback with ordinary minutes before generalizing. The current Lese entry (UI06) covers two registered changes on a single draft page. Taking over stops future actions and preserves completed edits. Resumption across pages (UI07) and personal delegation (AI07) remain unverified.
+
 ## 2026-12-26 Common membership, autonomous organizations and LeseLang
 
-The [Space design book](https://chatgpt.com/space/page_df9d171ac64c819198eda0399c8929ed) records the decisions on member autonomy, group self-hosting and optional Cloud Twins. The [fifth capability review](current-capability-network.md) separates v0.8.8 evidence, subsequent local architecture checks and proposed work. The original vision of a precursor to the Nuis OS collaboration environment remains historical context.
+The [Space design book](https://chatgpt.com/space/page_df9d171ac64c819198eda0399c8929ed) records the decisions on member autonomy, group self-hosting and optional Cloud Twins. The [sixth capability review](current-capability-network.md) distinguishes v0.9.0, local discussion search added after the tag and open boundaries. The original vision of a precursor to the Nuis OS collaboration environment remains historical context.
 
 | User question | Coordinates and current boundary |
 |---|---|
@@ -20,7 +43,7 @@ The [Space design book](https://chatgpt.com/space/page_df9d171ac64c819198eda0399
 | Who can read archives after a handover? | OR05 and OR06 cover per-item trial reads and succession in a plaintext group archive. Organizational grants and successful decryption still need separate evidence |
 | What can a Cloud Twin access? | CT01 replaceable hosting, CT02 optional Pro links and CT03 asset grants. Test CT04 backup, CT05 sync and CT06 migration independently |
 
-Of the 16 original design coordinates, ID08, WK12, OR05 and OR06 have the limited implementations above. OR07, OR08 and WK16 track group admission, speaking mandates and original receipts. A shared discussion across two autonomous groups (MS06) remains open.
+Of the 16 original design coordinates, ID08, WK12, OR05 and OR06 have the limited implementations above. OR07, OR08 and WK16 track group admission, speaking mandates and original receipts. Two current owners can agree to quote one of their own direct posts (OR09, MS06) and check its receipt independently (MS07). Each group retains its own history. Acceptance on two physical Linux hosts is pending.
 
 ### Groups run their own collaboration services
 

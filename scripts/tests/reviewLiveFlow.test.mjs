@@ -55,6 +55,85 @@ test("an unseen older reply prevents acknowledgement until the earlier page is l
   assert.deepEqual(calls.map(c => c.action), ["conversations", "message-page", "message-page", "message-page", "message-page"]);
 });
 
+test("resume at the first unread reply crosses only necessary pages without acknowledging either kind of event", async () => {
+  const { flow, calls } = setup(listing(), page(81, 100, 100, 24), page(61, 80, 100, 24),
+    page(41, 60, 100, 24), page(21, 40, 100, 24));
+  await open(flow);
+  const original = flow.state.thread;
+  const result = await flow.seekUnread(original);
+  assert.equal(result, flow.state);
+  assert.equal(result.firstUnread, 25);
+  assert.equal(result.messages[0].sequence, 21);
+  assert.equal(result.messages.length, 80);
+  assert.equal(result.readThrough, 24);
+  assert.ok(result.thread.unread && result.thread.text_unread);
+  assert.equal(await flow.seekUnread(original), undefined);
+  assert.equal(await flow.seekUnread(result.thread), result);
+  assert.deepEqual(calls.slice(2).map(({ action, data }) => [action, data]),
+    [81, 61, 41].map(before => ["message-page", { ...selector, box, before }]));
+});
+
+test("resume can reach message one but follows a concurrent read marker and never invents a target", async () => {
+  for (const seen of [0, 84, 100]) {
+    const { flow, calls } = setup(listing(), page(81, 100), page(61, 80, 100, seen),
+      page(41, 60, 100), page(21, 40, 100), page(1, 20, 100));
+    await open(flow);
+    const result = await flow.seekUnread(flow.state.thread);
+    assert.equal(result?.firstUnread, seen === 100 ? undefined : seen + 1);
+    assert.equal(flow.state.readThrough, seen);
+    assert.equal(flow.state.messages.filter(row => row.unread).length, 100 - seen);
+    assert.equal(calls.length, seen ? 3 : 6);
+  }
+});
+
+test("a page for a different revision clears the view without publishing a partially checked resume", async () => {
+  const wrong = page(21, 40, 80);
+  wrong.item.entry = { ...entry, task_revision: 5 };
+  const states = [];
+  const { flow, calls } = configured({ update: s => states.push(s.phase) },
+    listing(), page(61, 80), page(41, 60, 80), wrong);
+  await open(flow);
+  assert.equal(await flow.seekUnread(flow.state.thread), undefined);
+  assert.deepEqual(flow.state, { phase: "error", notice: "threadFailed" });
+  assert.equal(states.filter(p => p === "thread").length, 1);
+  assert.equal(calls.length, 4);
+});
+
+test("leaving and reopening the same share retires an unfinished resume, even when its read ignores abort", async () => {
+  const deferred = Promise.withResolvers();
+  const { flow, calls } = setup(listing(), page(41, 60), deferred.promise, listing(), page(41, 60));
+  await open(flow);
+  const pending = flow.seekUnread(flow.state.thread);
+  await flow.returnToList();
+  await flow.openThread(flow.state.page.items[0]);
+  const reopened = flow.state;
+  assert.ok(calls[2].signal.aborted);
+  deferred.resolve(page(21, 40, 60));
+  assert.equal(await pending, undefined);
+  assert.equal(flow.state, reopened);
+  assert.equal(flow.state.messages[0].sequence, 41);
+  assert.equal(calls.length, 5);
+});
+
+test("the entire resume has one deadline and a stalled reply cannot strand the reader", async t => {
+  const deferred = Promise.withResolvers();
+  const { flow, calls } = setup(listing(), page(41, 60), page(21, 40, 60), deferred.promise);
+  await open(flow);
+  let expire;
+  const timer = t.mock.method(globalThis, "setTimeout", callback => { expire = callback; });
+  const pending = flow.seekUnread(flow.state.thread);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(calls.length, 4);
+  assert.equal(timer.mock.callCount(), 1);
+  expire();
+  assert.equal(await pending, undefined);
+  assert.deepEqual(flow.state, { phase: "error", notice: "threadFailed" });
+  assert.ok(calls[3].signal.aborted);
+  deferred.resolve(page(1, 20, 60));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(flow.state.phase, "error");
+});
+
 test("an old poll cannot restore a conversation on return and the exact list page resumes", async () => {
   const deferred = Promise.withResolvers();
   const { flow, calls } = setup(listing(), listing(4), page(1, 1), deferred.promise, listing(4));

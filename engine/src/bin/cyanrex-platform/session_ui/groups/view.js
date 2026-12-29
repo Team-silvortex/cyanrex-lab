@@ -1,5 +1,5 @@
 import { archives } from "./archive.js";
-import { block, controls, node, paragraph, rawButton, short } from "./controls.js";
+import { block, controls, messageCode, node, paragraph, rawButton, short } from "./controls.js";
 import { chat } from "./discussion.js";
 import { lobby } from "./lobby.js";
 import { people } from "./members.js";
@@ -79,7 +79,7 @@ function roomView(c,root) {
   // All writes still go through the same foreground action and receipt handling.
   const shared = { room, t, ask, change, field, form };
   const panels = {
-    chat: target => chat({ ...shared, draft: c.state.draft, notice: c.notice, choosePost:c.choosePost,
+    chat: target => chat({ ...shared, draft: c.state.draft, reading: c.state.reading, notice: c.notice, choosePost:c.choosePost,
       changed: () => c.state.changed, hasReceipt: c.hasReceipt }, target),
     people: target => people({ ...shared, button, actor: c.actor }, target),
     archive: target => archives({ ...shared, button, active: c.active, copies: c.copies,
@@ -176,7 +176,7 @@ export function draw(ctx,checks) {
   root.append(top);
   const status=paragraph(state.notice?t(state.notice):"",state.error?"danger":"");
   if (state.notice==="linkSendUnknown" && state.reconcile) {
-    status.append(node("br"),node("code",t("linkOriginal")+" · "+state.reconcile.message,"mono"));
+    status.append(node("br"),t("linkOriginal")+" · ",messageCode(state.reconcile.message));
   }
   status.id="status";
   status.dataset.key=state.notice;

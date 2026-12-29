@@ -391,6 +391,71 @@ automatic updates never acknowledge a message. When a reply arrives while you ar
 reading older messages, choose **New messages · Jump to latest** to see it.
 **Back to conversations** reloads the list page you came from.
 
+**Returning to a discussion (0.9.1).** Under the title, **Review activity**
+shows the latest formal event visible to you for this share. Choose it to check the
+history, then **Back to messages** to return to your place. Typing “approved” in
+chat does not change the review outcome.
+
+Choose **First unread message** to resume reading. If the button says **Load up
+to first unread**, the page fetches older messages as needed, up to 20 at a time
+within the 100-message conversation. If you start typing or choose another place
+while it loads, that action takes precedence. A successful jump keeps the current
+unsent text, sends nothing and marks nothing read. Leaving the conversation or
+losing access clears the unsent text.
+
+Once two messages have loaded, choose **Compare messages**. Someone may have
+proposed Thursday while a colleague says the venue only opens on Friday.
+Select one message, load earlier messages if needed and select the other. Both
+appear in sending order with their speaker, time and message number. **Revision**
+comes from the share and can differ from the edition in a file name.
+
+Choose **View in context** to read either message from its first line.
+**Write a message** returns to your place in the draft. **Back to comparison**
+keeps both originals in view. Only you see the comparison. It never inserts
+quotes automatically, marks messages read or changes a review decision.
+**End comparison** drops the selection and keeps the text in your reply.
+Leaving the conversation or losing access clears both the comparison and the unsent reply.
+
+**Check just the disputed date (0.9.1 prototype).** Suppose the first
+message says “Copy: Thursday” and “Layout: Tuesday” on separate lines.
+The second says “Copy: Friday” and “Room: Saturday”.
+
+1. Open **Compare messages**. If the loaded messages contain exactly two
+   comparable entries for the same item with different dates, select the
+   item to open both originals. A third entry such as “Copy: Undecided”
+   removes that shortcut. You can still pick two messages yourself. New arrivals
+   flag an open comparison without replacing either selection.
+2. **Check for conditions.** Suppose another message says “Copy needs editorial approval”.
+   Expand **Other loaded messages containing “Copy”** and select the sender
+   and message number to read it. Choose **Back to comparison** to continue.
+   Matching uses the exact text in loaded messages. It can include unrelated
+   remarks or miss a renamed item such as “Manuscript”. Following a link
+   leaves the two selections and your reply intact.
+3. **Dates** lists layout and room access and asks only about copy. Choose
+   Thursday, Friday, **Undecided** or **Keep both**. Collapse the heading to
+   read the original messages. Thursday for copy and Friday for room access
+   can both go straight into the preview.
+4. Check the preview, then choose **Add to draft**. This appends the dates
+   after your existing reply, including any budget wording. Sending takes a
+   separate action. Within this comparison, change a choice and select
+   **Update dates in draft** to revise only the lines shown. A line you edited
+   by hand stays under your control. You can still change other choices.
+   Clearing the whole draft after insertion also clears the date choices.
+
+The preview covers at most eight explicit items. Use one `Item: date` per
+line with full weekday names in Chinese, English or Korean or a valid
+`YYYY-MM-DD`. A few short Chinese phrases such as “周四交稿” also work.
+Item names match literally, including case. The page never infers a week,
+synonyms or the meaning of free prose. Read the originals for repeated items
+within one message or a mix of weekdays and calendar dates for the same item.
+Unrecognized text stays out of the preview. Comparison uses only loaded messages
+and sends no conversation text to a model.
+
+If the draft already names an item, edit it directly. The whole reply must fit
+within 2,000 UTF-8 bytes. An oversized change leaves every line untouched.
+At 100 messages you can still compare and copy an existing draft. Adding dates,
+updating them and sending are unavailable.
+
 While the page is visible, the browser checks the current list page or fetches new
 messages in the open conversation about every 2.5 seconds. If more new messages are
 waiting, it fetches another page after about 250 ms. Hiding the page pauses checks.

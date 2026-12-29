@@ -52,6 +52,16 @@ When the host prints `platform loopback host ready`, open `http://127.0.0.1:1748
 6. **Hand over.** Alex expands Casey's entry and offers the handover. **Confirmation immediately lets Casey read all group archives, including documents from before joining.** Earlier discussions remain private. New deliveries pause. Casey opens, checks and confirms each copy, reviews the complete list and explicitly accepts. Alex leaves. Alex's delegations and all outstanding invitations are cleared. Casey can review the last handover record.
 7. **Revoke and restart.** Either party can cancel before acceptance. A proposal expires after seven days. Admission or departure also ends it. Special read access ends with it. The owner can remove another member. Ordinary members can leave. Rejoining creates a new membership without old messages or delegations. Other groups are independent. Already read or downloaded copies cannot be recalled.
 
+## Find earlier minutes in Discussion
+
+**New in 0.9.1.** Find a message by ID or text, read it in context and return to your place. UI10 in the [capability network](current-capability-network.md) covers local checks only. Version 0.9.0 already supports individual quotations and receipt-only checks.
+
+If you remember a phrase, expand **Find in text**, type the phrase and choose **Next** or **Previous**. Each message counts once, with its first match highlighted. Identical posts count separately. Search ignores case and treats punctuation literally. Choose **Read in context** to reach the passage in a long message.
+
+Search runs on the message bodies already loaded in this group, including published quotations. It excludes bylines, source IDs, archives and unsent drafts. Your query stays on this page. Closing the search, switching group tabs or locking clears it. To check a receipt from another group, use **Find by ID** to identify the exact post.
+
+When you browse earlier messages, you can visit Members or Archives and return to the same passage. If you were at the end, you return to the first message that arrived while you were away. Returning to the group list or locking clears the reading position and local count.
+
 ## Using a keyboard
 
 | Goal | Steps |
@@ -59,6 +69,8 @@ When the host prints `platform loopback host ready`, open `http://127.0.0.1:1748
 | Open your identity | When creating a credential, focus returns to the short or mismatched passphrase. If opening fails, the page clears both inputs and focuses the file control. Select the file and enter the passphrase again. |
 | Switch between Discussion, Members and Archives | Tab into the tab list. Browse with Left and Right, or jump to either end with Home and End. Press Enter or Space to switch. Tab leaves the list for the current view. Shift+Tab moves back. |
 | Write a message | Choose **Skip to message form** when it receives keyboard focus. Check who you are posting for if a delegation is available. Ctrl+Enter or ⌘+Enter sends. Delegated posts and changes to the audience require confirmation. |
+| Find specific minutes | Expand the byline to see **Message ID in this group**. From the Discussion tab press Tab twice, expand **Find by ID**, then tab to the field and enter the full ID. Enter opens and focuses the matching byline. Escape clears and closes the search. Your draft stays intact. |
+| Search by phrase | In the search field or on a focused highlight, press Enter for the next matching message and Shift+Enter for the previous one. Results wrap around. Escape clears the search and returns focus to **Find in text**. |
 | Catch up while reading earlier messages | **View new messages** takes you to the first new message and leaves your draft intact. The count belongs to this open discussion only. |
 | Review or cancel | Focus starts on the review area. Use Page Down or End for long text, then Tab to reach the recipient list or buttons. Escape cancels. Canceling an offer returns you to that member. Select the file again after canceling a delivery. |
 
@@ -84,14 +96,16 @@ For members with the same name, use the suffix to distinguish rows and check the
 
 **When interrupted, check first.**
 
-- **Sender A** may lose the local reply after confirming a send. The text may already have arrived. The page shows the original message ID. Select **Refresh**, reopen the group and return to cross-group sharing. The same unlocked window and membership term can restore the original selection. After a lock or restart select the original yourself. Reconnect if needed and choose **Check receipt only**. This never resends the body.
-- **Receiver B** can lose the reply to a local publication. Use **Check receipt** with the original browser and identity.
+- **Sender A** may lose the local reply after confirming a send. The text may already have arrived. Note the full original message ID in the notice before you refresh and reopen the group. The same unlocked window and membership term can restore the original selection. After a lock or restart, open **Discussion → Find by ID** and enter the saved ID. Check the text and choose **Select for sharing**. Reconnect if needed, verify the selection, then choose **Check receipt only** and confirm. This never resends the body.
+- **Receiver B** may lose the reply to a local publication. Use **Check receipt** with the original browser and identity. After publication, find the quotation by the ID recorded in B. The **Original message** ID in the byline belongs to A.
+
+**Find by ID** checks only messages already loaded for your current membership in this group. It never checks the other group's receipts. Closing the search or locking the page clears the field. If you select another post with identical text, **Check identities and receipt** still shows the previous exchange. Compare the full IDs separately.
 
 The receiver compares source host, group, message ID and content. Identical text in a new post counts separately. No match does not tell you whether the text arrived. A receipt reports what the other host recorded. It cannot establish that a member read the post or prove acceptance to a third party.
 
 ### Configure both hosts
 
-Complete the [FD05 two-node pairing](federation-node-identity.md#f2f-pair-two-nodes) first. Use `cyanrex-pair show` on each side to verify active records, both node fingerprints and matching protocol versions. Use the current local registry `revision` on each side. The numbers can differ. A pairing alone grants no group access.
+Complete the [FD04 two-node pairing](federation-node-identity.md#f2f-pair-two-nodes) first. Use `cyanrex-pair show` on each side to verify active records, both node fingerprints and matching protocol versions. Use the current local registry `revision` on each side. The numbers can differ. A pairing alone grants no group access.
 
 Stop both hosts and secure a consistent backup of each configuration and ledger. Merge the **`exchange` field** from the corresponding example into each existing top-level configuration. Keep `schema_version`, `origin`, `authority` and `founder` unchanged. Replace the uppercase placeholders. Use your own card's `peer_group` and `peer_owner` for `group` and `owner`. Use all three fields of the other card under their original names. Replace `PIN_A` and `PIN_B` with the full verified node fingerprints. Adjust paths, addresses, interfaces, port, protocol and revisions. The label is local.
 
@@ -170,6 +184,15 @@ node --test scripts/tests/work*.test.mjs
 bash scripts/test-platform-browser-groups.sh --with-draft
 ```
 
+To measure a full discussion on your machine, run these commands separately using the browser settings above. If you use a custom Cargo target directory, point `CYANREX_TEST_GROUP_BINARY` at the freshly built `cyanrex-platform`.
+
+```bash
+cargo build --manifest-path engine/Cargo.toml --locked --bin cyanrex-platform
+node scripts/bench-group-reading.mjs
+```
+
+The script posts 512 synthetic notes through the composer, restarts the temporary host and reopens the group in a fresh browser context. Each desktop and narrow viewport gets three warmups and 21 samples. Both timers start with the refresh click. `ready_ms` ends when the page clears its busy state and `second_frame_ms` waits for two more animation frame callbacks. Compare the median and P95 on the same computer, browser and build profile. The script also checks the message bodies, accessibility tree and journal. Timings have no pass threshold.
+
 These checks use isolated temporary directories and synthetic material. They cover offline identity creation, three users in two groups, membership changes during delivery, withdrawal and readmission, handover, lost acknowledgements, locking and cold restarts. Host tests also check the limits of 16 groups, 32 membership slots and 32 archives and reject a handover missing the last archive check. The same key can own a group on one local host and join a group of the same name on another. Removal on one leaves the other unchanged. The browser suite also checks keyboard focus, same-name members, long previews, delayed responses, double text size in six languages and forced colors. The suite emulates narrow screens in desktop Chrome. Screen reader speech, cross-machine synchronization and sustained use at scale remain unverified.
 
 A separate check used Chrome 159 on an Android 14 phone. The proofreading group’s owner wrote a reply, declined a request, withdrew consent before the text was sent and published a preview to the group. After both hosts restarted, the owners reconnected and verified both receipts without duplicating a post. Both groups could still write locally after one side revoked the pairing. The phone accessed its group page through a temporary ADB connection. Both hosts ran on one Linux computer. The test supplied a synthetic identity file and text through browser automation. It did not cover the Android file picker or manual keyboard input.
@@ -201,4 +224,4 @@ Run `node scripts/group-demo.mjs --check` without a display. The full group brow
 
 **What this verifies.** The fixture pins both groups' scopes. Two processes exchange notices and receipts over short-lived loopback TCP connections. A notice contains identifiers and digests. The body crosses only after both approvals. Each side uses existing signed operations on its own host and checks the authority, group, owner term and membership. The receiving owner quotes the selected text under their own identity, up to 4096 UTF-8 bytes including attribution. The sender gains no membership. Delivered copies cannot be recalled.
 
-The console can see both synthetic histories. The exchange processes keep approvals and pending checks in memory. The connection trusts the local fixture. FD05 pairing and encrypted cross-machine transport are separate work. Two physical machines, immediate revocation during a partition, merged history, snapshots and original files remain unverified.
+The console can see both synthetic histories. The exchange processes keep approvals and pending checks in memory. The connection trusts the local fixture. FD04 pairing and encrypted cross-machine transport are separate work. Two physical machines, immediate revocation during a partition, merged history, snapshots and original files remain unverified.

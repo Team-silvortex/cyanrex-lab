@@ -1,9 +1,10 @@
 // No demo bridge, synthetic network replies or shared browser storage.
-// Two normal group pages, independently created owners, real FD05 peers.
+// Two normal group pages, independently created owners, real FD04 pairings.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { action, click, confirm, create, fixture, idle, invite, joinRoom, open, personAction, post } from "./helpers/groupPages.mjs";
 import { groupPair } from "./helpers/groupPair.mjs";
+import { checkAfterRestart, findRecordedQuote } from "./helpers/groupMessageLookup.mjs";
 
 async function setup(t, name, alias, note, hidden) {
   const {host,page,people}=await fixture(t);
@@ -243,6 +244,7 @@ test("lost local publication response, exact origin receipts, same text under a 
   await idle(z);
   await z.locator('#status[data-key="committed"]').waitFor();
   assert.equal(await z.evaluate(()=>localStorage.length),0);
+  await findRecordedQuote(z,older,op);
   await connect(x,z);
   assert.equal(await x.inputValue("#link-select"),older);
   await decide(x,"#link-lookup",a.note);
@@ -254,6 +256,9 @@ test("lost local publication response, exact origin receipts, same text under a 
   await x.selectOption("#link-select",newer);
   assert.ok((await x.textContent("#link-note")).includes(older.slice(-8)));
   assert.ok((await x.textContent("#link-selection")).includes(newer.slice(-8)));
+  await x.click("#link-details-title");
+  assert.deepEqual(await x.locator("#link-details code").allInnerTexts(),[older,op]);
+  assert.equal(await x.innerText("#link-selection code"),newer);
   await deliver(x,z,a.note);
   await decide(z,"#link-publish",a.note);
   await phase(x,"confirmed");
@@ -543,7 +548,7 @@ test("a corrected local setup can start only after a fresh decision in the same 
   assert.deepEqual(await history(y),[b.hidden,b.note]);
 });
 
-test("a lost sender response keeps the exact original in this unlock for read-only reconciliation",
+test("a lost sender response can be checked by exact ID in this unlock and again after a cold restart",
  {timeout:110000},async t=>{
   t=isolated(t);
   const pair=await groupPair(t);
@@ -570,6 +575,8 @@ test("a lost sender response keeps the exact original in this unlock for read-on
   await phase(y,"preview");
   assert.equal(await x.locator("#status").getAttribute("data-key"),"linkSendUnknown");
   assert.ok((await x.locator("#status").textContent()).includes(older));
+  const shown=await x.innerText("#status code");
+  assert.equal(shown,older,"the original ID can be selected without its label");
   assert.equal(await x.locator("#pending,#link-send,#panel-exchange").count(),0);
   assert.equal(await x.evaluate(()=>localStorage.length+sessionStorage.length),0);
   await decide(y,"#link-publish",a.note);
@@ -583,6 +590,7 @@ test("a lost sender response keeps the exact original in this unlock for read-on
   assert.equal(await x.inputValue("#link-select"),older);
   await decide(x,"#link-lookup",a.note);
   await phase(x,"confirmed");
+  await checkAfterRestart(a,x,y,shown,{connect,decide,phase});
   assert.deepEqual(await history(y),[b.hidden,b.note,a.note]);
   assert.equal((await b.host.ledger()).entries.length,6);
 });

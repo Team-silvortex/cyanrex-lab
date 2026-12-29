@@ -2,7 +2,7 @@
 
 [简体中文](../zh-CN/development-order.md) · [Project status](project-status.md) · [Capability network](current-capability-network.md) · [Target architecture](next-architecture.md)
 
-**Discussion draft, 2026-12-28**
+**Discussion draft, 2026-12-29**
 
 Start with one person returning to work the next day. Then let two people finish a handoff. Carry the same workflow into groups and across nodes.
 **How should new requests enter the queue?** Fix data loss, unauthorized access and regressions first. Then favor connecting existing capabilities, one demonstrable outcome at a time. A new design should address a specific obstacle in the current step.
@@ -53,7 +53,9 @@ Version 0.8.7 supports appending one text to your own private draft. Follow [Del
 
 `frontend/tests/personalEntry.browser.mjs` downloads revision 3 after a cold offline launch and hands the actual file to the workspace UI in a separate browser with a simulated API. Revision 4 stays local. A real PostgreSQL and browser test on the host discards a successful reply, revokes the old session, advances the workspace and checks the original revision from a fresh session. Insufficient evidence leaves the result unknown. There is no automatic resubmission.
 
-The [fifth review](current-capability-network.md) records E101 as an explicit owner delivery using the E020 private save. E121 checks the preview and E128 reads the original receipt. The workspace verifies the owner through its current Session. E122 still lacks a binding to independent work identity and acting capacity.
+In 0.9.1, the optional combined check `scripts/test-platform-browser-library.sh` also passes the offline editor’s actual third-edition download to the file picker on a separate host. The author continues to a fourth edition. After both participants compare messages, the three-session check reopens the offline editor and verifies the fourth edition and the original download. The regular host tests still use a synthetic file with the same bytes.
+
+Since the fifth review, the [capability network](current-capability-network.md) records E101 as an explicit owner delivery using the E020 private save. E121 checks the preview and E128 reads the original receipt. The workspace verifies the owner through its current Session. E122 still lacks a binding to independent work identity and acting capacity.
 
 ## 3. Finish a handoff with two people and check isolation with three sessions
 
@@ -79,9 +81,13 @@ Deliver the saved meeting notes from Local draft. The incoming owner checks each
 
 Can each group retain its own membership and history while sharing one mutually approved post? Try the [MS06 local experiment](work-groups.md#ms06-local-experiment). Stay at the prototype stage if a refusal still lets the body through, a rejoining member inherits an old approval or a lost reply causes a duplicate.
 
-**Product stage.** The owners use their own [group entry points](work-groups.md#cross-group-sharing). Local tests use two independent Linux hosts, FD05 pairing, TLS 1.3 and separate work credentials. Each group keeps its own timeline and can work while the other is offline. The receiving owner decides whether to publish after previewing the text. Synthetic samples cover reconciliation after disconnection in E180 and independent refusal in E181. The published capability network keeps its previous calibration.
+**Product stage.** The owners use their own [group entry points](work-groups.md#cross-group-sharing). On one computer the tests use two independent Linux host processes, FD04 pairing, TLS 1.3 and separate work credentials. Each group keeps its own timeline and can work while the other is offline. The receiving owner decides whether to publish after previewing the text. The [sixth review](current-capability-network.md) tracks the selected original (E180), separate approval and publication (E184–E187) and a receipt check without resending (E188). E181 remains separate. No FD05 workspace grant is required or issued. Version 0.9.1 adds local lookup by message ID and text (E189–E190).
 
 ## What comes next
+
+While devices are unavailable, revisit the stage 3 discussion. **Locally checked** shortcuts show one share’s formal activity, first unread reply, two originals, context and unsent draft. The [date prototype](review-http.md#conversations-and-message-history) distinguishes explicit dates for copy and room access. If one item has two dates, the reader can change just that choice. Other untouched dates remain available for revision. Readers can check other loaded messages containing the same wording and come back to the same choice. The preview changes the on-page reply only after explicit action.
+
+**Next question.** If an item is renamed, a third position appears or someone adds a condition elsewhere, can a reader identify which statements belong together, correct one decision and retain both the other work and the original sources? Check whether people understand the scope before evaluating [delegated resumption](next-architecture.md). Neither chat nor a summary supplies a formal decision. Stage 6 still needs two physical devices.
 
 | Order | When to start and what to demonstrate |
 | --- | --- |

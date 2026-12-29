@@ -74,6 +74,95 @@ details .event-line { margin-top: 4px; font-weight: 500; }
 #thread-title small { font-size: .9rem; font-weight: 500; color: var(--muted); }
 [data-threads][data-messages] #thread-panel { max-width: none; }
 #thread-heading #thread-back { color: var(--teal); font-size: .9rem; }
+.thread-shortcuts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 8px; }
+.thread-shortcuts button, #thread-jump-messages {
+  min-height: 44px; max-width: 100%; height: auto; white-space: normal;
+  line-height: 1.4; font-size: .94rem; overflow-wrap: anywhere; text-align: start;
+}
+#thread-jump-review { color: var(--teal); }
+#messages-first-unread { color: #21578a; border-color: #b9cdea; border-radius: 24px; }
+#thread-messages li:focus, #thread-updates:focus, #messages-heading:focus {
+  outline: 2px solid var(--teal); outline-offset: -2px;
+}
+#message-comparison { margin-top: 12px; }
+#message-comparison .heading { margin-bottom: 10px; }
+#comparison-heading { margin: 0; padding-block: 4px; scroll-margin-top: 12px; }
+#comparison-heading:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+#date-pairs-title { margin-top: 10px; }
+#date-pairs {
+  display: flex; flex-wrap: wrap; gap: 8px; padding: 4px; margin-inline: -4px;
+  max-height: max(15rem, 36dvh); overflow-y: auto;
+}
+#date-pairs button {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; max-width: 100%;
+  background: #f1f9f8; border-color: #9bd3ce; color: var(--teal); font-size: .94rem;
+  text-align: start; white-space: normal; overflow-wrap: anywhere;
+}
+#date-pairs span { color: var(--ink); font-weight: 500; }
+#compared-dates {
+  margin-bottom: 12px; padding-inline: 12px; background: #f1f9f8;
+  border: 1px solid #c4e3df; border-radius: 12px;
+}
+#dates-title { margin: 0; font-size: 1rem; }
+#dates-toggle {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; min-height: 44px; padding-inline: 0; text-align: start;
+  border: none; border-radius: 6px; background: transparent; color: var(--teal);
+}
+#dates-toggle::after {
+  content: ""; flex: none; width: .45em; height: .45em; margin-right: 5px;
+  border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg);
+}
+#dates-toggle[aria-expanded="true"]::after { transform: translateY(-.1em) rotate(45deg); }
+#dates-body { padding-bottom: 12px; }
+#dates-mentions { margin: 4px 0; padding: 0; border: 0; background: transparent; font-size: .9rem; }
+#dates-mentions summary { min-height: 44px; padding-block: 10px; cursor: pointer; color: var(--teal); }
+#dates-mentions div { display: flex; flex-wrap: wrap; gap: 0 12px; max-height: max(9rem, 24dvh); overflow: auto; padding: 4px; }
+#dates-mentions button { min-height: 44px; max-width: 100%; white-space: normal; text-align: start; }
+#compared-dates .hint { font-size: .9rem; }
+#compared-dates fieldset { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+#compared-dates legend { padding: 0 0 4px; font-weight: 650; max-width: 100%; }
+#compared-dates label {
+  display: inline-flex; align-items: center; min-height: 44px; gap: 7px; padding: 6px 10px;
+  background: white; border: 1px solid var(--line); border-radius: 10px; cursor: pointer;
+}
+@media (max-width: 540px) {
+  #compared-dates fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr)); }
+}
+#compared-dates label:has(:checked) { border-color: var(--teal); color: var(--teal); }
+#compared-dates fieldset:disabled label { display: none; }
+#compared-dates fieldset .hint { grid-column: 1 / -1; }
+#compared-dates label:has(:focus-visible) { outline: 3px solid var(--teal); outline-offset: 1px; }
+#compared-dates input {
+  flex: none; width: 1rem; height: 1rem; min-height: 0; margin: 0; padding: 0; accent-color: var(--teal);
+}
+#dates-preview {
+  white-space: pre-wrap; unicode-bidi: plaintext; background: white;
+  margin: 10px 0; padding: 8px 12px; border-inline-start: 3px solid #7ac3bd;
+}
+#compared-dates .heading { margin: 8px 0 0; }
+#dates-status { flex: 1 1 12rem; }
+#dates-newer, #dates-status[data-warning] { color: #804205; }
+#dates-append { min-height: 44px; max-width: 100%; white-space: normal; color: var(--teal); border-color: var(--teal); }
+#compared-messages {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 12px;
+}
+#compared-messages article { min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+#compared-messages time { display: inline-block; color: var(--muted); font-size: .85rem; }
+#compared-messages header, #compared-messages .quote-actions {
+  display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 0 8px;
+  padding: 0; border: none;
+}
+#compared-messages blockquote {
+  margin: 6px 0 2px; padding-inline-start: 10px; border-inline-start: 3px solid var(--line);
+  white-space: pre-wrap; overflow-wrap: anywhere; unicode-bidi: plaintext;
+}
+#compared-messages button, #thread-messages .compare-pick, #comparison-reply, #composer-compare {
+  min-height: 44px; min-width: 44px; max-width: 100%; height: auto; font-size: .92rem; white-space: normal;
+  text-align: start; overflow-wrap: anywhere; line-height: 1.35; color: var(--teal);
+}
+#compared-messages .drop-quote { color: var(--muted); margin-inline-start: 0; }
+#thread-messages .compare-pick[aria-pressed="true"] { text-decoration: underline; text-underline-offset: 4px; }
 [data-threads][data-messages] .thread-columns {
   display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
   gap: 24px; margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px;
@@ -153,6 +242,15 @@ h2 label { font: inherit; }
 textarea {
   display: block; resize: vertical; width: 100%; padding: 12px; font: inherit; color: inherit;
   border: 1px solid #b7cbce; border-radius: 10px; margin: 6px 0 10px; min-height: 100px;
+}
+/* During date comparison, show a short reply together with the dates.
+   Keep the idle three rows, bounding growth for larger text and keyboards. */
+@supports (field-sizing: content) {
+  #thread-panel:has(#compared-dates:not([hidden])) #message-text {
+    field-sizing: content;
+    min-height: clamp(100px, 3lh + 26px, 70dvh);
+    max-height: min(5lh + 26px, 45dvh);
+  }
 }
 textarea[aria-invalid=true] { border-color: #ae3542; }
 #receipt { background: #f7fafa; font-family: ui-monospace, monospace; }

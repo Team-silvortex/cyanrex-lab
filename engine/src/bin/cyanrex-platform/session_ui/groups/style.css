@@ -12,7 +12,7 @@
 }
 * { box-sizing: border-box; min-width: 0; }
 [hidden], #status:empty { display: none !important; }
-.visually-hidden, #identity-status:empty, #skip-messages:not(:focus) {
+.visually-hidden, #identity-status:empty, #message-error:empty, #skip-messages:not(:focus) {
   position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden;
   white-space: nowrap; padding: 0; margin: -1px; border: 0;
 }
@@ -71,6 +71,7 @@ label input, label textarea, label select { font-weight: 400; }
 #status.danger, #identity-status.danger { background: #fff0e9; }
 [aria-invalid=true] { border-color: var(--warning); }
 #status, #identity-status { scroll-margin-block: 16px; }
+#status code, #pending code, #link-selection code, #link-details code { user-select: all; }
 @media (max-width: 560px) {
   main, .bar { width: calc(100% - 24px); }
   .bar { padding: 12px 0; gap: 4px; }
@@ -113,6 +114,17 @@ label input, label textarea, label select { font-weight: 400; }
 .person .stack { gap: 4px; flex: 1; }
 .person code { user-select: all; }
 .person .actions { justify-content: flex-end; max-width: 55%; }
+.finders { display: flex; flex-wrap: wrap; column-gap: 12px; }
+.finders details[open] { flex-basis: 100%; }
+#work .finders summary { width: fit-content; max-width: 100%; min-height: 44px; padding: 10px 6px; }
+.finders .inset { gap: 8px; margin-bottom: 8px; }
+.finders button { overflow-wrap: anywhere; }
+#message-text { field-sizing: content; max-height: calc(4.35em + 22px); }
+#match-count { color: var(--accent); font-weight: 600; }
+#messages mark { background: #ffdf83; color: var(--ink); border-radius: 3px; }
+#messages mark:focus { outline: 2px solid var(--accent); outline-offset: 1px; scroll-margin-block: 4px; }
+#message-id { field-sizing: content; font-size: 1rem; min-height: calc(2.9em + 22px); max-height: calc(7.25em + 22px); }
+#message-finder button { justify-self: start; overflow-wrap: anywhere; }
 .conversation { display: flex; flex-direction: column; max-height: max(9rem, 45dvh); }
 .messages { display: grid; gap: 18px; overflow-y: auto; min-height: 0; padding: 8px 6px; }
 .conversation > button, #skip-messages:focus { flex: none; align-self: center; color: var(--accent); border-color: currentColor; }
@@ -121,7 +133,8 @@ label input, label textarea, label select { font-weight: 400; }
 #work .post summary { min-height: 44px; padding: 10px 6px; scroll-margin-block: 6px; }
 #work .post summary:focus-visible { outline-offset: -3px; }
 #work .post details[open] summary { margin-bottom: 0; }
-.post code { display: block; user-select: all; margin: 3px 0 10px; }
+.post code, .post .message-id { display: block; user-select: all; margin: 3px 0 10px; }
+.post summary:focus { background: var(--light); border-radius: 6px; }
 .post time { display: inline-block; margin-inline-start: 12px; font-size: .78rem; }
 .post strong { color: #15605d; font-size: .9rem; }
 .post p { padding-inline-start: 1em; }
@@ -159,14 +172,18 @@ dialog .inset, dialog h2, .preview { margin: 0; }
   #confirm-review { gap: 10px; }
 }
 @media (forced-colors: active) {
+  #messages mark { text-decoration: underline double; }
+  #messages mark:focus { outline-color: Highlight; }
   .switch button:is([aria-pressed=true],[aria-selected=true]) { border: 2px solid Highlight; text-decoration: underline; }
   :focus-visible { outline-color: Highlight; }
+  #work .post summary:focus { outline: 3px solid Highlight; outline-offset: -3px; }
 }
 @media (max-width: 640px) {
   .invite-row { grid-template-columns: 1fr; }
   .person { align-items: stretch; flex-direction: column; }
   .person .actions { max-width: none; justify-content: flex-start; }
-  .conversation { max-height: max(9rem, 39dvh); }
+  /* Allow the byline and its full ID to grow together under text zoom. */
+  .conversation { max-height: clamp(39dvh, 15rem, 75dvh); }
   #work .switch button { padding: 8px 4px; }
   #work .row { gap: 6px; }
   .post time { margin-inline-start: 0; display: block; }

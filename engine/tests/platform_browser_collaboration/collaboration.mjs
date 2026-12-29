@@ -19,6 +19,7 @@ const read = async () => {
 const emit = value => process.stdout.write(JSON.stringify(value) + "\n");
 const advance = async () => assert.deepEqual(await read(), { continue: true });
 let browser, persistent, directory, stage = "launch";
+const offlineCleanup = [];
 
 async function run(config) {
   const { chromium } = await import(pathToFileURL(process.env.CYANREX_PLAYWRIGHT_MODULE).href);
@@ -30,7 +31,7 @@ async function run(config) {
   const origin = new URL(config.origin).origin, task = "/platform/v1/tasks/" + config.empty_id;
   assert.equal(new URL(origin).hostname, "127.0.0.1");
   const review = "/platform/reviews/receipt", api = "/platform/v1/reviews/";
-  const question = "Is the date final? <draft>", answer = "通过";
+  const question = "Is the date final? <draft>\nCopy: Thursday\nLayout: Wednesday", answer = "通过\nCopy: Friday\nRoom: Saturday";
   const comment = "Ready to circulate. <plain-text>";
   const people = ["index-owner-0", "index-owner-1", "index-owner-2"];
   assert.equal(config.username, people[0]);
@@ -110,7 +111,8 @@ async function run(config) {
     for (const page of [owner, reviewer, other]) {
       assert.ok(await page.evaluate(() => !document.cookie && !localStorage.length && !sessionStorage.length &&
         !Object.hasOwn(window, "__firstBodyExecuted") && document.documentElement.scrollWidth <= innerWidth + 1));
-      assert.ok(!(await page.textContent("body")).includes(config.foreign_title));
+      const text = await page.textContent("body");
+      assert.ok(!text.includes(config.foreign_title) && !text.includes("Private fourth edition"));
     }
     assert.deepEqual(errors, []);
   };
@@ -154,12 +156,20 @@ async function run(config) {
   };
 
   await enter(true);
+  const linked = process.env.CYANREX_TEST_LOCAL_HANDOFF;
+  assert.ok(linked === undefined || linked === "1");
+  const library = config.handoff && linked ? await import("./library.mjs") : undefined;
+  stage = "offline-author";
+  const editions = library ? await import("./editions.mjs") : undefined;
+  const author = await editions?.prepareEditions({ after: fn => offlineCleanup.push(fn) }, directory);
   await openTask(true);
   assert.ok(await owner.isVisible("#task-share"));
   stage = "deliver";
   await owner.click("#task-delivery summary");
   const [chooser] = await Promise.all([owner.waitForEvent("filechooser"), owner.click("#delivery-open")]);
-  await chooser.setFiles({ name: "synthetic.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(thirdEdition)) });
+  await chooser.setFiles(author?.file ?? {
+    name: "synthetic.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(thirdEdition)),
+  });
   await owner.locator("#delivery-dialog[open]").waitFor();
   assert.equal(await owner.textContent("#delivery-text"), thirdEdition.text);
   const [download] = await Promise.all([owner.waitForEvent("download"), owner.click("#delivery-download")]);
@@ -356,6 +366,75 @@ async function run(config) {
   await post(owner, answer);
   await reviewer.locator("#thread-messages .message-body").nth(1).waitFor();
   assert.deepEqual(await reviewer.locator("#thread-messages .message-body").allTextContents(), [question, answer]);
+  stage = "resume-discussion";
+  assert.match(await reviewer.innerText("#thread-jump-review"), /invited/i);
+  const unsent = "Keep this unsent until I finish reading.\nBudget: 9,500";
+  await reviewer.fill("#message-text", unsent);
+  await reviewer.click("#messages-first-unread");
+  assert.equal(await reviewer.textContent("#thread-messages .message-unread:focus .message-body"), answer);
+  await reviewer.click("#thread-jump-review");
+  assert.ok(await reviewer.isVisible("#thread-updates:focus"));
+  await reviewer.click("#thread-jump-messages");
+  assert.ok(await reviewer.isVisible("#thread-messages:focus"));
+  stage = "compare-originals";
+  await reviewer.click("#messages-compare");
+  await reviewer.locator(".compare-pick").last().click();
+  await reviewer.locator(".compare-pick").first().click();
+  const quotes = reviewer.locator("#compared-messages article");
+  assert.deepEqual(await quotes.locator("blockquote").allTextContents(), [question, answer]);
+  assert.deepEqual(await quotes.evaluateAll(items => items.map(item => item.dataset.sender)), ["self", "peer"]);
+  // The author's third edition became revision 2 of this private task.
+  assert.equal(await reviewer.innerText("#comparison-heading"), "Compare messages · Revision 2");
+  assert.equal(await owner.locator("#compared-messages article").count(), 0);
+  stage = "review-dates";
+  const checkpoint = calls.length;
+  assert.equal(await reviewer.innerText("#compared-dates legend"), "Copy");
+  assert.equal(await reviewer.textContent("#dates-preview"), "Layout: Wednesday\nRoom: Saturday");
+  assert.ok(await reviewer.isDisabled("#dates-append"));
+  await reviewer.locator("#compared-dates label").nth(1).click();
+  assert.equal(await reviewer.textContent("#dates-preview"), "Copy: Friday\nLayout: Wednesday\nRoom: Saturday");
+  await reviewer.locator("#compared-dates label").nth(2).click();
+  const proposal = "Copy · Undecided\nLayout: Wednesday\nRoom: Saturday";
+  assert.equal(await reviewer.textContent("#dates-preview"), proposal);
+  assert.equal(await reviewer.inputValue("#message-text"), unsent);
+  await reviewer.click("#dates-append");
+  assert.equal(await reviewer.inputValue("#message-text"), unsent + "\n" + proposal);
+  assert.equal(await owner.inputValue("#message-text"), "");
+  assert.ok(await reviewer.isDisabled("#dates-append"));
+  await reviewer.click("#composer-compare");
+  await reviewer.locator("#compared-dates label").first().click();
+  assert.equal(await reviewer.textContent("#dates-preview"), "Copy: Thursday");
+  await reviewer.click("#dates-append");
+  assert.equal(await reviewer.inputValue("#message-text"), unsent + "\nCopy: Thursday\nLayout: Wednesday\nRoom: Saturday");
+  await reviewer.click("#composer-compare");
+  await reviewer.locator("#compared-dates label").nth(2).click();
+  await reviewer.click("#dates-append");
+  assert.equal(await reviewer.inputValue("#message-text"), unsent + "\n" + proposal);
+  // The author can independently inspect the two dates directly. No one
+  // else receives the reviewer's choice or the private portion of the draft.
+  await owner.click("#messages-compare");
+  await owner.click("#date-pairs button");
+  assert.deepEqual(await owner.locator("#compared-messages blockquote").allTextContents(), [question, answer]);
+  assert.equal(await owner.locator("#compared-dates input:checked").count(), 0);
+  assert.ok(await owner.isDisabled("#dates-append"));
+  assert.equal(await owner.inputValue("#message-text"), "");
+  await owner.click("#messages-compare");
+  assert.match(await reviewer.innerText("#thread-jump-review"), /invited/i);
+  assert.ok(calls.slice(checkpoint).every(([, action]) => action === "message-page"));
+  await reviewer.click("#comparison-reply");
+  assert.ok(await reviewer.isVisible("#message-text:focus"));
+  await reviewer.click("#composer-compare");
+  assert.ok(await reviewer.isVisible("#comparison-heading:focus"));
+  assert.equal(await quotes.count(), 2);
+  await quotes.nth(1).locator(".show-original").click();
+  assert.equal(await reviewer.textContent("#thread-messages li:focus .message-body"), answer);
+  await reviewer.click("#messages-compare");
+  assert.equal(await quotes.count(), 0);
+  assert.equal(await reviewer.inputValue("#message-text"), unsent + "\n" + proposal);
+  assert.equal(await reviewer.textContent("#compared-dates"), "");
+  assert.ok(await reviewer.isVisible("#messages-read"));
+  assert.ok(!calls.some(([, action]) => ["mark-read", "mark-messages-read"].includes(action)));
+  await reviewer.fill("#message-text", "");
   await safety();
   emit({ phase: "discussed" }); await advance();
   if (config.handoff) {
@@ -364,10 +443,9 @@ async function run(config) {
     const checks = { calls, phase, safety, directory, denied, scale: config.scale, mark: value => { stage = value; } };
     // This opt-in gate adds real offline work at both ends. All normal host,
     // byte and database assertions run identically in either mode.
-    const linked = process.env.CYANREX_TEST_LOCAL_HANDOFF;
-    assert.ok(linked===undefined || linked==="1");
+    stage = "offline-reopen";
+    await author?.checkPrivateEdition();
     stage="offline-export";
-    const library=linked ? await import("./library.mjs") : undefined;
     const exported=await library?.exportLibrary(directory);
     const large = await publishFiles({ ...checks, owner, reviewer, other, exported });
     await signOut();
@@ -420,6 +498,11 @@ async function run(config) {
   await open(reviewer, "submitted");
   assert.ok(await reviewer.isHidden("#preview"));
   await thread(reviewer, yun, [question, answer]);
+  assert.equal(await reviewer.inputValue("#message-text"), "");
+  assert.equal(await reviewer.textContent("#compared-dates"), "");
+  assert.match(await reviewer.innerText("#thread-jump-review"), /you submitted a review/i);
+  await thread(owner, yun, [question, answer]);
+  assert.match(await owner.innerText("#thread-jump-review"), /you accepted this revision/i);
   await inbox(other, null);
   await denied(other, "open", revoked);
   await safety();
@@ -448,6 +531,8 @@ async function run(config) {
   await reviewer.click("#inbox-items .open-thread");
   await state(reviewer, "thread");
   assert.deepEqual(await reviewer.locator("#thread-messages .message-body").allTextContents(), []);
+  assert.ok(await reviewer.isHidden("#messages-first-unread"));
+  assert.match(await reviewer.innerText("#thread-jump-review"), /invited/i);
   await reviewer.click("#thread-back");
   await state(reviewer, "inbox");
   await open(reviewer, "review");
@@ -474,10 +559,12 @@ const failure = await runToCleanup({
   run: async () => run(await read()),
   stage: () => stage,
   async cleanup() {
+    const results = await Promise.allSettled(offlineCleanup.reverse().map(fn => fn()));
     await persistent?.close().catch(() => {});
     await browser?.close().catch(() => {});
     lines.close();
     if (directory) await rm(directory, { recursive: true, force: true });
+    assert.ok(results.every(item => item.status === "fulfilled"));
   },
 });
 if (failure) process.exitCode = 1;

@@ -4,6 +4,13 @@ All notable changes to Cyanrex Lab are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-29
+
+- [Find a group post](docs/en/work-groups.md#find-earlier-minutes-in-discussion) by local ID or text. Read the original from the first line and return to your place without losing an unsent reply.
+- [Return to a review](docs/en/review-http.md#conversations-and-message-history) from the latest formal activity on a share. Jump to the first unread message or compare two messages without marking them read.
+- Compare different dates proposed for the same item. Check a condition in another loaded message, then change one date in an unsent reply while keeping handwritten lines and other dates. Sending and submitting a review remain separate decisions.
+- Follow one set of meeting minutes from [offline editing to a two-person review](docs/en/development-order.md). The combined browser check verifies that the delivered third edition stays intact when the author continues with a private fourth edition.
+
 ## [0.9.0] - 2026-12-28
 
 - Share [one selected post](docs/en/work-groups.md#cross-group-sharing) between two paired groups when both Linux hosts opt in. The receiving owner can decline or review the text privately before publishing it. After a restart, check the receipt without sending again. Each group can keep working locally after revocation.
@@ -1917,7 +1924,8 @@ cross-user collaboration. The frozen public API compatibility baseline remains 0
 The canonical package metadata advanced directly from `0.2.9` to `0.3.1`. Version `0.3.0` identifies
 the frozen API compatibility snapshot only; it was not a package release and must not be tagged.
 
-[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.9...v0.9.0
 [0.8.10]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.9...v0.8.10
 [0.8.9]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.8...v0.8.9

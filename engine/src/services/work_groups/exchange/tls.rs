@@ -1,4 +1,4 @@
-//! One fresh, IP-verified TLS 1.3 connection. The dedicated FD05 proof must
+//! One fresh, IP-verified TLS 1.3 connection. The paired-node proof must
 //! succeed in both directions before either side sends its group scope.
 use super::{Contact, Endpoint, Error, Result};
 use crate::services::federation_identity::proof::message_tls::GROUP_ALPN;

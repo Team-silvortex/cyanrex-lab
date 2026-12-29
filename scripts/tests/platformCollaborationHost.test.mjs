@@ -48,6 +48,21 @@ test("collaboration enters through real login and verifies each stage outside th
   assert.ok(rust.includes("safe_threads(") && rust.includes('p.spawn_with("--review-config"'));
 });
 
+test("the optional local gate passes an actual third-edition download to the picker and reopens the private fourth", async () => {
+  const js = await read(browser + "collaboration.mjs");
+  const editions = await read(browser + "editions.mjs");
+  const ci = await read("scripts/test-platform-browser-ci.sh");
+  assert.equal(ci.split("\n").filter(line => line === "node --test scripts/tests/reviewThreadDates.browser.mjs").length, 1);
+  for (const step of ["prepareEditions(", "chooser.setFiles(", 'owner.click("#date-pairs button")',
+    'reviewer.click("#dates-append")', "checkPrivateEdition()"])
+    assert.ok(js.includes(step), step);
+  assert.ok(js.indexOf("prepareEditions(") < js.indexOf("chooser.setFiles("));
+  assert.ok(js.indexOf("checkPrivateEdition()") > js.indexOf('phase: "discussed"'));
+  for (const step of ["bookmarkServer(", "browserProfile(", "fromServiceWorker()", "saveAs(", "readFile(", "thirdEdition"])
+    assert.ok(editions.includes(step), step);
+  assert.doesNotMatch(editions, /\.route\(|\.fulfill\(|addCookies\(|\.addInitScript\(|waitForTimeout\(|console\.|tracing\./);
+});
+
 test("a failed handoff identifies the innermost known helper without disclosing error text or paths", async () => {
   const { failurePoint } = await import("../../engine/tests/platform_browser_collaboration/failure.mjs");
   const stack = [
@@ -60,6 +75,8 @@ test("a failed handoff identifies the innermost known helper without disclosing 
   assert.equal(failurePoint({ stack: stack.join("\n") }), "-profile-71");
   assert.equal(failurePoint({ stack: stack.slice(2).join("\n") }), "-handoff-47");
   assert.equal(failurePoint({ stack: stack.slice(3).join("\n") }), "-library-11");
+  assert.equal(failurePoint({ stack: "    at prepareEditions (file:///private/editions.mjs:41:7)\n" + stack.join("\n") }),
+    "-editions-41");
   assert.equal(failurePoint({ stack: stack.at(-1) }), "-388");
   assert.equal(failurePoint({ stack: "    at file:///tmp/files.mjs:316:20" }), "-316");
   for (const value of [undefined, null, {}, { stack: 7 }, { stack: stack[0] },

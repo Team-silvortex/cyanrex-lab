@@ -5,7 +5,7 @@ import { groupClient, groupLabels, textCopies, discussionUpdates, unlockedPage,
   composeCache, reconcileComposer, settleComposer } from "./session.js";
 import { draw, restoreFocus, refreshLink } from "./view.js";
 import { confirmation } from "./controls.js";
-import { appendUpdates } from "./discussion.js";
+import { appendUpdates, readingPosition, refreshDiscussion } from "./discussion.js";
 
 // One UI generation per unlock. Every operation holds the foreground slot until its
 // last callback. Locking aborts reads, disposes dialogs, and detaches the old generation.
@@ -27,6 +27,7 @@ function enter(signer, language, lock) {
     drafts.remember(state.room,state.draft);
     state.changed=false;
     state.unseen=0;
+    state.reading=null;
     state.room = state.home = null;
     state.draft = {};
 
@@ -62,13 +63,15 @@ function enter(signer, language, lock) {
       },
     };
   }
-  function render() {
+  function render(previous) {
     active();
     let checks;
     try { checks = client.pending().map(receiptActions); }
     catch { checks = []; notice("storage",true); }
     if (closed) return;
-    work.replaceChildren(draw({ ...ctx, actor: client.actor, authority: client.authority }, checks));
+    if (!previous || checks.length || !refreshDiscussion(ctx,previous,committed)) {
+      work.replaceChildren(draw({ ...ctx, actor: client.actor, authority: client.authority }, checks));
+    }
     // Only fixed, localized notices go to the persistent live region, never the projection.
     feedback.textContent=state.notice?t(state.notice):"";
   }
@@ -86,6 +89,16 @@ function enter(signer, language, lock) {
         if (key.startsWith("join-") && !next.invitations.some(i => "join-"+i.invitation === key)) delete state.draft[key];
       }
     }
+  }
+  function returnToChat() {
+    // If the reader had scrolled up, keep that position and the jump button.
+    // Otherwise show the start of a new batch, even if it spans many screens.
+    if (!state.reading && state.unseen) {
+      const first=state.room.messages.at(-state.unseen);
+      if (first) state.reading={message:first.message,firstNew:true};
+    }
+    state.tab="chat";
+    state.unseen=0;
   }
   async function open(group) {
     active();
@@ -105,6 +118,10 @@ function enter(signer, language, lock) {
     } else {
       const reason = reconcileComposer(state.draft, old.audience, room);
       if (reason) notice(reason, true);
+      if (state.tab!=="chat") {
+        const same=old.messages.every((m,i)=>room.messages[i]?.message===m.message);
+        state.unseen=same ? state.unseen+room.messages.length-old.messages.length : 0;
+      }
     }
     state.changed=false;
     state.room = room;
@@ -113,7 +130,7 @@ function enter(signer, language, lock) {
       if (room.exchange) await link({type:"view"});
       else {
         state.link = state.pick = null;
-        state.tab = "chat";
+        returnToChat();
       }
     }
   }
@@ -138,6 +155,7 @@ function enter(signer, language, lock) {
   async function perform(task,source) {
     if (busy || !lifetime.active()) return;
     const before={room:state.room,tab:state.tab};
+    if (state.tab==="chat") state.reading=readingPosition();
     canceled=false;
     busy = true;
     updates.pause();
@@ -176,7 +194,11 @@ function enter(signer, language, lock) {
             const status=work.querySelector("#status");
             status.textContent="";
             status.dataset.key="";
-          } else render();
+          } else {
+            const posting=committed && (source?.id==="composer" || source?.id==="post");
+            const updating=before.tab==="chat" && (posting || source?.id==="refresh");
+            render(updating ? before.room : null);
+          }
         } finally { work.setAttribute("aria-busy","false"); }
         if (!closed) restoreFocus(before, source, state, committed);
         updates.schedule();
@@ -223,6 +245,7 @@ function enter(signer, language, lock) {
     committed = true;
     notice("committed");
     if (action.type === "post") {
+      state.reading=null;
       state.draft.composer = "";
       state.draft.review = false;
     }
@@ -249,8 +272,8 @@ function enter(signer, language, lock) {
         state.phaseLabel=phaseLabel;
         if (!state.changed) await link({type:"view"});
       } else state.link=null;
-      state.tab = next;
-      if (next==="chat") state.unseen=0;
+      if (next==="chat") returnToChat();
+      else state.tab=next;
     } };
   const updates=discussionUpdates({
     current:()=>state.room,
@@ -295,7 +318,11 @@ function enter(signer, language, lock) {
   // Do not start until the identity panel has handed off its signer and finished resetting.
   queueMicrotask(() => perform(home));
   return {
-    translate() { if (!busy && lifetime.active()) render(); },
+    translate() {
+      if (busy || !lifetime.active()) return;
+      if (state.tab==="chat") state.reading=readingPosition();
+      render();
+    },
     close() {
       closed = true;
       lifetime.close();

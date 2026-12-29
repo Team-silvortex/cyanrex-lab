@@ -1,4 +1,4 @@
-// Disposable FD05 pair for the ordinary group pages. No real peer or trust
+// Disposable FD04 pair for the ordinary group pages. No real peer or trust
 // store is used. Only the two synthetic operators exchange comparison codes.
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";

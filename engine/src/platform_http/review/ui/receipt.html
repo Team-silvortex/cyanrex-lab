@@ -99,10 +99,30 @@
     <section id="thread-panel" class="card" aria-labelledby="thread-title" hidden>
       <div id="thread-heading" class="heading"><h2 id="thread-title"></h2></div>
       <p id="thread-peer" class="hint"></p>
+      <div class="thread-shortcuts" id="thread-shortcuts" hidden>
+        <button type="button" class="link" id="thread-jump-review" aria-controls="thread-progress"
+          aria-describedby="thread-title"></button>
+        <button type="button" id="messages-first-unread" aria-controls="thread-messages"
+          aria-describedby="thread-title" data-t="jumpUnread" hidden>First unread message</button>
+        <button type="button" id="messages-compare" class="link" aria-expanded="false"
+          aria-controls="message-comparison" aria-describedby="thread-title" hidden></button>
+      </div>
+      <section id="message-comparison" aria-labelledby="comparison-heading" hidden>
+        <div class="heading">
+          <h3 id="comparison-heading" tabindex="-1" aria-describedby="thread-title"></h3>
+          <button type="button" class="link" id="comparison-reply" aria-controls="message-text"
+            data-t="writeMessage" hidden>Write a message</button>
+        </div>
+        <p class="hint" id="comparison-hint" role="status"></p>
+        <p class="hint" id="date-pairs-title" data-t="datePairs" hidden>Different dates in loaded messages</p>
+        <div id="date-pairs" role="group" aria-labelledby="date-pairs-title" hidden></div>
+        <section id="compared-dates" aria-labelledby="dates-title" hidden></section>
+        <div id="compared-messages"></div>
+      </section>
       <div class="thread-columns">
         <section id="message-panel" aria-labelledby="messages-heading" hidden>
           <div class="heading">
-            <h3 id="messages-heading" data-t="messages">Messages</h3>
+            <h3 id="messages-heading" tabindex="-1" data-t="messages">Messages</h3>
             <button type="button" class="link" id="messages-refresh" data-t="refreshMessages">Refresh messages</button>
           </div>
           <p class="hint" id="messages-help" data-t="messagesHelp">Messages are saved in this conversation. They do not change the review.</p>
@@ -120,6 +140,8 @@
             <label for="message-text" data-t="writeMessage">Write a message</label>
             <textarea id="message-text" rows="3" dir="auto" autocomplete="off" spellcheck="false" disabled
               aria-describedby="messages-help message-count message-invalid"></textarea>
+            <button type="button" class="link" id="composer-compare" aria-controls="message-comparison"
+              data-t="toComparison" hidden>Back to comparison</button>
             <p id="message-invalid" class="hint" data-t="invalidMessage" hidden>Check the message and keep it within 2,000 UTF-8 bytes.</p>
             <div class="heading">
               <span class="hint" id="message-count"></span>
@@ -129,7 +151,11 @@
           </div>
         </section>
         <div id="thread-progress">
-          <h3 id="thread-updates" data-t="updates" hidden>Review activity</h3>
+          <div class="heading">
+            <h3 id="thread-updates" tabindex="-1" data-t="updates" hidden>Review activity</h3>
+            <button type="button" class="link" id="thread-jump-messages" aria-controls="message-panel"
+              data-t="backToMessages" hidden>Back to messages</button>
+          </div>
           <ol id="thread-items" class="thread-list"></ol>
           <div class="buttons">
             <button type="button" id="thread-back" data-t="returnActivity">Back to activity</button>

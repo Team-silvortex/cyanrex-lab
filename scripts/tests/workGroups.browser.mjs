@@ -60,6 +60,9 @@ test("real loopback, independent work IDs, two groups, three members, archive cu
   await b.fill("#composer","A delegated post");
   await b.click("#post");
   await confirm(b);
+  assert.equal(await b.inputValue("#speaker"),"","a confirmed delegation must not carry into the next draft");
+  assert.equal(await b.inputValue("#composer"),"");
+  assert.ok(await b.isDisabled("#post"));
   const delegated=b.locator("#messages article").filter({hasText:"A delegated post"});
   for(const who of ["Lin","Zhou"]) assert.ok((await delegated.innerText()).includes(who));
   await b.selectOption("#speaker",{index:1});

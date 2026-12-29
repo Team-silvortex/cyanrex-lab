@@ -4,5 +4,6 @@ export * from "./receipt-labels.js";
 export * from "./receipt-live.js";
 export * from "./receipt-dom.js";
 export * from "./receipt-mailboxes.js";
+export * from "./receipt-dates.js";
 export * from "./receipt-thread-view.js";
 export * from "./receipt-decision-view.js";

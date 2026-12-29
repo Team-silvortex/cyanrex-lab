@@ -19,6 +19,7 @@ suites=(
   scripts/tests/workGroups.browser.mjs
   scripts/tests/workGroupRecovery.browser.mjs
   scripts/tests/workGroupUpdates.browser.mjs
+  scripts/tests/workGroupReading.browser.mjs
   scripts/tests/workGroupAccess.browser.mjs
   scripts/tests/workGroupExchange.browser.mjs
   scripts/tests/workGroupDemo.browser.mjs

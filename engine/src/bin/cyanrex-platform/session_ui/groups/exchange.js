@@ -1,6 +1,6 @@
 // Presentation only. One existing original goes through the signed group client.
 // A preview never enters the composer cache, a file input or browser storage.
-import { block, node, paragraph, when } from "./controls.js";
+import { block, messageCode, node, paragraph, when } from "./controls.js";
 
 export const phaseLabel=Object.freeze({
   idle:"linkIdle",  starting:"linkStarting",  listening:"linkListening",
@@ -77,7 +77,7 @@ function actions(c,root) {
         const item=options.find(row=>row.message===select.value);
         if (item) {
           c.choose(item.message);
-          hint.textContent=when(item.at)+" · "+t("linkOriginal")+" · "+item.message.slice(-8);
+          hint.replaceChildren(when(item.at)+" · "+t("localMessageId")+" · ",messageCode(item.message));
         }
       };
       select.onchange=describe;
@@ -143,9 +143,17 @@ export function exchangePanel(c,root) {
   details.append(node("summary",t("linkDetails"),null,"link-details-title"));
   const lines=identifiers(t,link);
   lines.push(t("linkLocal")+" · "+link.local_node,t("linkRevision")+" · "+link.revision);
-  if (note) lines.push(t("linkOriginal")+" · "+note.message,note.digest);
-  if (operation) lines.push(t("linkReceipt")+" · "+operation);
   for (const line of lines) details.append(paragraph(line,"mono"));
+  function reference(key,value) {
+    const line=paragraph(t(key)+" · ","mono");
+    line.append(messageCode(value));
+    details.append(line);
+  }
+  if (note) {
+    reference("linkOriginal",note.message);
+    details.append(paragraph(note.digest,"mono"));
+  }
+  if (operation) reference("linkReceipt",operation);
   footer.append(details);
   if (link.connection) {
     footer.append(button("linkEnd",async()=>{

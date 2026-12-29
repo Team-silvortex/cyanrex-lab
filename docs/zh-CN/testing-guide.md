@@ -104,8 +104,8 @@ Linux 下的[设备同步](review-http.md#已配对设备间的只读消息同�
 运行 `node --test scripts/tests/reviewConfirmationPage.test.mjs scripts/tests/reviewReceipt*.test.mjs scripts/tests/reviewActivityFlow.test.mjs scripts/tests/reviewThread*.test.mjs scripts/tests/reviewLiveFlow.test.mjs`
 检查所有者确认、R4b3 回执页、选择审阅者、收发件箱、活动中心、消息分页、取消未读查找和同步时的迟到响应。配置 `CYANREX_PLAYWRIGHT_MODULE` 和
 `CYANREX_CHROMIUM_PATH` 后，运行
-`node --test scripts/tests/reviewConfirmation.browser.mjs scripts/tests/reviewReceipt.browser.mjs scripts/tests/reviewActivity.browser.mjs scripts/tests/reviewThread.browser.mjs scripts/tests/reviewSync.browser.mjs scripts/tests/reviewCenter.browser.mjs`
-执行六组模拟接口响应的 Chrome 测试。重点核对改选或重新加载名单使原确认失效，
+`node --test scripts/tests/reviewConfirmation.browser.mjs scripts/tests/reviewReceipt.browser.mjs scripts/tests/reviewActivity.browser.mjs scripts/tests/reviewThread.browser.mjs scripts/tests/reviewSync.browser.mjs scripts/tests/reviewCenter.browser.mjs scripts/tests/reviewThreadDates.browser.mjs`
+执行七组模拟接口响应的 Chrome 测试。日期对照要核实同一事项的两条提议有入口，第三条同名日期条目出现时撤下入口。另用“交稿需要等编辑签字”验证键盘能跳到补充原话再返回，既有选择和未发回复保持不变。手改一个日期后，其他项仍可改选，草稿不能自动发送。重点核对改选或重新加载名单使原确认失效，
 以及返回发件箱时仍限定原先选中的审阅者。在窄屏触控模式下核对四种语言、本地时间和收发件箱与活动中心的双向切换。
 核对隐藏页面时暂停同步、重新显示后更新、加载更早消息时保持阅读位置、来信不覆盖草稿，以及同步失败后清空会话并停止读取。
 
@@ -146,7 +146,9 @@ Linux 下的[设备同步](review-http.md#已配对设备间的只读消息同�
 
 可选规模检查 `node --test scripts/tests/reviewFileScale.browser.mjs` 需要 Linux、Chrome、Playwright 和支持稀疏文件的临时目录。将 `TMPDIR` 指向空闲空间充足的本机测试目录。它生成 20 GiB 加 19 字节的合成文件，分别在 4 GiB、16 GiB 和文件末尾附近写入不同内容。发送方从界面顺序读取 5,121 段，最大 4 MiB，分块指纹和整件摘要与 Node 独立计算结果一致。测试在确认前取消，工作区响应由测试提供。此项不测网络吞吐量。
 
-当 Rust 和前端依赖都已装好时，运行 `bash scripts/test-platform-browser-library.sh`。这会先构建资料库书签，再运行上述五组检查。第五组直接使用断网资料库导出的清单，接收方用工作区下载的快照和原件，在另一个离线配置中改名、保存、重启并确认关联。宿主、浏览器进程和登录会话都重新建立过。已保留 2 块的 9 块文件只应请求余下 7 块。另查目标名不符、权限已撤销和本机副本内容变化时均停止。系统目录选择器由临时浏览器的独立文件系统替代，写入、取消和重启后的校验都在真实 Chrome 上运行。另用零字节原件区分授权下载的空文件与中断留下的空目标。
+当 Rust 和前端依赖都已装好时，运行 `bash scripts/test-platform-browser-library.sh`。这会先构建资料库书签，再运行上述五组检查。第五组将离线编辑器实际下载的第 3 版交给工作区的文件选择器。双方对照日期后，离线重开核对私人的第 4 版和之前下载的第 3 版。常规宿主检查使用同样的合成字节，不打开离线编辑器。
+
+第五组还会直接使用断网资料库导出的清单，接收方用工作区下载的快照和原件，在另一个离线配置中改名、保存、重启并确认关联。宿主、浏览器进程和登录会话都重新建立过。已保留 2 块的 9 块文件只应请求余下 7 块。另查目标名不符、权限已撤销和本机副本内容变化时均停止。系统目录选择器由临时浏览器的独立文件系统替代，写入、取消和重启后的校验都在真实 Chrome 上运行。另用零字节原件区分授权下载的空文件与中断留下的空目标。
 
 在上述双工具链命令前设置 `CYANREX_TEST_GIB_HANDOFF=1` 或 `CYANREX_TEST_GIB_HANDOFF=4`，可额外收发 1 GiB 或 4 GiB 加 19 字节的文件。分别用 257 或 1,025 块核对原件，后一项的末块从第 4,294,967,296 字节偏移处开始。请把 `TMPDIR` 指向符合[暂存目录要求](conversation-files.md#宿主准备)的独占磁盘目录，分别留出至少 5 GiB 或 20 GiB 可用空间。测试每传输 64 MiB 报告一次进度，本机核对大样本时每经过 1 GiB 也会报告进度。仅此样本所在的协作测试启用 `profile.test.package.sha2.opt-level=3`，避免未优化的双重摘要计算耗尽单阶段时限。断言和时限保持一致。写入完成后重新打开文件，用 Web Crypto 逐块核对独立生成的摘要。若中止，请确认专用测试进程已退出，再检查临时目录。此项不进入默认 CI。
 

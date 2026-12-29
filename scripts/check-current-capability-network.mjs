@@ -254,6 +254,29 @@ function traceChain(chain, edges) {
   return { steps, gap, outcome };
 }
 
+// A shared revision can support each piece of a route without a single
+// end-to-end run. Never substitute a tag, an artifact or another local sample
+// for the exact implementation + execution pair on a coordinate or an edge.
+export function chainRegressionCoverage(data) {
+  const base = data.snapshot.base_commit;
+  const index = rows => new Map(rows.map(row => {
+    const sources = new Set(row.evidence.filter(e => e.kind === "I" && e.revision).map(e => e.revision));
+    const runs = row.evidence.filter(e => ["R", "X", "F"].includes(e.kind) && sources.has(e.revision));
+    return [row.id, new Set(runs.map(e => e.revision))];
+  }));
+  const cells = index(data.cells), edges = index(data.edges);
+  const blocked = new Set(data.edges.filter(e => e.status === "missing").map(e => e.id));
+  return data.chains.map(({ id, cells: nodes, edges: steps }) => {
+    if (steps.some(key => blocked.has(key))) return { id, kind: "blocked", revisions: [] };
+    const sets = [...nodes.map(key => cells.get(key)), ...steps.map(key => edges.get(key))];
+    if (sets.some(set => !set.size)) return { id, kind: "incomplete", revisions: [] };
+    const revisions = [...sets[0]].filter(rev => sets.every(set => set.has(rev))).sort();
+    const onBase = revisions.includes(base), local = revisions.some(rev => /^sha256:[\da-f]{64}$/.test(rev));
+    const kind = onBase ? (local ? "both" : "base") : local ? "sample" : revisions.length ? "other" : "mixed";
+    return { id, kind, revisions };
+  });
+}
+
 export function summarizeCurrentNetwork(data) {
   const edges = new Map(data.edges.map(edge => [edge.id, edge]));
   const used = new Set(data.chains.flatMap(chain => chain.edges));
@@ -279,6 +302,8 @@ export function summarizeCurrentNetwork(data) {
     gaps: count(gaps, edge => edge.gap_kind ?? "unclassified", types),
     openByLeastReadyEndpoint,
     chains: count(outcomes, value => value, ["connected", "explicit", ...types]),
+    regressions: count(chainRegressionCoverage(data), item => item.kind,
+      ["base", "sample", "both", "other", "mixed", "incomplete", "blocked"]),
     usedCells: new Set(data.chains.flatMap(chain => chain.cells)).size,
     usedEdges: used.size,
     uncoveredGaps: gaps.filter(edge => !used.has(edge.id)).map(edge => edge.id),
@@ -287,7 +312,7 @@ export function summarizeCurrentNetwork(data) {
 
 export function renderCurrentNetworkSummary(data, locale = "en") {
   const { states: s, verification: v, edges: e, gaps: g, chains: c, usedCells, usedEdges, uncoveredGaps,
-    openByLeastReadyEndpoint: by } = summarizeCurrentNetwork(data);
+    openByLeastReadyEndpoint: by, regressions: r } = summarizeCurrentNetwork(data);
   const zh = locale === "zh-CN";
   const lines = zh ? [
     "| 统计对象 | 按实际范围解读 |", "|---|---|",
@@ -297,6 +322,7 @@ export function renderCurrentNetworkSummary(data, locale = "en") {
     `| 未接通的原因 | ${g.open} 待验证，${g.separate} 另有入口，${g.protected} 保护边界${g.unclassified ? "，" + g.unclassified + " 未分类" : ""} |`,
     ...(g.open ? [`| 待验证边的两端 | ${by.implemented.length} 条两端都有入口，${by.prepared.length} 条两端都有实现但入口不全，${by.planned.length} 条至少一端仍在设计 |`] : []),
     `| ${data.chains.length} 条代表链 | ${c.connected} 已接通，${c.explicit} 需显式组合。按首个断点分，${c.open} 待验证，${c.separate} 另有入口，${c.protected} 保护边界${c.unclassified ? "，" + c.unclassified + " 未分类" : ""} |`,
+    `| 无断点链的分段回归 | 仅基线 ${r.base}，仅本地样本 ${r.sample}，两者各自覆盖 ${r.both}，其他版本 ${r.other}，版本混用 ${r.mixed}，证据不全 ${r.incomplete} |`,
     `| 代表链去重 | 经过 ${usedCells} 个坐标、${usedEdges} 条边。另有 ${uncoveredGaps.length} 条未接通的边在链外 |`,
   ] : [
     "| Scope | Interpretation |", "|---|---|",
@@ -306,6 +332,7 @@ export function renderCurrentNetworkSummary(data, locale = "en") {
     `| Missing edges | ${g.open} open, ${g.separate} separate entry, ${g.protected} protected${g.unclassified ? ", " + g.unclassified + " unclassified" : ""} |`,
     ...(g.open ? [`| Open edges by endpoint | ${by.implemented.length} with both implemented, ${by.prepared.length} with at least one prepared and neither planned, ${by.planned.length} with at least one planned |`] : []),
     `| ${data.chains.length} paths | ${c.connected} connected, ${c.explicit} explicit. By first gap, ${c.open} open, ${c.separate} separate entry, ${c.protected} protected${c.unclassified ? ", " + c.unclassified + " unclassified" : ""} |`,
+    `| Per-step regressions on paths without gaps | Base only ${r.base}, local sample only ${r.sample}, both independently ${r.both}, other revision ${r.other}, mixed revisions ${r.mixed}, incomplete ${r.incomplete} |`,
     `| Distinct coverage | ${usedCells} coordinates and ${usedEdges} edges. ${uncoveredGaps.length} missing edges outside these paths |`,
   ];
   return lines.join("\n");
@@ -340,8 +367,14 @@ export async function verifyLocalSamples(repository = root) {
 export function renderCurrentNetworkChains(data, locale = "en") {
   const edges = new Map(data.edges.map(edge => [edge.id, edge]));
   const zh = locale === "zh-CN";
-  const header = zh ? "| 代表链 | 按顺序经过的边 | 接通情况 |" : "| Path | Edges in order | Connectivity |";
-  return [header, "|---|---|---|", ...data.chains.map(chain => {
+  const header = zh ? "| 代表链 | 按顺序经过的边 | 接通情况 | 分段回归 |"
+    : "| Path | Edges in order | Connectivity | Per-step regressions |";
+  const coverage = chainRegressionCoverage(data);
+  const labels = zh ? { base: "基线", sample: "本地样本", both: "各自覆盖", other: "其他版本",
+    mixed: "版本混用", incomplete: "证据不全", blocked: "—" }
+    : { base: "Base", sample: "Local sample", both: "Both independently", other: "Other revision",
+      mixed: "Mixed revisions", incomplete: "Incomplete", blocked: "—" };
+  return [header, "|---|---|---|---|", ...data.chains.map((chain, i) => {
     const { steps, gap, outcome } = traceChain(chain, edges);
     const reasons = zh ? { open: "待验证", protected: "保护边界", separate: "另有入口" }
       : { open: "open", protected: "protected", separate: "separate entry" };
@@ -349,7 +382,7 @@ export function renderCurrentNetworkChains(data, locale = "en") {
     const result = gap ? `${zh ? "首个断点" : "First gap"} ${gap.id} (${gap.from} → ${gap.to})${reason}`
       : outcome === "explicit" ? (zh ? "需显式组合" : "Explicit composition") : (zh ? "已接通" : "Connected");
     const path = steps.map(edge => edge.id + ({ connected: "", explicit: "⁺", missing: "×" })[edge.status]).join(" → ");
-    return `| ${escape(chain.label[locale] ?? chain.label.en)} | ${escape(path)} | ${escape(result)} |`;
+    return `| ${escape(chain.label[locale] ?? chain.label.en)} | ${escape(path)} | ${escape(result)} | ${labels[coverage[i].kind]} |`;
   })].join("\n");
 }
 

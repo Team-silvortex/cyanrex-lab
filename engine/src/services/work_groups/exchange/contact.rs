@@ -172,7 +172,7 @@ impl Contact {
     }
 
     // Both hosts independently derive this ordering. Names and network addresses
-    // are local hints only. Roles, pinned node keys and protocol are bound by FD05.
+    // are local hints only. Roles, pinned node keys and protocol are bound by the paired-node proof.
     pub(super) fn binding(&self, authority: AuthorityId) -> Result<[u8; 32]> {
         let local = (authority, self.group, self.owner);
         let peer = (self.peer_authority, self.peer_group, self.peer_owner);

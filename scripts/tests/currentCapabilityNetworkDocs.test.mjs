@@ -15,10 +15,14 @@ const network = async () => JSON.parse(await read("docs/current-capability-netwo
 const archive = "capability-network-2026-12-07.json";
 const december7 = async () => JSON.parse(await read("docs/" + archive));
 const previousTag = "4a1d40bbf42a7aba7a2a13f66c32b4b7f7c1e14b";
-const tag = "5167d6c97a8d080702b97ee1c1a962a01245931c";
+const tag = "f840f72b021540b24aaecfc43bfb9ba3fe427800";
+const fifthTag = "5167d6c97a8d080702b97ee1c1a962a01245931c";
 const fourthTag = "da100393fe6a9cb7c013aad6e40ec62fb62e4750";
-const review = "2026-12-27";
-const localSample = "sha256:d1ad2452972cbcc00f06b89710b54118dd418bc85c9ab7e3d52fbedcf7a1ab12";
+const review = "2026-12-29";
+const localSample = "sha256:21935e0b7ffe7d2d859331c9510b1c07379d1df4896b3df7dee6aea2b7714b86";
+const reviewSample = "sha256:9a553f0bf050feea64707661d7ad6399e4233763dcd62dd8628454b64edaea1d";
+const readingSample = "sha256:bf0422e132827fe3779e042c5574bf7d19fecb4d4dd5a3b06d5c827e6bf6d918";
+const fifthSample = "sha256:d1ad2452972cbcc00f06b89710b54118dd418bc85c9ab7e3d52fbedcf7a1ab12";
 const draftSample = "sha256:309ba418e2eca449364024e2e9c50e929e72ab70f2e6b281b87da276c1af34ca";
 const draftIds = new Set(["WK11", "E100", "E120"]);
 const locales = ["en", "zh-CN"];
@@ -50,12 +54,12 @@ test("the archived network still describes the original 0.7.2 working tree", asy
   assert.ok(data.paradigm.references.length > 0, "project-local paradigm retains its explicit design references");
 });
 
-test("the fifth review retains four topologies and changes only four verified explicit edges", async () => {
+test("the sixth review preserves earlier verified handoffs and the three archived topologies", async () => {
   const { checkCurrentCapabilityNetwork } = await import("../check-current-capability-network.mjs");
   const { data } = await checkCurrentCapabilityNetwork(root);
   const old = await december7();
   assert.equal(data.snapshot.date, review);
-  assert.equal(data.snapshot.source_version, "0.8.8");
+  assert.equal(data.snapshot.source_version, "0.9.0");
   assert.equal(data.snapshot.base_commit, tag);
   assert.equal(data.snapshot.tree_state, "working-tree");
   assert.match(data.snapshot.scope, /UI06/);
@@ -122,9 +126,12 @@ test("both inventories report graph-derived counts and keep protected cuts visib
   for (const locale of locales) {
     const guide = await read(`docs/${locale}/current-capability-network.md`);
     for (const [i, count] of sizes(data).entries())
-      assert.ok(guide.includes(`| ${baseline[i]} | ${[63, 99, 30, 30][i]} | ${[73, 119, 40, 50][i]} | ${[89, 154, 59, 83][i]} | ${count} |`), locale);
+      assert.ok(guide.includes(`| ${baseline[i]} | ${[63, 99, 30, 30][i]} | ${[73, 119, 40, 50][i]} | ${[89, 154, 59, 83][i]} | ${[99, 183, 76, 85][i]} | ${count} |`), locale);
     assert.ok(guide.includes(draftSample), locale);
+    assert.ok(guide.includes(fifthSample), locale);
     assert.ok(guide.includes(localSample), locale);
+    assert.ok(guide.includes(reviewSample), locale);
+    assert.ok(guide.includes(readingSample), locale);
     assert.ok(guide.includes("ae5ff55ae66d3a8afea420bcb7db036f4c3ede14da4816149b809771384fef22"), locale);
     for (const id of ["E025", "E040", "E048", "E062", "E068", "E069", "E113"]) assert.ok(guide.includes(id), id);
     assert.ok(guide.includes("afdc236ec3c098fbeea829e6979778416c9d488aff33ce4a858c765a8900ceaa"));
@@ -148,34 +155,33 @@ test("the 0.7.2 archive retains the original source-only scores", async () => {
   }
 });
 
-test("the fifth review counts distinct coverage and separates refusal from missing work", async () => {
+test("the sixth review counts distinct coverage and separates refusal from missing work", async () => {
   const { summarizeCurrentNetwork } = await import("../check-current-capability-network.mjs");
   const data = await network(), current = summarizeCurrentNetwork(data);
-  assert.deepEqual(current.states, { implemented: 51, prepared: 16, planned: 32 });
-  assert.deepEqual(current.verification, { 0: 32, 1: 9, 2: 58, 3: 0, unknown: 0 });
-  assert.deepEqual(current.edges, { connected: 42, explicit: 56, missing: 85 });
-  assert.deepEqual(current.gaps, { protected: 13, open: 67, separate: 5, unclassified: 0 });
+  assert.deepEqual(current.states, { implemented: 56, prepared: 16, planned: 31 });
+  assert.deepEqual(current.verification, { 0: 31, 1: 2, 2: 70, 3: 0, unknown: 0 });
+  assert.deepEqual(current.edges, { connected: 42, explicit: 67, missing: 85 });
+  assert.deepEqual(current.gaps, { protected: 14, open: 65, separate: 6, unclassified: 0 });
   const byEndpoint = current.openByLeastReadyEndpoint;
-  assert.deepEqual(byEndpoint.implemented, ["E053", "E122"]);
+  assert.deepEqual(byEndpoint.implemented, ["E053", "E122", "E182"]);
   assert.deepEqual(byEndpoint.prepared, ["E058", "E092"]);
-  assert.equal(byEndpoint.planned.length, 63);
+  assert.equal(byEndpoint.planned.length, 60);
   assert.deepEqual(Object.values(byEndpoint).flat().sort(),
     data.edges.filter(edge => edge.gap_kind === "open").map(edge => edge.id).sort());
-  assert.deepEqual(current.chains, { connected: 9, explicit: 21, protected: 9, open: 31, separate: 6, unclassified: 0 });
-  assert.equal(current.usedCells, 92);
-  assert.equal(current.usedEdges, 156);
+  assert.deepEqual(current.chains, { connected: 9, explicit: 28, protected: 10, open: 30, separate: 7, unclassified: 0 });
+  assert.equal(current.usedCells, 96);
+  assert.equal(current.usedEdges, 167);
   assert.deepEqual(current.uncoveredGaps, ["E013", "E024", "E029", "E030", "E046", "E053", "E087"]);
   const byKind = kind => data.edges.filter(e => e.gap_kind === kind).map(e => e.id);
-  assert.deepEqual(byKind("separate"), ["E014", "E083", "E089", "E126", "E139"]);
+  assert.deepEqual(byKind("separate"), ["E014", "E083", "E089", "E126", "E139", "E181"]);
   assert.deepEqual(byKind("protected"), ["E024", "E025", "E029", "E034", "E039", "E040", "E046",
-    "E048", "E085", "E113", "E168", "E179", "E183"]);
-  const added = data.cells.slice(89);
+    "E048", "E085", "E113", "E168", "E179", "E183", "E191"]);
+  const added = data.cells.slice(89, 99);
   assert.deepEqual(added.map(c => c.id), ["WK15", "FL06", "FL07", "FL08", "FL09", "FL10", "OR07", "OR08", "WK16", "MS06"]);
   for (const cell of added) {
-    const state = cell.id === "WK15" ? "prepared" : cell.id === "MS06" ? "planned" : "implemented";
+    const state = cell.id === "WK15" ? "prepared" : "implemented";
     assert.equal(cell.state, state, cell.id);
-    assert.deepEqual(cell.scores, state === "planned" ? { D: 1, C: 0, V: 0, O: null }
-      : { D: 3, C: state === "implemented" ? 2 : 1, V: 2, O: null }, cell.id);
+    assert.deepEqual(cell.scores, { D: 3, C: state === "implemented" ? 2 : 1, V: 2, O: null }, cell.id);
     assert.ok(data.chains.slice(59).some(p => p.cells.includes(cell.id)), cell.id);
   }
   for (const edge of data.edges.slice(154)) {
@@ -216,7 +222,7 @@ test("restoring a group credential is distinct from account recovery and cross-g
   assert.deepEqual(route("independent-discussions"), ["E171", "E180", "E182"]);
   assert.deepEqual(route("bilateral-authority"), ["E181", "E182"]);
   assert.ok(steps.get("E174").evidence.some(e => e.kind === "R" && e.environment.includes("--with-draft")));
-  for (const id of ["E122", "E129", "E130", "E131", "E132", "E137", "E138", "E180", "E181", "E182"]) {
+  for (const id of ["E122", "E129", "E130", "E131", "E132", "E137", "E138", "E182"]) {
     assert.equal(steps.get(id).gap_kind, "open", id);
     assert.deepEqual(steps.get(id).evidence.map(p => p.kind), ["D"], id);
   }
@@ -229,29 +235,44 @@ test("restoring a group credential is distinct from account recovery and cross-g
 test("execution credit is tied to the reviewed tree, with no joint or field acceptance", async () => {
   const data = await network();
   const localIds = new Set(), localPaths = new Set();
+  const reviewIds = new Set(), reviewPaths = new Set();
   for (const item of [...data.cells, ...data.edges]) {
     const sources = new Set(item.evidence.filter(p => p.kind === "I").map(p => p.revision));
     for (const proof of item.evidence) {
       assert.ok(["D", "I", "R", "A"].includes(proof.kind), item.id);
       assert.ok(proof.scope.trim(), item.id);
       if (proof.kind === "D") continue;
-      assert.ok([tag, localSample].includes(proof.revision), item.id);
+      assert.ok([tag, localSample, reviewSample].includes(proof.revision), item.id);
+      if (proof.revision === reviewSample) {
+        reviewIds.add(item.id);
+        reviewPaths.add(proof.path);
+        assert.equal(proof.kind, proof.path.startsWith("engine/src/") ? "I" : "R", item.id);
+      }
       if (proof.revision === localSample) {
         localIds.add(item.id);
         localPaths.add(proof.path);
       }
       if (proof.kind === "I") continue;
       assert.ok(sources.has(proof.revision), item.id);
-      assert.equal(proof.date, data.snapshot.date, item.id);
-      if (proof.revision === localSample) {
+      assert.equal(proof.date, proof.revision === tag ? "2026-12-28" : review, item.id);
+      if (proof.revision !== tag) {
         assert.match(proof.environment, /^Local working tree · Linux x86_64/);
         assert.doesNotMatch(proof.environment, /GitHub/);
+        if (proof.revision === reviewSample && proof.path.endsWith("collaboration.mjs"))
+          assert.match(proof.environment, /Chrome 159.*PostgreSQL 16.*loopback/);
         if (proof.path.endsWith(".browser.mjs")) assert.match(proof.environment, /Chrome 159/);
-        if (proof.path.startsWith("scripts/tests/work")) assert.match(proof.environment, /Node 24\.21\.0.*--with-draft/);
-      } else if (proof.path === "scripts/test-platform-browser-library.sh") {
-        assert.match(proof.environment, /^Local v0\.8\.8 validation .*optional combined library gate/);
-      } else if (item.id === "OP04") assert.match(proof.environment, /52067854414 \/ 160995627621/, item.id);
-      else assert.match(proof.environment, /52067854432 \/ 160995557(094|270|271|335)/, item.id);
+        if (proof.path.startsWith("scripts/tests/work") && proof.path.endsWith(".browser.mjs"))
+          assert.match(proof.environment, /Node 24\.21\.0.*--with-draft/);
+        if (proof.path === "scripts/test-platform-browser-library.sh")
+          assert.match(proof.environment, /PostgreSQL 16 .*optional combined library gate/);
+      } else if (["OP04", "E093"].includes(item.id)) {
+        assert.match(proof.environment, /52286717416 \/ 161700012929/, item.id);
+      } else if (proof.environment.startsWith("Local v0.9.0 validation")) {
+        assert.match(proof.environment, /Linux x86_64 · Chrome 159/, item.id);
+        assert.match(proof.path, /^(?:scripts\/tests\/(?:workGroup|reviewFiles)|frontend\/tests\/)/);
+      } else {
+        assert.match(proof.environment, /52286717516 \/ 161699892(406|288|013|393)/, item.id);
+      }
       if (proof.kind === "A") assert.equal(item.id, "OP04");
     }
     if (item.scores) {
@@ -259,12 +280,31 @@ test("execution credit is tied to the reviewed tree, with no joint or field acce
       assert.equal(item.scores.V === 2, item.evidence.some(e => e.kind === "R"), item.id);
     }
   }
-  assert.equal(localPaths.size, 31);
+  assert.equal(localPaths.size, 19);
+  assert.deepEqual(reviewIds, new Set(["MS03", "E067"]));
+  assert.deepEqual(reviewPaths, new Set([
+    "engine/src/platform_http/review/ui.rs",
+    ...["-flow.js", "-labels.js", "-thread-view.js", "-dates.js", "-views.js", ".js", ".html", ".css"]
+      .map(part => "engine/src/platform_http/review/ui/receipt" + part),
+    "scripts/tests/reviewLiveFlow.test.mjs", "scripts/tests/reviewCenter.browser.mjs",
+    "scripts/tests/reviewThreadDates.test.mjs", "scripts/tests/reviewThreadDates.browser.mjs",
+    "scripts/tests/platformCollaborationHost.test.mjs",
+    "engine/tests/platform_browser_collaboration/collaboration.mjs",
+    "engine/tests/platform_browser_collaboration/editions.mjs",
+    "engine/tests/platform_browser_collaboration/failure.mjs",
+  ]));
+  for (const path of reviewPaths) assert.ok(!localPaths.has(path), path);
+  const center = data.cells.find(c => c.id === "MS03");
+  assert.deepEqual(center.actors, ["human", "owner", "reviewer"]);
+  assert.deepEqual(center.scores, { D: 3, C: 2, V: 2, O: null });
+  for (const item of [center, data.edges.find(e => e.id === "E067")]) {
+    const sample = item.evidence.filter(p => p.revision === reviewSample);
+    assert.ok(sample.some(p => p.path.endsWith("receipt-dates.js") && /explicit/.test(p.scope)));
+    assert.ok(sample.some(p => p.path.endsWith("reviewThreadDates.browser.mjs") && /unsent/.test(p.scope)));
+    assert.ok(sample.some(p => p.path.endsWith("editions.mjs") && /fourth edition/.test(p.scope)));
+  }
   assert.deepEqual(localIds, new Set([
-    "WK01", "WK05", "WK06", "WK07", "WK09", "WK10", "FL05", "MS01", "MS02", "MS03", "MS04", "WK11",
-    "ID08", "OR05", "OR06", "WK15", "FL06", "FL08", "FL09", "FL10", "OR07", "OR08", "WK16",
-    "E019", "E020", "E121", "E128", "E155", "E156", "E158", "E162", "E164", "E166", "E168", "E170",
-    "E171", "E172", "E173", "E174", "E177", "E178",
+    "MS04", "FL07", "MS06", "MS07", "UI10", "E161", "E163", "E167", "E180", "E187", "E188", "E189", "E190",
   ]));
   for (const id of ["E100", "E120"]) {
     assert.ok(data.edges.find(e => e.id === id).evidence.filter(p => p.kind !== "D").every(p => p.revision === tag));
@@ -277,7 +317,7 @@ test("Lese handoff and the selected contract regressions use the tag jobs that e
   for (const id of ["UI02", "UI06", "E094", "E095"]) {
     const proof = items.get(id).evidence.find(e => e.kind === "R");
     assert.equal(proof.path, "frontend/tests/leseTaskHost.browser.mjs", id);
-    assert.match(proof.environment, /160995557270/);
+    assert.match(proof.environment, /161699892288/);
   }
   for (const [id, file] of [["ID01", "collaboration_contract_tdd.rs"], ["DM01", "task_catalog_tdd.rs"],
     ["WK03", "session_review_tdd.rs"], ["AI01", "aiAgentSettings.test.mjs"]]) {
@@ -285,10 +325,10 @@ test("Lese handoff and the selected contract regressions use the tag jobs that e
     const proof = cell.evidence.find(e => e.kind === "R");
     assert.equal(cell.scores.V, 2);
     assert.ok(proof.path.endsWith("/" + file) && cell.tests.includes(proof.path), id);
-    assert.ok(proof.environment.includes(id === "AI01" ? "160995557270" : "160995557094"), id);
+    assert.ok(proof.environment.includes(id === "AI01" ? "161699892288" : "161699892406"), id);
   }
   const artifact = items.get("OP04").evidence.find(e => e.kind === "A");
-  assert.match(artifact.scope, /cyanrex-lab-v0\.8\.8.*17959069016.*783289382.*60791a895e65d403d649fc21abf2960480a2b413851928b02aeaa02d04bdf143/);
+  assert.match(artifact.scope, /cyanrex-lab-v0\.9\.0.*18046132745.*783390631.*a50ee42cd5dab715aa87f06ad1e9ff72b98d4286974ef226ecfc73b42421bb27/);
 });
 
 test("local draft recovery does not promote membership, autonomy or personal delegation", async () => {
@@ -464,9 +504,9 @@ test("bounded review, replication, mappings and BYOK have their own paths and st
     assert.equal(cells.get(id).scores.C, id === "FD08" ? 1 : 2, id);
     assert.equal(cells.get(id).scores.V, 2, id);
   }
-  for (const id of ["FD03", "FD04", "FD07", "AI04", "AI05", "DM03", "DM04", "MS04", "FL05"])
+  for (const id of ["FD03", "FD04", "FD07", "AI04", "AI05", "DM03", "DM04", "MS04", "MS06", "FL05"])
     assert.equal(cells.get(id).state, "implemented", id);
-  for (const id of ["WK08", "FD05", "FD06", "AI03", "AI06", "DM02", "UI07", "MS06", "ID05"]) {
+  for (const id of ["WK08", "FD05", "FD06", "AI03", "AI06", "DM02", "UI07", "ID05"]) {
     assert.equal(cells.get(id).state, "planned", id);
     assert.ok(data.edges.some(e => e.status === "missing" && e.to === id), id);
   }
@@ -493,7 +533,8 @@ test("bilingual current reading views link the machine graph historical context 
     assert.match(source, /2026-12-07/);
     assert.match(source, /0\.7\.2/);
     for (const fragment of ["2026-12-24", "0.8.4", previousTag, "51521069090", "51533273827", "51533273863",
-      review, "0.8.8", tag, "52055989663", "52067854432", "52067854414", "17959069016",
+      review, "0.9.0", tag, "52286717214", "52286717516", "52286717416", "18046132745",
+      "2026-12-27", "0.8.8", fifthTag, "52055989663", "52067854432", "52067854414", "17959069016",
       "2026-12-26", "0.8.5", fourthTag, "51559736171", "51874399234", "51874399169", "17883602285",
       "E04", "E05", "E11", "E014", "E083", "UI06", "WK10", "FD08"]) assert.ok(source.includes(fragment), fragment);
     assert.ok(parseDocumentation(source).links.includes("../" + archive));

@@ -9,6 +9,12 @@ export function node(tag, text, cls, id) {
 }
 export function block(cls="stack", id) { return node("div",null,cls,id); }
 export function paragraph(text,cls="muted") { return node("p",text,cls); }
+// Keep the selectable identifier separate from its translated label.
+export function messageCode(value) {
+  const code=node("code",value,"mono");
+  code.translate=false;
+  return code;
+}
 export function identity(m) { return m.alias + " · " + m.actor; }
 export function short(m) { return m.alias + " · " + m.actor.slice(-8); }
 export function when(seconds) { return new Date(seconds * 1000).toLocaleString(document.documentElement.lang); }

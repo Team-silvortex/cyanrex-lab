@@ -1,6 +1,6 @@
 # Platform capability tensor and maturity
 
-The [fifth capability review](current-capability-network.md) separates the v0.8.8 tag, local working tree and design targets.
+The [sixth capability review](current-capability-network.md) separates the v0.9.0 tag, local working tree and design targets.
 The 0.5.4 scores below and subsequent release-inclusion notes are historical, not the current network census.
 
 Source **0.6.4** includes explicit loopback/TLS hosting, limited Sessions, private Task commands,

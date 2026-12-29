@@ -1,7 +1,7 @@
 import { receiptFlow } from "./receipt-flow.js";
 import { missingComment } from "./receipt-contracts.js";
 import { labels, el, node, receiptComponents, show, timestamp, mailboxes, mailboxView,
-  threadView, decisionView, conversationPanel, enableJump, readingPosition, threadActions,
+  threadView, datePanel, decisionView, conversationPanel, enableJump, readingPosition, threadActions,
   watchConversations, workspaceAccess } from "./receipt-views.js";
 import { chooseReviewLocale, reviewerPicker, revealFocusedField } from "./reviewers.js";
 
@@ -23,7 +23,10 @@ const picker = listed && reviewerPicker(() => flow.state.phase === "chooseReview
 const t = key => labels[key][locale.selectedIndex];
 const components = receiptComponents(t, locale, flow.select);
 const { displayPager, unreadBadge } = components;
-const { displayThread, updateComposer } = threadView(components, flow, { live, messaging, readingPosition });
+const dates = live ? datePanel(components) : undefined;
+const { displayThread, updateComposer } = threadView(components, flow, {
+  live, messaging, readingPosition, dates,
+});
 const { displayDetails } = decisionView(components, flow);
 const schedule = live && watchConversations(flow);
 if (live) enableJump(el("thread-messages"), el("messages-latest"));
@@ -105,6 +108,7 @@ function render(state, focus = true) {
 }
 
 function revealReviewField() {
+  dates?.resize();
   // When the keyboard opens, centering just the control can hide a multi-line error.
   const field = document.activeElement;
   if (field?.matches(".field-input > [aria-invalid=true]")) {

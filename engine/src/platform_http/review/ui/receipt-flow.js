@@ -31,8 +31,8 @@ export function receiptFlow({ send = request, update = () => {}, listed = false,
     position = undefined;
     set(reason === "sessionEnded" ? { phase: "error", notice: reason } : { phase: "draft" });
   }
-  function options() {
-    const { messages: history, firstUnread, readThrough, total } = state;
+  function options(snapshot = state) {
+    const { messages: history, firstUnread, readThrough, total } = snapshot;
     return { messages, live, history, firstUnread, readThrough, total };
   }
   async function runActive(pending, failure, operation) {
@@ -82,9 +82,9 @@ export function receiptFlow({ send = request, update = () => {}, listed = false,
       firstUnread: page.first_unread, readThrough: page.read_through, total: page.total,
       reviewer_id: position.reviewer_id };
   }
-  // Passive reads leave the composer and user actions available. Retire a read before
-  // navigation or a write, even if the same share is reopened before the reply arrives.
-  async function sync(older = false) {
+  // Only one read owns this opening. A page change or write retires all of its
+  // results, including a late answer for a subsequently reopened share.
+  async function sync(older = false, seek = false) {
     if (!live || active || reading || !["thread", "conversations"].includes(state.phase)) return;
     const { page, thread, box, reviewer_id } = state;
     const context = options();
@@ -97,16 +97,37 @@ export function receiptFlow({ send = request, update = () => {}, listed = false,
     const current = new AbortController();
     reading = current;
     const timer = setTimeout(() => current.abort(), 10000);
+    let retire;
+    const retired = new Promise(resolve => { retire = resolve; });
+    current.signal.addEventListener("abort", retire, { once: true });
+    async function read(target, cursor, scope) {
+      current.signal.throwIfAborted();
+      const request = send(page ? "conversations" : "message-page", cursor, current.signal, target, listed, threads, scope);
+      const reply = await Promise.race([request, retired]);
+      current.signal.throwIfAborted();
+      return reply;
+    }
     let next;
     try {
-      const reply = await send(page ? "conversations" : "message-page", data, current.signal, thread, listed, threads, context);
-      current.signal.throwIfAborted();
-      if (reading !== current) return;
+      const reply = await read(thread, data, context);
+      if (reading !== current || current.signal.aborted) throw new Error("Read retired");
       if (page) {
         const fresh = checkedConversations(reply, data, listed);
         if (JSON.stringify(fresh) !== JSON.stringify(page)) {
           const { foundUnread, ...list } = state;
           next = { ...list, page: fresh };
+        }
+      } else if (seek) {
+        // The checked window advances strictly backwards within the 100-message
+        // limit. Check every page against its predecessor. Publish once, never
+        // acknowledge anything, and stop if a concurrent reader moved the marker.
+        next = pageState(reply, data, thread, context);
+        while (next.firstUnread !== null && next.firstUnread < next.messages[0].sequence) {
+          const cursor = { ...data, before: next.messages[0].sequence };
+          const scope = options(next);
+          const previous = await read(next.thread, cursor, scope);
+          current.signal.throwIfAborted();
+          next = pageState(previous, cursor, next.thread, scope);
         }
       } else if (reply.messages.length || reply.total !== state.total || reply.read_through !== state.readThrough
           || reply.first_unread !== state.firstUnread || JSON.stringify(reply.item) !== JSON.stringify(thread)) {
@@ -116,11 +137,13 @@ export function receiptFlow({ send = request, update = () => {}, listed = false,
       next = { phase: "error", notice: page ? "conversationsFailed" : "threadFailed" };
     } finally {
       clearTimeout(timer);
+      current.signal.removeEventListener("abort", retire);
       if (reading === current) {
         reading = undefined;
         if (next) set(next, false);
       }
     }
+    if (seek && next === state && next.firstUnread != null) return next;
   }
   function findUnread() {
     if (!live || active || state.phase !== "conversations" || state.page.next_offset === null) return;
@@ -265,6 +288,14 @@ export function receiptFlow({ send = request, update = () => {}, listed = false,
     sync: () => sync(),
     olderMessages(item) {
       if (currentConversation(item)) { pauseSync(); return sync(true); }
+    },
+    seekUnread(item) {
+      if (!live || !currentConversation(item) || state.firstUnread == null) return;
+      if (state.firstUnread >= state.messages[0]?.sequence) {
+        return state.firstUnread <= state.messages.at(-1).sequence ? state : undefined;
+      }
+      pauseSync();
+      return sync(true, true);
     },
     openMailboxThread(entry) {
       const { phase, page, reviewer_id } = state;

@@ -2,9 +2,31 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { composeCache } from "../../engine/src/bin/cyanrex-platform/session_ui/groups/drafts.js";
 import { discussionUpdates, unlockedPage } from "../../engine/src/bin/cyanrex-platform/session_ui/groups/updates.js";
+import * as discussion from "../../engine/src/bin/cyanrex-platform/session_ui/groups/discussion.js";
 
 const initial = {group:"a", me:"term1", audience:2, mandates:[{mandate:"m",to:"term1"}]};
 const draft = {composer:"writing",speaker:"m","delivery-file":"private", "invite-id":"someone"};
+
+test("only an exact extension of the same visible history can reuse discussion rows",()=>{
+  const message={message:"a",sender:{term:"term1",alias:"Lin"},at:123,text:"Chapter one",on_behalf:null};
+  const previous={...initial,version:"v",messages:[message,{...message,message:"b"}]};
+  const next={...structuredClone(previous),messages:[...structuredClone(previous.messages),{...message,message:"c"}]};
+  const original=structuredClone(previous);
+  assert.deepEqual(discussion.discussionTail(previous,structuredClone(previous)),[]);
+  assert.deepEqual(discussion.discussionTail(previous,next),[next.messages[2]]);
+  for(const patch of [{group:"b"},{me:"term2"},{audience:3},{version:"w"},{exchange:true},
+    {mandates:[]},{messages:[message]},{messages:[...previous.messages].reverse()}]){
+    assert.equal(discussion.discussionTail(previous,{...next,...patch}),null);
+  }
+  for(const patch of [{text:"Other text"},{message:"d"},{at:999},{on_behalf:message.sender},
+    {sender:{...message.sender,alias:"Zhou"}},{source:{group:"other"}}]){
+    const changed=structuredClone(next);
+    Object.assign(changed.messages[0],patch);
+    assert.equal(discussion.discussionTail(previous,changed),null);
+  }
+  assert.deepEqual(previous,original);
+  assert.equal(next.messages.length,3);
+});
 
 test("compose state can move away and back but never between groups, terms or after locking",()=>{
   const cache=composeCache();

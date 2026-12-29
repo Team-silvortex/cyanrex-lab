@@ -22,6 +22,268 @@ const query = (offset = 0, box = "inbox") => ({ action: "conversations",
 const thread = box => ({ action: "message-page", data: { ...receipt, box } });
 const rows = "#conversation-items .open-thread:visible";
 
+function minutes({ before = 64, box }, item = incoming) {
+  const first = Math.max(1, before - 20);
+  return { schema_version: 1, box, item, total: 63, first_unread: 4, read_through: 2,
+    messages: Array.from({ length: before - first }, (_, index) => {
+      const sequence = first + index;
+      return { sequence, message_id: id(100 + sequence), sent_at: sentAt,
+        text: sequence === 4 ? "Keep the original title?\n" + "Meeting notes. ".repeat(105) : "Note " + sequence,
+        own: sequence === 3, unread: sequence >= 4 };
+    }) };
+}
+
+test("resume from the message center finds the actual unread line and review progress without a write", async t => {
+  const { page, calls, state, fits } = await center(t, {
+    conversations: request => listing(request, [incoming]),
+    "message-page": request => minutes(request),
+  }, { width: 320, locale: "zh-CN" });
+  await page.tap("#center-inbox");
+  await page.locator(rows).tap();
+  await state("thread");
+  assert.equal(await page.locator("#thread-messages li").count(), 20);
+  assert.ok(await page.isDisabled("#messages-read"));
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  await page.fill("#message-text", "PRIVATE unsent notes");
+  const jump = page.locator("#messages-first-unread");
+  const review = page.locator("#thread-jump-review");
+  const first = page.locator('#thread-messages [data-sequence="4"]');
+  const translations = new Set();
+  for (const code of ["zh-CN", "ko", "zh-Hant", "en"]) {
+    await page.selectOption("#locale", code);
+    await reachable(jump);
+    translations.add(await jump.innerText());
+    await jump.focus();
+    await page.keyboard.press("Enter");
+    await first.waitFor();
+    assert.ok(await first.evaluate(row => {
+      const top = row.getBoundingClientRect().top;
+      const list = row.parentNode.getBoundingClientRect();
+      return document.activeElement === row && top >= list.top && top < list.top + 32
+        && top >= 0 && top < innerHeight - 50;
+    }));
+    assert.equal(await page.locator("#thread-messages li").count(), 60);
+    assert.ok(await page.isEnabled("#messages-read"));
+    assert.ok(await page.isVisible("#mark-read"));
+    const anchor = await page.locator("#thread-messages").evaluate(node => node.scrollTop);
+    await reachable(review);
+    await review.tap();
+    assert.ok(await page.locator("#thread-updates:focus").count());
+    await page.tap("#thread-jump-messages");
+    assert.ok(await page.locator("#thread-messages:focus").count());
+    assert.equal(await page.locator("#thread-messages").evaluate(node => node.scrollTop), anchor);
+    assert.equal(await page.inputValue("#message-text"), "PRIVATE unsent notes");
+    await fits();
+  }
+  assert.equal(translations.size, 4);
+  assert.match(await review.innerText(), /invited/i);
+  assert.deepEqual(calls, [query(), thread("inbox"), ...[44, 24].map(before =>
+    ({ action: "message-page", data: { ...receipt, box: "inbox", before } }))]);
+  await page.tap("#clear");
+  await home({ page, state });
+  assert.equal(await review.textContent(), "");
+  assert.equal(await page.inputValue("#message-text"), "");
+});
+
+test("typing while older unread replies arrive keeps the editor, draft and reading anchor", async t => {
+  const waiting = Promise.withResolvers();
+  const { page, calls, state } = await center(t, {
+    conversations: request => listing(request, [incoming]),
+    "message-page": request => request.before === 24 ? waiting.promise : minutes(request),
+  });
+  await page.tap("#center-inbox");
+  await page.locator(rows).tap();
+  await state("thread");
+  await page.tap("#messages-first-unread");
+  await page.locator('#messages-first-unread[aria-busy="true"]').waitFor();
+  const top = () => page.locator('#thread-messages [data-sequence="44"]').evaluate(row =>
+    row.getBoundingClientRect().top - row.parentNode.getBoundingClientRect().top);
+  const before = await top();
+  await page.fill("#message-text", "working");
+  waiting.resolve(minutes({ before: 24, box: "inbox" }));
+  await page.locator('#thread-messages [data-sequence="4"]').waitFor();
+  assert.ok(await page.locator("#message-text:focus").count());
+  assert.equal(await page.inputValue("#message-text"), "working");
+  assert.ok(Math.abs(await top() - before) <= 1);
+  assert.equal(calls.length, 4);
+});
+
+test("compare two original messages across pages and return to either passage without writing", async t => {
+  const texts = new Map([[4, "Thursday?\n" + "Review the minutes. ".repeat(86)], [53, "Friday? " + markup]]);
+  const { page, calls, state, fits } = await center(t, {
+    conversations: request => listing(request, [incoming]),
+    "message-page": request => {
+      const result = minutes(request);
+      for (const row of result.messages) {
+        if (texts.has(row.sequence)) row.text = texts.get(row.sequence);
+        if (row.sequence === 53) { row.own = true; row.unread = false; }
+      }
+      return result;
+    },
+  }, { width: 320, locale: "zh-CN" });
+  await page.tap("#center-inbox");
+  await page.locator(rows).tap();
+  await state("thread");
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  await page.fill("#message-text", "Friday is still tentative.");
+  const choose = n => page.locator('#thread-messages [data-sequence="' + n + '"] .compare-pick');
+  const pair = page.locator("#compared-messages article");
+  const toggle = page.locator("#messages-compare");
+  assert.equal(await choose(53).count(), 0);
+  await reachable(toggle);
+  await toggle.tap();
+  await choose(53).tap();
+  assert.equal(await choose(53).getAttribute("aria-pressed"), "true");
+  await page.tap("#messages-first-unread");
+  await choose(4).waitFor();
+  assert.equal(await choose(53).getAttribute("aria-pressed"), "true");
+  await choose(4).focus();
+  await page.keyboard.press("Enter");
+  assert.ok(await page.locator("#comparison-heading:focus").count());
+  assert.match(await page.innerText("#comparison-heading"), /3$/);
+  assert.equal(await pair.count(), 2);
+  assert.equal(await pair.locator("img,b").count(), 0);
+  const labels = new Set();
+  for (const lang of ["zh-CN", "en", "ko", "zh-Hant"]) {
+    await page.selectOption("#locale", lang);
+    labels.add(await toggle.innerText());
+    await fits();
+    await reachable(pair.first().locator(".show-original"));
+    await reachable(pair.last().locator(".drop-quote"));
+    assert.deepEqual(await pair.locator("blockquote").allTextContents(), [texts.get(4), texts.get(53)]);
+    assert.deepEqual(await pair.evaluateAll(items => items.map(e => e.dataset.sender)), ["peer", "self"]);
+    assert.deepEqual(await pair.locator("time").evaluateAll(rows => rows.map(t => t.dateTime)), [sentAt, sentAt]);
+  }
+  assert.equal(labels.size, 4);
+  await page.locator("#message-text").evaluate(draft => draft.setSelectionRange(6, 6));
+  const compose = page.locator("#comparison-reply");
+  await reachable(compose);
+  await compose.focus();
+  await page.keyboard.press("Enter");
+  assert.equal(await page.locator("#message-text:focus").evaluate(draft => draft.selectionStart), 6);
+  await page.keyboard.insertText(" afternoon");
+  await page.tap("#composer-compare");
+  assert.ok(await page.locator("#comparison-heading:focus").count());
+  assert.deepEqual(await pair.locator("blockquote").allTextContents(), [texts.get(4), texts.get(53)]);
+  for (const [i, n] of [4, 53].entries()) {
+    await pair.nth(i).locator(".show-original").tap();
+    assert.ok(await page.locator('#thread-messages [data-sequence="' + n + '"]:focus').evaluate(row => {
+      const { top } = row.getBoundingClientRect();
+      return top >= 0 && top < innerHeight - 40 && top >= row.parentNode.getBoundingClientRect().top;
+    }));
+    await choose(n).tap();
+    assert.ok(await page.locator("#comparison-heading:focus").count());
+  }
+  await pair.first().locator(".drop-quote").tap();
+  assert.equal(await choose(4).getAttribute("aria-pressed"), "false");
+  assert.equal(await choose(53).getAttribute("aria-pressed"), "true");
+  await choose(53).tap();
+  assert.equal(await choose(53).getAttribute("aria-pressed"), "false");
+  await toggle.tap();
+  assert.equal(await pair.count(), 0);
+  assert.equal(await choose(53).count(), 0);
+  assert.ok(await page.isHidden("#composer-compare") && await page.isHidden("#comparison-reply"));
+  assert.equal(await page.inputValue("#message-text"), "Friday afternoon is still tentative.");
+  assert.ok(await page.isVisible("#mark-read") && await page.isVisible("#messages-read"));
+  assert.deepEqual(calls, [query(), thread("inbox"), ...[44, 24].map(before =>
+    ({ action: "message-page", data: { ...receipt, box: "inbox", before } }))]);
+});
+
+test("compare keeps the chosen originals through foreground refresh but clears on exit and denial", async t => {
+  let denied = false;
+  const { page, calls, state } = await center(t, {
+    conversations: request => listing(request, [incoming]),
+    "message-page": request => {
+      if (denied) return Response.json({ schema_version: 1, error: { code: "not_found", outcome: "unconfirmed" } }, { status: 404 });
+      const result = minutes(request);
+      if (request.after) {
+        result.messages = [{ ...result.messages.at(-1), sequence: 64, message_id: id(164), text: "New note" }];
+        result.total = 64;
+      }
+      return result;
+    },
+  });
+  await page.tap("#center-inbox");
+  const compare = async () => {
+    await page.locator(rows).tap();
+    await state("thread");
+    assert.equal(await page.getAttribute("#messages-compare", "aria-expanded"), "false");
+    await page.tap("#messages-compare");
+    await page.locator(".compare-pick").first().tap();
+    await page.locator(".compare-pick").last().tap();
+    assert.deepEqual(await page.locator("#compared-messages blockquote").allTextContents(), ["Note 44", "Note 63"]);
+  };
+  await compare();
+  await page.locator(".show-original").first().focus();
+  await page.clock.fastForward(2500);
+  await page.locator('#thread-messages [data-sequence="64"]').waitFor();
+  assert.ok(await page.locator(".show-original:focus").count());
+  assert.deepEqual(await page.locator("#compared-messages blockquote").allTextContents(), ["Note 44", "Note 63"]);
+  await page.tap("#thread-back");
+  await state("conversations");
+  assert.ok(!(await page.textContent("body")).includes("Note 44"));
+  assert.ok(!(await page.textContent("#comparison-heading")).includes("3"));
+  await compare();
+  denied = true;
+  await page.clock.fastForward(2500);
+  await state("error");
+  await page.selectOption("#locale", "ko");
+  assert.equal(await page.locator("#compared-messages").textContent(), "");
+  assert.ok(!(await page.textContent("body")).includes("Note 63"));
+  assert.ok(calls.every(req => ["conversations", "message-page"].includes(req.action)));
+});
+
+test("compare stays read-only when all 100 messages have been used", async t => {
+  const { page, calls, state } = await center(t, {
+    conversations: request => listing(request, [incoming]),
+    "message-page": ({ box }) => ({ ...minutes({ before: 101, box }), total: 100 }),
+  });
+  await page.tap("#center-inbox");
+  await page.locator(rows).tap();
+  await state("thread");
+  await page.tap("#messages-compare");
+  await page.locator(".compare-pick").first().tap();
+  await page.locator(".compare-pick").last().tap();
+  assert.deepEqual(await page.locator("#compared-messages blockquote").allTextContents(), ["Note 81", "Note 100"]);
+  assert.ok(await page.isVisible("#messages-full"));
+  assert.ok(await page.isHidden("#comparison-reply") && await page.isHidden("#composer-compare"));
+  assert.ok(await page.isHidden("#message-send"));
+  assert.deepEqual(calls, [query(), thread("inbox")]);
+});
+
+test("an owner can distinguish requests, approval and acceptance from chat on the same revision", async t => {
+  let review = "changes_requested";
+  const current = () => ({ ...outgoing, entry: { ...sent, review_state: review },
+    reviewed_at: sentAt, accepted_at: review === "accepted" ? sentAt : null });
+  const { page, calls, state, fits } = await center(t, {
+    conversations: request => listing(request, [current()]),
+    "message-page": ({ box }) => {
+      const reply = history(box, current());
+      reply.messages[0].text = "You accepted this revision";
+      return reply;
+    },
+  });
+  await page.tap("#center-outbox");
+  for (const [i, [decision, label]] of [
+    ["changes_requested", /requested changes/i], ["approved", /reviewer approved/i],
+    ["accepted", /you accepted/i],
+  ].entries()) {
+    review = decision;
+    if (i) {
+      await page.tap("#thread-back");
+      await state("conversations");
+    }
+    await page.locator(rows).tap();
+    await state("thread");
+    assert.match(await page.innerText("#thread-jump-review"), label);
+    await page.tap("#thread-jump-review");
+    assert.equal(await page.locator("#thread-progress .open-work").count(), 1);
+    assert.ok(await page.isHidden("#confirm-accept"));
+    await fits();
+  }
+  assert.deepEqual(calls.map(c => c.action), Array(3).fill(["conversations", "message-page"]).flat());
+});
+
 async function home({ page, state }) {
   await state("draft");
   await page.locator("#center-inbox").waitFor();
