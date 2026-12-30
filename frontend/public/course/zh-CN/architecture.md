@@ -318,6 +318,9 @@ Engine 启动时会发现直接子目录中的合法 v1 `module.json`。`ModuleM
 ```text
 pages/                    页面路由与流程编排
 src/components/           共享界面和导航组件
+src/features/learning/    教程来源选择、文档解析、章节导航和学习记录
+src/features/personal/    本机草稿与资料库的语言选择和离线入口
+src/features/files/       资料清单、本机保存、原件关联和快照交接
 src/features/ebpf/        eBPF 编辑器状态与工作流
 src/features/tasks/       本地任务草稿与可选文本 payload
 src/features/editor/      受控文本内容编辑及本地语言服务
@@ -337,7 +340,19 @@ src/utils/                分析器、安全与页面状态工具
 - 前端 CSP 会从同一个 `NEXT_PUBLIC_ENGINE_URL` 提取并校验 HTTP(S) Origin，写入 `connect-src`，
   因而自部署时使用非默认 Engine 地址也不会被浏览器拦截。
 - 身份使用 HTTP-only Session Cookie，需要身份的请求必须带 `credentials: "include"`。
-- `SidebarLayout` 只负责前端导航可见性；最终权限始终由 Engine 判断。
+- `SidebarLayout` 按路径和查询参数检查会话，筛选可见入口，管理退出状态。只有通过检查才挂载正文。
+  `WorkspaceSidebar` 展示这些入口，处理菜单和键盘焦点。最终权限始终由 Engine 判断。
+  同页章节跳转沿用当前页面，保留未保存的草稿和等待回执的退出操作。
+- `pages/learn/[...slug].tsx` 校验地址并提供可选的编辑器链接。`CourseReader` 随文档或界面语言更换，
+  `courseDocument.ts` 选择首份含正文块的译本，连同实际语言交给阅读页。旧请求即使晚到也不能替换新正文。
+  `markdownReader.ts` 每份译本只解析一次，同时生成目录和正文块。`MarkdownDocument` 负责渲染、焦点和宽表格滚动。
+  阅读样式在 `styles/reader.css`。
+- `src/i18n/localeRegistry.ts` 提供语言代码、名称、顺序和词典类型。各功能词典直接引用它，
+  由 `translations.ts` 汇总到主站。单独检查某份词典时不需要加载主站的完整词典。
+  本机入口共用 `PersonalLanguage`，各自保留书签规则和独立文案，切换语言不改工作区偏好。
+- `shelfState.ts` 一起更新清单内容、当前行和修改标记。`useFileCollection.ts` 管理弹窗和正在进行的读写，
+  `useCollectionStore.ts` 提供上次确认保存的清单。比较修改时保留指纹，忽略本次打开的文件句柄。
+  `FileLibrary.tsx` 在切换条目、进入弹窗或开始处理文件时撤下旧选择器。只有载入另一份清单才重置标题的撤销历史。
 - `useConfirmedAction` 负责绑定目标的界面确认、键盘焦点和重复点击保护。导航会丢弃待确认操作
   与过期的本地文件导入，但不能撤销已发给 Engine 的变更。进入实验保留草稿，加载模板需单独确认。
 - `pages/ebpf.tsx` 只挂载[教学工作区](../../frontend/src/features/ebpf/EbpfWorkspace.tsx)。编辑器控制和 C 补全放在同一目录，通用任务编辑器只引入教学包的本地文本转换器。
@@ -994,8 +1009,12 @@ Engine 容器需要内核能力、宿主 PID、bpffs、tracefs 和内核模块�
 | 小组导航、发言、成员或档案交接 | `view.js` 组合 `lobby.js`、`discussion.js`、`members.js`、`archive.js`，通用控件在 `controls.js` | `app.js` 持有本次解锁的客户端与回执。面板只接收所需操作。交接格式由入口注入 `handoff.js`。 |
 | 草稿、刷新和锁定 | `drafts.js` 核对发言者、可见成员和回执，`updates.js` 管理刷新与空闲期限 | 刷新和重新进入房间共用规则。成员身份变更或锁定后不带入旧草稿。 |
 | 收发件箱、会话和审阅决定 | `receipt.js` 连接 `receipt-mailboxes.js`、`receipt-thread-view.js`、`receipt-decision-view.js`，共用 `receipt-dom.js` | 状态转换留在 `receipt-flow.js`。切换语言或重绘不会提交、接纳或撤销。 |
+| 原话对照与键盘位置 | `receipt-comparison.js` 从当前会话读取消息，管理选中的两条原话和返回位置。`receipt-thread-view.js` 管理刷新后的焦点。 | 输入框保留未发送的草稿。按钮换了用途，原回调就失效。刷新前主动滚开时保留阅读位置。 |
 | 审阅请求与回复 | `receipt-api.js` 负责传输。工作内容、活动分页、消息历史分别由 `receipt-work.js`、`receipt-activity.js`、`receipt-thread.js` 核对 | 发请求前固定本次选择和校验规则。保留单次请求、大小上限、取消与错误脱敏。 |
 | 快照和原件 | `receipt-files.js` 管理确认步骤，`file-card.js` 显示卡片并统一按钮和点击判断，`file-jobs.js` 管理每次传输 | 同一面板一次只处理一个操作。旧进度不得覆盖新选择。落盘后停止回读只能说明校验未完成。 |
+
+本机清单与会话文件通过导出的 `.cyanrex` 交接。会话只接收用户选中并确认的一项。
+切换卡片或重开面板后，旧文件选择的结果不能再进入预览或启用原件检查。即使卡片编号相同也要重新选择。
 
 在仓库根目录运行 `node scripts/check-collaboration-ui.mjs`。可选 `groups`、`reviews`、`files`
 缩小范围，省略时检查三者。加 `--list` 可先看清单。默认只需 Node，无需数据库或 Rust 构建。

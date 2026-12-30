@@ -380,6 +380,9 @@ The frontend separates page composition, feature behavior and shared infrastruct
 ```text
 pages/                    Route-level screens and orchestration
 src/components/           Shared visual and navigation components
+src/features/learning/    Course sources, document parsing, chapters and learning history
+src/features/personal/    Language selection and offline entry for local drafts and files
+src/features/files/       Collections, local saves, original links and snapshot handoff
 src/features/ebpf/        eBPF editor feature state and workflows
 src/features/tasks/       Local task drafts and their optional text payloads
 src/features/editor/      Controlled text-content editing and local language services
@@ -400,8 +403,23 @@ Important rules:
   same `NEXT_PUBLIC_ENGINE_URL`, so non-default self-hosted Engine addresses remain reachable.
 - Authentication uses an HTTP-only session cookie. Browser requests that need a session use
   `credentials: "include"`.
-- `SidebarLayout` is the client-side navigation and route visibility gate. It improves the user
-  experience, but the Engine remains the authoritative authorization boundary.
+- `SidebarLayout` checks the session for each path and query, selects visible links and owns sign-out
+  state. It mounts page content once the check passes. `WorkspaceSidebar` presents those links and
+  handles the menu and keyboard focus. The Engine retains final authority. Chapter links within a
+  page preserve unsaved drafts and pending sign-out requests.
+- `pages/learn/[...slug].tsx` validates the path and supplies any editor link. A new document or
+  interface language starts a fresh article in `CourseReader`. The loader in `courseDocument.ts` selects
+  the first source with body blocks and supplies its actual language. A late response cannot replace another article.
+  `markdownReader.ts` produces the outline and body blocks in one pass. `MarkdownDocument` handles
+  rendering, focus and scrolling wide tables. Reading styles live in `styles/reader.css`.
+- `src/i18n/localeRegistry.ts` lists the six language codes and names in display order and defines the
+  dictionary types. Feature dictionaries use those types directly so each can be checked independently.
+  `translations.ts` assembles the workspace catalog. Local entries share `PersonalLanguage` and retain their own messages
+  and bookmark rules. Changing the local language leaves workspace preferences alone.
+- `shelfState.ts` updates the collection, selected row and edit status together. `useFileCollection.ts` manages
+  dialogs and file operations. `useCollectionStore.ts` supplies the last confirmed draft. Comparisons include
+  fingerprints and ignore temporary file handles. `FileLibrary.tsx` retires native file inputs when the user
+  switches entries, opens a dialog or starts a file operation. Only loading a new list resets title undo history.
 - `pages/ebpf.tsx` exposes the [teaching workspace](../../frontend/src/features/ebpf/EbpfWorkspace.tsx).
   Editor controls and C completion live alongside it. The task editor imports only the pack’s local text converter.
 - `/tasks/new` owns a task draft and optional payload items; `/editor` is a compatibility entry to
@@ -1204,8 +1222,13 @@ Review and conversation files live in `engine/src/platform_http/review/ui/`.
 | Group navigation, messages, membership or custody | `view.js` composes `lobby.js`, `discussion.js`, `members.js` and `archive.js` with shared `controls.js` | `app.js` owns the unlocked client and receipts. Each panel receives the operations it needs. The entry point supplies the text format to `handoff.js`. |
 | Drafts, refresh and lock | `drafts.js` reconciles the sender, audience and receipts. `updates.js` manages refresh and idle deadlines. | Refresh and re-entry use the same rules. A draft cannot cross a membership change or lock. |
 | Mailboxes, threads and review decisions | `receipt.js` connects `receipt-mailboxes.js`, `receipt-thread-view.js` and `receipt-decision-view.js` with `receipt-dom.js` | Keep transitions in `receipt-flow.js`. A language change or redraw cannot submit, accept or revoke. |
+| Quote comparison and keyboard position | `receipt-comparison.js` reads the open discussion and owns the selected pair and return path. `receipt-thread-view.js` manages keyboard focus across updates. | Keep the unsent draft in the text area. Retire callbacks when a control changes meaning. Respect readers who have scrolled away. |
 | Review requests and replies | `receipt-api.js` owns transport. `receipt-work.js`, `receipt-activity.js` and `receipt-thread.js` check work, listings and message history. | Pin the selection and reply check before dispatch. Preserve single requests, size limits, cancellation and redacted errors. |
 | Snapshots and originals | `receipt-files.js` manages confirmation. `file-card.js` renders previews and shares the same rules for buttons and their handlers. `file-jobs.js` owns transfer lifetime. | Keep one operation per panel. Late progress cannot overwrite a new selection. Stopping readback after a save leaves verification incomplete. |
+
+Local files and the conversation exchange an exported `.cyanrex` snapshot. The conversation receives only the
+item the owner selects and confirms. Switching cards or reopening the panel retires pending file choices.
+Even on returning to the same card, an old choice cannot open a preview or enable an original check.
 
 Run `node scripts/check-collaboration-ui.mjs` from the repository root. Choose `groups`, `reviews`
 or `files` to narrow the scope. The default checks all three with Node alone. Add `--list` to preview

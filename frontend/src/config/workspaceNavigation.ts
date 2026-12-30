@@ -2,12 +2,12 @@ import { teachingViews } from "../domainPacks/teachingViews";
 import type { NavItem } from "../utils/sidebarPermissions";
 import type { IconName } from "../components/WorkspaceIcon";
 
-type WorkspaceLink = NavItem & { icon: IconName; divider?: boolean };
+export type WorkspaceLink = NavItem & { icon: IconName; divider?: boolean; badge?: "unread"; alias?: string };
 
 export const navItems: readonly WorkspaceLink[] = [
-  { href: "/dashboard", key: "layout.nav.dashboard", icon: "home" },
+  { href: "/dashboard", key: "layout.nav.dashboard", icon: "home", alias: "/" },
   { href: "/tasks/new", key: "taskDraft.nav", icon: "draft" },
-  { href: "/events", key: "layout.nav.events", icon: "events" },
+  { href: "/events", key: "layout.nav.events", icon: "events", badge: "unread" },
   { ...teachingViews.library, icon: "book", divider: true },
   { ...teachingViews.workbench, icon: "experiment" },
   { ...teachingViews.review, icon: "class" },

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mobileViewport, reachable } from "./platformMobile.mjs";
 import { entry, id, markup, pageUrl, receipt, sent, setup } from "./reviewBrowserFixture.mjs";
+import { enlargedViewport, inSight } from "./helpers/reviewMessagePair.mjs";
 
 const centerUrl = new URL("messages", pageUrl).href;
 const issued = "2026-12-13T08:00:00Z", sentAt = "2026-12-13T08:01:00Z";
@@ -251,6 +252,46 @@ test("compare stays read-only when all 100 messages have been used", async t => 
   assert.deepEqual(calls, [query(), thread("inbox")]);
 });
 
+test("a comparison keeps recorded review activity in sight when both messages suggest acceptance", async t => {
+  const item = { ...outgoing, entry: { ...sent, review_state: "changes_requested" }, reviewed_at: sentAt };
+  const { page, calls, state, fits } = await center(t, {
+    conversations: request => listing(request, [item]),
+    "message-page": ({ box }) => {
+      const reply = history(box, item);
+      reply.messages[0].text = "You accepted this revision";
+      reply.total = 2;
+      reply.messages.push({ ...reply.messages[0], sequence: 2, message_id: id(51), text: "Approved!" });
+      return reply;
+    },
+  }, { width: 320 });
+  await page.tap("#center-outbox");
+  await page.locator(rows).tap();
+  await state("thread");
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  await page.tap("#messages-compare");
+  await page.tap('[data-sequence="1"] .compare-pick');
+  await page.tap('[data-sequence="2"] .compare-pick');
+  assert.deepEqual(await page.locator("#compared-messages blockquote").allTextContents(),
+    ["You accepted this revision", "Approved!"]);
+  const info = page.locator("#comparison-hint");
+  assert.ok(await info.isVisible());
+  assert.match(await info.innerText(), /reviewer requested changes/i);
+  assert.ok(await info.evaluate(el => {
+    const box = el.getBoundingClientRect();
+    return box.top >= 0 && box.bottom <= innerHeight;
+  }));
+  assert.match(await page.getAttribute("#comparison-heading", "aria-describedby"), /\bcomparison-hint\b/);
+  for (const lang of ["zh-CN", "ko", "zh-Hant", "en"]) {
+    await page.selectOption("#locale", lang);
+    assert.equal(await info.innerText(), await page.innerText("#thread-jump-review"));
+    assert.doesNotMatch(await info.innerText(), /[Aa]ccepted|Approved/);
+    await fits();
+  }
+  await page.tap("#messages-compare");
+  assert.equal(await info.textContent(), "");
+  assert.deepEqual(calls.map(c => c.action), ["conversations", "message-page"]);
+});
+
 test("an owner can distinguish requests, approval and acceptance from chat on the same revision", async t => {
   let review = "changes_requested";
   const current = () => ({ ...outgoing, entry: { ...sent, review_state: review },
@@ -370,6 +411,39 @@ test("a mobile inbox counts each unread conversation once and filters locally ac
   await home(ui);
   assert.deepEqual(calls, [query(), thread("inbox"), query(), query(4), query()]);
 });
+
+for (const remaining of [0, 1]) {
+  test("a focused conversation leaving the unread filter returns to the heading · " + remaining + " left", async t => {
+    const minutes = { ...incoming, entry: { ...entry, title: "Minutes" } };
+    const agenda = { ...incoming, entry: { ...entry, title: "Agenda", delegation_id: id(9) } };
+    const others = remaining ? [agenda] : [];
+    let items = [minutes, ...others];
+    const { page, state, calls } = await center(t, { conversations: data => listing(data, items) });
+    await page.tap("#center-inbox");
+    await state("conversations");
+    await enlargedViewport(page);
+    await page.focus("#center-unread");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    assert.match(await page.innerText(rows + ":focus"), /Minutes/);
+    await inSight(page, rows + ":focus");
+    assert.ok(await page.locator(rows + ":focus").evaluate(row => {
+      const style = getComputedStyle(row), rect = row.getBoundingClientRect();
+      const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+      return ring > 0 && rect.top >= ring - 1 && rect.bottom + ring <= innerHeight + 1;
+    }), "Tab should reveal the unread row and its focus outline");
+    items = [{ ...minutes, unread: false, text_unread: false }, ...others];
+    await page.clock.fastForward(2500);
+    await page.locator("#center-count").getByText(String(remaining)).waitFor();
+    if (remaining) assert.match(await page.innerText(rows), /Agenda/);
+    else assert.ok(await page.isVisible("#center-empty"));
+    assert.ok(await page.isVisible("#conversations-heading:focus"));
+    await inSight(page, "#conversations-heading:focus");
+    await page.keyboard.press("Enter");
+    await state("conversations");
+    assert.deepEqual(calls, [query(), query()]);
+  });
+}
 
 test("the active unread filter updates on schedule and a new reviewer starts with all rows", async t => {
   let current = outgoing;

@@ -60,11 +60,14 @@ export function browserName(entry) {
   }
 }
 
-async function find(target,name,signal) {
+export async function outputFile(target,name,signal,{create=false,collision="occupied"}={}) {
   signal.throwIfAborted();
-  try { return await target.getFileHandle(name); }
+  try { return await target.getFileHandle(name,create ? {create:true} : undefined); }
   catch (error) {
-    if (error?.name==="NotFoundError") return null;
+    if (!create && error?.name==="NotFoundError") return null;
+    // The name may belong to a subdirectory, including one created while
+    // the user was reading the confirmation. Do not treat it as absent.
+    if (error?.name==="TypeMismatchError") throw Error(collision);
     throw error;
   } finally { signal.throwIfAborted(); }
 }
@@ -72,7 +75,7 @@ async function find(target,name,signal) {
 export async function pickDestination(name,keep,signal,pick=options=>window.showDirectoryPicker(options)) {
   signal.throwIfAborted();
   const target=await pick({mode:"readwrite"});
-  const file=await find(target,name,signal);
+  const file=await outputFile(target,name,signal);
   if (file) valid(file.name===name && (await file.getFile()).size===0,"occupied");
   signal.throwIfAborted();
   return {target,folder:target.name,name,keep,file};
@@ -98,14 +101,14 @@ export async function openSelected(place,signal,length,readback) {
   const {target,name,folder}=place;
   valid(Number.isSafeInteger(length) && length>=0);
   valid(target.name===folder,"occupied");
-  const current=await find(target,name,signal);
+  const current=await outputFile(target,name,signal);
   valid(place.file ? current && await place.file.isSameEntry(current) : current===null,"occupied");
   signal.throwIfAborted();
-  const file=current ?? await target.getFileHandle(name,{create:true});
+  const file=current ?? await outputFile(target,name,signal,{create:true});
   const writer=await openDestination({file,name},signal);
   let committed=false;
   async function reopen() {
-    const saved=await find(target,name,signal);
+    const saved=await outputFile(target,name,signal,{collision:"unconfirmed"});
     valid(target.name===folder && saved?.name===name && await file.isSameEntry(saved),"unconfirmed");
     const snapshot=await saved.getFile();
     signal.throwIfAborted();
@@ -117,7 +120,7 @@ export async function openSelected(place,signal,length,readback) {
     // A late read error cannot roll back or delete the user's committed file.
     async abort(){ if (!committed) await writer.abort(); },
     async close(){
-      const latest=await find(target,name,signal);
+      const latest=await outputFile(target,name,signal);
       valid(target.name===folder && latest && await file.isSameEntry(latest) &&
         (await file.getFile()).size===0,"occupied");
       signal.throwIfAborted();

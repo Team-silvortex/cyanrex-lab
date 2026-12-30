@@ -29,10 +29,27 @@ export function decisionView({ el, node, show, t, locale, fields, hint }, { canc
     return text;
   }
 
+  let shownComment;
   function judgement(data) {
     const label = node("p", t("comment"));
     label.id = "opinion-comment-label";
-    return [fields(["verdict", t(data.verdict)]), label, readingRegion(label, data.comment || t("noComment"))];
+    const text = readingRegion(label, data.comment || t("noComment"));
+    shownComment = { data, text };
+    return [fields(["verdict", t(data.verdict)]), label, text];
+  }
+
+  function displayPreview(work, pending) {
+    // Keep the full task ID and policy in #identity. Bring the readable
+    // title and pinned version to the decision, even on a single column.
+    const subject = node("p"), once = hint("once");
+    const [verdict, label, text] = judgement(pending);
+    subject.id = "preview-subject";
+    verdict.id = "preview-verdict";
+    once.id = "preview-once";
+    subject.append(node("bdi", work.title), " ", node("span", el("subject").textContent));
+    el("preview-details").append(subject, verdict, label, text, once);
+    el("back").setAttribute("aria-describedby", "preview-subject preview-verdict");
+    el("confirm-submit").setAttribute("aria-describedby", "preview-subject preview-verdict preview-once");
   }
 
   const returnButton = el("return-to-text");
@@ -103,6 +120,13 @@ export function decisionView({ el, node, show, t, locale, fields, hint }, { canc
       if (content) {
         preview.append(readingRegion(caption, content));
         controls.hidden = false;
+        // Opening the last visible row can leave all of its text below
+        // the fold. Keep the summary in view and let Tab enter the text.
+        const height = window.visualViewport?.height ?? window.innerHeight;
+        const box = details.getBoundingClientRect();
+        if (box.top >= 0 && box.top < height && box.bottom > height) {
+          details.scrollIntoView({ block: box.height + 24 <= height ? "nearest" : "start", inline: "nearest" });
+        }
         return;
       }
       const reason = content === "" ? "empty" : "binary";
@@ -196,7 +220,7 @@ export function decisionView({ el, node, show, t, locale, fields, hint }, { canc
       if (phase === "confirming" || phase === "accepting") result.append(taskFields(opinion), opinionFields(opinion));
       if (!acceptance) result.append(hint(state.alreadyAccepted ? "alreadyAccepted" : approved ? "acceptHint" : "needsApproval"));
     } else if (pending) {
-      el("preview-details").append(taskFields(work), ...judgement(pending), hint("once"));
+      displayPreview(work, pending);
     } else if (phase === "submitted") {
       if (opinion) result.append(...judgement(opinion), fields(["reviewer", opinion.reviewer_id]));
       else result.append(hint("submittedHint"));
@@ -206,6 +230,11 @@ export function decisionView({ el, node, show, t, locale, fields, hint }, { canc
 
   function displayDetails(state, chosenReviewer) {
     const { selector, work, opinion, revocation } = state;
+    // A translation redraws the labels around the same opinion. A new
+    // preview or opening starts at the top even if its words are identical.
+    const previous = shownComment;
+    const top = previous?.text.scrollTop;
+    shownComment = undefined;
     const start = !selector && !revocation;
     show("details", !start);
     show("work", work);
@@ -216,6 +245,8 @@ export function decisionView({ el, node, show, t, locale, fields, hint }, { canc
     show("identifiers", selector);
     el("identity").replaceChildren();
     el("pins").replaceChildren();
+    el("back").removeAttribute("aria-describedby");
+    el("confirm-submit").removeAttribute("aria-describedby");
     displayWork(work);
     if (start) {
       el("identifiers").open = false;
@@ -228,6 +259,7 @@ export function decisionView({ el, node, show, t, locale, fields, hint }, { canc
           ["reviewId", opinion?.review_id], ["reviewRevision", opinion?.review_revision]).children);
       }
       displayDecision(state, chosenReviewer);
+      if (top && shownComment?.data === previous.data) shownComment.text.scrollTop = top;
     }
   }
 

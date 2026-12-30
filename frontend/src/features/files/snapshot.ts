@@ -38,10 +38,16 @@ function shortText(value: string, max: number) {
     value.length <= max && !hidden.test(value);
 }
 
+export function validEntryName(name: string) {
+  return shortText(name, 255) && name !== "." && name !== ".." && !/[\\/]/.test(name);
+}
+
+export function validEntryNote(note: string) {
+  return typeof note === "string" && note.length <= 512 && !hidden.test(note);
+}
+
 export function checkName(name: string) {
-  if (!shortText(name, 255) || name === "." || name === ".." || /[\\/]/.test(name)) {
-    throw new Error("invalid");
-  }
+  if (!validEntryName(name)) throw new Error("invalid");
 }
 
 /** Whitelist only the metadata, even if the caller still has a live file. */
@@ -49,7 +55,7 @@ export function fileMetadata(item: FileMetadata): FileMetadata {
   if (!item || typeof item !== "object") throw new Error("invalid");
   const { name, bytes, note, cover, chunksSha256 } = item;
   checkName(name);
-  if (!validSize(bytes) || typeof note !== "string" || note.length > 512 || hidden.test(note) ||
+  if (!validSize(bytes) || !validEntryNote(note) ||
       (chunksSha256 !== undefined && (typeof chunksSha256 !== "string" || !/^[0-9a-f]{64}$/.test(chunksSha256))) ||
       (cover !== undefined && (typeof cover !== "string" || !raster.test(cover)))) {
     throw new Error("invalid");
@@ -65,8 +71,12 @@ function publicFields(item: Item, estimating: boolean): Reference {
   return { ...fields, chunksSha256 };
 }
 
+export function validCollectionTitle(title: string) {
+  return shortText(title, 96);
+}
+
 export function checkList(title: string, items: readonly FileMetadata[]) {
-  if (!shortText(title, 96) || !Array.isArray(items) || !items.length || items.length > MAX_ENTRIES) {
+  if (!validCollectionTitle(title) || !Array.isArray(items) || !items.length || items.length > MAX_ENTRIES) {
     throw new Error("invalid");
   }
 }
@@ -170,7 +180,9 @@ export function pendingBytes(items: Item[]) {
   return items.reduce((sum, item) => sum + (item.chunksSha256 ? 0 : item.bytes), 0);
 }
 
-export async function prepareSnapshot(title: string, items: Item[], signal: AbortSignal, progress?: Progress) {
+export async function prepareSnapshot(
+  title: string, items: Item[], signal: AbortSignal, progress?: Progress, onFailure?: (item: Item) => void,
+) {
   signal.throwIfAborted();
   if (estimateSnapshot(title, items) > MAX_SNAPSHOT_BYTES) throw new Error("budget");
   const entries: Item[] = [];
@@ -178,8 +190,14 @@ export async function prepareSnapshot(title: string, items: Item[], signal: Abor
   for (const item of items) {
     if (item.chunksSha256 !== undefined) entries.push(item);
     else {
-      if (!item.file) throw new Error("read");
-      entries.push(await linkOriginal(item, item.file, signal, n => progress?.(done + n)));
+      try {
+        if (!item.file) throw new Error("read");
+        entries.push(await linkOriginal(item, item.file, signal, n => progress?.(done + n)));
+      } catch (error) {
+        signal.throwIfAborted();
+        onFailure?.(item);
+        throw error;
+      }
       signal.throwIfAborted();
       done += item.bytes;
     }

@@ -3,8 +3,8 @@ import Head from "next/head";
 import { useRouter } from "next/router";
 import Link from "next/link";
 
-import AuthHeader from "../src/components/AuthHeader";
-import PersonalEntryLink from "../src/components/PersonalDraftLink";
+import { AuthBrand } from "../src/components/AuthHeader";
+import PersonalEntries from "../src/components/PersonalDraftLink";
 import { getEngineUrl } from "../src/config/runtime";
 import { useI18n } from "../src/i18n/context";
 import { localizeLegacyText } from "../src/i18n/legacyText";
@@ -59,66 +59,67 @@ export default function LoginPage() {
   return (
     <div className="auth-shell">
       <Head><title>{`${title} · CYANREX`}</title></Head>
-      <section className="auth-card sign-in">
-        <AuthHeader title={title}>
-          <div className="personal-entries">
-            <PersonalEntryLink login />
-            <PersonalEntryLink login files />
-          </div>
-        </AuthHeader>
-        <p className="meta">{t("auth.passwordOtpVerification")}</p>
-
-        <form onSubmit={onSubmit} style={{ marginTop: 14 }}>
-          <div className="grid">
-            <label className="field-label">{t("auth.username")}
-              <input
-                type="text"
-                autoComplete="username"
-                autoCapitalize="none"
-                spellCheck={false}
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                required
-              />
-            </label>
-            <label className="field-label">{t("auth.password")}
-              <input
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-            </label>
-            <label className="field-label">{t("auth.otp6")}
-              <input
-                type="text"
-                autoComplete="one-time-code"
-                inputMode="numeric"
-                pattern="[0-9]{6}"
-                value={otp}
-                onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                required
-              />
-            </label>
-            <button type="submit" disabled={loading}>
-              {loading ? t("auth.signingIn") : t("auth.signIn")}
-            </button>
-          </div>
-        </form>
-
-        {error && <p role="alert" className="error" style={{ marginTop: 12 }}>{sanitizeForDisplay(localizeLegacyText(error, t))}</p>}
-
-        <Link href="/otp-setup" className="auth-otp-cta">{t("auth.noOtpBound")}</Link>
-        <div className="auth-links">
-          <Link href="/join">{t("classroom.join")}</Link>
-          <Link href="/register">{t("auth.noAccount")}</Link>
+      <main className="auth-card sign-in">
+        <div className="personal-start">
+          <AuthBrand />
+          <PersonalEntries login />
         </div>
-        <details className="auth-help">
-          <summary>{t("auth.loginHelp")}</summary>
-          <p>{t("auth.loginHintDefault")}</p>
-        </details>
-      </section>
+        <section className="workspace-sign-in" aria-labelledby="sign-in-title">
+          <h1 id="sign-in-title">{title}</h1>
+          <p className="meta">{t("auth.passwordOtpVerification")}</p>
+
+          <form onSubmit={onSubmit} style={{ marginTop: 14 }}>
+            <div className="grid">
+              <label className="field-label">{t("auth.username")}
+                <input
+                  type="text"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  required
+                />
+              </label>
+              <label className="field-label">{t("auth.password")}
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+              </label>
+              <label className="field-label">{t("auth.otp6")}
+                <input
+                  type="text"
+                  autoComplete="one-time-code"
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  required
+                />
+              </label>
+              <button type="submit" disabled={loading}>
+                {loading ? t("auth.signingIn") : t("auth.signIn")}
+              </button>
+            </div>
+          </form>
+
+          {error && <p role="alert" className="error" style={{ marginTop: 12 }}>{sanitizeForDisplay(localizeLegacyText(error, t))}</p>}
+
+          <Link href="/otp-setup" className="auth-otp-cta">{t("auth.noOtpBound")}</Link>
+          <div className="auth-links">
+            <Link href="/join">{t("classroom.join")}</Link>
+            <Link href="/register">{t("auth.noAccount")}</Link>
+          </div>
+          <details className="auth-help">
+            <summary>{t("auth.loginHelp")}</summary>
+            <p>{t("auth.loginHintDefault")}</p>
+          </details>
+        </section>
+      </main>
     </div>
   );
 }

@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { after, before } from "node:test";
+import { after, before, test } from "node:test";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { buildLocalDraftPreview } from "../../scripts/build-local-draft-preview.mjs";
 import { checkUnlockFeedback, checkWriteFocus, delayWriteFailure } from "./unlockFeedback.mjs";
+import { interfaceLocales } from "./interfaceLocales.mjs";
 
 const phrase = "an offline test only 123";
 let chromium, directory, url;
@@ -117,6 +118,60 @@ export async function checkSavedFocus(t) {
   }
 }
 
+export async function checkShortcutFailure(t) {
+  const f = await launch(t, true), page = await f.restart();
+  await page.setViewportSize({ width: 320, height: 258 });
+  await by(page, "title").fill("读书会");
+  await firstSave(page);
+  const locale = by(page, "locale");
+  const inView = el => {
+    const r = el.getBoundingClientRect();
+    return r.top >= -1 && r.bottom <= innerHeight + 1;
+  };
+  for (const name of ["body", "title"]) {
+    const field = by(page, name);
+    const text = "本周六共读" + (name === "body" ? "\n阅读议程".repeat(30) : "");
+    await field.fill(text);
+    await field.evaluate(el => {
+      el.setSelectionRange(1, 3, "backward");
+      el.scrollTop = 0;
+      el.scrollIntoView({ block: "start" });
+    });
+    const fail = await delayWriteFailure(page, field, "ControlOrMeta+s");
+    await fail();
+    const alert = page.getByRole("alert");
+    await alert.waitFor();
+    assert.equal(await field.inputValue(), text);
+    assert.equal(await by(page, "status").getAttribute("data-revision"), "1");
+    assert.deepEqual(await field.evaluate(el => [
+      el === document.activeElement, el.selectionStart, el.selectionEnd, el.selectionDirection, el.scrollTop,
+    ]), [true, 1, 3, "backward", 0]);
+    assert.ok(await alert.evaluate(inView), name + " shortcut error is fully visible");
+    assert.equal(await field.getAttribute("aria-describedby"), await alert.getAttribute("id"));
+    assert.ok(await field.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return Math.min(innerHeight, r.bottom) - Math.max(0, r.top) >= 44;
+    }), name + " remains in view");
+  }
+  await locale.focus();
+  await locale.selectOption("es");
+  assert.ok(await locale.evaluate(inView), "translating the error does not scroll away from the language selector");
+  const fail = await delayWriteFailure(page, by(page, "body"), "ControlOrMeta+s");
+  await locale.focus();
+  await fail();
+  await page.getByRole("alert").waitFor();
+  assert.ok(await locale.evaluate(el => el === document.activeElement));
+  assert.ok(await locale.evaluate(inView), "late failure respects a new selection");
+  await by(page, "body").press("ControlOrMeta+s");
+  await by(page, "saved").waitFor();
+  assert.equal(await by(page, "saved").getAttribute("data-revision"), "2");
+  assert.equal(await page.getByRole("alert").count(), 0);
+  const cold = await f.restart();
+  await unlock(cold);
+  assert.equal(await by(cold, "title").inputValue(), "本周六共读");
+  assert.equal(await by(cold, "body").inputValue(), "本周六共读" + "\n阅读议程".repeat(30));
+}
+
 export async function checkDraftHistory(t, action) {
   const f = await launch(t, true), page = await f.restart();
   const entry = (id, text) => ({ kind: "text", id, revision: 2, filename: id + ".txt", language: "plaintext", text });
@@ -167,16 +222,99 @@ function draftFile(text) {
     buffer: Buffer.from(JSON.stringify({ format: "cyanrex.task-draft", version: 1, title: "Meeting", payload })) };
 }
 
-export async function checkLateDraft(t) {
+async function pickDraft(page) {
+  await by(page, "more").tap();
+  const pending = page.waitForEvent("filechooser");
+  await page.locator("#file-actions button").first().tap();
+  return pending;
+}
+
+export async function checkUnreadableDraft(t) {
   const f = await launch(t, true), page = await f.restart();
-  await by(page, "body").fill("First");
-  async function choose() {
-    await by(page, "more").tap();
+  await page.setViewportSize({ width: 320, height: 258 });
+  await by(page, "body").fill("初稿");
+  await firstSave(page);
+  await by(page, "body").fill("尚未保存的纪要");
+  await page.evaluate(() => {
+    const read = File.prototype.arrayBuffer;
+    File.prototype.arrayBuffer = async function () {
+      File.prototype.arrayBuffer = read;
+      throw new DOMException("synthetic unreadable file", "NotReadableError");
+    };
+  });
+  await (await pickDraft(page)).setFiles(draftFile("新纪要"));
+  const alert = page.getByRole("alert");
+  await alert.waitFor();
+  assert.match(await alert.innerText(), /无法读取.*文件/);
+  assert.ok(await by(page, "more").evaluate(el => el === document.activeElement));
+  assert.equal(await by(page, "status").getAttribute("data-revision"), "1");
+  assert.equal(await by(page, "body").inputValue(), "尚未保存的纪要");
+  const labels = new Set();
+  for (const locale of interfaceLocales) {
+    await by(page, "locale").selectOption(locale);
+    labels.add(await alert.innerText());
+  }
+  assert.equal(labels.size, interfaceLocales.length);
+  await (await pickDraft(page)).setFiles(draftFile("新纪要"));
+  await by(page, "compare").waitFor();
+  await by(page, "cancel").click();
+  assert.equal(await page.getByRole("alert").count(), 0);
+  assert.equal(await by(page, "body").inputValue(), "尚未保存的纪要");
+}
+
+export function registerDraftPickerTests() {
+  test("a late draft picker cannot read into an accepted replacement", { timeout: 30000 }, checkLateDraft);
+  for (const decision of ["new picker canceled", "save canceled", "return to first item", "close More"]) {
+    test("a late draft picker no longer owns the document · " + decision, { timeout: 30000 },
+      t => checkRetiredPicker(t, decision));
+  }
+}
+
+async function checkRetiredPicker(t, decision) {
+  const f = await launch(t, true), page = await f.restart();
+  const draft = JSON.parse(draftFile("First").buffer);
+  draft.payload.push({ ...draft.payload[0], id: "next", filename: "agenda.txt", text: "Next" });
+  await by(page, "import").setInputFiles({ ...draftFile(""), buffer: Buffer.from(JSON.stringify(draft)) });
+  await by(page, "confirm").click();
+  const old = await pickDraft(page);
+  if (decision === "new picker canceled") {
     const pending = page.waitForEvent("filechooser");
     await page.locator("#file-actions button").first().tap();
-    return pending;
+    await (await pending).setFiles([]);
+  } else if (decision === "save canceled") {
+    await by(page, "save").tap();
+    await by(page, "cancel").tap();
+  } else if (decision === "return to first item") {
+    await by(page, "items").selectOption("next");
+    await by(page, "items").selectOption("minutes");
+  } else {
+    await page.locator("#file-actions button").first().press("Escape");
+    assert.equal(await by(page, "more").getAttribute("aria-expanded"), "false");
   }
-  const old = await choose();
+  const body = by(page, "body");
+  await body.focus();
+  await body.evaluate(el => el.setSelectionRange(1, 4));
+  await page.evaluate(() => {
+    const read = File.prototype.arrayBuffer;
+    window.reads = 0;
+    File.prototype.arrayBuffer = function () { window.reads++; return read.call(this); };
+  });
+  await old.setFiles(draftFile("Stale"));
+  assert.equal(await page.evaluate(() => window.reads), 0, "never start a superseded import");
+  assert.equal(await page.getByRole("dialog").count(), 0);
+  assert.deepEqual(await body.evaluate(el => [document.activeElement === el, el.value, el.selectionStart, el.selectionEnd]),
+    [true, "First", 1, 4]);
+  if (await by(page, "more").getAttribute("aria-expanded") === "true") await by(page, "more").tap();
+  await (await pickDraft(page)).setFiles(draftFile("Current"));
+  await by(page, "confirm").click();
+  assert.equal(await page.evaluate(() => window.reads), 1);
+  assert.equal(await body.inputValue(), "Current");
+}
+
+async function checkLateDraft(t) {
+  const f = await launch(t, true), page = await f.restart();
+  await by(page, "body").fill("First");
+  const old = await pickDraft(page);
   await by(page, "import").setInputFiles(draftFile("Accepted"));
   await by(page, "confirm").click();
   await page.getByRole("dialog").waitFor({ state: "detached" });
@@ -189,7 +327,7 @@ export async function checkLateDraft(t) {
   assert.equal(await page.evaluate(() => window.reads), 0);
   assert.equal(await page.getByRole("dialog").count(), 0);
   assert.equal(await by(page, "body").inputValue(), "Accepted");
-  await (await choose()).setFiles(draftFile("Current"));
+  await (await pickDraft(page)).setFiles(draftFile("Current"));
   await by(page, "confirm").click();
   assert.equal(await page.evaluate(() => window.reads), 1);
   assert.equal(await by(page, "body").inputValue(), "Current");
@@ -411,6 +549,11 @@ export async function checkCompositionShortcut(t) {
     for (const name of ["title", "body"]) {
       const field = by(page, name);
       await field.tap();
+      const status = await by(page, "status").getAttribute("data-dirty");
+      await ime.send("Input.imeSetComposition", { text: "qu", selectionStart: 2, selectionEnd: 2 });
+      await ime.send("Input.imeSetComposition", { text: "", selectionStart: 0, selectionEnd: 0 });
+      assert.equal(await field.inputValue(), "");
+      assert.equal(await by(page, "status").getAttribute("data-dirty"), status);
       await ime.send("Input.imeSetComposition", { text: "yijian", selectionStart: 6, selectionEnd: 6 });
       await page.keyboard.press("Control+s");
       assert.equal(await dialog.count(), 0);
@@ -430,4 +573,4 @@ export async function checkCompositionShortcut(t) {
   } finally { await ime.detach(); }
 }
 
-export { by, firstSave, launch, more, phrase, protect, unlock };
+export { by, draftFile, firstSave, launch, more, phrase, pickDraft, protect, unlock };

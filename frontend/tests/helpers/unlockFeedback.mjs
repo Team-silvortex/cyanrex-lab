@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-export async function delayWriteFailure(page, button) {
+export async function delayWriteFailure(page, control, key = "Enter") {
   await page.evaluate(() => {
     const original = crypto.subtle.encrypt;
     crypto.subtle.encrypt = () => new Promise((_, reject) => {
@@ -11,7 +11,7 @@ export async function delayWriteFailure(page, button) {
       };
     });
   });
-  await button.press("Enter");
+  await control.press(key);
   await page.waitForFunction(() => !!window.failWrite);
   return () => page.evaluate(() => window.failWrite());
 }

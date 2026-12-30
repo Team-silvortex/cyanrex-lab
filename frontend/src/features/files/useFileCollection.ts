@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
   addOriginals, checkName, estimateSnapshot, linkOriginal, MAX_SNAPSHOT_BYTES, openSnapshot, pendingBytes,
-  prepareSnapshot, renameEntry, type Item, type Progress, type Snapshot,
+  prepareSnapshot, renameEntry, validCollectionTitle, type Item, type Progress, type Snapshot,
 } from "./snapshot";
 import type { CollectionDraft } from "./collection";
+import { initialShelf, reduceShelf, shelfModified } from "./shelfState";
 import { imagePreview, makeCover, previewKind, readExcerpt } from "./preview";
 import { createOperation, failureCode, type FileFailure } from "./operation";
 
@@ -39,32 +40,19 @@ function requestDownload(file: File) {
 }
 
 export function useFileCollection(initialTitle: string, saved?: CollectionDraft) {
-  const [title, setTitle] = useState(saved?.title ?? initialTitle);
-  const [titleGeneration, setTitleGeneration] = useState(0);
-  const [items, setItems] = useState<Item[]>(() => Array.from(saved?.entries ?? []));
-  const [index, setIndex] = useState(0);
-  const [pickerGeneration, retirePickers] = useReducer((n: number) => n + 1, 0);
-  function selectIndex(position: number) {
-    // The same index can refer to another file after removal or shelf replacement.
-    setIndex(position);
-    retirePickers();
-  }
+  const [shelf, dispatch] = useReducer(reduceShelf, { initialTitle, saved }, initialShelf);
+  const { title, titleGeneration, items, index, pickerGeneration } = shelf;
   const [dialog, setDialog] = useState<Sheet>();
-  const [error, setError] = useState<FileFailure>();
+  const [failure, setFailure] = useState<{ code: FileFailure; source?: string }>();
   const [notice, setNotice] = useState<Notice>();
   const [work, setWork] = useState<Work>();
   const [jobs] = useState(createOperation);
-  const [dirty, setDirty] = useState(false);
   const mounted = useRef(true);
   const active = items[index];
   const normalized = title.trim();
-  // A download request cannot confirm a local save. Live File links are never durable.
-  const modified = saved ? normalized !== saved.title || items.length !== saved.entries.length ||
-    items.some((item, i) => {
-      const prior = saved.entries[i];
-      return prior.name !== item.name || prior.bytes !== item.bytes || prior.note !== item.note ||
-        prior.cover !== item.cover || prior.chunksSha256 !== item.chunksSha256;
-    }) : dirty;
+  const titleError = !normalized ? "missingTitle" as const :
+    !validCollectionTitle(normalized) ? "invalidTitle" as const : undefined;
+  const modified = shelfModified(shelf, saved);
   const { size, invalid } = useMemo<{ size: number; invalid?: FileFailure }>(() => {
     if (!items.length) return { size: 0 };
     try {
@@ -77,10 +65,10 @@ export function useFileCollection(initialTitle: string, saved?: CollectionDraft)
     mounted.current = true;
     const leave = () => {
       jobs.cancel();
-      retirePickers();
+      dispatch({ type: "retirePickers" });
       setDialog(undefined);
       setNotice(undefined);
-      setError(undefined);
+      setFailure(undefined);
     };
     window.addEventListener("pagehide", leave);
     return () => {
@@ -99,15 +87,15 @@ export function useFileCollection(initialTitle: string, saved?: CollectionDraft)
 
   function clear() {
     setNotice(undefined);
-    setError(undefined);
+    setFailure(undefined);
   }
 
   function show(sheet?: Sheet) {
-    if (jobs.busy()) return;
+    if (jobs.busy() || (sheet && dialog)) return;
     clear();
     if (sheet?.kind === "link") {
       try { checkName(sheet.file.name); }
-      catch { setError("invalid"); return; }
+      catch { setFailure({ code: "invalid" }); return; }
     }
     setDialog(sheet);
   }
@@ -118,11 +106,16 @@ export function useFileCollection(initialTitle: string, saved?: CollectionDraft)
     setWork(current => current && { ...current, stopping: true });
   }
 
+  // A separately chosen cover or replacement must not detach the current original.
+  function original(file: File) {
+    return { source: () => active?.file === file ? active : undefined };
+  }
+
   function start<T>(
     total: number,
     read: (signal: AbortSignal, progress: Progress) => Promise<T>,
     publish: (result: T) => void,
-    { sharing, source }: { sharing?: boolean; source?: File } = {},
+    { sharing, source }: { sharing?: boolean; source?: () => Item | undefined } = {},
   ) {
     if (jobs.busy()) return;
     clear();
@@ -136,29 +129,16 @@ export function useFileCollection(initialTitle: string, saved?: CollectionDraft)
       setWork({ done, total });
     };
     void jobs.run(read, publish, code => {
-      // An inaccessible verified source must stop looking usable. A separate cover failure
-      // must never displace the actual original or drop its pinned reference.
-      if (source && active?.file === source && active.chunksSha256 && (code === "mismatch" || code === "read")) {
-        replace({ ...active, file: undefined }, false);
-      }
-      setError(code);
+      const item = (code === "mismatch" || code === "read") ? source?.() : undefined;
+      if (item) dispatch({ type: "unreadable", item });
+      setFailure({ code, source: item?.name });
     }, progress).then(() => {
       if (mounted.current) setWork(undefined);
     });
   }
 
-  function replace(value: Item, changed = true) {
-    setItems(items.map((item, i) => i === index ? value : item));
-    if (changed) setDirty(true);
-  }
-
   function load(doc: Snapshot) {
-    // A matching display title must not carry the previous shelf's native undo stack.
-    setTitleGeneration(value => value + 1);
-    setItems(doc.entries);
-    setTitle(doc.title);
-    setDirty(false);
-    selectIndex(0);
+    dispatch({ type: "load", snapshot: doc });
     setDialog(undefined);
   }
 
@@ -166,11 +146,8 @@ export function useFileCollection(initialTitle: string, saved?: CollectionDraft)
     if (!files.length || jobs.busy() || dialog) return;
     clear();
     try {
-      setItems(addOriginals(items, files));
-      if (!items.length) setTitle(initialTitle);
-      selectIndex(items.length);
-      setDirty(true);
-    } catch (err) { setError(failureCode(err)); }
+      dispatch({ type: "add", items: addOriginals(items, files), initialTitle });
+    } catch (err) { setFailure({ code: failureCode(err) }); }
   }
 
   function open(file: File) {
@@ -182,32 +159,22 @@ export function useFileCollection(initialTitle: string, saved?: CollectionDraft)
   }
 
   function move(step: -1 | 1) {
-    const position = index + step;
-    if (jobs.busy() || dialog || !items[position]) return;
+    if (jobs.busy() || dialog || !items[index + step]) return;
     clear();
-    const next = items.slice();
-    next[index] = next[position];
-    next[position] = active;
-    setItems(next);
-    selectIndex(position);
-    setDirty(true);
+    dispatch({ type: "move", step });
   }
 
   function edit(name: string, note: string) {
     try {
       const updated = { ...renameEntry(active, name.trim()), note };
       estimateSnapshot("title", [updated]);
-      replace(updated);
+      dispatch({ type: "edit", item: updated });
       show();
-    } catch (err) { setError(failureCode(err)); }
+    } catch (err) { setFailure({ code: failureCode(err) }); }
   }
 
   function remove() {
-    const next = items.filter((_, i) => i !== index);
-    selectIndex(Math.max(0, Math.min(index, next.length - 1)));
-    setItems(next);
-    setDirty(next.length > 0);
-    if (!next.length) setTitle(initialTitle);
+    dispatch({ type: "remove", initialTitle });
     show();
   }
 
@@ -215,19 +182,22 @@ export function useFileCollection(initialTitle: string, saved?: CollectionDraft)
     const file = dialog?.kind === "link" ? dialog.file : active.file;
     if (!file || (dialog?.kind !== "link" && dialog?.kind !== "save")) return;
     start(file.size, (signal, progress) => linkOriginal(active, file, signal, progress), verified => {
-      replace(verified, false);
+      dispatch({ type: "link", item: verified });
       if (dialog.kind === "save") setDialog({ kind: "copy", file });
-    }, { source: file });
+    }, original(file));
   }
 
   function prepare(selected: Item[]) {
-    start(pendingBytes(selected), (signal, progress) => prepareSnapshot(normalized, selected, signal, progress), ready => {
+    if (jobs.busy()) return;
+    dispatch({ type: "preparing", selected });
+    // Only the operation owner can publish a failure, after cancellation checks.
+    let failed: Item | undefined;
+    start(pendingBytes(selected), (signal, progress) =>
+      prepareSnapshot(normalized, selected, signal, progress, item => { failed = item; }), ready => {
       const snapshot = new File([ready.data], "collection.cyanrex", { type: "application/octet-stream" });
-      const verified = new Map(selected.map((item, i) => [item, ready.entries[i]]));
-      setItems(items.map(item => verified.get(item) ?? item));
-      setTitle(normalized);
+      dispatch({ type: "prepared", selected, verified: ready.entries });
       setDialog({ kind: "prepared", snapshot, shareable: allowShare(snapshot), selected: ready.entries });
-    });
+    }, { source: () => failed });
   }
 
   function save() {
@@ -236,7 +206,7 @@ export function useFileCollection(initialTitle: string, saved?: CollectionDraft)
       requestDownload(dialog.kind === "prepared" ? dialog.snapshot : dialog.file);
       setDialog(undefined);
       setNotice(dialog.kind === "prepared" ? "snapshotRequested" : "requested");
-    } catch { setError("download"); }
+    } catch { setFailure({ code: "download" }); }
   }
 
   function share() {
@@ -259,23 +229,26 @@ export function useFileCollection(initialTitle: string, saved?: CollectionDraft)
     const file = active.file;
     if (!file || dialog) return;
     if (previewKind(file) === "text") {
-      start(0, signal => readExcerpt(file, signal), result => setDialog({ kind: "view", ...result }), { source: file });
+      start(0, signal => readExcerpt(file, signal), result => setDialog({ kind: "view", ...result }), original(file));
     } else if (previewKind(file) === "image") {
-      start(0, signal => imagePreview(file, signal), image => setDialog({ kind: "view", image }), { source: file });
+      start(0, signal => imagePreview(file, signal), image => setDialog({ kind: "view", image }), original(file));
     }
   }
 
   function cover(file: File) {
     if (dialog) return;
-    start(0, signal => makeCover(file, signal), raster => replace({ ...active, cover: raster }), { source: file });
+    start(0, signal => makeCover(file, signal), raster => {
+      dispatch({ type: "edit", item: { ...active, cover: raster } });
+    }, original(file));
   }
 
   return {
-    title, titleGeneration, items, index, pickerGeneration, active, dialog, error, notice, work, invalid, size, modified,
-    select(position: number) { clear(); selectIndex(position); },
-    rename(text: string) { clear(); setTitle(text); setDirty(true); },
+    title, titleError, titleGeneration, items, index, pickerGeneration, active, dialog, notice, work, invalid, size, modified,
+    exportSelection: shelf.exportSelection, error: failure?.code, failedSource: failure?.source,
+    select(index: number) { clear(); dispatch({ type: "select", index }); },
+    rename(title: string) { clear(); dispatch({ type: "rename", title }); },
     add, open, move, show, cancel, load, edit, remove, verify, prepare, save, share, preview, cover,
-    removeCover() { clear(); replace({ ...active, cover: undefined }); },
-    unlink() { clear(); replace({ ...active, file: undefined }, false); },
+    removeCover() { clear(); dispatch({ type: "edit", item: { ...active, cover: undefined } }); },
+    unlink() { clear(); dispatch({ type: "link", item: { ...active, file: undefined } }); },
   };
 }

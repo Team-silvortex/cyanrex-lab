@@ -144,6 +144,26 @@ Linux 下的[设备同步](review-http.md#已配对设备间的只读消息同�
 
 运行 `node --test scripts/tests/reviewFiles.browser.mjs` 检查四种界面语言、窄屏、会话失效和失败反馈。生成前端本机页面后，运行 `node --test frontend/tests/localHandoff.browser.mjs` 验证离线导出、导入和重新关联。前者使用模拟宿主，两项都需要 Chrome 和 Playwright。
 
+单独验证资料库恢复时，先运行 `npm --prefix frontend run build:personal`，再运行
+`node --test --test-name-pattern='offline shelf with the host stopped' frontend/tests/localFiles.browser.mjs`。
+测试会关掉临时站点，分别在原标签页刷新书签、关闭原页后新开标签页，确认两次都由离线脚本提供页面。
+操作期间若发起网页请求，检查会失败。用例覆盖原件移走、中止读取、浏览器拒绝下载、同名条目选择及过期文件选择。
+核对再次导出的快照没有先前排除的条目，并确认键盘可以直接到达出错条目的重新关联入口。
+在短屏上，出错的输入框和提示必须同时可见。改另一栏时，原提示要保留，光标也要留在当前输入框。
+
+验证登录页入口和独立 HTML 时，把 `CYANREX_UI_BASE_URL` 指向本机生产构建的前端，
+运行不带名称筛选的 `node --test frontend/tests/localFiles.browser.mjs`。
+资料库用例、`reviewCenter.browser.mjs`、`reviewSync.browser.mjs` 和 `reviewFiles.browser.mjs`
+也可在安装了对应 Playwright 浏览器的环境中单独复测。
+取消设置 `CYANREX_CHROMIUM_PATH`，将 `CYANREX_TASK_TEST_BROWSER` 设为 `firefox` 或 `webkit`。
+Firefox 保留窄屏和触控，不使用移动视口标志。Playwright 的 WebKit 模拟断网开关可能阻断本地 Blob 读取、
+本地 HTML 和离线脚本导航，因此要检查停站后能否重开、响应来源和网页请求。Chromium 和 Firefox 还同时打开模拟断网。
+输入法验证在 Chromium 上使用浏览器的输入法控制接口，其他内核使用合成的组合输入事件。
+
+直接保存用例模拟文件夹选择器。写后回读时，Chromium 和 Firefox 必须使用浏览器私有文件系统（OPFS）。
+缺少 OPFS 的 WebKit 用临时目录里的单个文件，通过文件输入控件回读。测试在写入前标明使用哪种方式。
+这组结果不覆盖系统文件夹选择器、真机权限或 WebKit 原生 OPFS 支持。
+
 可选规模检查 `node --test scripts/tests/reviewFileScale.browser.mjs` 需要 Linux、Chrome、Playwright 和支持稀疏文件的临时目录。将 `TMPDIR` 指向空闲空间充足的本机测试目录。它生成 20 GiB 加 19 字节的合成文件，分别在 4 GiB、16 GiB 和文件末尾附近写入不同内容。发送方从界面顺序读取 5,121 段，最大 4 MiB，分块指纹和整件摘要与 Node 独立计算结果一致。测试在确认前取消，工作区响应由测试提供。此项不测网络吞吐量。
 
 当 Rust 和前端依赖都已装好时，运行 `bash scripts/test-platform-browser-library.sh`。这会先构建资料库书签，再运行上述五组检查。第五组将离线编辑器实际下载的第 3 版交给工作区的文件选择器。双方对照日期后，离线重开核对私人的第 4 版和之前下载的第 3 版。常规宿主检查使用同样的合成字节，不打开离线编辑器。
@@ -1229,8 +1249,10 @@ npm --prefix frontend run test:editor-intelligence-browser
 它们在临时 Chrome 配置中分别验证正式网页、独立文件和存储。网页场景包含切换模拟工作区账号、关闭回环文件服务、
 暂停候选版确认并在断网时重启浏览器。模拟账号只验证页面隔离。浏览器退出测试无法证明系统掉电后的磁盘持久性。
 
+`npm --prefix frontend run test:documents` 覆盖语言回退、取消读取和 Markdown 解析。
 前端 CI 在生产构建后通过 `bash scripts/test-frontend-task-browser-ci.sh` 执行完整 Task payload
-浏览器套件。包装器要求已有支持 JSPI 的 Chrome，在独占临时目录固定安装官方 Playwright 1.62.1，
+和文档浏览器套件。只检查阅读体验时，可针对本机生产构建运行 `npm --prefix frontend run test:documents-browser`，
+核对章节定位、窄屏焦点与跨文档切换。包装器要求已有支持 JSPI 的 Chrome，在独占临时目录固定安装官方 Playwright 1.62.1，
 只启动并清理自己的回环 Next 服务，不重试测试，也不改变账号信任。本地可显式提供
 `CYANREX_PLAYWRIGHT_MODULE`（版本 1.62.1）与 `CYANREX_CHROMIUM_PATH` 复用工具。
 前端脚本查找 Chrome 限时 3 秒，单次 `--version` 检查含冷启动共限时 10 秒。进程退出后，

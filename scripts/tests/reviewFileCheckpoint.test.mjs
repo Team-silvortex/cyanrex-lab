@@ -166,6 +166,28 @@ test("a cancelled or nonsequential checkpoint cannot read or create a different 
 });
 
 for(const step of ["marker","part"]) {
+  for(const collision of ["lookup","create","reopen"]) {
+    test("directory occupying a "+step+" filename · "+collision,async()=>{
+      const place=folder(), dir=place.directory;
+      const store=step==="part" ? await open(place) : undefined;
+      const before=dir.writes.length;
+      const get=dir.getFileHandle;
+      dir.getFileHandle=async(name,options)=>{
+        if(collision==="lookup" || (collision==="create" && options?.create) ||
+            (collision==="reopen" && dir.writes.length>before)) {
+          throw new DOMException("private local path","TypeMismatchError");
+        }
+        return get(name,options);
+      };
+      let requests=0;
+      const attempt=store ? store.block(0,async()=>{requests++;return data[0];}) : open(place);
+      await assert.rejects(attempt,{message:collision==="reopen"?"unconfirmed":"wrongProgress"});
+      assert.equal(dir.writes.length-before,collision==="reopen"?1:0);
+      assert.equal(requests,store && collision!=="lookup"?1:0);
+      if (store) await assert.rejects(store.block(0,fail));
+    });
+  }
+
   for (const event of ["short","removed","replaced"]) {
     test("verify the committed "+step+" before proceeding · "+event,async()=>{
       const place=folder(), dir=place.directory;

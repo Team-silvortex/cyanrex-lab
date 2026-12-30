@@ -218,6 +218,10 @@ your comment if you already chose one. **Back to attachment 2**, for example, re
 place in the second attachment. Switching languages keeps expanded texts open in this view.
 Moving between panels leaves the opinion unsent until you preview and confirm it.
 
+In the preview, check the title, shared revision and verdict above your comment. Focus starts on
+**Go back**. Press Shift+Tab to read a long comment, then End to check its last line.
+Only the separate confirmation submits the opinion.
+
 Only **Approve** allows an empty comment. A comment containing only spaces, tabs or line breaks
 counts as empty. If the preview needs a correction, focus returns
 to the field with an explanation just above it. A screen reader can read the explanation
@@ -366,6 +370,9 @@ or **Sent** to start. In roster mode, select one reviewer before viewing sent sh
 even if both review activity and text are unread. Returning from a conversation
 keeps the filter on that page. Switching between Received and Sent, choosing a
 different reviewer or clearing the page resets it.
+Keyboard focus follows the same conversation when replies change the order. If the title spans
+several screens, Tab starts at its first line. Refresh keeps your place unless you scroll away.
+If a conversation leaves the unread list, focus returns to the list heading so Enter cannot open a different conversation.
 
 Choose **Find next unread** to check up to three more pages, starting with the next
 page in the same list. The search requests only `conversations` summaries and stops
@@ -396,6 +403,12 @@ shows the latest formal event visible to you for this share. Choose it to check 
 history, then **Back to messages** to return to your place. Typing “approved” in
 chat does not change the review outcome.
 
+New messages keep keyboard focus on Send, Refresh, Mark as read or the button to open a document
+or opinion while that action remains available. If you scrolled away to read, the page leaves you there.
+If another device marks the messages as read, focus on **First unread message** moves to the messages heading.
+When the 100th message arrives, focus on Send returns to your read-only draft. Copy any unsent
+text you need before leaving. If the editor is empty, focus moves from the editor to the message limit notice.
+
 Choose **First unread message** to resume reading. If the button says **Load up
 to first unread**, the page fetches older messages as needed, up to 20 at a time
 within the 100-message conversation. If you start typing or choose another place
@@ -415,6 +428,30 @@ keeps both originals in view. Only you see the comparison. It never inserts
 quotes automatically, marks messages read or changes a review decision.
 **End comparison** drops the selection and keeps the text in your reply.
 Leaving the conversation or losing access clears both the comparison and the unsent reply.
+
+**When there are more than two proposals (0.9.2).**
+Suppose the discussion proposes Thursday, Friday and Saturday for copy.
+Someone adds “Submission depends on editorial sign-off.”
+
+After you select both quotes, check **Review activity** under the comparison
+heading for the last formal event visible to you. A message saying “approved”
+doesn’t count as a decision. When you change a date, the preview lists only
+the affected lines. Choose **Update dates in draft** to apply the change.
+All other text stays in your draft.
+
+1. Choose **Compare messages → Find messages to compare**. Search for “Copy”.
+   **Next** visits another match. **Select #53** refers to the original message
+   number. After the first selection, keep the search or change the words to
+   find the second message.
+2. Choose **Find a reference**, search for “sign-off” and select **Keep as
+   reference**. Use **View in context → Back to comparison** to check where
+   it appeared. To read the Saturday proposal instead, **Choose another
+   reference**. Only you see this selection. The date preview still draws from
+   the original pair alone.
+3. Search matches literal, case-sensitive text in loaded messages. A long
+   result shows the first match. Choose **Load earlier messages** separately
+   if needed. Dropping either quote or ending comparison clears the reference
+   and keeps the text already in your draft.
 
 **Check just the disputed date (0.9.1 prototype).** Suppose the first
 message says “Copy: Thursday” and “Layout: Tuesday” on separate lines.
@@ -441,6 +478,10 @@ The second says “Copy: Friday” and “Room: Saturday”.
    **Update dates in draft** to revise only the lines shown. A line you edited
    by hand stays under your control. You can still change other choices.
    Clearing the whole draft after insertion also clears the date choices.
+
+Using a keyboard? Tab to the draft button. Its accessible description includes
+the proposed dates. If you change only the copy deadline, the description
+lists just that change. Your other dates and handwritten notes stay in the draft.
 
 The preview covers at most eight explicit items. Use one `Item: date` per
 line with full weekday names in Chinese, English or Korean or a valid

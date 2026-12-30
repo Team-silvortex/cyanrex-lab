@@ -4,6 +4,9 @@ import { test } from "node:test";
 import { labels } from "../../engine/src/platform_http/review/ui/receipt-labels.js";
 import { mobileViewport, reachable } from "./platformMobile.mjs";
 import { entry, id, markup, opinion, pageUrl, receipt, sent, setup } from "./reviewBrowserFixture.mjs";
+import {
+  checkDraftDescription, choose as pickQuote, composer, enlargedViewport, inSight, minutes, onlyReads, open as openPair, privateDraft,
+} from "./helpers/reviewMessagePair.mjs";
 
 const issued = "2026-12-13T08:00:00Z", reviewed = "2026-12-13T08:20:00Z", accepted = "2026-12-13T08:30:00Z";
 const incoming = { kind: "active", entry: { ...entry, review_state: "submitted" },
@@ -59,6 +62,157 @@ async function checkCleared(page) {
   }
   assert.equal(page.url(), pageUrl);
 }
+
+test("the draft field describes only visible help, byte count and current errors", checkDraftDescription);
+
+for (const id of ["message-send", "messages-refresh", "messages-read", "mark-read"]) {
+  test("a new note preserves keyboard focus without reusing an old control · " + id, async t => {
+    const { page, calls, session } = await openPair(t);
+    await page.fill(composer, privateDraft);
+    const selector = "#" + id;
+    if (id === "message-send") await page.keyboard.press("Tab");
+    else await page.focus(selector);
+    assert.ok(await page.isVisible(selector + ":focus"));
+    const previous = await page.locator(selector).elementHandle();
+    session.total++;
+    await page.clock.fastForward(2500);
+    await page.locator('#thread-messages [data-sequence="3"]').waitFor();
+    assert.ok(await page.isVisible(selector + ":focus"), "focus should follow the same action");
+    await previous.evaluate(control => control.click());
+    assert.equal(await page.inputValue(composer), privateDraft);
+    assert.ok(await page.isVisible(selector + ":focus"));
+    onlyReads(calls, { after: 2 });
+  });
+}
+
+test("a new note filling the last slot returns focus to the unsent read-only draft", async t => {
+  const { page, calls, session } = await openPair(t, [], { total: 99 });
+  await page.fill(composer, privateDraft);
+  await page.keyboard.press("Tab");
+  assert.ok(await page.isVisible("#message-send:focus"));
+  session.total++;
+  await page.clock.fastForward(2500);
+  await page.locator("#messages-full").waitFor();
+  assert.ok(await page.isDisabled("#message-send"));
+  assert.ok(await page.isVisible(composer + ":focus:read-only"));
+  assert.equal(await page.inputValue(composer), privateDraft);
+  onlyReads(calls, { after: 99 });
+});
+
+// Set the starting position explicitly. Engines differ in when they scroll a
+// focused editor into view. After the reply, measure without further movement.
+async function focusInView(page, id) {
+  await page.locator("#" + id).evaluate(el => {
+    el.focus({ preventScroll: true });
+    el.scrollIntoView({ block: "end", behavior: "instant" });
+  });
+  await inSight(page, "#" + id + ":focus");
+}
+
+for (const id of ["message-text", "composer-compare"]) {
+  test("an empty composer gives focus to the limit notice when the last reply arrives · " + id, async t => {
+    const { page, calls, compare, session } = await openPair(t, [], { total: 99, locale: "en" });
+    await enlargedViewport(page);
+    if (id === "composer-compare") await compare(81, 82);
+    await focusInView(page, id);
+    session.total++;
+    await page.clock.fastForward(2500);
+    await page.locator("#messages-full").waitFor();
+    assert.ok(await page.isHidden("#message-compose"));
+    assert.ok(await page.isVisible("#messages-full:focus"));
+    await inSight(page, "#messages-full:focus");
+    assert.equal(await page.inputValue(composer), "");
+    onlyReads(calls, { after: 99 });
+  });
+}
+
+for (const [id, fallback] of [
+  ["messages-read"], ["mark-read"], ["comparison-reply", "comparison-heading"], ["composer-compare", "message-text"],
+]) {
+  test("a visible review action stays within reach on a narrow screen at double text size · " + id, async t => {
+    const total = fallback ? 99 : 2;
+    const texts = ["A", "B", "Reading notes ".repeat(96)];
+    if (fallback) [texts[80], texts[81]] = minutes;
+    const { page, calls, compare, session } = await openPair(t, texts, { total, locale: "en" });
+    await enlargedViewport(page);
+    await page.fill(composer, privateDraft);
+    if (fallback) await compare(81, 82);
+    await focusInView(page, id);
+    session.total++;
+    await page.clock.fastForward(2500);
+    await page.locator('#thread-messages [data-sequence="' + session.total + '"]').waitFor();
+    const target = "#" + (fallback ?? id);
+    assert.ok(await page.isVisible(target + ":focus"));
+    await inSight(page, target + ":focus");
+    assert.equal(await page.inputValue(composer), privateDraft);
+    onlyReads(calls, { after: total });
+  });
+}
+
+test("a reader who scrolled away from a focused action is not pulled back by the next reply", async t => {
+  const { page, calls, session } = await openPair(t, ["A", "B", "Reading notes ".repeat(96)], { locale: "en" });
+  await enlargedViewport(page);
+  await page.fill(composer, privateDraft);
+  await focusInView(page, "messages-read");
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  assert.equal(await page.evaluate(() => scrollY), 0);
+  assert.ok(await page.locator("#messages-read:focus").evaluate(el => el.getBoundingClientRect().top > innerHeight));
+  session.total++;
+  await page.clock.fastForward(2500);
+  await page.locator('#thread-messages [data-sequence="3"]').waitFor();
+  assert.equal(await page.evaluate(() => scrollY), 0);
+  assert.ok(await page.isVisible("#messages-read:focus"));
+  assert.equal(await page.inputValue(composer), privateDraft);
+  onlyReads(calls, { after: 2 });
+});
+
+test("an earlier return from the original cannot select it after one of the quotes is removed", async t => {
+  const { page, compare, calls } = await openPair(t, [...minutes, "Copy due next week"], { total: 3 });
+  await page.fill(composer, privateDraft);
+  await compare();
+  await page.click("#extra-toggle");
+  await page.click("#extra-keep");
+  await page.click("#extra-source");
+  const back = await page.locator(pickQuote(3)).evaluateHandle(control => control.onclick);
+  await page.locator(".drop-quote").last().click();
+  await page.focus(composer);
+  await back.evaluate(handler => handler());
+  assert.equal(await page.locator("#compared-messages blockquote").count(), 0);
+  assert.ok(await page.isVisible(composer + ":focus"));
+  assert.equal(await page.getAttribute(pickQuote(1), "aria-pressed"), "true");
+  assert.equal(await page.getAttribute(pickQuote(3), "aria-pressed"), "false");
+  await page.click(pickQuote(3));
+  assert.deepEqual(await page.locator("#compared-messages blockquote").allTextContents(), [minutes[0], "Copy due next week"]);
+  assert.equal(await page.inputValue(composer), privateDraft);
+  onlyReads(calls);
+});
+
+test("previous comparison callbacks have no say in a fresh opening of the same minutes", async t => {
+  const { page, compare, calls, state } = await openPair(t, [...minutes, "Copy due next week"], { total: 3 });
+  await compare();
+  const previous = await page.evaluateHandle(() =>
+    ["comparison-reply", "composer-compare", "messages-compare"].map(id => document.getElementById(id).onclick));
+  await page.click("#thread-back");
+  await state("conversations");
+  await page.click("#conversation-items .open-thread");
+  await state("thread");
+  await page.fill(composer, privateDraft);
+  await compare();
+  await page.click("#extra-toggle");
+  await page.fill("#extra-find", "Copy due");
+  const focused = await previous.evaluate(actions => actions.map(action => { action(); return document.activeElement.id; }));
+  assert.deepEqual(focused, ["extra-find", "extra-find", "extra-find"]);
+  assert.equal(await page.inputValue("#extra-find"), "Copy due");
+  assert.deepEqual(await page.locator("#compared-messages blockquote").allTextContents(), minutes);
+  await page.click("#comparison-reply");
+  assert.ok(await page.isVisible(composer + ":focus"));
+  assert.equal(await page.inputValue(composer), privateDraft);
+  await page.click("#composer-compare");
+  assert.ok(await page.isVisible("#comparison-heading:focus"));
+  await page.click("#messages-compare");
+  assert.ok(await page.isHidden("#message-comparison"));
+  assert.deepEqual(calls.map(call => call.action), ["conversations", "message-page", "conversations", "message-page"]);
+});
 
 test("mobile inbox keeps the invitation unread across four languages until explicit acknowledgement", async t => {
   const seen = { ...incoming, unread: false };

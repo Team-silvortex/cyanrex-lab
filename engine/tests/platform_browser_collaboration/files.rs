@@ -356,6 +356,12 @@ async fn postgres_platform_files_handoff_and_confirm_in_three_sessions() {
             let original = storage::current(f).await;
             browser.advance().await;
             browser.phase("discussed").await;
+            provision::counts(f, [3, 5, 0, 0, 2]).await;
+            check_files(f, [0; 5]).await;
+            browser.advance().await;
+            browser.phase("referenced").await;
+            provision::counts(f, [3, 5, 0, 0, 3]).await;
+            assert_eq!(storage::current(f).await, original);
             check_files(f, [0; 5]).await;
             browser.advance().await;
             browser.phase("snapshot").await;
@@ -392,7 +398,7 @@ async fn postgres_platform_files_handoff_and_confirm_in_three_sessions() {
             browser.advance().await;
             browser.phase("streamed").await;
             check_files(f, [2, 2, 11, 2, 3]).await;
-            provision::counts(f, [3, 5, 0, 0, 2]).await;
+            provision::counts(f, [3, 5, 0, 0, 3]).await;
             browser.advance().await;
             browser.phase("checkpoint").await;
             check_files(f, [2, 2, 11, 2, 3]).await;
@@ -412,11 +418,11 @@ async fn postgres_platform_files_handoff_and_confirm_in_three_sessions() {
             browser.send(json!({"otp":login_fixture::otp()})).await;
             browser.phase("recovered").await;
             check_files(f, [2, 2, 11, 2, 3]).await;
-            provision::counts(f, [3, 5, 0, 0, 2]).await;
+            provision::counts(f, [3, 5, 0, 0, 3]).await;
             browser.advance().await;
             browser.phase("empty_received").await;
             check_files(f, [3, 3, 11, 3, 4]).await;
-            provision::counts(f, [3, 5, 0, 0, 2]).await;
+            provision::counts(f, [3, 5, 0, 0, 3]).await;
             browser.advance().await;
             let expected = if let Some(root) = &scale {
                 verify_scale(&mut browser, f, root.gib).await
@@ -426,7 +432,7 @@ async fn postgres_platform_files_handoff_and_confirm_in_three_sessions() {
             browser.phase("complete").await;
             browser.finish().await;
             check_files(f, expected).await;
-            provision::counts(f, [3, 6, 0, 0, 2]).await;
+            provision::counts(f, [3, 6, 0, 0, 3]).await;
             assert_eq!(storage::current(f).await, original);
             assert!(stopped(&host.stop().await));
             assert!(storage_helpers::no_connections(f).await);

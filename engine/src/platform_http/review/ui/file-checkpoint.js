@@ -2,20 +2,14 @@
 // verified blocks, never a grant or a final file. Do not retain handles,
 // follow remote names, enumerate a project or delete an unknown entry.
 import { blockSize, valid, verifyBlock } from "./file-reference.js";
-import { openSelected, progressFolder } from "./file-output.js";
+import { openSelected, outputFile, progressFolder } from "./file-output.js";
 
 const tag = "cyanrex-index.cyanrex-part";
 const encoder = new TextEncoder();
 
 async function lookup(directory, name, signal) {
-  signal.throwIfAborted();
-  let handle;
-  try {
-    handle=await directory.getFileHandle(name);
-  } catch (error) {
-    if (error?.name==="NotFoundError") return null;
-    throw error;
-  } finally { signal.throwIfAborted(); }
+  const handle=await outputFile(directory,name,signal,{collision:"wrongProgress"});
+  if (!handle) return null;
   valid(handle.name===name,"wrongProgress");
   const file=await handle.getFile();
   signal.throwIfAborted();
@@ -26,13 +20,15 @@ async function create(directory, name, bytes, signal) {
   signal.throwIfAborted();
   // Treat the marker and every retained block like a new destination.
   // If the name appears between lookup and creation, leave it alone.
-  const writer = await openSelected({target:directory,folder:directory.name,name},signal,bytes.length);
+  let writer;
   try {
+    writer = await openSelected({target:directory,folder:directory.name,name},signal,bytes.length);
     await writer.write(bytes);
     signal.throwIfAborted();
     await writer.close();
   } catch (error) {
-    try { await writer.abort(); } catch { throw Error("unconfirmed"); }
+    try { await writer?.abort(); } catch { throw Error("unconfirmed"); }
+    if (error?.message==="occupied") throw Error("wrongProgress");
     throw error;
   }
   signal.throwIfAborted();

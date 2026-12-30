@@ -3244,7 +3244,8 @@
         "engine/src/platform_http/review/ui.rs",
         "engine/src/platform_http/review/ui/receipt-views.js",
         "engine/src/platform_http/review/ui/receipt.js",
-        "engine/src/platform_http/review/ui/receipt-dates.js"
+        "engine/src/platform_http/review/ui/receipt-dates.js",
+        "engine/src/platform_http/review/ui/receipt-context.js"
       ],
       "tests": [
         "scripts/tests/reviewCenter.browser.mjs",
@@ -3256,7 +3257,12 @@
         "scripts/tests/reviewThreadDates.test.mjs",
         "scripts/tests/reviewThreadDates.browser.mjs",
         "scripts/tests/platformCollaborationHost.test.mjs",
-        "engine/tests/platform_browser_collaboration/failure.mjs"
+        "engine/tests/platform_browser_collaboration/failure.mjs",
+        "scripts/tests/reviewThreadContext.browser.mjs",
+        "engine/tests/platform_browser_collaboration/reference.mjs",
+        "scripts/tests/helpers/reviewMessagePair.mjs",
+        "scripts/tests/reviewReceiptModules.test.mjs",
+        "engine/tests/platform_browser_collaboration/files.rs"
       ],
       "scores": {
         "D": 3,
@@ -3311,28 +3317,28 @@
           "kind": "I",
           "path": "engine/src/platform_http/review/ui/receipt-flow.js",
           "scope": "An explicit read follows checked 20-message pages back to the first unread reply within the 100-message limit and one deadline. It cannot mark text or activity read.",
-          "revision": "sha256:9a553f0bf050feea64707661d7ad6399e4233763dcd62dd8628454b64edaea1d"
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366"
         },
         {
           "kind": "I",
           "path": "engine/src/platform_http/review/ui/receipt-thread-view.js",
-          "scope": "Show this reader's formal activity. Compare two original messages from the same revision, return to either passage and resume an unsent reply. Later user input cancels a pending focus jump.",
-          "revision": "sha256:9a553f0bf050feea64707661d7ad6399e4233763dcd62dd8628454b64edaea1d"
+          "scope": "Show the same recorded event as the participant’s activity timeline when comparing two messages. Return to either original without writing a receipt.",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366"
         },
         {
           "kind": "R",
           "path": "engine/tests/platform_browser_collaboration/collaboration.mjs",
-          "scope": "The author and reviewer compare the same originals independently on task revision 2. Changing one date and reverting to undecided preserves the budget and the remaining dates. Chat, private choices and formal decisions stay separate across three sessions.",
+          "scope": "The two parties see invitation activity while discussing the same revision. After a real submission and acceptance the reviewer sees submission and the owner sees acceptance beside the same quotes.",
           "date": "2026-12-29",
-          "revision": "sha256:9a553f0bf050feea64707661d7ad6399e4233763dcd62dd8628454b64edaea1d",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · Chrome 159 · disposable PostgreSQL 16 · loopback library gate"
         },
         {
           "kind": "R",
           "path": "scripts/tests/reviewCenter.browser.mjs",
-          "scope": "Keyboard and touch checks at 320 CSS pixels with doubled text cover two originals across history, author, revision, return to the caret, no implicit writes, clearing on exit or denial and a full conversation.",
+          "scope": "Show a request for changes despite two messages suggesting approval. Exercise returning to the pair, four locales and 320 CSS pixels with doubled text.",
           "date": "2026-12-29",
-          "revision": "sha256:9a553f0bf050feea64707661d7ad6399e4233763dcd62dd8628454b64edaea1d",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · Chrome 159 · 4 locales · synthetic browser fixture"
         },
         {
@@ -3340,47 +3346,47 @@
           "path": "scripts/tests/reviewLiveFlow.test.mjs",
           "scope": "The first unread marker can move. A changed revision, stale opening or stalled page cannot publish partial history.",
           "date": "2026-12-29",
-          "revision": "sha256:9a553f0bf050feea64707661d7ad6399e4233763dcd62dd8628454b64edaea1d",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · isolated flow fixtures"
         },
         {
           "kind": "I",
           "path": "engine/src/platform_http/review/ui/receipt-labels.js",
           "scope": "Labels for loading history, comparing messages and returning to the discussion or draft in four languages.",
-          "revision": "sha256:9a553f0bf050feea64707661d7ad6399e4233763dcd62dd8628454b64edaea1d"
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366"
         },
         {
           "kind": "I",
           "path": "engine/src/platform_http/review/ui/receipt.css",
-          "scope": "Wrap the focusable shortcuts and arrange the two originals side by side or in reading order on narrow screens.",
-          "revision": "sha256:9a553f0bf050feea64707661d7ad6399e4233763dcd62dd8628454b64edaea1d"
+          "scope": "Allow the heading to wrap and the list to show the author, return control and first line with enlarged text. Keep long quotes independently scrollable.",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366"
         },
         {
           "kind": "I",
           "path": "engine/src/platform_http/review/ui/receipt.html",
           "scope": "Move between formal events, checked messages, a local comparison and an unsent reply in the open share.",
-          "revision": "sha256:9a553f0bf050feea64707661d7ad6399e4233763dcd62dd8628454b64edaea1d"
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366"
         },
         {
           "kind": "I",
           "path": "engine/src/platform_http/review/ui/receipt-dates.js",
-          "scope": "Compare explicit dates in two loaded messages. Suggest a pair only for two distinct days under one name. Link matching wording in other loaded messages separately from the two choices. Preview changes before writing and retain manual control of touched lines.",
-          "revision": "sha256:9a553f0bf050feea64707661d7ad6399e4233763dcd62dd8628454b64edaea1d"
+          "scope": "Compare explicit dates in two loaded messages. Suggest a pair only for two different days under one name. Link other mentions separately. Describe the proposed changes on the draft button. Leave hand-edited lines alone.",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366"
         },
         {
           "kind": "R",
           "path": "scripts/tests/reviewThreadDates.test.mjs",
           "scope": "Check independent items, conflicting days, calendar validity, duplicate names and ambiguous questions without interpreting prose.",
           "date": "2026-12-29",
-          "revision": "sha256:9a553f0bf050feea64707661d7ad6399e4233763dcd62dd8628454b64edaea1d",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · isolated date fixtures"
         },
         {
           "kind": "R",
           "path": "scripts/tests/reviewThreadDates.browser.mjs",
-          "scope": "In an unsent reply, change one date, keep the revised line visible during keyboard resize, respect manual scrolling and edits, and reject oversized changes. Visit another mention by keyboard and return with the same pair. Cover shortcut retirement, late arrivals, lost access and full conversations.",
+          "scope": "Revise one date in an unsent reply. In four locales match the focused button description to the visible changes in Chrome. Check keyboard resizing, manual scrolling and edits, byte limits, returning from a mention, stale shortcuts, late messages, lost access and full conversations.",
           "date": "2026-12-29",
-          "revision": "sha256:9a553f0bf050feea64707661d7ad6399e4233763dcd62dd8628454b64edaea1d",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · Chrome 159 · 4 locales · synthetic browser fixture"
         },
         {
@@ -3388,33 +3394,33 @@
           "path": "engine/tests/platform_browser_collaboration/editions.mjs",
           "scope": "In the optional combined gate, deliver the actual offline third-edition download. After the discussion reopen the private fourth edition offline and check the earlier download byte for byte.",
           "date": "2026-12-29",
-          "revision": "sha256:9a553f0bf050feea64707661d7ad6399e4233763dcd62dd8628454b64edaea1d",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · Chrome 159 · disposable PostgreSQL 16 · loopback library gate"
         },
         {
           "kind": "I",
           "path": "engine/src/platform_http/review/ui.rs",
-          "scope": "Ship the date helper with the existing review view module.",
-          "revision": "sha256:9a553f0bf050feea64707661d7ad6399e4233763dcd62dd8628454b64edaea1d"
+          "scope": "Ship the date and context helpers with the existing review view module.",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366"
         },
         {
           "kind": "I",
           "path": "engine/src/platform_http/review/ui/receipt-views.js",
           "scope": "Expose the same review view sources to local previews and tests.",
-          "revision": "sha256:9a553f0bf050feea64707661d7ad6399e4233763dcd62dd8628454b64edaea1d"
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366"
         },
         {
           "kind": "I",
           "path": "engine/src/platform_http/review/ui/receipt.js",
-          "scope": "Connect the local date preview to the live conversation and its existing composer.",
-          "revision": "sha256:9a553f0bf050feea64707661d7ad6399e4233763dcd62dd8628454b64edaea1d"
+          "scope": "Use the same comparison, reference and draft controls in the active conversation.",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366"
         },
         {
           "kind": "R",
           "path": "scripts/tests/platformCollaborationHost.test.mjs",
-          "scope": "Check that the optional host gate uses the offline download and includes checks from both participants.",
+          "scope": "Check registration of the browser fixture and the third message across restarts. This is a source inventory check.",
           "date": "2026-12-29",
-          "revision": "sha256:9a553f0bf050feea64707661d7ad6399e4233763dcd62dd8628454b64edaea1d",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · host and UI test inventory checks"
         },
         {
@@ -3422,14 +3428,66 @@
           "path": "engine/tests/platform_browser_collaboration/failure.mjs",
           "scope": "A fixture failure in the offline editor reports a fixed helper label and bounded line number only.",
           "date": "2026-12-29",
-          "revision": "sha256:9a553f0bf050feea64707661d7ad6399e4233763dcd62dd8628454b64edaea1d",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · isolated failure reporting test"
+        },
+        {
+          "kind": "I",
+          "path": "engine/src/platform_http/review/ui/receipt-context.js",
+          "scope": "Search loaded messages for literal text. Choose two originals and keep one private reference outside the date preview. Clear the reference when the comparison ends.",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366"
+        },
+        {
+          "kind": "I",
+          "path": "engine/src/platform_http/review/ui/receipt-live.js",
+          "scope": "Keep the visible, focused original in place when a new reply arrives while the reader is checking the reference.",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366"
+        },
+        {
+          "kind": "R",
+          "path": "scripts/tests/reviewThreadContext.browser.mjs",
+          "scope": "Choose two of three proposals across 63 loaded messages. Check title width, the search control, the byline and first line at 320 × 420 with 200% text, four locales, keyboard return, older history, loss of access and a full conversation.",
+          "date": "2026-12-29",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366",
+          "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · Chrome 159 · 4 locales · synthetic browser fixture"
+        },
+        {
+          "kind": "R",
+          "path": "engine/tests/platform_browser_collaboration/reference.mjs",
+          "scope": "One explicit third post adds a condition. The reviewer can return to it and update one unsent date. Separate selections remain private. Only the three published messages reappear on reopening.",
+          "date": "2026-12-29",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366",
+          "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · Chrome 159 · disposable PostgreSQL 16 · loopback library gate"
+        },
+        {
+          "kind": "R",
+          "path": "scripts/tests/helpers/reviewMessagePair.mjs",
+          "scope": "Serve synthetic messages in Chrome. Measure the opening line of the focused original inside the visible list before any further scrolling.",
+          "date": "2026-12-29",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366",
+          "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · Chrome 159 · 4 locales · synthetic browser fixture"
+        },
+        {
+          "kind": "R",
+          "path": "scripts/tests/reviewReceiptModules.test.mjs",
+          "scope": "Check that local previews expose the same reference view as the receipt module.",
+          "date": "2026-12-29",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366",
+          "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · isolated view imports"
+        },
+        {
+          "kind": "R",
+          "path": "engine/tests/platform_browser_collaboration/files.rs",
+          "scope": "Run the reference exchange inside the three-session file case. Check published messages and absence of page-only data after a second restart.",
+          "date": "2026-12-29",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366",
+          "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · Chrome 159 · disposable PostgreSQL 16 · loopback library gate"
         }
       ],
       "authority": "A participant selects a share and explicitly marks incoming text read. The center and list do not send implicit receipts.",
-      "persistence": "The server owns history. The open page keeps the unsent draft and scroll position during foreground polling.",
-      "limits": "Date choices cover at most eight explicitly named items in two loaded messages. Only an explicit action edits this unsent reply. A person keeps control of hand-edited lines. Links to other loaded messages use literal matches only, which can miss renamed items and include unrelated mentions. No model reads the conversation. No delegated resumption, implicit review, offline send or push.",
-      "next_gate": "Exercise suspended real phones and long reconnect intervals. Do not claim durable offline send or push."
+      "persistence": "The host keeps published messages. The current page holds the draft, literal search, quote pair, one optional reference and reading position. Reopening does not recover the unsent selection.",
+      "limits": "Date choices cover up to eight named items in two loaded messages. Only an explicit choice to update the unsent reply changes it. Hand-edited lines stay with the writer. Searching loaded text can miss another phrasing. The optional reference supplies no dates. No model reads the conversation. No delegated resumption, implicit review, offline send or push.",
+      "next_gate": "Check whether first-time readers can distinguish two proposals, one condition and a formal decision. Suspended phones and long reconnect intervals remain open."
     },
     {
       "id": "MS04",
@@ -7600,7 +7658,7 @@
       "relation": "hard",
       "status": "explicit",
       "authority": "An authenticated participant chooses a conversation.",
-      "contract": "The optional center checks one open share. Readers can find formal activity and first unread text, compare two originals and explicitly add or revise selected dates in an unsent reply. No implicit send, review or acknowledgement.",
+      "contract": "On one open share, find formal activity and first unread text. Search loaded messages for two original quotes and optionally keep a third as context. Only the chosen pair supplies dates. Editing an unsent reply never implies a send, review or acknowledgement.",
       "failure": "A rejected page clears the view. A late page cannot restore another opening or steal focus after input. Ambiguous schedule lines need the originals. A manual edit retires the affected line, an oversized update changes nothing and a full conversation allows copying only.",
       "evidence": [
         {
@@ -7635,28 +7693,28 @@
           "kind": "I",
           "path": "engine/src/platform_http/review/ui/receipt-flow.js",
           "scope": "An explicit read follows checked 20-message pages back to the first unread reply within the 100-message limit and one deadline. It cannot mark text or activity read.",
-          "revision": "sha256:9a553f0bf050feea64707661d7ad6399e4233763dcd62dd8628454b64edaea1d"
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366"
         },
         {
           "kind": "I",
           "path": "engine/src/platform_http/review/ui/receipt-thread-view.js",
-          "scope": "Show this reader's formal activity. Compare two original messages from the same revision, return to either passage and resume an unsent reply. Later user input cancels a pending focus jump.",
-          "revision": "sha256:9a553f0bf050feea64707661d7ad6399e4233763dcd62dd8628454b64edaea1d"
+          "scope": "Show the same recorded event as the participant’s activity timeline when comparing two messages. Return to either original without writing a receipt.",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366"
         },
         {
           "kind": "R",
           "path": "engine/tests/platform_browser_collaboration/collaboration.mjs",
-          "scope": "The author and reviewer compare the same originals independently on task revision 2. Changing one date and reverting to undecided preserves the budget and the remaining dates. Chat, private choices and formal decisions stay separate across three sessions.",
+          "scope": "The two parties see invitation activity while discussing the same revision. After a real submission and acceptance the reviewer sees submission and the owner sees acceptance beside the same quotes.",
           "date": "2026-12-29",
-          "revision": "sha256:9a553f0bf050feea64707661d7ad6399e4233763dcd62dd8628454b64edaea1d",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · Chrome 159 · disposable PostgreSQL 16 · loopback library gate"
         },
         {
           "kind": "R",
           "path": "scripts/tests/reviewCenter.browser.mjs",
-          "scope": "Keyboard and touch checks at 320 CSS pixels with doubled text cover two originals across history, author, revision, return to the caret, no implicit writes, clearing on exit or denial and a full conversation.",
+          "scope": "Show a request for changes despite two messages suggesting approval. Exercise returning to the pair, four locales and 320 CSS pixels with doubled text.",
           "date": "2026-12-29",
-          "revision": "sha256:9a553f0bf050feea64707661d7ad6399e4233763dcd62dd8628454b64edaea1d",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · Chrome 159 · 4 locales · synthetic browser fixture"
         },
         {
@@ -7664,29 +7722,29 @@
           "path": "scripts/tests/reviewLiveFlow.test.mjs",
           "scope": "The first unread marker can move. A changed revision, stale opening or stalled page cannot publish partial history.",
           "date": "2026-12-29",
-          "revision": "sha256:9a553f0bf050feea64707661d7ad6399e4233763dcd62dd8628454b64edaea1d",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · isolated flow fixtures"
         },
         {
           "kind": "I",
           "path": "engine/src/platform_http/review/ui/receipt-dates.js",
-          "scope": "Compare explicit dates in two loaded messages. Suggest a pair only for two distinct days under one name. Link matching wording in other loaded messages separately from the two choices. Preview changes before writing and retain manual control of touched lines.",
-          "revision": "sha256:9a553f0bf050feea64707661d7ad6399e4233763dcd62dd8628454b64edaea1d"
+          "scope": "Compare explicit dates in two loaded messages. Suggest a pair only for two different days under one name. Link other mentions separately. Describe the proposed changes on the draft button. Leave hand-edited lines alone.",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366"
         },
         {
           "kind": "R",
           "path": "scripts/tests/reviewThreadDates.test.mjs",
           "scope": "Check independent items, conflicting days, calendar validity, duplicate names and ambiguous questions without interpreting prose.",
           "date": "2026-12-29",
-          "revision": "sha256:9a553f0bf050feea64707661d7ad6399e4233763dcd62dd8628454b64edaea1d",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · isolated date fixtures"
         },
         {
           "kind": "R",
           "path": "scripts/tests/reviewThreadDates.browser.mjs",
-          "scope": "In an unsent reply, change one date, keep the revised line visible during keyboard resize, respect manual scrolling and edits, and reject oversized changes. Visit another mention by keyboard and return with the same pair. Cover shortcut retirement, late arrivals, lost access and full conversations.",
+          "scope": "Revise one date in an unsent reply. In four locales match the focused button description to the visible changes in Chrome. Check keyboard resizing, manual scrolling and edits, byte limits, returning from a mention, stale shortcuts, late messages, lost access and full conversations.",
           "date": "2026-12-29",
-          "revision": "sha256:9a553f0bf050feea64707661d7ad6399e4233763dcd62dd8628454b64edaea1d",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · Chrome 159 · 4 locales · synthetic browser fixture"
         },
         {
@@ -7694,7 +7752,35 @@
           "path": "engine/tests/platform_browser_collaboration/editions.mjs",
           "scope": "In the optional combined gate, deliver the actual offline third-edition download. After the discussion reopen the private fourth edition offline and check the earlier download byte for byte.",
           "date": "2026-12-29",
-          "revision": "sha256:9a553f0bf050feea64707661d7ad6399e4233763dcd62dd8628454b64edaea1d",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366",
+          "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · Chrome 159 · disposable PostgreSQL 16 · loopback library gate"
+        },
+        {
+          "kind": "I",
+          "path": "engine/src/platform_http/review/ui/receipt-context.js",
+          "scope": "Search loaded messages for literal text. Choose two originals and keep one private reference outside the date preview. Clear the reference when the comparison ends.",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366"
+        },
+        {
+          "kind": "I",
+          "path": "engine/src/platform_http/review/ui/receipt-live.js",
+          "scope": "Keep the visible, focused original in place when a new reply arrives while the reader is checking the reference.",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366"
+        },
+        {
+          "kind": "R",
+          "path": "scripts/tests/reviewThreadContext.browser.mjs",
+          "scope": "Choose two of three proposals across 63 loaded messages. Check title width, the search control, the byline and first line at 320 × 420 with 200% text, four locales, keyboard return, older history, loss of access and a full conversation.",
+          "date": "2026-12-29",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366",
+          "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · Chrome 159 · 4 locales · synthetic browser fixture"
+        },
+        {
+          "kind": "R",
+          "path": "engine/tests/platform_browser_collaboration/reference.mjs",
+          "scope": "One explicit third post adds a condition. The reviewer can return to it and update one unsent date. Separate selections remain private. Only the three published messages reappear on reopening.",
+          "date": "2026-12-29",
+          "revision": "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366",
           "environment": "Local working tree · Linux x86_64 · Node 24.21.0 · Chrome 159 · disposable PostgreSQL 16 · loopback library gate"
         }
       ],

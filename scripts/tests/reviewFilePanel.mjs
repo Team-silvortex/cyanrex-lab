@@ -9,7 +9,9 @@ export const active = (thread, snapshot_id) => ({ thread, snapshot_id, state: "a
 export const states = (page, name) => page.locator('#files-state[data-state="' + name + '"]').waitFor();
 export const requests = calls => calls.map(row => row.action).filter(name => name.startsWith("files/"));
 
-export async function open(t, { owner = false, locale = "en", width = 390, documents = [card], replies = {} } = {}) {
+export async function open(t, {
+  owner = false, locale = "en", width = 390, documents = [card], replies = {}, beforeFiles,
+} = {}) {
   const box = owner ? "outbox" : "inbox";
   const row = { kind: "active", entry: owner ? { ...sent, review_state: "invited" } : entry,
     issued_at: "2026-12-13T08:00:00Z", reviewed_at: null, accepted_at: null, unread: !owner, text_unread: false };
@@ -35,6 +37,7 @@ export async function open(t, { owner = false, locale = "en", width = 390, docum
   await state("thread");
   await page.fill("#message-text", "draft remains private");
   await reachable(page.locator("#thread-files"));
+  await beforeFiles?.(page);
   await page.click("#thread-files");
   return ui;
 }

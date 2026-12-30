@@ -1,8 +1,175 @@
 import assert from "node:assert/strict";
-import { setup, work, pin, receipt, entry, sent } from "../reviewBrowserFixture.mjs";
+import { setup, work, pin, receipt, entry, sent, id, markup, opinion } from "../reviewBrowserFixture.mjs";
 import { doubleText, optionFits } from "./documentReadability.mjs";
 
 const open = () => ({ ...work, title: "Library meeting", inputs: [pin(6, "Saturday book club minutes")] });
+
+export const minutes = "社区图书馆 · 读书会\n\t" + markup + "\n" + "阅读区安排与志愿者分组。\n".repeat(64);
+export function meetingNotes() {
+  const inputs = [pin(10, minutes), pin(12, "讨论提纲\n" + minutes), pin(14, "后续安排")];
+  const workspace = { authority_id: id(30), workspace_id: id(31) };
+  const payload = inputs.map(({ artifact_id, revision_id, sha256 }, index) => ({
+    kind: "text", language: "plaintext", filename: ["纪要.txt", "提纲.txt", "安排.txt"][index],
+    artifact: { artifact_id, revision_id, sha256, workspace },
+  }));
+  return { ...work, inputs, manifest: { schema_version: 1, title: work.title, payload } };
+}
+
+// Inspect the glyphs before any action can scroll the page. A visible region
+// can still start halfway through the comment or hide its first line.
+async function outOfSight(container, phrases) {
+  return container.evaluate(async (root, phrases) => {
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const missing = new Set(phrases);
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+      for (const phrase of missing) {
+        const at = text.data.indexOf(phrase);
+        if (at < 0) continue;
+        const range = document.createRange();
+        range.setStart(text, at);
+        range.setEnd(text, at + phrase.length);
+        const lines = Array.from(range.getClientRects());
+        if (lines.length && lines.every(r => r.height > 0 && r.top >= -1 && r.bottom <= visualViewport.height + 1
+          && r.left >= -1 && r.right <= visualViewport.width + 1
+          && text.parentElement.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)))) {
+          missing.delete(phrase);
+        }
+      }
+    }
+    return [...missing];
+  }, phrases);
+}
+
+export async function checkLongPreview(t, width) {
+  const doc = { ...meetingNotes(), task_revision: 47 };
+  const { page, calls, state, fits } = await setup(t, { open: () => doc }, "zh-CN", width);
+  if (width === 320) await doubleText(page);
+  else await page.setViewportSize({ width, height: width === 390 ? 640 : 900 });
+  await page.click("#open");
+  await state("review");
+  await page.locator("#inputs summary").nth(1).click();
+  await page.locator("#inputs pre").waitFor();
+  const first = "先核对书单。", last = "请保留日期。";
+  const comment = first + "\n\n" + "请分别列出借阅与归还的时间。\n\n".repeat(20) + last;
+  await page.selectOption("#verdict", "commented");
+  await page.fill("#comment", comment);
+  await page.click("#preview");
+  await state("preview");
+  const card = page.locator(".decision"), body = page.locator("#preview-details pre");
+  assert.ok(await page.isVisible("#back:focus"));
+  assert.equal(await body.textContent(), comment);
+  assert.equal((await card.innerText()).split(first).length, 2, "only one copy of the opinion");
+  const expected = ["仅评论", first, await page.innerText("#back")];
+  if (width !== 320) expected.push(doc.title, String(doc.task_revision));
+  const opening = await outOfSight(card, expected);
+  await page.keyboard.press("Shift+Tab");
+  assert.ok(await body.evaluate(el => el === document.activeElement));
+  const reading = await outOfSight(body, [first]);
+  await page.keyboard.press("End");
+  await page.waitForFunction(() => {
+    const el = document.querySelector("#preview-details pre");
+    return el.scrollTop > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 1;
+  });
+  const end = await outOfSight(body, [last]);
+  await page.keyboard.press("Tab");
+  assert.ok(await page.isVisible("#back:focus"));
+  const context = await page.locator("#confirm-submit").evaluate(button =>
+    button.ariaDescribedByElements?.map(el => el.innerText).join(" ") ?? "");
+  for (const value of [doc.title, "共享版本 47", "仅评论", "每次邀请只能提交一次"]) {
+    assert.ok(context.includes(value), "missing submission context: " + value);
+  }
+  assert.ok(!context.includes(doc.task_id) && !context.includes(first));
+  assert.ok((await page.innerText("#identity")).includes(doc.task_id));
+  assert.ok((await page.innerText("#identity")).includes(doc.policy.name));
+  await page.keyboard.press("Enter");
+  await state("review");
+  assert.equal(await page.inputValue("#comment"), comment);
+  assert.equal(await page.getAttribute("#back", "aria-describedby"), null);
+  assert.equal(await page.getAttribute("#confirm-submit", "aria-describedby"), null);
+  await fits();
+  assert.deepEqual(calls, [{ action: "open", data: receipt }]);
+  assert.deepEqual({ opening, reading, end }, { opening: [], reading: [], end: [] }, "text outside the viewport");
+}
+
+export async function checkOpinionLanguage(t, view) {
+  const first = "核对书单。", last = "请保留日期。";
+  const comment = first + "\n" + "请分别列出借阅与归还的时间。\n\n".repeat(35) + last;
+  const preview = view === "preview", action = preview ? "open" : "opinion";
+  const { page, calls, state } = await setup(t, {
+    [action]: preview ? meetingNotes : () => ({ ...opinion, verdict: "commented", comment }),
+  }, "zh-CN", 390);
+  const body = page.locator("#" + view + "-details pre");
+  async function read() {
+    await page.click("#" + action);
+    if (preview) {
+      await state("review");
+      await page.selectOption("#verdict", "commented");
+      await page.fill("#comment", comment);
+      await page.click("#preview");
+    }
+    await state(view);
+    await body.focus();
+    assert.deepEqual(await outOfSight(body, [first]), []);
+  }
+  await read();
+  await page.keyboard.press("End");
+  await page.waitForFunction(sel => {
+    const el = document.querySelector(sel);
+    return el.scrollTop > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 1;
+  }, "#" + view + "-details pre");
+  assert.deepEqual(await outOfSight(body, [last]), []);
+  for (const language of ["ko", "en", "zh-Hant", "zh-CN"]) {
+    await page.selectOption("#locale", language);
+    await body.focus();
+    assert.equal(await body.textContent(), comment);
+    assert.deepEqual(await outOfSight(body, [last]), [], "return to the line being read after switching to " + language);
+  }
+  if (preview) {
+    await page.click("#back");
+    await state("review");
+    assert.equal(await page.inputValue("#comment"), comment);
+    assert.equal(await page.inputValue("#verdict"), "commented");
+  }
+  await page.click("#clear");
+  await state("draft");
+  await page.fill("#receipt", JSON.stringify(receipt));
+  await read();
+  assert.deepEqual(calls, [{ action, data: receipt }, { action, data: receipt }]);
+}
+
+export async function checkAttachmentOpening(t) {
+  const { page, calls, state, fits } = await setup(t, { open: meetingNotes }, "zh-CN", 390);
+  await page.click("#open");
+  await state("review");
+  await page.locator("#inputs summary").first().click();
+  await page.locator("#inputs pre").waitFor();
+  const panel = page.locator("#inputs > details").nth(1);
+  const summary = panel.locator("summary"), body = panel.locator("pre");
+  await summary.focus();
+  assert.ok(await summary.evaluate(el => {
+    window.scrollBy(0, el.getBoundingClientRect().bottom - innerHeight);
+    return Math.abs(el.getBoundingClientRect().bottom - innerHeight) <= 1;
+  }), "place the second attachment at the bottom of the screen");
+  await page.keyboard.press("Enter");
+  await body.waitFor();
+  const opening = await outOfSight(panel, ["提纲.txt", "讨论提纲"]);
+  assert.ok(await summary.evaluate(el => el === document.activeElement));
+  await page.keyboard.press("Tab");
+  assert.ok(await body.evaluate(el => el === document.activeElement));
+  await body.evaluate(el => { el.scrollTop = 240; });
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  assert.ok(await page.isVisible("#verdict:focus"));
+  await page.keyboard.press("Shift+Tab");
+  assert.ok(await page.isVisible("#return-to-text:focus"));
+  await page.keyboard.press("Enter");
+  assert.ok(await body.evaluate(el => el === document.activeElement));
+  assert.equal(await body.evaluate(el => el.scrollTop), 240);
+  await fits();
+  assert.deepEqual(calls, [{ action: "open", data: receipt }]);
+  assert.deepEqual(opening, [], "text outside the viewport on expansion");
+}
 
 export async function checkReviewFields(t) {
   const { page, calls, state } = await setup(t, { open }, "en", 320);

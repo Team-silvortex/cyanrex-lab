@@ -27,7 +27,7 @@ test("Korean is an explicit selectable locale with a complete independent dictio
   assert.ok(translations.ko, "persisted Korean preferences must resolve their own dictionary");
   assert.notEqual(translations.ko, translations.en);
   const korean = flatten(translations.ko);
-  assert.equal(Object.keys(english).length, 1014);
+  assert.equal(Object.keys(english).length, 1017);
   assert.deepEqual(Object.keys(korean).sort(), Object.keys(english).sort());
   for (const [key, value] of Object.entries(korean)) {
     assert.ok(value.trim(), key);
@@ -41,7 +41,7 @@ test("Korean translates critical identity safety editor and local-only notices r
   const korean = flatten(translations.ko);
   for (const key of ["layout.language", "layout.logoutFailed", "layout.roleTeacher", "auth.loginHintDefault",
     "auth.login", "dashboard.personal", "dashboard.personalLogin", "dashboard.personalHint",
-    "dashboard.files", "dashboard.filesHint", "dashboard.filesLogin",
+    "dashboard.files", "dashboard.filesHint", "dashboard.filesLogin", "dashboard.localArea", "dashboard.localNotice",
     "classroom.discoveryHint", "classroom.joinImpact", "safety.title", "safety.running", "safety.failed", "safety.compilerTarget",
     "editor.localOnly", "editor.touchText", "editor.useTouch", "editor.useMonaco",
     "editorIntelligence.ariaLabel", "editorIntelligence.plainText", "editorIntelligence.snippets.rust.fn",
@@ -59,7 +59,7 @@ test("Korean translates critical identity safety editor and local-only notices r
     "taskDraft.lessonDownload", "taskDraft.lessonReview", "taskDraft.lessonInvalid", "taskDraft.lessonStarted",
     "taskDraft.lessonDiagram", "taskDraft.lessonPrompt", "taskDraft.payloadExample", "taskDraft.payloadDownload", "taskDraft.payloadDownloadNote", "taskDraft.payloadExportInvalid",
     "safety.checkSha256", "safety.sha256Hint", "safety.sha256Match", "safety.sha256Mismatch",
-    "settings.verifyBeforeSave", "learn.documentFallback",
+    "settings.verifyBeforeSave", "learn.documentFallback", "learn.contents",
     "aiAgents.endpointHint", "aiAgents.credentialRef", "runtimeText.missingGpl", "runtimeText.cHoverPass",
     "helper.explicitCheckHint", "helper.checkFailed", "settings.runnerSourceCheckout",
     "settings.runnerOfflinePackage", "settings.runnerEnvironmentCheck"]) {

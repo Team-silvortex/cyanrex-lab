@@ -1,14 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import Brand from "../../../components/Brand";
 import WorkspaceIcon from "../../../components/WorkspaceIcon";
+import { useFileChoice } from "../../../components/useFileChoice";
 import { localDraftMessages, type LocalMessages } from "../../../i18n/locales/localDraft";
-import type { Locale } from "../../../i18n/translations";
+import type { Locale } from "../../../i18n/localeRegistry";
 import { MAX_TASK_PAYLOAD_ITEMS } from "../taskDraft";
 import { useTextEdit } from "../../editor/useTextEdit";
 import { useDialogFeedback, useUnlockFeedback } from "../../personal/formFeedback";
+import { preferred } from "../../personal/language";
+import type { Availability } from "../../personal/offline";
+import PersonalLanguage from "../../personal/PersonalLanguage";
 import { useLocalDraft, type LocalEditor } from "./useLocalDraft";
 import DraftComparison from "./DraftComparison";
-import { isPersonalLocale, languages, preferred } from "../../personal/language";
 
 type Props = { state: LocalEditor; m: LocalMessages; locale: Locale };
 const version = (m: LocalMessages, number: number) => m.version.replace("{n}", String(number));
@@ -129,6 +132,7 @@ function Editor({ state: s, m, locale }: Props) {
   const receipt = useRef<HTMLDivElement>(null);
   const saveButton = useRef<HTMLButtonElement>(null);
   const returnAfterSave = useRef(false);
+  const [shortcutError, setShortcutError] = useState(false);
   // A new document can have the same text, IDs and revisions. Keep the implicit
   // first item on the original textarea so its first keystroke doesn't lose focus.
   const bodyOwner = s.generation + ":" + (s.current === s.draft.payload[0] ? "" : s.current?.id);
@@ -137,13 +141,16 @@ function Editor({ state: s, m, locale }: Props) {
     // initial value makes Chrome re-evaluate direction at every inserted break.
     if (body.current) body.current.dir = "auto";
   }, [bodyOwner]);
-  const editTitle = useTextEdit(title, s.title, warning, s.generation);
-  const editBody = useTextEdit(body, s.body, warning, bodyOwner, s.current?.text ?? "");
+  const display = (s.current?.text ?? "").replace(/\r\n?/g, "\n");
+  const editTitle = useTextEdit(title, s.title, warning, s.generation, s.draft.title);
+  const editBody = useTextEdit(body, s.body, warning, bodyOwner, display, s.current?.text ?? "");
   const [more, setMore] = useState(false);
   const moreButton = useRef<HTMLButtonElement>(null);
   const fileActions = useRef<HTMLDivElement>(null);
   const returnToMore = useRef<"actions" | "import" | null>(null);
   const picker = useRef<HTMLInputElement>(null);
+  const choice = useFileChoice(bodyOwner + ":" + more);
+  const paused = s.busy || !!s.blocked || !!s.prompt;
   useLayoutEffect(() => {
     if (!returnAfterSave.current || s.busy || s.prompt) return;
     returnAfterSave.current = false;
@@ -178,20 +185,31 @@ function Editor({ state: s, m, locale }: Props) {
     }
   }
   const saved = s.view?.saved;
-  const issue = s.error && !s.prompt && <p ref={warning} tabIndex={-1} id="local-warning" role="alert">{s.error}</p>;
-  const display = (s.current?.text ?? "").replace(/\r\n?/g, "\n");
+  const showWarning = !!s.error && !s.prompt;
+  const fieldWarning = showWarning && (s.sizeWarning || shortcutError);
+  const issue = showWarning && <p ref={warning} tabIndex={-1} id="local-warning" role="alert">{s.error}</p>;
   const characters = display.length - (display.match(/[\uDC00-\uDFFF]/g)?.length ?? 0);
   useEffect(() => {
     const save = (event: KeyboardEvent) => {
       if ((!event.ctrlKey && !event.metaKey) || event.altKey || event.key.toLowerCase() !== "s") return;
       event.preventDefault();
-      if (!event.repeat && !event.isComposing) s.save();
+      if (event.repeat || event.isComposing) return;
+      const field = event.target;
+      s.save(() => {
+        if (field === document.activeElement && (field === title.current || field === body.current)) setShortcutError(true);
+      });
     };
     window.addEventListener("keydown", save);
     return () => window.removeEventListener("keydown", save);
   }, [s.save]);
+  useLayoutEffect(() => {
+    if (!shortcutError) return;
+    // Reveal the failure once. Translating it later must not move the reader back.
+    if (showWarning) warning.current?.scrollIntoView({ block: "nearest" });
+    else setShortcutError(false);
+  }, [shortcutError, showWarning]);
   return <>
-    {!s.sizeWarning && issue}
+    {!fieldWarning && issue}
     <div className="local-tools">
       <div className="local-status" role="status" ref={receipt} tabIndex={-1} aria-labelledby="personal-save-state">
         <span id="personal-save-state" data-dirty={s.dirty} data-testid={s.dirty || !saved ? "personal-status" : "personal-saved"}
@@ -214,8 +232,9 @@ function Editor({ state: s, m, locale }: Props) {
           }}>{s.busy ? m.wait : m.save}</button>
       </div>
     </div>
-    <input key={s.generation} ref={picker} data-testid="personal-import" type="file" accept="application/json,.json" hidden
-      disabled={s.busy || !!s.blocked} onChange={event => {
+    <input key={paused ? "paused" : choice.key} ref={picker} data-testid="personal-import" type="file" accept="application/json,.json" hidden
+      disabled={paused} onChange={event => {
+        if (picker.current !== event.currentTarget || paused) return;
         const file = event.currentTarget.files?.[0];
         event.currentTarget.value = "";
         closeMore("import");
@@ -223,7 +242,7 @@ function Editor({ state: s, m, locale }: Props) {
       }} />
     <div className="local-more" hidden={!more} id="file-actions" ref={fileActions} tabIndex={-1}
       role="group" aria-labelledby="more-actions" onKeyDown={escapeMore}>
-      <button type="button" disabled={s.busy || !!s.blocked} onClick={() => picker.current?.click()}>
+      <button type="button" disabled={paused} onClick={() => choice.open(picker)}>
         <WorkspaceIcon name="file" size={16} />{m.import}</button>
       <button type="button" data-testid="personal-handoff" disabled={s.busy || !s.handoffItem}
         onClick={() => { closeMore(); s.ask("handoff"); }}>
@@ -238,16 +257,16 @@ function Editor({ state: s, m, locale }: Props) {
     </div>
     <section className="local-paper">
       <input key={s.generation} className="local-title" data-testid="personal-title" dir="auto" aria-label={m.titleLabel} placeholder={m.title}
-        aria-describedby={s.sizeWarning ? "local-warning" : undefined}
-        ref={title} value={s.draft.title} readOnly={s.busy} autoComplete="off" spellCheck={false} onChange={editTitle} />
+        aria-describedby={fieldWarning ? "local-warning" : undefined}
+        ref={title} readOnly={s.busy} autoComplete="off" spellCheck={false} {...editTitle} />
       {s.draft.payload.length > 1 && <select aria-label={m.item} data-testid="personal-items" value={s.current?.id}
         disabled={s.busy || !!s.prompt} onChange={event => s.select(event.target.value)}>
         {s.draft.payload.map((item, i) => <option key={item.id} value={item.id}>{i + 1} · {item.filename}</option>)}
       </select>}
-      {s.sizeWarning && issue}
+      {fieldWarning && issue}
       <textarea key={bodyOwner} data-testid="personal-body" spellCheck={false} autoComplete="off" aria-label={m.bodyLabel} placeholder={m.body}
-        aria-describedby={s.sizeWarning ? "local-warning" : undefined}
-        ref={body} value={display} readOnly={s.busy} onChange={editBody} />
+        aria-describedby={fieldWarning ? "local-warning" : undefined}
+        ref={body} readOnly={s.busy} {...editBody} />
       <div className="local-foot">
         <span><WorkspaceIcon name="device" size={16} />{s.current?.filename ?? m.noItem}</span>
         <span>{m.chars.replace("{n}", characters.toLocaleString(locale))}</span>
@@ -286,59 +305,36 @@ function DraftContent({ locale, m }: Omit<Props, "state">) {
   </>;
 }
 
-type Availability = "file" | "preparing" | "ready" | "online" | "unsupported";
 export default function PersonalDraft({ availability, refreshBookmark }: {
-  availability: Availability; refreshBookmark?: () => void;
+  availability: Availability | "file"; refreshBookmark?: () => void;
 }) {
-  const [locale, setLocale] = useState<Locale>(preferred);
-  const [showInfo, setShowInfo] = useState<boolean>();
+  const [locale, setLocale] = useState(preferred);
+  const [expanded, setExpanded] = useState(false);
   const m = localDraftMessages[locale];
   const status = { file: m.offline, preparing: m.preparing, ready: m.ready, online: m.online, unsupported: m.unsupportedLabel };
   const web = availability === "ready" || availability === "online";
-  const expanded = showInfo ?? availability === "online";
-  function chooseLanguage(value: string) {
-    if (!isPersonalLocale(value)) return;
-    setLocale(value);
-    // A bookmark can retain this preference without reading or changing the account's locale.
-    if (refreshBookmark && location.pathname === "/personal/draft.html" && !location.search) {
-      try { history.replaceState(null, "", location.pathname + "#" + value); }
-      catch { /* A browser may restrict history updates. The language still applies to this tab. */ }
-      refreshBookmark();
-    }
-  }
-  useEffect(() => {
-    if (!refreshBookmark) return;
-    const change = () => {
-      if (isPersonalLocale(location.hash.slice(1)) || !location.hash) setLocale(preferred());
-      refreshBookmark();
-    };
-    window.addEventListener("hashchange", change);
-    return () => window.removeEventListener("hashchange", change);
-  }, [refreshBookmark]);
-  useEffect(() => {
-    document.documentElement.lang = locale;
-    document.title = m.app + " · Cyanrex";
-  }, [locale, m.app]);
   return <div className="personal" data-testid="personal-app">
     <header className="local-header"><div>
       <Brand />
       <span className="local-name">{m.app}</span>
       <span className="local-label" role="status" data-testid="personal-availability" data-state={availability}>
-        {web ? <button type="button" data-testid="personal-info" aria-expanded={expanded} aria-controls="offline-info"
-          onClick={() => setShowInfo(!expanded)}>{status[availability]}<WorkspaceIcon name="next" size={14} /></button>
+        {web ? <button type="button" data-testid="personal-info" aria-expanded={expanded}
+          aria-controls={availability === "online" ? "offline-info" : "offline-panel"}
+          onClick={() => setExpanded(!expanded)}>{status[availability]}<WorkspaceIcon name="next" size={14} /></button>
           : status[availability]}
       </span>
-      <select aria-label={m.language} data-testid="personal-locale" value={locale}
-        onChange={event => chooseLanguage(event.target.value)}>
-        {Object.entries(languages).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-      </select>
+      <PersonalLanguage page="draft" locale={locale} setLocale={setLocale} m={m} refreshBookmark={refreshBookmark} />
     </div></header>
     <main className="local-main">
-      {web && <aside id="offline-info" hidden={!expanded}>
-        <p>{availability === "ready" ? m.bookmark : m.onlineHelp}</p>
-        <p>{m.downloadNote}</p>
-        <a data-testid="personal-download" href="/personal/draft.html" download="cyanrex-local-draft.html" rel="noreferrer">
-          <WorkspaceIcon name="download" size={16} />{m.downloadApp}
+      {web && <aside id="offline-panel" hidden={!expanded && availability === "ready"}>
+        <p id="offline-summary" hidden={expanded}>{m.onlineSummary}</p>
+        <div id="offline-info" hidden={!expanded}>
+          <p>{availability === "ready" ? m.bookmark : m.onlineHelp}</p>
+          <p id="offline-transfer">{m.downloadNote}</p>
+        </div>
+        <a data-testid="personal-download" href="/personal/draft.html" download="cyanrex-local-draft.html" rel="noreferrer"
+          aria-describedby={expanded ? "offline-transfer" : "offline-summary"}>
+          <WorkspaceIcon name="download" size={16} />{expanded ? m.downloadApp : m.downloadOnly}
         </a>
       </aside>}
       {availability === "unsupported" ? <p role="alert">{m.secure}</p> : <DraftContent locale={locale} m={m} />}

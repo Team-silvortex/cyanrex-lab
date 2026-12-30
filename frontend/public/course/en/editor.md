@@ -12,6 +12,8 @@ from [proposal #8](https://github.com/Team-silvortex/cyanrex-lab/issues/8). **Ne
 1. Open `/personal/draft.html` over HTTPS or loopback the first time. When you see **Available offline**, bookmark the page.
    You can reopen that bookmark offline in the same browser profile. The sign-in page and dashboard still need the site.
    If you see **Online access needed**, you can save locally but need the original site to reopen this page.
+   **Download offline editor only** gives you a standalone editor without your text. Expand the status for
+   instructions on moving a draft between the two editors.
 2. Enter a title and some text. Choose **Save locally** or press Ctrl+S or ⌘S. Set a unique passphrase of at least 12 characters.
    Wait for **Saved locally** and a revision number. Changes after that point need another save.
 3. Lock the draft or quit the browser. Reopen the bookmark, unlock the draft and check the saved revision and text.
@@ -21,10 +23,14 @@ from [proposal #8](https://github.com/Team-silvortex/cyanrex-lab/issues/8). **Ne
    Use **More → Download JSON**, check the downloaded file, then reopen the local copy.
 
 **Using the keyboard.** If you open the first save dialog from the title or body, press Esc to return to your selection.
+Finish choosing a word in your input method before saving. When replacing selected text in the title or body,
+canceling the conversion or exceeding the size limit keeps the original text.
 After you use **Save**, focus moves to the saved revision. Saving with the shortcut keeps your text selection.
 When you confirm the first save, focus moves to the dialog heading. If the dialog reports a write failure,
 press Tab to move from the message to **Cancel**.
 Open **More** and press Tab to reach the first available file action. Esc inside the group returns to **More**.
+If you close **More**, switch items, start saving or reopen the file picker, the earlier file choice expires.
+Choose the file again if you still want to import it.
 If a JSON file is invalid or too large, your current draft stays intact. Use **More** to choose another file.
 Switching text items starts a fresh undo history for the body. Confirming a new draft also clears the
 title's history, even when the new text looks the same. Canceling the import keeps your edits and undo history.
@@ -103,6 +109,11 @@ code and configuration. The multilingual editor edits one selected content item;
 content store. `/editor` remains a compatibility entry to the same task container. The task starts
 without code or other payload items and retains the existing sidebar login gate.
 
+In the title and filename fields, canceling an input conversion keeps the selected text. If the
+confirmed text is invalid, correct it in place. The original text stays selected.
+Opening the picker for a draft, a batch of text files or a replacement cancels any earlier pending
+choice among these three actions, even if you close the new picker without selecting a file.
+
 This frontend, included in source release 0.4.9, does not yet create a server Task or save an Artifact. Drafts on this page remain in
 page memory until explicitly downloaded; editing never uploads, executes or assesses their contents.
 Source inclusion does not connect this local editor to the backend preparation layer.
@@ -120,6 +131,8 @@ it does not change the version-1 format, add content kinds or connect server sav
 Open `/tasks/new` in the workspace browser. Devices with touch as their primary input use a native text
 field by default. On a phone, adding or selecting text brings the body into view. Tap the field to open
 the keyboard. Rotating the screen or changing the interface language keeps the draft and editing mode.
+When you replace a selection with the touch keyboard, only the confirmed text counts as an edit.
+Canceling the conversion or exceeding the size limit keeps the original selection and revision.
 
 Choose **Use Monaco** for suggestions, formatting and outlines. **Use touch input** works even while
 Monaco loads. Switching keeps the text, filename, language and revision. Undo history belongs to the

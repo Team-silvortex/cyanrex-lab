@@ -214,6 +214,24 @@ test("a local output never uses a remote path, reserved name or active suffix",a
     assert.throws(()=>localName(name,entry,manifest.sha256),/badName/);
 });
 
+test("a directory with the proposed filename is occupied both before and after confirmation",async()=>{
+  const {pickDestination,openSelected}=await import("../../engine/src/platform_http/review/ui/file-output.js");
+  for (const collision of ["pick","check","create"]) {
+    let attempt=0;
+    const folder={name:"minutes",async getFileHandle(name,options){
+      assert.equal(name,"notes.pdf");
+      const phase=options?.create?"create":attempt++?"check":"pick";
+      if(phase===collision) throw new DOMException("local directory","TypeMismatchError");
+      throw new DOMException("no item","NotFoundError");
+    }};
+    await assert.rejects(async()=>{
+      const target=await pickDestination("notes.pdf",false,signal,async()=>folder);
+      if (collision==="pick") assert.fail("picker should have stopped");
+      await openSelected(target,signal,entry.bytes);
+    },{message:"occupied"});
+  }
+});
+
 test("picking a directory is read-only until confirmation and occupied or replaced entries stay untouched",async()=>{
   const {pickDestination:pick,openSelected}=await import("../../engine/src/platform_http/review/ui/file-output.js");
   let contents,newFiles=0,opened=0;

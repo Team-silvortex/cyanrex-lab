@@ -4,6 +4,7 @@ import { useEffect } from "react";
 
 import { I18nProvider } from "../src/i18n/context";
 import "../styles/globals.css";
+import "../styles/reader.css";
 import "../styles/workspace.css";
 import "../styles/home.css";
 import "../styles/safety.css";

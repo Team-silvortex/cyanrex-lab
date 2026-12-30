@@ -20,7 +20,7 @@ const fifthTag = "5167d6c97a8d080702b97ee1c1a962a01245931c";
 const fourthTag = "da100393fe6a9cb7c013aad6e40ec62fb62e4750";
 const review = "2026-12-29";
 const localSample = "sha256:311c583d21272468f980936873ddb49904fb67fc482d6f333cf7f553bb16bb5a";
-const reviewSample = "sha256:9a553f0bf050feea64707661d7ad6399e4233763dcd62dd8628454b64edaea1d";
+const reviewSample = "sha256:5bab4c8f653b98b1eade6484063dbfabdc47322c54d1c42e834dbec80aff5366";
 const readingSample = "sha256:bf0422e132827fe3779e042c5574bf7d19fecb4d4dd5a3b06d5c827e6bf6d918";
 const fifthSample = "sha256:d1ad2452972cbcc00f06b89710b54118dd418bc85c9ab7e3d52fbedcf7a1ab12";
 const draftSample = "sha256:309ba418e2eca449364024e2e9c50e929e72ab70f2e6b281b87da276c1af34ca";
@@ -284,14 +284,15 @@ test("execution credit is tied to the reviewed tree, with no joint or field acce
   assert.deepEqual(reviewIds, new Set(["MS03", "E067"]));
   assert.deepEqual(reviewPaths, new Set([
     "engine/src/platform_http/review/ui.rs",
-    ...["-flow.js", "-labels.js", "-thread-view.js", "-dates.js", "-views.js", ".js", ".html", ".css"]
+    ...["-flow.js", "-labels.js", "-thread-view.js", "-dates.js", "-views.js", "-live.js", "-context.js", ".js", ".html", ".css"]
       .map(part => "engine/src/platform_http/review/ui/receipt" + part),
     "scripts/tests/reviewLiveFlow.test.mjs", "scripts/tests/reviewCenter.browser.mjs",
     "scripts/tests/reviewThreadDates.test.mjs", "scripts/tests/reviewThreadDates.browser.mjs",
     "scripts/tests/platformCollaborationHost.test.mjs",
-    "engine/tests/platform_browser_collaboration/collaboration.mjs",
-    "engine/tests/platform_browser_collaboration/editions.mjs",
-    "engine/tests/platform_browser_collaboration/failure.mjs",
+    ...["collaboration.mjs", "editions.mjs", "failure.mjs", "reference.mjs", "files.rs"]
+      .map(file => "engine/tests/platform_browser_collaboration/" + file),
+    "scripts/tests/reviewThreadContext.browser.mjs", "scripts/tests/helpers/reviewMessagePair.mjs",
+    "scripts/tests/reviewReceiptModules.test.mjs",
   ]));
   for (const path of reviewPaths) assert.ok(!localPaths.has(path), path);
   const center = data.cells.find(c => c.id === "MS03");
@@ -302,6 +303,9 @@ test("execution credit is tied to the reviewed tree, with no joint or field acce
     assert.ok(sample.some(p => p.path.endsWith("receipt-dates.js") && /explicit/.test(p.scope)));
     assert.ok(sample.some(p => p.path.endsWith("reviewThreadDates.browser.mjs") && /unsent/.test(p.scope)));
     assert.ok(sample.some(p => p.path.endsWith("editions.mjs") && /fourth edition/.test(p.scope)));
+    assert.ok(sample.some(p => p.path.endsWith("receipt-context.js") && /private reference outside/.test(p.scope)));
+    assert.ok(sample.some(p => p.path.endsWith("reviewThreadContext.browser.mjs") && /63 loaded/.test(p.scope)));
+    assert.ok(sample.some(p => p.path.endsWith("/reference.mjs") && /Chrome 159.*PostgreSQL 16.*loopback/.test(p.environment)));
   }
   assert.deepEqual(localIds, new Set([
     "MS04", "FL07", "MS06", "MS07", "UI10", "E161", "E163", "E167", "E180", "E187", "E188", "E189", "E190",

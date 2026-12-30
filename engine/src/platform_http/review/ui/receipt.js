@@ -1,7 +1,7 @@
 import { receiptFlow } from "./receipt-flow.js";
 import { missingComment } from "./receipt-contracts.js";
 import { labels, el, node, receiptComponents, show, timestamp, mailboxes, mailboxView,
-  threadView, datePanel, decisionView, conversationPanel, enableJump, readingPosition, threadActions,
+  threadView, quoteComparison, datePanel, referencePanel, decisionView, conversationPanel, enableJump, readingPosition, threadActions,
   watchConversations, workspaceAccess } from "./receipt-views.js";
 import { chooseReviewLocale, reviewerPicker, revealFocusedField } from "./reviewers.js";
 
@@ -25,7 +25,8 @@ const components = receiptComponents(t, locale, flow.select);
 const { displayPager, unreadBadge } = components;
 const dates = live ? datePanel(components) : undefined;
 const { displayThread, updateComposer } = threadView(components, flow, {
-  live, messaging, readingPosition, dates,
+  live, messaging, readingPosition, quoteComparison, dates,
+  reference: live ? referencePanel(components, () => flow.state.messages) : undefined,
 });
 const { displayDetails } = decisionView(components, flow);
 const schedule = live && watchConversations(flow);
@@ -54,7 +55,7 @@ function render(state, focus = true) {
   const browsing = state.conversations || state.activity === "conversations" || phase === "conversations";
   const invalid = notice === "invalidComment";
   displayMailboxes(state, chosenReviewer);
-  if (live) displayConversations(phase === "conversations" ? state.page : undefined, chosenReviewer, center);
+  const restoreConversation = live ? displayConversations(phase === "conversations" ? state.page : undefined, chosenReviewer, center) : null;
   displayThread(state, chosenReviewer);
   files?.bind(state, chosenReviewer);
   show("activity-choices", phase === "chooseActivity");
@@ -91,6 +92,7 @@ function render(state, focus = true) {
   status.textContent = t(message || (state.conversations ? "chooseConversations" : state.sentMessage ? "messageSent" : state.fromList ? "inboxLoading"
     : work && opinion ? "sent" : workspace && phase === "draft" ? "workspaceIntro" : phase));
   center?.render(state);
+  restoreConversation?.();
   fieldError(receipt, notice === "invalidReceipt");
   fieldError(verdict, invalid && !verdict.value);
   fieldError(comment, invalid && !!verdict.value);
@@ -103,7 +105,16 @@ function render(state, focus = true) {
     field.focus();
     revealReviewField();
   } else if (phase === "confirmRevoke") el("cancel-revoke").focus();
-  else if (phase === "preview" || phase === "confirming") el("back").focus();
+  else if (phase === "preview") {
+    const back = el("back"), card = back.closest(".decision");
+    back.focus({ preventScroll: true });
+    // Default focus scrolling can leave the first lines off-screen. If
+    // magnified text fills the page, keep the safe action at the bottom.
+    const height = window.visualViewport?.height ?? window.innerHeight;
+    if (card.getBoundingClientRect().height + 24 <= height) card.scrollIntoView({ block: "nearest" });
+    else back.scrollIntoView({ block: "end" });
+  }
+  else if (phase === "confirming") el("back").focus();
   else status.focus();
 }
 

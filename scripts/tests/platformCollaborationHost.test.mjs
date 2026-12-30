@@ -53,6 +53,7 @@ test("the optional local gate passes an actual third-edition download to the pic
   const editions = await read(browser + "editions.mjs");
   const ci = await read("scripts/test-platform-browser-ci.sh");
   assert.equal(ci.split("\n").filter(line => line === "node --test scripts/tests/reviewThreadDates.browser.mjs").length, 1);
+  assert.equal(ci.split("\n").filter(line => line === "node --test scripts/tests/reviewThreadContext.browser.mjs").length, 1);
   for (const step of ["prepareEditions(", "chooser.setFiles(", 'owner.click("#date-pairs button")',
     'reviewer.click("#dates-append")', "checkPrivateEdition()"])
     assert.ok(js.includes(step), step);
@@ -61,6 +62,20 @@ test("the optional local gate passes an actual third-edition download to the pic
   for (const step of ["bookmarkServer(", "browserProfile(", "fromServiceWorker()", "saveAs(", "readFile(", "thirdEdition"])
     assert.ok(editions.includes(step), step);
   assert.doesNotMatch(editions, /\.route\(|\.fulfill\(|addCookies\(|\.addInitScript\(|waitForTimeout\(|console\.|tracing\./);
+});
+
+test("one actual third message crosses restarts without carrying a reviewer's private reference", async () => {
+  const page = await read(browser + "collaboration.mjs");
+  const host = await read(browser + "files.rs");
+  const reference = await read(browser + "reference.mjs");
+  assert.match(page, /phase: "discussed".*referenceDuringReview\(.*phase\("referenced"\).*publishFiles\(/s);
+  assert.equal(page.split("thread(reviewer, yun, discussion)").length - 1, 2);
+  assert.equal(page.split("thread(owner, yun, discussion)").length - 1, 2);
+  assert.match(page, /thread\(reviewer, yun, discussion\).*compareAfterRestart\(.*await signOut\(\).*thread\(reviewer, yun, discussion\)/s);
+  assert.match(host, /phase\("discussed"\).*\[3, 5, 0, 0, 2\].*phase\("referenced"\).*\[3, 5, 0, 0, 3\].*phase\("snapshot"\)/s);
+  for (const visit of ["post(owner, condition)", '"#extra-keep"', '"#extra-source:focus"', '"#dates-append"',
+    '[[0, "send-message"]]', "return [question, answer, condition]"]) assert.ok(reference.includes(visit), visit);
+  assert.doesNotMatch(reference, /\.route\(|\.fulfill\(|addCookies\(|\.addInitScript\(|waitForTimeout\(|console\.|tracing\./);
 });
 
 test("a failed handoff identifies the innermost known helper without disclosing error text or paths", async () => {
@@ -78,6 +93,7 @@ test("a failed handoff identifies the innermost known helper without disclosing 
   assert.equal(failurePoint({ stack: "    at prepareEditions (file:///private/editions.mjs:41:7)\n" + stack.join("\n") }),
     "-editions-41");
   assert.equal(failurePoint({ stack: stack.at(-1) }), "-388");
+  assert.equal(failurePoint({ stack: "    at referenceDuringReview (file:///private/reference.mjs:28:12)" }), "-reference-28");
   assert.equal(failurePoint({ stack: "    at file:///tmp/files.mjs:316:20" }), "-316");
   for (const value of [undefined, null, {}, { stack: 7 }, { stack: stack[0] },
     { stack: "    at file:///tmp/secret.mjs:33:22" }, { stack: "    at file:///tmp/files.mjs:12345:6" }]) {

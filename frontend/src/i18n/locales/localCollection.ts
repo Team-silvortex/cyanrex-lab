@@ -1,4 +1,4 @@
-import type { Locale } from "../translations";
+import type { Locale } from "../localeRegistry";
 
 const en = {
   scope: "Save a private list in this browser, or export a snapshot to share. Originals stay in place.",

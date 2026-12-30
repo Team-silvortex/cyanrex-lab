@@ -21,12 +21,13 @@ Export a snapshot and check the download before closing it. Neither entry reads 
 The [local draft](editor.md#local-draft) has its own encrypted record and passphrase.
 
 When you open a preview or confirmation dialog with the keyboard, focus starts on **Close** or **Cancel**.
-In Chrome, press `Shift+Tab` to enter a long text preview and `Page Down` to read further.
-Press `Esc` to return to the button that opened the dialog. Removing an item moves focus to the
-selected row. After removing the last item, press `Tab` to add originals again.
+When previewing a file, checking a replacement list or inspecting a prepared snapshot, press
+`Shift+Tab` to reach the reading area and `Page Down` to read further. Press `Esc` to exit and keep the current list.
+Removing an item moves focus to the selected row. After removing the last item, press `Tab` to add originals again.
 
-If you switch entries, remove an item or open another list while choosing a file, select the file again
-for the current entry. Opening a snapshot also starts a fresh undo history for the list name.
+If you switch entries, remove an item, start saving or reopen the picker, the earlier file choice expires.
+Choose the file again for the current entry. Opening a snapshot starts a fresh undo history for the list name.
+Canceling a conversion in your input method preserves the selected text in the title, display name or note.
 
 ## Continue on this device
 
@@ -65,13 +66,21 @@ backups of the originals and their organization. Check the selection before expo
 
 ## Hand off a collection
 
+When you use the keyboard to add files or open a snapshot on an empty shelf, focus moves to the
+selected item. Press Tab to reach its actions. If you switch items, edit a note or open the local save
+prompt while a file choice is pending, choose the file again. Opening another picker ends the
+previous choice, even if you cancel the new one.
+
 1. Choose **Add files** or drop files onto the page. Adding an original records its name and size without reading
    its contents. Dropping a single `.cyanrex` opens it as a snapshot.
-2. Edit the collection name. Select a file and choose **Name & note**. Enter a display name and,
-   if useful, a single-line note. Use **Move up** or
+2. Name the collection. If both saving and exporting are unavailable, check for a hint under the name.
+   Select a file and choose **Name & note**. Enter a display name and, if useful, a single-line note.
+   Use a name without path separators. If **Apply** returns you to a field, follow the hint there.
+   Your other edits stay in the dialog. Use **Move up** or
    **Move down** to change the order. Optionally choose a cover, such as a still frame for a video. Each adds
    15 KiB. **Hide covers** affects display only. Remove a cover to exclude it from the snapshot.
-3. Select **Export snapshot**. Uncheck private items. Review the title, names, notes, covers and amount to read.
+3. Select **Export snapshot**. Uncheck private items. Use the row number, size and note to tell same-name files apart.
+   Review the title, names, notes, covers and amount to read.
    The first fingerprint requires a full local read of each selected original. Cancel to stop after the current
    block. Existing fingerprints pin their original version. You can pass along a snapshot without the files.
 4. Check the selection and choose **Save .cyanrex**. Your browser gets a request to save `collection.cyanrex`.
@@ -80,6 +89,15 @@ backups of the originals and their organization. Check the selection before expo
    If the system supports sharing this file type, **Share snapshot** opens the system share sheet.
    Check delivery in the destination app. Exporting a subset leaves your list intact. Export the whole list
    separately to keep your own copy.
+
+After you confirm a subset, the open list remembers it even if you stop the read or the browser
+refuses the download. Check excluded or newly added entries yourself to include them. Confirming
+all items restores the default. Review the selection again after reopening or replacing the list.
+
+If a file moved and cannot be read, the shelf selects its row and shows its number and display name
+above **Locate original**. From the keyboard, press Tab at the error to reach that action.
+An existing fingerprint must still match. If there is no fingerprint, confirm which file to use
+as the first reference. Notes and order stay in place.
 
 Snapshots are plaintext. Anyone with the file can see the title, order, display names, notes, covers, sizes and
 content fingerprints. Keep personal details out of those fields. Automatic fields exclude device paths, original

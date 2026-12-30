@@ -20,6 +20,8 @@ Target repository: `Team-silvortex/cyanrex-lab` · This work does not reset the 
 
 **Matching words are reading cues.** In a synthetic meeting, an entry equivalent to “Copy: wait for sign-off” withdrew the two-date shortcut. A sentence saying that copy required approval left both dates available. Readers can now follow the exact wording to another loaded message, check the condition and return with the same choice and unsent reply. Literal matches can miss a renamed item or include unrelated remarks. People can inspect the source without first having to explain why they changed their minds.
 
+**Where a third opinion belongs (0.9.2, verified locally).** An author and a reviewer suggest three different copy deadlines. A later message says “Submission depends on editorial sign-off.” Readers can search for “Copy” and “sign-off” separately, choose two messages to compare and keep another beside them. Only the chosen pair supplies dates. Leaving the deadline undecided preserves the budget and everyone’s original words. Closing the comparison keeps the unsent draft on the page. On return, the published condition is still in the thread. Which message the reader kept as a reference stays private. This gives a future assistant a clear limit when it resumes work. A reader’s choice of background material cannot establish a team decision.
+
 **What remains to test.** The table describes the broader goal. Date comparison runs on the page. No model receives the messages. An assistant that can independently revise the minutes and resume after the reader leaves remains future work.
 
 | Moment | Desired outcome | Boundary |

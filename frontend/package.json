@@ -1,6 +1,6 @@
 {
   "name": "@cyanrex/frontend",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "private": true,
   "scripts": {
     "postinstall": "node scripts/sync-monaco-assets.mjs",
@@ -56,9 +56,11 @@
     "test:ui-permissions": "node --experimental-strip-types --test tests/sidebarPermissions.test.mjs tests/teachingReview.test.mjs tests/terminalCommand.test.mjs tests/learningResume.test.mjs tests/actionSafety.test.mjs tests/classroomConnection.test.mjs tests/authSession.test.mjs",
     "test:auth-session-browser": "node --test tests/authSession.browser.mjs",
     "test:classroom-browser": "node --test tests/classroomConnection.browser.mjs",
-    "test:learning-browser": "node --test tests/learningFeedback.browser.mjs",
+    "test:documents": "node --experimental-strip-types --test tests/courseDocument.test.mjs tests/markdownDocument.test.mjs",
+    "test:documents-browser": "node --test tests/markdownDocument.browser.mjs tests/courseReader.browser.mjs",
+    "test:learning-browser": "node --test tests/learningFeedback.browser.mjs tests/markdownDocument.browser.mjs",
     "test:learning-resume-browser": "node --test tests/learningResume.browser.mjs",
-    "test:layout-browser": "node --test tests/workspaceLayout.browser.mjs tests/taskLayout.browser.mjs tests/settingsLayout.browser.mjs tests/eventLayout.browser.mjs",
+    "test:layout-browser": "node --test tests/workspaceLayout.browser.mjs tests/courseReader.browser.mjs tests/taskLayout.browser.mjs tests/settingsLayout.browser.mjs tests/eventLayout.browser.mjs",
     "test:task-layout-browser": "node --test tests/taskLayout.browser.mjs",
     "test:settings-layout-browser": "node --test tests/settingsLayout.browser.mjs",
     "test:event-layout-browser": "node --test tests/eventLayout.browser.mjs",

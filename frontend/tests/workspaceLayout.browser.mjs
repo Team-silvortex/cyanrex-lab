@@ -1,10 +1,9 @@
+import { baseUrl, engineUrl, noOverflow } from "./helpers/workspaceBrowser.mjs";
 import { interfaceLocales } from "./helpers/interfaceLocales.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 
 // Real layout/Monaco checks; all Engine traffic is synthetic and cannot load a kernel program.
-const baseUrl = process.env.CYANREX_UI_BASE_URL || "http://localhost:3217";
-const engineUrl = process.env.CYANREX_UI_ENGINE_URL || "http://localhost:8080";
 const draft = "// Layout test draft\nint keep_layout(void) { return 1; }";
 const lab = { id: "01-first-program", title: "第一个程序", position: 1, template_id: "xdp-pass", doc_slug: "labs/01-first-program",
   summary: "从编辑源码到查看结果，在同一个工作区完成实验。" };
@@ -63,13 +62,61 @@ async function setup(role = "student", viewport = { width: 1440, height: 900 }, 
   return { browser, page, errors, writes, saves };
 }
 
-async function noOverflow(page) {
-  await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, undefined, { timeout: 3000 });
-}
-
 async function screenshot(page, name) {
   if (process.env.CYANREX_UI_SCREENSHOT) await page.screenshot({ path: `${process.env.CYANREX_UI_SCREENSHOT}.${name}.png` });
 }
+
+test("the local options leave room for the complete sign-in action and reflow at larger text sizes", async () => {
+  const { page, browser, errors } = await setup("student", { width: 320, height: 680 }, true);
+  try {
+    await page.goto(baseUrl + "/login");
+    const entries = page.locator(".auth-card .personal-entry");
+    await entries.first().waitFor();
+    for (const locale of interfaceLocales) {
+      await page.locator(".auth-header select").selectOption(locale);
+      await page.locator('html[lang="' + locale + '"]').waitFor({ state: "attached" });
+      await page.evaluate(() => { document.documentElement.style.fontSize = "100%"; window.scrollTo(0, 0); });
+      const submit = await page.locator("form button[type=submit]").boundingBox();
+      assert.ok(submit.height >= 48 && submit.y + submit.height <= 680,
+        locale + " sign-in extends below the screen at " + (submit.y + submit.height));
+      for (const zoom of ["100%", "200%"]) {
+        await page.evaluate(size => { document.documentElement.style.fontSize = size; }, zoom);
+        assert.equal(await entries.count(), 2);
+        assert.ok(await entries.evaluateAll(links => links.every(a => {
+          const bounds = a.getBoundingClientRect();
+          return bounds.height >= 48 && bounds.left >= 0 && bounds.right <= innerWidth &&
+            a.scrollWidth <= a.clientWidth && a.querySelector(".meta").innerText.trim() &&
+            a.querySelector(".meta").getBoundingClientRect().height > 0;
+        })), locale + " local entries at " + zoom);
+        await noOverflow(page);
+      }
+    }
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test("sign-in and local entries keep the entire keyboard outline in view on small screens", async () => {
+  const { page, browser, errors } = await setup("student", { width: 390, height: 790 }, true);
+  try {
+    for (const forcedColors of ["none", "active"]) {
+      await page.emulateMedia({ forcedColors });
+      await page.goto(baseUrl + "/login");
+      await page.getByTestId("files-entry").waitFor();
+      const controls = page.locator(".auth-card :is(select, a, input, button, summary)");
+      for (const control of await controls.all()) {
+        await page.keyboard.press("Tab");
+        assert.ok(await control.evaluate(el => {
+          const box = el.getBoundingClientRect(), style = getComputedStyle(el);
+          const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+          return el === document.activeElement && el.matches(":focus-visible") &&
+            parseFloat(style.outlineWidth) >= 2 && style.outlineStyle !== "none" &&
+            box.top >= ring && box.left >= ring && box.bottom + ring <= innerHeight && box.right + ring <= innerWidth;
+        }), forcedColors + " keyboard focus is clipped on " + await control.evaluate(el => el.tagName));
+      }
+    }
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
 
 test("Android sign-in fields fit narrow screens and stay visible across keyboard rotation", { timeout: 30000 }, async () => {
   const f = await setup("student", { width: 320, height: 740 }, true);

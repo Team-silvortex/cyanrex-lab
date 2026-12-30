@@ -22,9 +22,12 @@ test("Task draft view owns only rendering and mounted DOM handles, not mutable d
   assert.match(view, /import\s*\{\s*useTaskDraftController\s*\}\s*from\s*["']\.\/useTaskDraftController["']/);
   assert.match(view, /useTaskDraftController\s*\(\s*t\s*\)/);
   const handles = { upload: "HTMLInputElement", textFiles: "HTMLInputElement", titleField: "HTMLInputElement",
-    addButton: "HTMLButtonElement", payloadList: "HTMLUListElement" };
+    feedback: "HTMLParagraphElement", addButton: "HTMLButtonElement", payloadList: "HTMLUListElement" };
   assert.equal([...view.matchAll(/\buseRef\s*</g)].length, Object.keys(handles).length);
   for (const [name, type] of Object.entries(handles)) assert.match(view, new RegExp(`const\\s+${name}\\s*=\\s*useRef<${type}>\\(null\\)`));
+  assert.match(view, /<p\b[^>]*\bref=\{feedback\}/);
+  assert.ok(compact(view).includes("useTextEdit(titleField,changeTitle,feedback,generation,draft.title)"));
+  assert.doesNotMatch(view, /\bfeedback\s*\.\s*current\s*=(?!=)/);
   assert.doesNotMatch(view, /\b(?:useState|useEffect|useConfirmedAction|useDraftWarning|draftRef|revision|generationRef|selectedRef|mounted|safety|choose|commit|checkReviewed|setDraft|setDirty|setNotice|setSelectedId|setGeneration)\b/);
   assert.doesNotMatch(view, /\b(?:updateTaskTitle|createTaskDraft|createTextPayloadItem|addPayloadItem|updatePayloadItem|removePayloadItem|parseTaskDraft|serializeTaskDraft|preflightTextFiles|importTextFiles)\b/);
   assert.match(view, /MAX_TASK_PAYLOAD_ITEMS[\s\S]*?from\s*["']\.\/taskDraft["']/);

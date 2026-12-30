@@ -1,0 +1,153 @@
+.course-reader {
+  width: min(100%, 46rem);
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+
+.course-reader > *, .markdown-document {
+  max-width: min(72ch, 40em);
+  margin-inline: auto;
+}
+
+.course-reader .document-nav {
+  justify-content: space-between;
+  row-gap: 2px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.document-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.document-nav a:hover { color: var(--accent-hover); }
+.document-nav > a { min-width: 0; }
+.document-nav button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4em;
+  min-height: 44px;
+  margin-inline-start: auto;
+  font-size: .9375rem;
+  color: var(--accent);
+}
+.document-nav button svg { transform: rotate(90deg); }
+.document-nav button[aria-expanded=true] svg { transform: rotate(-90deg); }
+.document-nav nav { width: 100%; min-width: 0; }
+.document-nav ol {
+  margin: 10px 0 0;
+  padding: 6px 14px 6px 2.5em;
+  background: var(--bg-soft);
+  border-radius: 10px;
+  max-height: 45dvh;
+  overflow: auto;
+  scroll-padding-block: 6px;
+}
+.document-nav li::marker { color: var(--muted); font-size: .9em; }
+.document-nav li a { display: flex; padding-block: 6px; }
+.document-path {
+  margin-block: 1.5rem 0;
+  padding-top: .875rem;
+  border-top: 1px solid var(--line);
+  font-size: .875rem;
+}
+
+.markdown-document {
+  margin-top: 1.5rem;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.markdown-document :is(h1, h2, h3, h4) {
+  scroll-margin-top: var(--workspace-scroll-offset, 1.5rem);
+  margin: 1.35em 0 .45em;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+.markdown-document h1 { font-size: 1.75em; }
+.markdown-document h2 { font-size: 1.375em; }
+.markdown-document h3 { font-size: 1.1875em; }
+.markdown-document h4 { font-size: 1.0625em; }
+.markdown-document :is(h1, h2, h3, h4):focus-visible,
+.markdown-document :is(h1, h2, h3, h4) > span:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+.markdown-document :is(p, ol, ul) { margin: 0 0 1em; }
+.markdown-document :is(ol, ul) { padding-inline-start: 1.6em; }
+.markdown-document li + li { margin-top: .3em; }
+.markdown-document > :first-child { margin-top: 0; }
+.markdown-document > :last-child { margin-bottom: 0; }
+
+.markdown-document a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: .18em;
+  word-break: keep-all;
+}
+
+.markdown-document .document-reference {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  text-align: start;
+  text-decoration: underline dotted;
+  text-underline-offset: .18em;
+  overflow-wrap: anywhere;
+}
+
+.markdown-document a:hover,
+.markdown-document .document-reference:hover {
+  color: var(--accent-hover);
+  text-decoration-thickness: .12em;
+}
+
+.markdown-document .document-reference + code {
+  scroll-margin-block: var(--workspace-scroll-offset, 1.5rem) 8px;
+}
+
+.markdown-document pre {
+  overflow-x: auto;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg-soft);
+}
+
+.markdown-document :not(pre) > code {
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: var(--bg-soft);
+}
+
+.markdown-document .markdown-table {
+  overflow-x: auto;
+  margin-bottom: 1em;
+  scroll-margin-top: var(--workspace-scroll-offset, 1.5rem);
+}
+
+.markdown-document .markdown-table:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.markdown-document table { width: 100%; border-collapse: collapse; }
+.markdown-document th { background: var(--bg-soft); }
+.markdown-document th,
+.markdown-document td {
+  min-width: 6em;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+}

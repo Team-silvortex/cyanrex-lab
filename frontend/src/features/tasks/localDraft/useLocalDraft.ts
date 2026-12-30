@@ -14,7 +14,7 @@ import { createLocalDraftCoordinator, type LocalDraftState } from "./coordinator
 type Prompt = "first" | "lock" | "remove" | "handoff" | "export" | "export-saved" | "export-pending" | "replace" | "keep" | "use";
 type Message = keyof LocalMessages;
 const failures: readonly Message[] = ["conflict", "unknown", "unsupported", "locked", "unavailable", "quota",
-  "invalid", "phrase", "pending", "empty", "changed", "unchanged", "mismatch", "tooLarge", "tooMany"];
+  "invalid", "phrase", "pending", "empty", "changed", "unchanged", "mismatch", "tooLarge", "tooMany", "read"];
 function failure(error: unknown): Message {
   const key = error instanceof Error && error.message.match(/^(?:localDraft|taskDraft)\.(\w+)$/)?.[1];
   return failures.find(value => value === key) ?? "unavailable";
@@ -100,7 +100,8 @@ export function useLocalDraft(messages: LocalMessages) {
     if (!file || !idle() || stage !== "editing" || prompt) return;
     readLocal(async () => {
       if (file.size > MAX_TASK_DRAFT_BYTES) throw new Error("taskDraft.tooLarge");
-      return file.arrayBuffer();
+      try { return await file.arrayBuffer(); }
+      catch { throw new Error("localDraft.read"); }
     }, bytes => {
       setIncoming(snapshotTaskDraft(parseTaskDraft(new Uint8Array(bytes))));
       setPrompt("replace");
@@ -114,7 +115,7 @@ export function useLocalDraft(messages: LocalMessages) {
     setProblem(undefined);
     setPrompt(next);
   }
-  const save = useCallback(() => {
+  const save = useCallback((onFailure?: () => void) => {
     if (!idle() || stage !== "editing" || prompt || !dirty || blocked) return;
     if (!view) { setProblem(undefined); setPrompt("first"); return; }
     perform({ kind: "save", draft }, next => apply(next, true), key => {
@@ -122,7 +123,7 @@ export function useLocalDraft(messages: LocalMessages) {
         // The saved contents were just rechecked. Keep the existing receipt.
         setDirty(false);
         setProblem(undefined);
-      }
+      } else onFailure?.();
     });
   }, [stage, prompt, dirty, blocked, view, idle, draft, perform, setProblem]);
 

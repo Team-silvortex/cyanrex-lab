@@ -1,247 +1,112 @@
 import Head from "next/head";
-import Link from "next/link";
 import { useRouter } from "next/router";
-import { PropsWithChildren, useEffect, useMemo, useRef, useState } from "react";
+import { type PropsWithChildren, useEffect, useMemo, useRef, useState } from "react";
 
-import { useI18n } from "../i18n/context";
 import { getEngineUrl } from "../config/runtime";
-import {
-  filterNavItemsByRole,
-  getRequiredRolesForRoute,
-  isRoleAllowed,
-  normalizeAuthRole,
-  canManageDeployment,
-  type AuthRole,
-} from "../utils/sidebarPermissions";
-import { parseSafeRedirectPath } from "../utils/security";
-import { logoutSession } from "../utils/authSession";
-import { useUnreadEvents } from "../features/events/useUnreadEvents";
 import { navItems } from "../config/workspaceNavigation";
-import LanguageSwitcher from "./LanguageSwitcher";
+import { useUnreadEvents } from "../features/events/useUnreadEvents";
+import { useI18n } from "../i18n/context";
+import { logoutSession } from "../utils/authSession";
+import { parseSafeRedirectPath } from "../utils/security";
+import {
+  canManageDeployment, filterNavItemsByRole, isRouteAllowed, normalizeAuthRole, type AuthRole,
+} from "../utils/sidebarPermissions";
 import Brand from "./Brand";
-import WorkspaceIcon from "./WorkspaceIcon";
+import WorkspaceSidebar, { type LogoutState } from "./WorkspaceSidebar";
 
-type SidebarLayoutProps = PropsWithChildren<{
-  title: string;
-}>;
+type SidebarLayoutProps = PropsWithChildren<{ title: string }>;
 
-export default function SidebarLayout({ title, children }: SidebarLayoutProps) {
+export default function SidebarLayout(props: SidebarLayoutProps) {
+  const router = useRouter();
+  // Replacing a route or query starts a fresh workspace. In-page anchors must
+  // keep the current editor, unsaved drafts and any pending sign-out mounted.
+  const route = router.asPath.split("#", 1)[0];
+  return <>
+    <Head><title>{props.title}</title></Head>
+    <WorkspaceFrame key={route} {...props} />
+  </>;
+}
+
+function WorkspaceFrame({ title, children }: SidebarLayoutProps) {
   const { t } = useI18n();
   const router = useRouter();
-  const [authReady, setAuthReady] = useState(false);
-  const [checkingAuth, setCheckingAuth] = useState(true);
-  const [userRole, setUserRole] = useState<AuthRole>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [loggingOut, setLoggingOut] = useState(false);
-  const [logoutFailed, setLogoutFailed] = useState(false);
-  const logoutRequest = useRef<AbortController | null>(null);
-  const menuButton = useRef<HTMLButtonElement>(null);
   const engineUrl = useMemo(getEngineUrl, []);
-  // A fragment only moves within the same page. Rechecking here would temporarily
-  // unmount children and silently discard page-owned drafts on ordinary anchor links.
-  const authPath = router.asPath.split("#", 1)[0];
   const currentLocation = useRef(router.asPath);
   currentLocation.current = router.asPath;
-
-  useEffect(() => { setMenuOpen(false); }, [router.asPath]);
-
-  useEffect(() => {
-    setLoggingOut(false);
-    setLogoutFailed(false);
-    return () => {
-      logoutRequest.current?.abort();
-      logoutRequest.current = null;
-    };
-  }, [authPath]);
+  const [role, setRole] = useState<AuthRole>(null);
+  const [logout, setLogout] = useState<LogoutState>("idle");
+  const logoutRequest = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    const desktop = window.matchMedia("(min-width: 981px)");
-    const closeOnDesktop = () => { if (desktop.matches) setMenuOpen(false); };
-    desktop.addEventListener("change", closeOnDesktop);
-    return () => desktop.removeEventListener("change", closeOnDesktop);
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-
-    const checkAuth = async () => {
-      setCheckingAuth(true);
+    const controller = new AbortController();
+    const { signal } = controller;
+    const check = async () => {
       try {
-        const response = await fetch(`${engineUrl}/auth/me`, {
-          credentials: "include",
-        });
-        const json = (await response.json()) as { authenticated?: boolean };
-        if (!json.authenticated) {
-          if (active) {
-            const next = encodeURIComponent(
-              parseSafeRedirectPath(currentLocation.current || "/dashboard"),
-            );
-            router.replace(`/login?next=${next}`);
-          }
-          return;
-        }
-        const role = normalizeAuthRole((json as { role?: unknown }).role);
-        if (active) {
-          setAuthReady(true);
-          setUserRole(role);
+        const response = await fetch(`${engineUrl}/auth/me`, { credentials: "include", signal });
+        const json = await response.json() as { authenticated?: boolean; role?: unknown };
+        if (signal.aborted) return;
+        if (json.authenticated) {
+          setRole(normalizeAuthRole(json.role));
           return;
         }
       } catch {
-        if (active) {
-            const next = encodeURIComponent(
-              parseSafeRedirectPath(currentLocation.current || "/dashboard"),
-            );
-            router.replace(`/login?next=${next}`);
-        }
-      } finally {
-        if (active) {
-          setCheckingAuth(false);
-        }
+        if (signal.aborted) return;
       }
+      const next = encodeURIComponent(parseSafeRedirectPath(currentLocation.current || "/dashboard"));
+      void router.replace(`/login?next=${next}`);
     };
-
-    checkAuth();
+    void check();
     return () => {
-      active = false;
+      controller.abort();
+      logoutRequest.current?.abort();
+      logoutRequest.current = null;
     };
-  }, [engineUrl, authPath]);
+  }, [engineUrl]);
 
-  const routeRequiredRoles = useMemo(() => getRequiredRolesForRoute(router.pathname), [router.pathname]);
-  const currentRouteAllowed = useMemo(
-    () => isRoleAllowed(routeRequiredRoles ?? undefined, userRole),
-    [routeRequiredRoles, userRole],
-  );
-  const unread = useUnreadEvents(engineUrl, router.asPath, authReady && !checkingAuth && currentRouteAllowed);
-
+  const allowed = isRouteAllowed(router.pathname, role);
+  const ready = role !== null && allowed;
+  const unread = useUnreadEvents(engineUrl, router.asPath, ready);
   useEffect(() => {
-    if (!authReady || checkingAuth || currentRouteAllowed) {
-      return;
-    }
-    if (routeRequiredRoles && !currentRouteAllowed) {
-      router.replace("/dashboard");
-    }
-  }, [authReady, checkingAuth, currentRouteAllowed, routeRequiredRoles, router]);
+    if (role !== null && !allowed) void router.replace("/dashboard");
+  }, [role, allowed, router]);
 
   const onLogout = async () => {
     if (logoutRequest.current) return;
     const controller = new AbortController();
     logoutRequest.current = controller;
-    setLoggingOut(true);
-    setLogoutFailed(false);
+    setLogout("pending");
     try {
       await logoutSession(engineUrl, controller.signal);
-      if (!controller.signal.aborted) await router.replace("/login");
-    } catch {
-      if (!controller.signal.aborted) setLogoutFailed(true);
-    } finally {
-      if (logoutRequest.current === controller) {
-        logoutRequest.current = null;
-        if (!controller.signal.aborted) setLoggingOut(false);
+      if (!controller.signal.aborted) {
+        await router.replace("/login");
+        if (!controller.signal.aborted) setLogout("idle");
       }
+    } catch {
+      if (!controller.signal.aborted) setLogout("failed");
+    } finally {
+      if (logoutRequest.current === controller) logoutRequest.current = null;
     }
   };
 
-  const visibleNavItems = useMemo(() => filterNavItemsByRole(navItems, userRole), [userRole]);
-
-  if (!currentRouteAllowed) {
+  if (!ready) {
     return (
-      <>
-        <Head>
-          <title>{title}</title>
-        </Head>
-        <div className="app-shell">
-          <main className="content">
-            <section className="panel">
-              <p className="meta">{t("layout.checkingSession")}</p>
-            </section>
-          </main>
-        </div>
-      </>
-    );
-  }
-
-  if (checkingAuth || !authReady) {
-    return (
-      <>
-        <Head>
-          <title>{title}</title>
-        </Head>
-        <div className="app-shell">
-          <aside className="sidebar">
-            <h1><Brand /></h1>
-          </aside>
-          <main className="content">
-            <section className="panel">
-              <p className="meta">{t("layout.checkingSession")}</p>
-            </section>
-          </main>
-        </div>
-      </>
-    );
-  }
-
-  return (
-    <>
-      <Head>
-        <title>{title}</title>
-      </Head>
-      <a className="skip-link" href="#main-content">{t("layout.skipToContent")}</a>
       <div className="app-shell">
-        <aside className={`sidebar${menuOpen ? " menu-open" : ""}`} onKeyDown={event => {
-          if (event.key === "Escape" && menuOpen) {
-            setMenuOpen(false);
-            menuButton.current?.focus();
-          }
-        }}>
-          <h1><Brand /></h1>
-          <span className="mobile-page-title">{title}</span>
-          <button type="button" className="menu-toggle button-secondary" ref={menuButton}
-            aria-label={t("layout.menu")} aria-expanded={menuOpen} aria-controls="workspace-navigation"
-            onClick={() => setMenuOpen(open => !open)}>
-            <WorkspaceIcon name={menuOpen ? "close" : "menu"} />
-            {t("layout.menu")}
-          </button>
-          <div className="sidebar-body" id="workspace-navigation">
-            <nav className="nav-list" aria-label={t("layout.navigation")}>
-              {visibleNavItems.map((item) => {
-                const active = router.pathname === item.href
-                  || router.asPath.startsWith(`${item.href}/`)
-                  || (item.href === "/dashboard" && router.pathname === "/");
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={active ? "nav-link active" : "nav-link"}
-                    data-divider={item.divider || undefined}
-                    aria-current={active ? "page" : undefined}
-                    onClick={() => setMenuOpen(false)}
-                  >
-                    <WorkspaceIcon name={item.icon} /><span>{t(item.key)}</span>
-                    {item.href === "/events" && (unread.count > 0 || unread.unavailable) && (
-                      <span className="nav-badge" title={unread.unavailable ? t("events.unreadUnavailable") : undefined}
-                        aria-label={unread.unavailable ? t("events.unreadUnavailable") : undefined}>
-                        {unread.unavailable ? "?" : unread.count > 99 ? "99+" : unread.count}
-                      </span>
-                    )}
-                  </Link>
-                );
-              })}
-            </nav>
-            <div className="sidebar-footer">
-              <p className="meta" data-testid="workspace-role">
-                {t(canManageDeployment(userRole) ? "layout.roleTeacher" : "layout.roleStudent")}
-              </p>
-              <LanguageSwitcher />
-              <button type="button" className="button-secondary" onClick={onLogout} disabled={loggingOut}>
-                <WorkspaceIcon name="logout" size={16} />
-                {t(loggingOut ? "layout.loggingOut" : "layout.logout")}
-              </button>
-              {logoutFailed && <p className="error" role="alert">{t("layout.logoutFailed")}</p>}
-            </div>
-          </div>
-        </aside>
-        <main className="content" id="main-content" tabIndex={-1}>{children}</main>
+        {allowed && <aside className="sidebar"><h1><Brand /></h1></aside>}
+        <main className="content">
+          <section className="panel"><p className="meta">{t("layout.checkingSession")}</p></section>
+        </main>
       </div>
-    </>
-  );
+    );
+  }
+
+  return <>
+    <a className="skip-link" href="#main-content">{t("layout.skipToContent")}</a>
+    <div className="app-shell">
+      <WorkspaceSidebar title={title} pathname={router.pathname} asPath={router.asPath}
+        links={filterNavItemsByRole(navItems, role)} unread={unread}
+        roleLabel={t(canManageDeployment(role) ? "layout.roleTeacher" : "layout.roleStudent")}
+        logout={logout} onLogout={onLogout} />
+      <main className="content" id="main-content" tabIndex={-1}>{children}</main>
+    </div>
+  </>;
 }

@@ -46,6 +46,7 @@ node --test scripts/tests/reviewThread.browser.mjs
 node --test scripts/tests/reviewSync.browser.mjs
 node --test scripts/tests/reviewCenter.browser.mjs
 node --test scripts/tests/reviewThreadDates.browser.mjs
+node --test scripts/tests/reviewThreadContext.browser.mjs
 node --test scripts/tests/reviewFiles.browser.mjs
 bash scripts/test-platform-browser-groups.sh
 bash scripts/test-platform-review-browser.sh

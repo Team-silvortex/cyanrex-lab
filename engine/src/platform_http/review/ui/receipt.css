@@ -8,6 +8,10 @@
   display: flex; flex-direction: column; max-height: calc(100dvh - 12px);
 }
 #status[data-error] { background: #fff1df; }
+#page-heading { overflow-wrap: anywhere; text-wrap: balance; }
+@media (max-width: 360px) {
+  #page-heading { font-size: 1.4rem; }
+}
 .card { overflow-wrap: anywhere; }
 .mail-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .mailbox h2 { margin: 0; }
@@ -55,6 +59,7 @@ details .event-line { margin-top: 4px; font-weight: 500; }
 .open-thread { color: var(--teal); border-color: var(--teal); }
 .open-thread .unread { margin-inline-start: 8px; }
 #conversation-items li { display: block; padding: 4px 0; }
+#conversation-items .open-thread, #conversations-heading { scroll-margin-block: 8px; }
 #conversation-items .open-thread {
   width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
   gap: 4px 14px; padding: 14px 12px; text-align: start; color: var(--ink); border-color: transparent;
@@ -88,6 +93,33 @@ details .event-line { margin-top: 4px; font-weight: 500; }
 #message-comparison .heading { margin-bottom: 10px; }
 #comparison-heading { margin: 0; padding-block: 4px; scroll-margin-top: 12px; }
 #comparison-heading:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.comparison-search { margin-block: 4px 12px; }
+.comparison-search .extra-line {
+  display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px;
+}
+.comparison-search time { color: var(--muted); font-size: .85rem; }
+.comparison-search button {
+  font-size: .92rem; min-height: 44px; min-width: 44px; max-width: 100%;
+  text-align: start; white-space: normal; overflow-wrap: anywhere;
+}
+#extra-toggle::after {
+  display: inline-block; content: ""; width: .45em; height: .45em; margin: 0 4px .15em 10px;
+  border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+#extra-toggle[aria-expanded="true"]::after { transform: rotate(225deg); margin-bottom: 0; }
+#extra-editor, #extra-reference {
+  margin-top: 6px; padding: 12px; background: #f7fafa; border: 1px solid var(--line); border-radius: 12px;
+}
+#extra-candidate, #extra-editor .hint { margin-top: 8px; }
+#extra-find { font-family: inherit; }
+#extra-candidate mark { color: var(--ink); background: #ffe6a9; border-radius: 3px; }
+.comparison-search blockquote {
+  margin: 6px 0; padding: 6px 10px; border-inline-start: 3px solid var(--teal);
+  white-space: pre-wrap; overflow-wrap: anywhere; unicode-bidi: plaintext;
+  max-height: max(7rem, 26dvh); overflow: auto;
+}
+.comparison-search blockquote:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+#extra-remove { color: var(--muted); }
 #date-pairs-title { margin-top: 10px; }
 #date-pairs {
   display: flex; flex-wrap: wrap; gap: 8px; padding: 4px; margin-inline: -4px;
@@ -187,7 +219,11 @@ details .event-line { margin-top: 4px; font-weight: 500; }
 .thread-list [data-sender="self"] > div { justify-content: flex-end; }
 .thread-list [data-sender="self"] p { margin-left: auto; border-radius: 14px 3px 14px 14px; background: #e1f5f1; }
 #messages-empty { margin-block: 16px; padding: 16px; text-align: center; background: #f5f8f9; border-radius: 12px; }
-#thread-messages { position: relative; overflow: auto; overflow-anchor: none; max-height: min(52dvh, 32rem); }
+#thread-messages {
+  position: relative; overflow: auto; overflow-anchor: none;
+  /* Leave room for the wrapped byline, return action and opening line at large text sizes. */
+  max-height: clamp(min(12rem, 92dvh), 52dvh, 32rem);
+}
 #message-window { margin-top: 10px; }
 #messages-range { margin-inline-start: auto; font-size: .85rem; font-variant-numeric: tabular-nums; }
 #messages-latest { display: block; margin: 0 auto 16px; color: #295096; background: #e5efff; border-radius: 24px; }
@@ -301,6 +337,15 @@ details { padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line)
 summary { cursor: pointer; padding: 6px 0; color: var(--teal); font-weight: 650; }
 pre { max-height: 22rem; overflow: auto; user-select: text; unicode-bidi: plaintext; }
 #opinion-details pre, #preview-details pre, #result pre { font: inherit; }
+#inputs > details, .decision, #back { scroll-margin-block: 12px; }
+#preview-subject, #details #preview-verdict {
+  display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline;
+}
+#preview-subject bdi { font-weight: 650; }
+#preview-subject span { color: var(--muted); font-size: .93rem; }
+#details #preview-verdict { margin-top: 8px; }
+#details #preview-verdict dd { font-weight: 700; font-size: 1rem; color: var(--teal); }
+#preview-details pre { max-height: min(22rem, 32dvh); }
 #preview-details .hint, #result .hint { margin-top: 12px; }
 #details .buttons:not(:has(> button:not([hidden]))) { display: none; }
 #prepare-accept { border-color: var(--teal); color: var(--teal); }

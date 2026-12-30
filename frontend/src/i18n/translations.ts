@@ -1,3 +1,4 @@
+import { localeLabels, type Locale, type TranslationDict } from "./localeRegistry";
 import { en } from "./locales/en";
 import { textJobMessages } from "./locales/textJob";
 import { compatMessages } from "./locales/compat";
@@ -16,20 +17,11 @@ import { editorIntelligenceMessages } from "./locales/editorIntelligence";
 import { runtimeTextMessages } from "./locales/runtimeText";
 import { helperDiagnosticsMessages } from "./locales/helperDiagnostics";
 
-export type Locale = "zh-CN" | "zh-Hant" | "en" | "es" | "ja" | "ko";
+export type { Locale, TranslationDict };
 
-export interface TranslationDict {
-  [key: string]: string | TranslationDict;
-}
-
-export const SUPPORTED_LOCALES: Array<{ code: Locale; label: string }> = [
-  { code: "en", label: "English" },
-  { code: "zh-CN", label: "简体中文" },
-  { code: "zh-Hant", label: "繁體中文" },
-  { code: "es", label: "Español" },
-  { code: "ja", label: "日本語" },
-  { code: "ko", label: "한국어" },
-];
+export const SUPPORTED_LOCALES = (Object.keys(localeLabels) as Locale[]).map(code => ({
+  code, label: localeLabels[code],
+}));
 
 export const DEFAULT_LOCALE: Locale = "en";
 

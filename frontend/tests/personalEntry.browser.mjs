@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { baseUrl, engineUrl, setupTask } from "./helpers/taskPayloadEditorBrowser.mjs";
-import { bookmarkServer, browserProfile } from "./helpers/personalBrowser.mjs";
+import { bookmarkServer, browserProfile, checkDraftOpening } from "./helpers/personalBrowser.mjs";
 import { interfaceLocales } from "./helpers/interfaceLocales.mjs";
 
 let chromium, root;
@@ -165,6 +165,9 @@ test("offline status follows the precise bookmark, including empty separators an
     assert.equal(result.fromServiceWorker(), true);
     assert.equal(await by(cold, "locale").inputValue(), "ko");
   });
+
+test("online-only startup leaves room to write without hiding the offline editor or its limits",
+  { timeout: 30000 }, t => checkDraftOpening(t, interfaceLocales));
 
 test("offline setup leaves unrelated registrations alone and never labels a refused install as ready",
   { timeout: 30000 }, async t => {

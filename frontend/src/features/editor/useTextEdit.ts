@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, type ChangeEvent, type RefObject } from "react";
+import { useLayoutEffect, useRef, type RefObject } from "react";
+import { useComposedInput } from "../../components/useComposedInput";
 import { textareaLineEndings } from "./document";
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
@@ -9,7 +10,7 @@ type Position = {
 
 /** React restores a rejected controlled value, but that write moves the caret to the end. */
 export function useTextEdit(ref: RefObject<Field | null>, accept: (value: string) => boolean,
-  feedback: RefObject<HTMLElement | null>, owner: string | number, source?: string) {
+  feedback: RefObject<HTMLElement | null>, owner: string | number, value: string, source?: string) {
   const prior = useRef<Position | null>(null);
   const endings = useRef<ReturnType<typeof textareaLineEndings> | null>(null);
   useLayoutEffect(() => {
@@ -29,7 +30,7 @@ export function useTextEdit(ref: RefObject<Field | null>, accept: (value: string
     };
   }, [ref, owner]);
 
-  return (event: ChangeEvent<Field>) => {
+  return useComposedInput(ref, value, (event, compositionStart) => {
     const field = event.currentTarget;
     const position = prior.current;
     prior.current = null;
@@ -38,11 +39,11 @@ export function useTextEdit(ref: RefObject<Field | null>, accept: (value: string
     if (source !== undefined) {
       endings.current ??= textareaLineEndings(source);
       const anchor = position && field.selectionStart !== null ? Math.min(position.start, field.selectionStart) : undefined;
-      edit = endings.current(source, field.value, (event.nativeEvent as InputEvent).inputType, anchor);
+      edit = endings.current(source, field.value, (event.nativeEvent as InputEvent).inputType, compositionStart ?? anchor);
     }
     if (accept(edit ? edit.text : field.value)) {
       edit?.commit?.();
-      return;
+      return true;
     }
     queueMicrotask(() => {
       if (field !== ref.current || field !== document.activeElement) return;
@@ -52,5 +53,6 @@ export function useTextEdit(ref: RefObject<Field | null>, accept: (value: string
       }
       feedback.current?.scrollIntoView({ block: "nearest" });
     });
-  };
+    return false;
+  }, owner);
 }

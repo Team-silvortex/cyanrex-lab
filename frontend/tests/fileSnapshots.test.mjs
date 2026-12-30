@@ -137,6 +137,24 @@ test("relinking a renamed copy demands content as well as size, not the display 
   await assert.rejects(fingerprint({ size: 10, slice: () => new Blob(["a"]) }, signal()), check("read"));
 });
 
+test("snapshot read failures identify only the original that failed, never an interrupted read", async () => {
+  const first = { ...original, chunksSha256: undefined };
+  const failed = [];
+  const broken = { ...first, file: { name: first.name, size: 4, slice: () => new Blob(["a"]) } };
+  const report = item => failed.push(item);
+  await assert.rejects(prepareSnapshot("Notes", [first, broken], signal(), undefined, report), check("read"));
+  assert.equal(failed.length, 1);
+  assert.equal(failed[0], broken);
+  assert.equal(first.chunksSha256, undefined);
+  const cancel = new AbortController();
+  const late = { ...first, file: { name: first.name, size: 4, slice() {
+    cancel.abort();
+    throw new DOMException("private", "NotReadableError");
+  } } };
+  await assert.rejects(prepareSnapshot("Notes", [late], cancel.signal, undefined, report), { name: "AbortError" });
+  assert.deepEqual(failed, [broken]);
+});
+
 test("cancellation before and during an outstanding read never accepts a late digest or progress", async () => {
   const control = new AbortController();
   const progress = [];
@@ -158,11 +176,13 @@ test("cancellation before and during an outstanding read never accepts a late di
 test("every independent file shelf locale includes all local confirmation and error messages", () => {
   assert.deepEqual(Object.keys(fileMessages).sort(), [...interfaceLocales].sort());
   const keys = Object.keys(fileMessages.en).sort();
-  assert.equal(keys.length, 77);
-  assert.ok(keys.includes("missingName"));
+  assert.equal(keys.length, 81);
+  const corrections = ["missingTitle", "invalidTitle", "missingName", "invalidName", "invalidNote"];
+  for (const key of corrections) assert.ok(keys.includes(key), key);
   for (const code of interfaceLocales) {
     assert.deepEqual(Object.keys(fileMessages[code]).sort(), keys);
-    assert.notEqual(fileMessages[code].missingName, fileMessages[code].invalid, code + ".missingName");
+    const warnings = [...corrections, "invalid"].map(key => fileMessages[code][key]);
+    assert.equal(new Set(warnings).size, warnings.length, code + " needs distinct corrections for each field");
     assert.match(fileMessages[code].handoffHint, /\.cyanrex\b/u, code + ".handoffHint");
     for (const key of keys) {
       const text = fileMessages[code][key];

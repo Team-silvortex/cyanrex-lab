@@ -1,19 +1,8 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { registerHooks } from "node:module";
+import { withFeatureImports as withPayloadImports } from "./featureImports.mjs";
 
-// Resolve the bundler's relative TypeScript imports only while loading the test subjects.
-export async function withPayloadImports(load) {
-  const resolver = registerHooks({ resolve(specifier, context, nextResolve) {
-    if (/\/src\/(features\/(tasks|ebpf|files|personal)|domainPacks)\//.test(context.parentURL ?? "")
-      && /^\.{1,2}\/(?:\.{2}\/)*\w+(?:\/\w+)*$/.test(specifier)) {
-      return nextResolve(specifier + ".ts", context);
-    }
-    return nextResolve(specifier, context);
-  } });
-  try { return await load(); }
-  finally { resolver.deregister(); }
-}
+export { withPayloadImports };
 
 export const api = await withPayloadImports(() => import("../../src/features/tasks/taskPayloadAdapters.ts"));
 export const { prepareTaskPayload: prepare, TASK_PAYLOAD_ADAPTERS: adapters } = api;

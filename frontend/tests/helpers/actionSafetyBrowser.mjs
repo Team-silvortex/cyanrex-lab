@@ -1,5 +1,6 @@
-export const baseUrl = process.env.CYANREX_UI_BASE_URL || "http://localhost:3217";
-export const engineUrl = process.env.CYANREX_UI_ENGINE_URL || "http://localhost:8080";
+import { baseUrl, engineUrl } from "./workspaceBrowser.mjs";
+
+export { baseUrl, engineUrl };
 export const draft = "// Unsaved safety draft\nint keep_draft(void) { return 1; }";
 export const target = "/sys/fs/bpf/safety-fixture/program-a";
 

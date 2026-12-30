@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mobileViewport, reachable } from "./platformMobile.mjs";
-import { entry, id, markup, pageUrl, receipt, sent, setup } from "./reviewBrowserFixture.mjs";
+import { entry, id, markup, opinion, pageUrl, receipt, sent, setup, work } from "./reviewBrowserFixture.mjs";
+import { enlargedViewport, inSight } from "./helpers/reviewMessagePair.mjs";
 
 const issued = "2026-12-13T08:00:00Z", sentAt = "2026-12-13T08:01:00Z";
 const incoming = { kind: "active", entry, issued_at: issued, reviewed_at: null, accepted_at: null,
@@ -81,6 +82,61 @@ const history = (messages, total = 24) => ({ schema_version: 1, box: "inbox", it
 const inbox = request => listing(request, incoming);
 const bodies = "#thread-messages .message-body";
 
+for (const [box, action] of [["inbox", "open"], ["outbox", "opinion"]]) {
+  test("a new reply keeps the focused review activity available on demand · " + action, async t => {
+    const item = box === "inbox" ? incoming : { ...incoming, entry: sent, reviewed_at: sentAt };
+    const ui = await choose(t, {
+      conversations: data => listing(data, item),
+      "message-page": ({ after }) => ({ ...history(after ? [{ ...transcript[1], text: "Meeting notes ".repeat(96) }]
+        : [transcript[0]], after ? 2 : 1), box, item }),
+      open: () => ({ ...work, title: entry.title }),
+      opinion: () => opinion,
+    }, box);
+    const { page, calls, state } = ui;
+    await open(ui);
+    await enlargedViewport(page);
+    const selector = "#thread-items .open-work";
+    const prior = await page.locator(selector).elementHandle();
+    await prior.evaluate(button => button.focus());
+    await inSight(page, selector + ":focus");
+    await page.clock.fastForward(2500);
+    await page.locator('#thread-messages [data-sequence="2"]').waitFor();
+    await prior.evaluate(button => button.click());
+    assert.ok(await page.isVisible(selector + ":focus"));
+    await inSight(page, selector + ":focus");
+    assert.deepEqual(calls, [listCall(box), pageCall({}, box), pageCall({ after: 1 }, box)]);
+    await page.keyboard.press("Enter");
+    await state(action === "open" ? "review" : "opinion");
+    assert.deepEqual(calls.slice(3), [{ action, data: receipt }]);
+  });
+}
+
+for (const [id, heading] of [
+  ["messages-first-unread", "messages-heading"], ["messages-read", "messages-heading"], ["mark-read", "thread-updates"],
+]) {
+  test("a read on another device retires a focused shortcut without choosing another action · " + id, async t => {
+    const ui = await choose(t, {
+      conversations: inbox,
+      "message-page": ({ after }) => after === undefined ? history(transcript.slice(0, 2), 2) : {
+        ...history([], 2), item: { ...incoming, unread: false, text_unread: false }, first_unread: null, read_through: 2,
+      },
+    });
+    const { page, calls } = ui;
+    await open(ui);
+    await page.fill("#message-text", "Keep this draft");
+    const control = page.locator("#" + id);
+    await control.focus();
+    assert.ok(await page.isVisible("#" + id + ":focus"));
+    const old = await control.evaluateHandle(button => button.onclick);
+    await page.clock.fastForward(2500);
+    await control.waitFor({ state: "hidden" });
+    await old.evaluate(handler => handler());
+    assert.ok(await page.isVisible("#" + heading + ":focus"));
+    assert.equal(await page.inputValue("#message-text"), "Keep this draft");
+    assert.deepEqual(calls, [listCall(), pageCall(), pageCall({ after: 2 })]);
+  });
+}
+
 test("a roster list keeps the chosen reviewer and focused share when a reply changes the order", async t => {
   const { reviewer_id } = sent;
   const first = { ...outgoing, last_message_at: sentAt };
@@ -124,6 +180,89 @@ test("a roster list keeps the chosen reviewer and focused share when a reply cha
   const scoped = { action: "conversations", data: { ...listCall("outbox").data, reviewer_id } };
   assert.deepEqual(calls, [{ action: "reviewers", data: { schema_version: 1 } },
     scoped, scoped, pageCall({}, "outbox"), scoped]);
+});
+
+for (const scrolledAway of [false, true]) {
+  test("a reordered conversation keeps its keyboard position · " + (scrolledAway ? "reading elsewhere" : "in view"), async t => {
+    const item = { ...incoming, entry: { ...entry, title: "Minutes" } };
+    const minutes = { ...item, last_message_at: sentAt };
+    const earlier = [6, 7, 8].map(n => ({ ...incoming, entry: { ...entry, delegation_id: id(n), title: "Agenda " + n },
+      last_message_at: issued }));
+    let items = [minutes, ...earlier];
+    const { page, calls, state } = await choose(t, {
+      conversations: data => ({ ...listing(data, null), items }),
+      "message-page": () => ({ ...history([transcript[0]], 1), item }),
+    });
+    await enlargedViewport(page);
+    const selector = '#conversation-items [data-share="' + entry.delegation_id + '"]';
+    await page.focus("#conversations-refresh");
+    await page.keyboard.press("Tab");
+    await inSight(page, selector + ":focus");
+    if (scrolledAway) await page.evaluate(() => scrollTo(0, 0));
+    items = [...earlier.map(row => ({ ...row, last_message_at: "2026-12-13T08:02:00Z" })), minutes];
+    await page.clock.fastForward(2500);
+    await page.locator("#conversation-items li:last-child .open-thread:focus").waitFor();
+    assert.ok(await page.isVisible(selector + ":focus"));
+    if (scrolledAway) assert.equal(await page.evaluate(() => scrollY), 0);
+    else await inSight(page, selector + ":focus");
+    assert.deepEqual(calls, [listCall(), listCall()]);
+    await page.keyboard.press("Enter");
+    await state("thread");
+    assert.deepEqual(calls.slice(2), [pageCall()]);
+  });
+}
+
+test("a tall conversation keeps the reader's place across a reorder", async t => {
+  const minutes = { ...incoming, entry: { ...entry, title: "Book club reading notes and next meeting agenda ".repeat(3).trim() },
+    last_message_at: issued };
+  const newer = [6, 7, 8].map(n => ({ ...incoming, entry: { ...entry, title: "Reading " + n, delegation_id: id(n) },
+    last_message_at: sentAt }));
+  let items = [...newer, minutes];
+  const { page, calls } = await choose(t, { conversations: data => ({ ...listing(data, null), items }) });
+  await enlargedViewport(page);
+  const row = page.locator('#conversation-items [data-share="' + entry.delegation_id + '"]');
+  await page.locator("#conversation-items .open-thread").nth(2).focus();
+  await page.keyboard.press("Tab");
+  assert.ok(await row.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return el === document.activeElement && rect.height > innerHeight && rect.top >= 0 && rect.top <= 10;
+  }), "Tab starts at the beginning of the long title");
+  const offset = await row.evaluate(el => {
+    window.scrollBy(0, el.getBoundingClientRect().top + 90);
+    return el.getBoundingClientRect().top;
+  });
+  assert.ok(Math.abs(offset + 90) < 2);
+  const movement = await page.evaluateHandle(() => {
+    const events = [];
+    document.addEventListener("focusin", () => events.push("focusin"));
+    return events;
+  });
+  const time = await row.locator("time").textContent();
+  items = [{ ...minutes, last_message_at: "2026-12-13T08:02:00Z" }, ...newer];
+  await page.clock.fastForward(2500);
+  await page.locator("#conversation-items li:first-child .open-thread:focus").waitFor();
+  const top = await row.evaluate(el => el.getBoundingClientRect().top);
+  assert.deepEqual(await movement.jsonValue(), [], "refreshing the time must not refocus the reader");
+  assert.notEqual(await row.locator("time").textContent(), time);
+  assert.ok(Math.abs(top - offset) < 2, "preserve the visible part of the title after moving to the first row");
+  assert.deepEqual(calls, [listCall(), listCall()]);
+});
+
+test("a pending conversation refresh respects keyboard focus moved away before the reply", async t => {
+  const pending = Promise.withResolvers();
+  let initial = true;
+  const { page, calls } = await choose(t, {
+    conversations: request => initial ? listing(request, incoming) : pending.promise,
+  });
+  initial = false;
+  await page.focus("#conversation-items .open-thread");
+  await Promise.all([page.waitForRequest(req => req.url().endsWith("/conversations")), page.clock.fastForward(2500)]);
+  await page.keyboard.press("Shift+Tab");
+  assert.ok(await page.isVisible("#conversations-refresh:focus"));
+  pending.resolve(listing(listCall().data, null));
+  await page.locator("#conversations-empty").waitFor();
+  assert.ok(await page.isVisible("#conversations-refresh:focus"));
+  assert.deepEqual(calls, [listCall(), listCall()]);
 });
 
 test("a hidden list pauses reads and resumes with the current participant's unread status", async t => {

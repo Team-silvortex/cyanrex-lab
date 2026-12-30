@@ -15,7 +15,9 @@ async function compile(directory, entry) {
     entry: local(entry),
     output: { path: directory, filename: "local.js" },
     optimization: { minimize: false },
-    resolve: { extensions: [".ts", ".tsx", ".js", ".mjs"] },
+    // Keep module IDs and webpack comments relative to this entry even when
+    // node_modules points to a shared installation outside the project.
+    resolve: { symlinks: false, extensions: [".ts", ".tsx", ".js", ".mjs"] },
     module: { rules: [{ test: /\.tsx?$/, use: local("../config/typescript-loader.cjs") }] },
   });
   try {

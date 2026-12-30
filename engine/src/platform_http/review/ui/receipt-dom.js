@@ -40,6 +40,15 @@ export function timestamp(date, format) {
 }
 
 export function receiptComponents(t, locale, select) {
+  // A persistent control may acquire a new meaning on redraw. Only the
+  // currently displayed binding may act, even if an old callback was retained.
+  function bindAction(control, action) {
+    function run() {
+      if (control.onclick === run && control.isConnected && !control.disabled && !control.closest("[hidden]")) action();
+    }
+    control.onclick = action ? run : null;
+  }
+
   function hint(key) {
     const p = node("p", t(key));
     p.className = "hint";
@@ -60,8 +69,9 @@ export function receiptComponents(t, locale, select) {
     open.type = "button";
     open.className = "open-work";
     open.setAttribute("aria-describedby", describedBy);
-    open.addEventListener("click", () => select(item));
+    bindAction(open, () => select(item));
     row.append(open);
+    return open;
   }
 
   function displayPager(box, page) {
@@ -78,5 +88,5 @@ export function receiptComponents(t, locale, select) {
     return badge;
   }
 
-  return { t, locale, el, node, show, participant, timeline, timestamp, hint, fields, appendOpen, displayPager, unreadBadge };
+  return { t, locale, el, node, show, participant, timeline, timestamp, hint, fields, appendOpen, displayPager, unreadBadge, bindAction };
 }

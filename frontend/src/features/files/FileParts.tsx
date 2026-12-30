@@ -24,7 +24,7 @@ export function FileCover({ value, label }: { value: string; label: string }) {
     role="img" aria-label={label} data-testid="files-cover" />;
 }
 
-export function Popup({ heading, children, onCancel, cancelText, positive, controls, problem, problemCode, busy }: {
+export function Popup({ heading, children, onCancel, cancelText, positive, controls, problem, problemCode, busy, reading }: {
   heading: string;
   children: ReactNode;
   onCancel: () => void;
@@ -34,6 +34,7 @@ export function Popup({ heading, children, onCancel, cancelText, positive, contr
   problem?: string;
   problemCode?: string;
   busy?: boolean;
+  reading?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const back = useRef<HTMLButtonElement>(null);
@@ -51,7 +52,9 @@ export function Popup({ heading, children, onCancel, cancelText, positive, contr
     if (!busy) onCancel();
   }}>
     <h2 {...headingProps} id="popup-heading">{heading}</h2>
-    <div className={problemCode ? "popup-content storage-feedback" : "popup-content"}>
+    <div className={problemCode ? "popup-content storage-feedback" : "popup-content"}
+      tabIndex={reading ? 0 : undefined} role={reading ? "region" : undefined}
+      aria-labelledby={reading ? "popup-heading" : undefined}>
       {children}
       {problem && <p key={attempt} ref={feedback} tabIndex={-1} role="alert"
         data-testid={problemCode ? "files-local-error" : undefined} data-code={problemCode}>{problem}</p>}

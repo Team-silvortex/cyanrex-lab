@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, use
 import type * as Monaco from "monaco-editor";
 import { useI18n } from "../../i18n/context";
 import { useConfirmedAction } from "../../components/useConfirmedAction";
+import type { useFileChoice } from "../../components/useFileChoice";
 import { BUILTIN_LANGUAGES, detectEditorLanguage, getEditorLanguage, resolveEditorLanguage } from "./languages";
 import { decodeEditorBytes, MAX_EDITOR_IMPORT_BYTES, safeEditorFilename, TEXT_FILE_ACCEPT } from "./document";
 import { useEditorSession, type EditorSession } from "./useEditorSession";
@@ -23,15 +24,19 @@ type Props = {
   disabled?: boolean;
   nativeInput: boolean;
   inputRef: RefObject<HTMLTextAreaElement | null>;
+  fileChoice: ReturnType<typeof useFileChoice>;
   focusBodyRef?: Ref<() => void>;
   onInputModeChange?: (native: boolean) => void;
 };
 
 // Body edits advance the revision but do not change the filename or language selector.
-const DocumentFields = memo(function DocumentFields({ filename, language, busy, update }: {
-  filename: string; language: string; busy: boolean; update: (patch: TextEditorPatch) => void;
+const DocumentFields = memo(function DocumentFields({ filename, language, busy, update, owner, feedback }: {
+  filename: string; language: string; busy: boolean; update: (patch: TextEditorPatch) => boolean;
+  owner: number; feedback: RefObject<HTMLParagraphElement | null>;
 }) {
   const { t } = useI18n();
+  const field = useRef<HTMLInputElement>(null);
+  const name = useTextEdit(field, value => value === filename || update({ filename: value }), feedback, owner, filename);
   const changeLanguage = (id: string) => {
     const next = getEditorLanguage(id);
     if (!next || busy) return;
@@ -39,8 +44,7 @@ const DocumentFields = memo(function DocumentFields({ filename, language, busy, 
   };
   return <>
     <label className="field-label"><span>{t("editor.filename")}</span>
-      <input data-testid="editor-filename" value={filename} maxLength={128} disabled={busy}
-        onChange={event => update({ filename: event.target.value })} />
+      <input ref={field} data-testid="editor-filename" maxLength={128} disabled={busy} {...name} />
     </label>
     <label className="field-label"><span>{t("editor.language")}</span>
       <select data-testid="language-select" value={language} disabled={busy} onChange={event => changeLanguage(event.target.value)}>
@@ -53,13 +57,24 @@ const DocumentFields = memo(function DocumentFields({ filename, language, busy, 
   </>;
 });
 
+function TouchText({ inputRef, feedback, owner, source, busy, update }: {
+  inputRef: Props["inputRef"]; feedback: RefObject<HTMLParagraphElement | null>;
+  owner: number; source: string; busy: boolean; update: (patch: TextEditorPatch) => boolean;
+}) {
+  const { t } = useI18n();
+  const display = useMemo(() => source.replace(/\r\n?/g, "\n"), [source]);
+  const input = useTextEdit(inputRef, text => text === source || update({ text }), feedback, owner, display, source);
+  return <textarea ref={inputRef} className="editor-text" data-testid="editor-text" aria-label={t("editor.touchText")}
+    readOnly={busy} autoCapitalize="off" autoCorrect="off" spellCheck={false} {...input} />;
+}
+
 /** A content editor, not a content store. The parent owns the document and accepts each revision. */
 export default function EditorWorkspace(props: Props) {
   // An explicit mode change disposes the previous editor, never the parent's accepted draft.
   return <DocumentEditor key={props.nativeInput ? "native" : "monaco"} {...props} />;
 }
 
-function DocumentEditor({ item, onChange, disabled = false, nativeInput, inputRef, focusBodyRef, onInputModeChange }: Props) {
+function DocumentEditor({ item, onChange, disabled = false, nativeInput, inputRef, focusBodyRef, onInputModeChange, fileChoice }: Props) {
   const { t } = useI18n();
   const container = useRef<HTMLDivElement>(null);
   const upload = useRef<HTMLInputElement>(null);
@@ -142,7 +157,6 @@ function DocumentEditor({ item, onChange, disabled = false, nativeInput, inputRe
     catch (error) { setNotice(error instanceof Error ? error.message : "taskDraft.invalid"); return false; }
   }, [busy]);
   const feedback = useRef<HTMLParagraphElement>(null);
-  const editText = useTextEdit(inputRef, text => update({ text }), feedback, history.body, item.text);
 
   const importFile = (file: File | undefined) => {
     if (!file || busy || safety.isBusy()) return;
@@ -201,12 +215,13 @@ function DocumentEditor({ item, onChange, disabled = false, nativeInput, inputRe
     {dialog}
     <section className="panel language-editor-panel">
       <div className="language-editor-toolbar">
-        <DocumentFields key={history.name} filename={filename} language={language} busy={busy} update={update} />
+        <DocumentFields key={history.name} owner={history.name} feedback={feedback} filename={filename}
+          language={language} busy={busy} update={update} />
         <div className="language-editor-buttons" role="group" aria-label={t("editor.title")}>
-          <input key={history.body} data-testid="editor-import" ref={upload} type="file" accept={TEXT_FILE_ACCEPT} hidden onChange={event => {
+          <input key={fileChoice.key + ":" + history.body} data-testid="editor-import" ref={upload} type="file" accept={TEXT_FILE_ACCEPT} hidden onChange={event => {
             const file = event.target.files?.[0]; event.target.value = ""; actions.current.importFile(file);
           }} />
-          <button className="button-secondary" disabled={busy} onClick={() => upload.current?.click()}>{t("editor.import")}</button>
+          <button className="button-secondary" disabled={busy} onClick={() => fileChoice.open(upload)}>{t("editor.import")}</button>
           <button data-testid="editor-download" className="button-primary" disabled={busy} onClick={() => actions.current.download()}>{t("editor.download")}</button>
           <button data-testid="editor-reset" className="button-danger" disabled={busy} onClick={() => actions.current.reset()}>{t("editor.reset")}</button>
         </div>
@@ -231,9 +246,8 @@ function DocumentEditor({ item, onChange, disabled = false, nativeInput, inputRe
       </p>}
       {!nativeInput && !session && <p role={failed ? "alert" : "status"}>{t(failed ? "editor.loadFailed" : "editor.loading")}</p>}
       {nativeSource !== undefined
-        ? <textarea key={history.body} ref={inputRef} className="editor-text" data-testid="editor-text" aria-label={t("editor.touchText")}
-            value={nativeSource.replace(/\r\n?/g, "\n")} readOnly={busy} autoCapitalize="off" autoCorrect="off" spellCheck={false}
-            onChange={editText} />
+        ? <TouchText key={history.body} owner={history.body} source={nativeSource} busy={busy}
+            inputRef={inputRef} feedback={feedback} update={update} />
         : <div ref={container} className="language-editor-surface" tabIndex={-1} />}
       {notice && <p ref={feedback} role={notice === "editor.downloadStarted" ? "status" : "alert"} className="editor-notice">{t(notice)}</p>}
       <div data-testid="editor-capabilities" className="editor-capabilities">
@@ -258,6 +272,6 @@ function DocumentEditor({ item, onChange, disabled = false, nativeInput, inputRe
       </section>
       <p className="meta">{t("editor.serviceLimits")}</p>
     </>}
-  </div>, [busy, dialog, failed, filename, history, inputRef, language, locked, nativeInput, nativeSource, notice, onInputModeChange,
+  </div>, [busy, dialog, failed, fileChoice, filename, history, inputRef, language, locked, nativeInput, nativeSource, notice, onInputModeChange,
     problems, profile, safety.isBusy, session, t, unsupportedHint, update]);
 }

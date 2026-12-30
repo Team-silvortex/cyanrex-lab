@@ -1,9 +1,38 @@
 import assert from "node:assert/strict";
+import { interfaceLocales } from "./interfaceLocales.mjs";
 import { offlineProfile } from "./localHandoff.mjs";
 import { checkUnlockFeedback, checkWriteFocus } from "./unlockFeedback.mjs";
 import { doubleText } from "../../../scripts/tests/helpers/documentReadability.mjs";
 
 const phrase = "temporary library fixture";
+
+export async function checkEmptyShelf(page, url) {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addInitScript(() => Object.defineProperty(navigator, "serviceWorker", { value: undefined }));
+  await page.goto(url + "#es");
+  await page.locator('[data-testid="files-availability"][data-state="online"]').waitFor();
+  const by = id => page.getByTestId("files-" + id);
+  await by("add").waitFor();
+  for (const locale of interfaceLocales) {
+    await by("language").selectOption(locale);
+    await page.locator("html[lang='" + locale + "']").waitFor({ state: "attached" });
+    for (const node of [by("availability"), page.getByRole("heading", { level: 2 }), by("add"), by("open")]) {
+      const box = await node.boundingBox();
+      assert.ok(box && box.y >= 0 && box.y + box.height <= page.viewportSize().height,
+        locale + " " + node + " " + JSON.stringify(box));
+    }
+    await by("saver").focus();
+    for (const id of ["add", "open"]) {
+      await page.keyboard.press("Tab");
+      assert.ok(await by(id).evaluate(button => {
+        const rect = button.getBoundingClientRect(), css = getComputedStyle(button);
+        const ring = parseFloat(css.outlineWidth) + parseFloat(css.outlineOffset);
+        return document.activeElement === button && rect.height >= 44 && ring > 0 && rect.bottom + ring <= innerHeight;
+      }), locale + " " + id + " keyboard focus");
+    }
+    assert.ok(await page.evaluate(() => scrollY === 0 && document.documentElement.scrollWidth <= innerWidth));
+  }
+}
 
 async function library(t, names = ["minutes.txt"]) {
   const profile = await offlineProfile(t, true);
@@ -217,7 +246,6 @@ export async function checkSnapshotWarning(page, acceptDownloads) {
     await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
     return !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
   });
-  await page.context().setOffline(true);
   await by("original-input").setInputFiles({ name: "minutes.txt", mimeType: "text/plain", buffer: Buffer.from("Book club") });
   await by("title").fill("Reading list");
   assert.equal(await warnsOnLeave(), true);
@@ -236,83 +264,6 @@ export async function checkSnapshotWarning(page, acceptDownloads) {
   await by("saved").waitFor();
   assert.equal(await by("saved").getAttribute("data-revision"), "1");
   assert.equal(await warnsOnLeave(), false, "a confirmed local save releases the warning");
-}
-
-export async function checkLatePicker(page, action) {
-  const by = id => page.getByTestId("files-" + id);
-  const click = id => by(id).click();
-  const original = name => ({ name, mimeType: "text/plain", buffer: Buffer.from("notes") });
-  const snapshot = title => JSON.stringify({ format: "cyanrex.references", version: 1, title,
-    entries: [{ name: "reading.txt", bytes: 5, chunksSha256: "a".repeat(64), note: "" }] });
-  const whole = ["add", "open", "link"].includes(action);
-  if (whole) {
-    await by("snapshot-input").setInputFiles({ name: "reading.cyanrex", mimeType: "application/octet-stream",
-      buffer: Buffer.from(snapshot("First")) });
-    await by("row").waitFor();
-  } else {
-    await by("original-input").setInputFiles([original("minutes.txt"), original("agenda.txt")]);
-  }
-  const image = await page.evaluate(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 8;
-    canvas.height = 6;
-    return canvas.toDataURL().split(",")[1];
-  });
-  const cover = { name: "page.png", mimeType: "image/png", buffer: Buffer.from(image, "base64") };
-  const picker = page.waitForEvent("filechooser");
-  await click(whole ? action : "choose-cover");
-  const pending = await picker;
-  if (whole) {
-    // Accept another shelf with the same list length, position and display name.
-    await page.locator("main").evaluate((area, data) => {
-      const dataTransfer = new DataTransfer();
-      dataTransfer.items.add(new File([data], "new.cyanrex"));
-      area.dispatchEvent(new DragEvent("drop", { dataTransfer, bubbles: true, cancelable: true }));
-    }, snapshot("New"));
-    await click("confirm");
-    assert.equal(await by("title").inputValue(), "New");
-  } else if (action === "remove") {
-    await click("remove");
-    await click("confirm");
-  } else if (action === "suspend") {
-    await page.evaluate(() => {
-      window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
-      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
-    });
-    await by("row").first().waitFor();
-  } else {
-    await by("row").last().click();
-    if (action === "return") await by("row").first().click();
-  }
-  const before = await by("row").allTextContents();
-  await page.evaluate(() => {
-    const read = Blob.prototype.arrayBuffer;
-    window.chosenReads = 0;
-    Blob.prototype.arrayBuffer = function () { window.chosenReads++; return read.call(this); };
-  });
-  const late = action === "open" ? { name: "late.cyanrex", mimeType: "application/octet-stream",
-    buffer: Buffer.from(snapshot("Old response")) } : whole ? original("late.txt") : cover;
-  await pending.setFiles(late);
-  await by("work").waitFor({ state: "detached" });
-  assert.equal(await page.evaluate(() => window.chosenReads), 0);
-  assert.equal(await page.getByRole("dialog").count(), 0);
-  assert.deepEqual(await by("row").allTextContents(), before);
-  assert.equal(await by("cover").count(), 0);
-  if (whole) assert.equal(await by("title").inputValue(), "New");
-  // A new decision for the visible entry still works, including after a page restore.
-  const fresh = page.waitForEvent("filechooser");
-  await click("choose-cover");
-  await (await fresh).setFiles(cover);
-  await page.locator('[data-testid="files-row"][aria-pressed="true"] canvas').waitFor();
-  await click("export");
-  await click("confirm");
-  const copy = page.waitForEvent("download");
-  await click("download-snapshot");
-  const chunks = [];
-  for await (const chunk of await (await copy).createReadStream()) chunks.push(chunk);
-  const entries = JSON.parse(Buffer.concat(chunks)).entries;
-  assert.deepEqual(entries.map(entry => !!entry.cover), await by("row").evaluateAll(nodes =>
-    nodes.map(row => row.getAttribute("aria-pressed") === "true")));
 }
 
 export async function checkCollectionCommit(page) {

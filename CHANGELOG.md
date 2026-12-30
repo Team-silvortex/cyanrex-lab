@@ -4,6 +4,15 @@ All notable changes to Cyanrex Lab are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-30
+
+- [Compare two proposals](docs/en/review-http.md#conversations-and-message-history) by searching loaded messages. Keep a third message for context, check formal activity and preview only the dates you want to change. The draft button describes those changes. Check the title, shared revision and verdict before submitting a review.
+- Keep an unsent reply, keyboard focus and reading position as conversations reorder. Return to the heading when the focused conversation leaves the unread list. Keep the author and message ID visible on long group posts and preserve your place when switching review languages.
+- Open [local drafts](docs/en/editor.md) and files from either entry page. Canceled or rejected input conversions preserve selected text. Save errors stay near the selection, and unreadable imports have a distinct warning. On short screens the compact menu keeps your place and returns keyboard focus.
+- [Choose files for export](docs/en/local-files.md) by name, number and note. Keep excluded originals unchecked on retries, relink unreadable files in place and see which field needs correction. Discard stale file choices after reopening the picker, switching items or reopening a discussion.
+- Restore the [conversation file panel](docs/en/conversation-files.md) in Firefox and WebKit without sharing document paths. Return focus on cancellation and detect folders occupying a save name. Offline pages omit build paths even when installed dependencies are linked.
+- Navigate long documents by chapter. Keep the article language across links, skip empty translations and restore links in bold text, bracketed filenames and citations. Wrapped instructions stay with their numbered steps. Open bundled JSON, find repository paths for other files and return if a source is unreadable.
+
 ## [0.9.1] - 2026-12-29
 
 - [Find a group post](docs/en/work-groups.md#find-earlier-minutes-in-discussion) by local ID or text. Read the original from the first line and return to your place without losing an unsent reply.
@@ -1924,7 +1933,8 @@ cross-user collaboration. The frozen public API compatibility baseline remains 0
 The canonical package metadata advanced directly from `0.2.9` to `0.3.1`. Version `0.3.0` identifies
 the frozen API compatibility snapshot only; it was not a package release and must not be tagged.
 
-[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.9...v0.9.0
 [0.8.10]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.9...v0.8.10

@@ -1,4 +1,4 @@
-import type { TranslationDict } from "../translations";
+import type { TranslationDict } from "../localeRegistry";
 
 export const koSettings: TranslationDict = {
   runnerReadFailed: "Runner 목록을 확인할 수 없습니다. 상태 확인 요청을 보내거나 작업을 취소하기 전에 새로 고치세요.",

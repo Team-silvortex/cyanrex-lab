@@ -20,6 +20,7 @@ test("opening files never asks for a manifest or the original",async()=>{
     assert.equal(request.method,"POST");
     assert.equal(request.credentials,"same-origin");
     assert.equal(request.mode,"same-origin");
+    assert.equal(request.referrerPolicy,"strict-origin");
     assert.equal(request.redirect,"error");
     assert.equal(request.cache,"no-store");
     assert.equal(request.headers["X-Cyanrex-Platform-Request"],"1");

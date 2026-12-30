@@ -6,6 +6,7 @@ import { id } from "./reviewBrowserFixture.mjs";
 import { active, open, requests, sha256, states } from "./reviewFilePanel.mjs";
 import { reachable } from "./platformMobile.mjs";
 import { card, file, source, original, part, digest } from "./helpers/fileHandoff.mjs";
+import { setupReadback } from "./helpers/fileReadback.mjs";
 import { labels } from "../../engine/src/platform_http/review/ui/file-labels.js";
 
 const code = n => new Response("{}", { status: n });
@@ -48,6 +49,7 @@ for (const [index, locale] of locales.entries()) {
     for (const button of ["#files-cancel","#files-confirm","#files-close"]) await reachable(page.locator(button));
     await page.keyboard.press("Escape");
     await states(page,"available");
+    assert.ok(await page.locator("#download-original").evaluate(button=>button===document.activeElement));
     await page.click("#files-close");
     assert.equal(await page.inputValue("#message-text"), "draft remains private");
     assert.deepEqual(requests(calls), ["files/list","files/status"]);
@@ -73,8 +75,56 @@ test("opening a multi-item library never preselects a private first item and can
     assert.equal(await page.locator("#snapshot-choice option").count(),0);
     await page.keyboard.press("Escape");
     await states(page,"empty");
+    assert.ok(await page.locator("#snapshot-input").evaluate(input=>input===document.activeElement));
   }
   assert.deepEqual(requests(calls),["files/list"]);
+});
+
+test("a snapshot chosen before closing the panel stays unread after reopening the same discussion", async t => {
+  const { page, calls } = await open(t, { owner: true, documents: [] });
+  await states(page, "empty");
+  const snapshot = file("reading.cyanrex", Buffer.from(JSON.stringify(source)));
+  const [late] = await Promise.all([page.waitForEvent("filechooser"), page.click("#snapshot-input")]);
+  await page.click("#files-close");
+  await page.click("#thread-files");
+  await states(page, "empty");
+  await page.evaluate(() => {
+    const read = File.prototype.arrayBuffer;
+    window.snapshotReads = 0;
+    File.prototype.arrayBuffer = function () { window.snapshotReads++; return read.call(this); };
+  });
+  await late.setFiles(snapshot);
+  assert.equal(await page.evaluate(() => window.snapshotReads), 0);
+  assert.equal(await page.getAttribute("#files-state", "data-state"), "empty");
+  assert.equal(await page.locator("#snapshot-choice option").count(), 0);
+  assert.equal(await page.inputValue("#snapshot-input"), "");
+  assert.equal(await page.inputValue("#message-text"), "draft remains private");
+  await page.setInputFiles("#snapshot-input", snapshot);
+  await states(page, "select");
+  assert.equal(await page.evaluate(() => window.snapshotReads), 1);
+  assert.equal(await page.inputValue("#snapshot-choice"), "");
+  assert.ok(await page.isDisabled("#snapshot-preview"));
+  assert.deepEqual(requests(calls), ["files/list", "files/list"]);
+});
+
+test("a pending original choice expires even after returning to the same card", async t => {
+  const first = { ...card, entries: [{ ...card.entries[0], name: "First.bin" }] };
+  const { page, calls } = await open(t, { owner: true, documents: [first, card], replies: {
+    "files/status": ({ thread, snapshot_id }) => ({ thread, snapshot_id, state: "snapshot", expires_at: 2100000000 }),
+  } });
+  await states(page, "snapshot");
+  const [late] = await Promise.all([page.waitForEvent("filechooser"), page.click("#original-input")]);
+  for (const [index, doc] of [[0, first], [1, card]]) {
+    await page.selectOption("#files-list", { index });
+    await page.locator("#file-name").filter({ hasText: doc.entries[0].name }).waitFor();
+    await states(page, "snapshot");
+  }
+  await late.setFiles(file("old.bin", original));
+  assert.ok(await page.isDisabled("#prepare-upload"));
+  assert.equal(await page.inputValue("#original-input"), "");
+  await page.setInputFiles("#original-input", file("current.bin", original));
+  assert.ok(await page.isEnabled("#prepare-upload"));
+  assert.deepEqual(requests(calls), ["files/list", "files/status", "files/status", "files/status"]);
 });
 
 test("a delayed list change cannot replace a pending download confirmation", async t => {
@@ -155,6 +205,37 @@ for (const status of [401, 403]) {
   });
 }
 
+test("refresh after a failed change keeps the chosen card even when the next list temporarily omits it", async t => {
+  const first={...card,entries:[{...card.entries[0],name:"First.bin"}]};
+  let missing=false, fail=true;
+  const {page,calls}=await open(t,{replies:{
+    "files/list":thread=>({thread,cards:[first,card].map((doc,i)=>({
+      snapshot_id:id(30+i),snapshot:JSON.stringify(doc),
+    })).slice(missing?1:0)}),
+    "files/status":({thread,snapshot_id})=>fail && snapshot_id===id(30)?code(503):active(thread,snapshot_id),
+  }});
+  await states(page,"available");
+  assert.equal(await page.inputValue("#files-list"),id(31));
+  await page.selectOption("#files-list",id(30));
+  await states(page,"failed");
+  assert.equal(await page.textContent("#file-name"),"");
+  missing=true;
+  fail=false;
+  for (let i=0;i<2;i++) {
+    await page.click("#files-refresh");
+    await states(page,"denied");
+    assert.ok(await page.isHidden("#download-original"));
+    assert.equal(await page.textContent("#file-name"),"");
+  }
+  missing=false;
+  await page.click("#files-refresh");
+  await states(page,"available");
+  assert.equal(await page.inputValue("#files-list"),id(30));
+  assert.equal(await page.textContent("#file-name"),"First.bin");
+  assert.deepEqual(calls.filter(x=>x.action==="files/status").map(x=>x.data.snapshot_id),[id(31),id(30),id(30)]);
+  assert.deepEqual(requests(calls),["files/list","files/status","files/status","files/list","files/list","files/list","files/status"]);
+});
+
 test("the last version must not silently replace a failed selection", async t => {
   let revoked = false;
   const { page, calls } = await open(t, { documents:[card, { ...card, title: "Latest" }], replies:{
@@ -201,15 +282,32 @@ test("only the inspected selection is sent once, then a lost reply requires a fr
   assert.deepEqual(requests(calls),["files/list","files/send"]);
 });
 
-test("a 20 GiB card needs a streaming destination and never fetches bytes before confirmation", async t => {
-  const document = { ...card, entries:[{...card.entries[0], bytes:20 * 1024 ** 3}] };
-  const { page, calls } = await open(t,{documents:[document],locale:"zh-CN",width:360});
-  await states(page,"available");
-  assert.match(await page.textContent("#file-bytes"), /20 GiB/);
+const largeCard = { ...card, entries:[{...card.entries[0], bytes:20 * 1024 ** 3}] };
+
+test("an unmodified browser offers a large original only with a streaming destination", async t => {
+  const {page,calls}=await open(t,{documents:[largeCard],locale:"zh-CN",width:360});
+  const supported=await page.evaluate(()=>typeof window.showDirectoryPicker==="function");
+  await states(page,supported?"available":"needsPicker");
+  assert.equal(await page.isVisible("#pick-destination"),supported);
+  assert.equal(await page.isVisible("#file-settings"),supported);
   assert.ok(await page.isHidden("#download-original"));
-  await page.evaluate(() => {
+  assert.ok(await page.isVisible("#save-snapshot"));
+  assert.deepEqual(requests(calls),["files/list","files/status"]);
+});
+
+// The panel evaluates support on entry, before the first folder action.
+async function openWithPicker(t, options, install, settings) {
+  const ui=await open(t,{...options,beforeFiles:page=>page.evaluate(install,settings)});
+  await states(ui.page,"available");
+  return ui;
+}
+
+test("a 20 GiB card needs a streaming destination and never fetches bytes before confirmation", async t => {
+  const {page,calls}=await openWithPicker(t,{documents:[largeCard],locale:"zh-CN",width:360},() => {
     window.showDirectoryPicker = async () => { throw new DOMException("cancelled", "AbortError"); };
   });
+  assert.match(await page.textContent("#file-bytes"), /20 GiB/);
+  assert.ok(await page.isHidden("#download-original"));
   await page.click("#pick-destination");
   await states(page,"stopped");
   assert.ok(await page.isHidden("#files-confirm"));
@@ -223,10 +321,8 @@ test("a 20 GiB card needs a streaming destination and never fetches bytes before
 
 for (const [index, locale] of locales.entries()) {
   test("optional resume is off until chosen and cancellation never opens or writes a file · "+locale,async t=>{
-    const { page,calls }=await open(t,{locale,width:[320,360,375,412][index]});
-    await states(page,"available");
     const dir="专用保存目录".repeat(24);
-    await page.evaluate(name=>{
+    const {page,calls}=await openWithPicker(t,{locale,width:[320,360,375,412][index]},name=>{
       window.folderCalls=[];
       window.showSaveFilePicker=()=>{throw Error("save picker may truncate");};
       window.showDirectoryPicker=async opts=>({
@@ -255,6 +351,7 @@ for (const [index, locale] of locales.entries()) {
     await inside(page);
     await page.keyboard.press("Escape");
     await states(page,"available");
+    assert.ok(await page.locator("#file-settings summary").evaluate(control=>control===document.activeElement));
     assert.ok(!(await page.isChecked("#keep-progress")));
     assert.equal(await page.inputValue("#output-name"),"");
     assert.deepEqual(await page.evaluate(()=>window.folderCalls),[["readwrite","纪要.bin",false]]);
@@ -265,9 +362,7 @@ for (const [index, locale] of locales.entries()) {
 for (const pagehide of [false,true]) {
   test("a late folder selection cannot read files or revive a closed confirmation · "+
     (pagehide?"pagehide":"close"),async t=>{
-    const {page,calls}=await open(t,{width:375});
-    await states(page,"available");
-    await page.evaluate(()=>{
+    const {page,calls}=await openWithPicker(t,{width:375},()=>{
       window.lookups=0;
       window.showDirectoryPicker=()=>new Promise(resolve=>{
         window.finishPick=()=>resolve({
@@ -309,9 +404,7 @@ for (const pagehide of [false,true]) {
 }
 
 test("reject nonempty local outputs before asking for a download or creating progress",async t=>{
-  const {page,calls}=await open(t);
-  await states(page,"available");
-  await page.evaluate(()=>{
+  const {page,calls}=await openWithPicker(t,{},()=>{
     window.touched=0;
     window.showDirectoryPicker=async()=>({name:"local",
       getFileHandle:async(name,opts)=>{
@@ -330,10 +423,28 @@ test("reject nonempty local outputs before asking for a download or creating pro
   assert.deepEqual(requests(calls),["files/list","files/status"]);
 });
 
+test("a same-named subdirectory keeps the typed filename available for correction",async t=>{
+  const {page,calls}=await openWithPicker(t,{locale:"zh-CN",width:320},()=>{
+    window.showDirectoryPicker=async()=>({name:"sample",getFileHandle:async()=>{
+      throw new DOMException("Private local path","TypeMismatchError");
+    }});
+  });
+  await page.click("#file-settings summary");
+  await page.fill("#output-name","纪要.pdf");
+  await page.click("#pick-destination");
+  await states(page,"occupied");
+  assert.equal(await page.inputValue("#output-name"),"纪要.pdf");
+  assert.ok(await page.locator("#output-name").evaluate(input=>input===document.activeElement));
+  assert.ok(!(await page.innerText("#files-panel")).includes("Private local path"));
+  assert.ok(await page.isHidden("#files-confirm"));
+  assert.deepEqual(requests(calls),["files/list","files/status"]);
+});
+
 test("an invalid local name never calls a picker, retains the input for correction and clears on dismissal", async t=>{
-  const {page,calls}=await open(t,{width:320,locale:"zh-CN"});
-  await states(page,"available");
-  await page.evaluate(()=>{window.picks=0;window.showDirectoryPicker=async()=>{window.picks++;};});
+  const {page,calls}=await openWithPicker(t,{width:320,locale:"zh-CN"},()=>{
+    window.picks=0;
+    window.showDirectoryPicker=async()=>{window.picks++;};
+  });
   await page.tap("#file-settings summary");
   await page.fill("#output-name","../personal");
   await page.tap("#pick-destination");
@@ -359,20 +470,23 @@ test("the owner sees the locally computed whole digest before first upload and i
   assert.ok(await page.isVisible("#file-sha"));
   await page.tap("#files-cancel");
   await states(page,"snapshot");
+  assert.ok(await page.locator("#original-input").evaluate(input=>input===document.activeElement));
   assert.equal(await page.textContent("#file-sha"),"");
   assert.deepEqual(requests(calls),["files/list","files/status"]);
 });
 
 
 // The synthetic server always sends the right bytes. Only the local writer
-// changes a byte or pauses a read after a real origin-private file commit.
+// changes a byte or pauses a read after the local file has been committed.
 for (const fault of ["corrupt","stop","ok"]) {
   test("direct save checks local bytes after commit before reporting success · "+fault,async t=>{
     const bytes=Buffer.from("shared minutes");
     const hash=digest(bytes).toString("hex");
     const doc={...card,entries:[{name:"minutes.txt",bytes:bytes.length,
       chunksSha256:digest(digest(bytes)).toString("hex"),note:""}]};
-    const {page,calls}=await open(t,{width:320,locale:"zh-CN",documents:[doc],replies:{
+    let output;
+    const {page,calls}=await open(t,{width:320,locale:"zh-CN",documents:[doc],
+      beforeFiles:async page=>{ output=await setupReadback(t,page,fault,bytes); },replies:{
       "files/status":({thread,snapshot_id})=>({...active(thread,snapshot_id),sha256:hash}),
       "files/manifest":({thread,snapshot_id})=>({
         thread,snapshot_id,sha256:hash,expires_at:2100000000,file_id:id(75),version_id:id(76),chunk_sha256:[hash],
@@ -385,48 +499,12 @@ for (const fault of ["corrupt","stop","ok"]) {
       }}),
     }});
     await states(page,"available");
-    await page.evaluate(async fault=>{
-      const dir=await navigator.storage.getDirectory();
-      const get=dir.getFileHandle.bind(dir);
-      window.localReads=0;
-      window.showDirectoryPicker=async()=>dir;
-      dir.getFileHandle=async(...args)=>{
-        const file=await get(...args);
-        const create=file.createWritable.bind(file);
-        file.createWritable=async options=>{
-          const stream=await create(options);
-          const write=stream.write.bind(stream);
-          stream.write=async bytes=>{
-            const copy=bytes.slice();
-            if (fault==="corrupt") copy[copy.length-1]^=1;
-            return write(copy);
-          };
-          return stream;
-        };
-        const open=file.getFile.bind(file);
-        file.getFile=async()=>{
-          const saved=await open();
-          const slice=saved.slice.bind(saved);
-          saved.slice=(...range)=>{
-            const piece=slice(...range);
-            const read=piece.arrayBuffer.bind(piece);
-            piece.arrayBuffer=async()=>{
-              window.localReads++;
-              if (fault==="stop") await new Promise(resolve=>{window.finishRead=resolve;});
-              return read();
-            };
-            return piece;
-          };
-          return saved;
-        };
-        return file;
-      };
-    },fault);
     await page.tap("#file-settings summary");
     await page.fill("#output-name","received.txt");
     await page.tap("#pick-destination");
     await states(page,"confirm-download");
     await page.tap("#files-confirm");
+    await output.commit();
     if(fault==="stop") {
       await page.waitForFunction(()=>typeof window.finishRead==="function" ||
         document.querySelector("#files-state").dataset.state==="saved");
@@ -439,12 +517,48 @@ for (const fault of ["corrupt","stop","ok"]) {
       document.querySelector("#files-state").dataset.state));
     assert.equal(await page.getAttribute("#files-state","data-state"),fault==="ok"?"saved":"checkSavedFailed");
     assert.equal(await page.evaluate(()=>window.localReads),1);
-    assert.equal(await page.evaluate(async()=>{
-      const folder=await navigator.storage.getDirectory();
-      return (await (await folder.getFileHandle("received.txt")).getFile()).size;
-    }),bytes.length);
+    await output.verify();
     assert.deepEqual(requests(calls),["files/list","files/status","files/manifest","files/chunk","files/status"]);
     assert.equal(await page.locator("#files-state[data-warning]").count(),fault==="ok"?0:1);
+    await inside(page);
+  });
+}
+
+const originalReplies = {
+  "files/manifest":({thread,snapshot_id,sha256})=>({
+    thread,snapshot_id,sha256,expires_at:2100000000,file_id:id(75),version_id:id(76),
+    chunk_sha256:[original.subarray(0,part),original.subarray(part)].map(bytes=>digest(bytes).toString("hex")),
+  }),
+};
+
+for (const [index,locale] of locales.entries()) {
+  test("an existing file in place of the resume directory explains which folder to change · "+locale,async t=>{
+    const {page,calls}=await openWithPicker(t,{width:320,locale,replies:originalReplies},()=>{
+      window.lookups=[];
+      window.showDirectoryPicker=async()=>({name:"sample",
+        async getFileHandle(name,options){
+          window.lookups.push(["file",name,!!options?.create]);
+          throw new DOMException("missing","NotFoundError");
+        },
+        async getDirectoryHandle(name,options){
+          window.lookups.push(["folder",name,!!options?.create]);
+          throw new DOMException("private local file","TypeMismatchError");
+        },
+      });
+    });
+    await page.tap("#file-settings summary");
+    await page.fill("#output-name","notes.txt");
+    await page.check("#keep-progress");
+    await page.tap("#pick-destination");
+    await states(page,"confirm-progress");
+    assert.deepEqual(await page.evaluate(()=>window.lookups),[["file","notes.txt",false]]);
+    await page.tap("#files-confirm");
+    await page.locator("#files-state[data-warning]").waitFor();
+    assert.equal(await page.getAttribute("#files-state","data-state"),"partsOccupied");
+    assert.equal(await page.innerText("#files-state"),labels.partsOccupied[index]);
+    assert.doesNotMatch(await page.innerText("#files-panel"),/private local file/);
+    assert.deepEqual(await page.evaluate(()=>window.lookups),[["file","notes.txt",false],["folder","Cyanrex-parts",true]]);
+    assert.deepEqual(requests(calls),["files/list","files/status","files/manifest"]);
     await inside(page);
   });
 }
@@ -456,14 +570,7 @@ for (const [failure,reason,locale] of [
   ["NotFoundError","folderGone","zh-Hant"],
 ]) {
   test("a local write error stops before the first chunk and explains the next step · "+failure,async t=>{
-    const {page,calls}=await open(t,{locale,width:320,replies:{
-      "files/manifest":({thread,snapshot_id,sha256})=>({
-        thread,snapshot_id,sha256,expires_at:2100000000,file_id:id(75),version_id:id(76),
-        chunk_sha256:[original.subarray(0,part),original.subarray(part)].map(bytes=>digest(bytes).toString("hex")),
-      }),
-    }});
-    await states(page,"available");
-    await page.evaluate(kind=>{
+    const {page,calls}=await openWithPicker(t,{locale,width:320,replies:originalReplies},kind=>{
       window.showDirectoryPicker=async()=>({name:"temporary",
         async getFileHandle(name,options){
           if(!options?.create) throw new DOMException("none","NotFoundError");

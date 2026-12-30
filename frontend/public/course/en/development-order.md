@@ -87,7 +87,9 @@ Can each group retain its own membership and history while sharing one mutually 
 
 While devices are unavailable, revisit the stage 3 discussion. **Locally checked** shortcuts show one share’s formal activity, first unread reply, two originals, context and unsent draft. The [date prototype](review-http.md#conversations-and-message-history) distinguishes explicit dates for copy and room access. If one item has two dates, the reader can change just that choice. Other untouched dates remain available for revision. Readers can check other loaded messages containing the same wording and come back to the same choice. The preview changes the on-page reply only after explicit action.
 
-**Next question.** If an item is renamed, a third position appears or someone adds a condition elsewhere, can a reader identify which statements belong together, correct one decision and retain both the other work and the original sources? Check whether people understand the scope before evaluating [delegated resumption](next-architecture.md). Neither chat nor a summary supplies a formal decision. Stage 6 still needs two physical devices.
+**Local verification in 0.9.2.** In 63 synthetic messages with three proposed deadlines, readers can find two originals by their wording and keep a third as a reference. Searching for “sign-off” can surface a condition even if the writer used “Submission” in place of “Copy”. The reference stays out of the date preview. Search, comparison and the unsent reply last only for this opening.
+
+**Next question.** Can first-time readers tell which two statements shaped the preview, which one was a reference and what reached the other party? We have no user study showing that readers distinguish “pending sign-off” from a confirmed Friday deadline. Check that distinction before assessing [delegated resumption](next-architecture.md). Neither chat nor a summary supplies a formal decision. Stage 6 still needs two physical devices.
 
 | Order | When to start and what to demonstrate |
 | --- | --- |

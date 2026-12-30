@@ -6,12 +6,32 @@ import { blockSize, checkManifest, confirmTransfer, inspectOriginal, oneSnapshot
   readBlock, readSnapshot, receiveOriginal, valid } from "./file-reference.js";
 import { browserName, browserOutput, handoff, localName, openOriginal, pickDestination, progressFolder } from "./file-output.js";
 
+// A chooser can complete after its card, or the entire panel, has been replaced.
+// A cleared value alone leaves the native input eligible for that late change.
+// Listen on the panel so retired inputs no longer have a path to this session.
+function filePickers(panel, el, importSnapshot, canAttach) {
+  const prepare = el("prepare-upload");
+  const original = () => el("original-input").files[0];
+  panel.addEventListener("change", ({ target }) => {
+    if (target === el("snapshot-input")) importSnapshot(target.files[0]);
+    if (target === el("original-input")) prepare.disabled = !original() || !canAttach();
+  });
+  function reset() {
+    for (const id of ["original-input", "snapshot-input"]) {
+      const input = el(id);
+      input.value = "";
+      input.replaceWith(input.cloneNode(false));
+    }
+    prepare.disabled = true;
+  }
+  return { original, reset };
+}
+
 export function filePanel({el,locale,node,show,expire}) {
   const panel = el("files-panel"), trigger = node("button"), state = el("files-state");
   const t = key => labels[key][locale.selectedIndex];
   const click = (id,fn) => el(id).addEventListener("click",fn);
   const update = (id,text) => { el(id).textContent = text ?? ""; };
-  const input = el("snapshot-input"), original = el("original-input");
   const list = el("files-list"), choice = el("snapshot-choice");
   const actions = session => fileActions(session, typeof window.showDirectoryPicker === "function");
   trigger.id = "thread-files";
@@ -32,6 +52,7 @@ export function filePanel({el,locale,node,show,expire}) {
     released() { trigger.disabled = !bound; },
   });
   const { start } = jobs;
+  const pickers = filePickers(panel, el, importSnapshot, () => available(current)?.attach);
 
   function available(session) {
     if (!session || !live(session) || session.pending || session.local || jobs.active) return null;
@@ -43,9 +64,7 @@ export function filePanel({el,locale,node,show,expire}) {
     el("keep-progress").checked=false;
     el("output-name").value="";
     el("output-name").placeholder="";
-    original.value = "";
-    input.value = "";
-    el("prepare-upload").disabled = true;
+    pickers.reset();
     choice.replaceChildren();
     el("snapshot-preview").disabled = true;
   }
@@ -154,19 +173,17 @@ export function filePanel({el,locale,node,show,expire}) {
   function select(s,id,refresh) {
     start(s,"loading",async signal => {
       const cards = refresh ? await s.api.list(signal) : s.cards;
-      // A failed download drops all prior permissions. A refresh may only
-      // reselect the same reference, never silently switch to a newer one.
+      // Keep only the requested ID through a failed read. A refresh must
+      // recheck that exact card, even if it disappeared from an earlier list.
       const card = id ? cards.find(item=>item.id===id) : cards.at(-1);
-      if (id && !card) {
-        s.selected = undefined;
-        throw Error("denied");
-      }
+      if (id && !card) throw Error("denied");
+      s.selected=card?.id;
       const status = card && await availability(s,card.id,signal,refresh);
       return () => showCards(s,cards,card,status);
     });
   }
   function ask(s,action,button,place,execute,preview) {
-    s.pending = {card:s.card,place,execute,consume:confirmTransfer(s.card,place)};
+    s.pending = {action,card:s.card,place,execute,consume:confirmTransfer(s.card,place)};
     clearInputs();
     s.local = undefined;
     controls("files-confirm","files-cancel",place && "file-destination",action==="allow" && "file-expiry");
@@ -203,11 +220,24 @@ export function filePanel({el,locale,node,show,expire}) {
     if (available(current)) select(current, list.value, false);
     else if (current?.card) list.value = current.card.id;
   });
-  const cancel = () => {
-    if (jobs.active) stop();
-    else if (current?.pending || current?.local) idle(current);
-    else dismiss();
-  };
+  function cancel() {
+    if (jobs.active) return stop();
+    if (!current?.pending && !current?.local) return dismiss();
+    const {action,place}=current.pending ?? {};
+    idle(current);
+    // Resetting the panel replaces file inputs and can collapse the folder
+    // settings. Return to a visible entry point, never a retired confirmation.
+    let target;
+    if (place?.target && !el("file-settings").hidden) {
+      const settings=el("file-settings");
+      target=settings.open ? el("pick-destination") : settings.querySelector("summary");
+    } else {
+      const id={send:"snapshot-input",upload:"original-input",download:"download-original",
+        allow:"allow-original",revoke:"revoke-original"}[action] ?? "snapshot-input";
+      target=el(id);
+    }
+    (target.closest("[hidden]") ? state : target).focus();
+  }
   panel.addEventListener("cancel",event=>{event.preventDefault();cancel();});
   click("files-cancel",cancel);
   click("files-confirm",() => {
@@ -217,8 +247,8 @@ export function filePanel({el,locale,node,show,expire}) {
     pending.execute();
   });
 
-  input.addEventListener("change",() => {
-    const s = current, file = input.files[0];
+  function importSnapshot(file) {
+    const s = current;
     if (!file || !available(s)?.add) return;
     start(s,"import",async signal => {
       const doc = await readSnapshot(file,signal);
@@ -241,7 +271,7 @@ export function filePanel({el,locale,node,show,expire}) {
         choice.focus();
       };
     });
-  });
+  }
   choice.addEventListener("change",()=>{ el("snapshot-preview").disabled=!choice.value; });
   click("snapshot-preview",() => {
     const s=current;
@@ -267,9 +297,8 @@ export function filePanel({el,locale,node,show,expire}) {
     show("snapshot-handoff",true);
   });
 
-  original.addEventListener("change",()=>{el("prepare-upload").disabled = !original.files[0];});
   click("prepare-upload",()=>{
-    const s=current, file=original.files[0];
+    const s=current, file=pickers.original();
     if (!file || !available(s)?.attach) return;
     const resume=s.status.state==="reserved";
     start(s,"check",async (signal,task)=>{
@@ -327,7 +356,12 @@ export function filePanel({el,locale,node,show,expire}) {
       let progressStore;
       if (place.keep) {
         signal.throwIfAborted();
-        const directory=await place.target.getDirectoryHandle(progressFolder,{create:true});
+        let directory;
+        try { directory=await place.target.getDirectoryHandle(progressFolder,{create:true}); }
+        catch (error) {
+          if (error?.name==="TypeMismatchError") throw Error("partsOccupied");
+          throw error;
+        }
         progressStore=await s.api.prepareProgress(card,manifest,{...place,directory},signal,verify);
       }
       const output=place.target ? await openOriginal(place,signal,card.entry,manifest,n=>{

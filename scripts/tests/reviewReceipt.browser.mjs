@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mobileViewport, reachable } from "./platformMobile.mjs";
 import { checkReviewFields, checkReviewErrors, checkBlankReview, checkLargeVerdicts, checkReviewKeyboardError,
-  checkMailboxSpeech, checkZoomedKeyboardErrors, checkReviewMetadata } from "./helpers/reviewDocumentAccess.mjs";
+  checkMailboxSpeech, checkZoomedKeyboardErrors, checkReviewMetadata, checkLongPreview, checkAttachmentOpening,
+  meetingNotes, minutes, checkOpinionLanguage } from "./helpers/reviewDocumentAccess.mjs";
 import { accepted, choice, entry, id, markup, opinion, pageUrl, pin, receipt, sent, setup, task, work }
   from "./reviewBrowserFixture.mjs";
 
@@ -14,6 +15,13 @@ test("double text keeps long errors and the editor together above a narrow keybo
 test("mailbox actions announce the revision and peer without reading receipt identifiers", checkMailboxSpeech);
 test("double text keeps every review choice readable at 320px", checkLargeVerdicts);
 test("narrow review cards keep metadata words intact and wide cards pair labels with values", checkReviewMetadata);
+for (const width of [320, 390, 1440]) {
+  test("long opinion preview opens at the verdict and first sentence · " + width, t => checkLongPreview(t, width));
+}
+test("expanding an attachment at the bottom reveals its opening without taking keyboard focus", checkAttachmentOpening);
+for (const view of ["preview", "opinion"]) {
+  test("language changes preserve the last line of a long " + view, t => checkOpinionLanguage(t, view));
+}
 
 test("Traditional Chinese receipt language switches keep the original receipt and send no request", async t => {
   const {page, calls, fits} = await setup(t, {}, "zh-Hant", 320);
@@ -437,17 +445,6 @@ test("plain text preserves the first Unicode character and distinguishes empty b
   assert.deepEqual(await page.locator("#inputs pre").allTextContents(), ["\uFEFF", "\uFEFFMinutes"]);
   assert.equal(await page.locator("#inputs details:nth-child(2) .hint").textContent(), "Empty file");
 });
-
-const minutes = "社区图书馆 · 读书会\n\t" + markup + "\n" + "阅读区安排与志愿者分组。\n".repeat(64);
-function meetingNotes() {
-  const inputs = [pin(10, minutes), pin(12, "讨论提纲\n" + minutes), pin(14, "后续安排")];
-  const workspace = { authority_id: id(30), workspace_id: id(31) };
-  const payload = inputs.map(({ artifact_id, revision_id, sha256 }, index) => ({
-    kind: "text", language: "plaintext", filename: ["纪要.txt", "提纲.txt", "安排.txt"][index],
-    artifact: { artifact_id, revision_id, sha256, workspace },
-  }));
-  return { ...work, inputs, manifest: { schema_version: 1, title: work.title, payload } };
-}
 
 test("opening a document puts readable text before optional IDs and keeps both reading positions across languages", async t => {
   const doc = meetingNotes();

@@ -124,6 +124,45 @@ layoutTest("touch drafts use native composition, survive a shorter viewport and 
   assert.deepEqual((await f.export()).payload, [{ ...draft.payload[0], text: "改过的正文", revision: draft.payload[0].revision + 1 }]);
 }, touchscreen);
 
+for (const action of ["cancel", "exceed the byte limit"]) {
+  layoutTest(`touch edits that ${action} discard only the IME preview`, async f => {
+    const { page } = f;
+    await page.getByTestId("task-payload-add").tap();
+    const body = page.getByTestId("editor-text");
+    const source = action === "cancel" ? "旧稿\n第二段" : "旧" + "a".repeat(256 * 1024 - 5);
+    await body.fill(source);
+    const [original] = (await f.export()).payload;
+    assert.ok(original.text === source);
+    await body.focus();
+    await body.evaluate(node => node.setSelectionRange(0, 1, "backward"));
+    const ime = await page.context().newCDPSession(page);
+    const compose = text => ime.send("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length });
+    try {
+      await compose("jy");
+      assert.equal((await body.inputValue()).slice(0, 2), "jy");
+      if (action === "cancel") await compose("");
+      else {
+        await ime.send("Input.insertText", { text: "纪要" });
+        await page.locator(".editor-notice[role=alert]").waitFor();
+      }
+      assert.ok((await body.inputValue()) === source, "the original selection survives");
+      assert.deepEqual(await body.evaluate(node => [node === document.activeElement,
+        node.selectionStart, node.selectionEnd, node.selectionDirection]), [true, 0, 1, "backward"]);
+      const [unchanged] = (await f.export()).payload;
+      assert.ok(unchanged.text === source);
+      assert.equal(unchanged.revision, original.revision);
+      await body.focus();
+      await compose("x");
+      await compose("xin");
+      await ime.send("Input.insertText", { text: "新" });
+      assert.equal(await page.locator(".editor-notice[role=alert]").count(), 0);
+      const [converted] = (await f.export()).payload;
+      assert.ok(converted.text === "新" + source.slice(1));
+      assert.equal(converted.revision, original.revision + 1, "one conversion makes one revision");
+    } finally { await ime.detach(); }
+  }, touchscreen);
+}
+
 layoutTest("touch input keeps a draft across all six locales and a stalled Monaco startup", async f => {
   const { page } = f;
   await page.getByTestId("task-payload-add").tap();

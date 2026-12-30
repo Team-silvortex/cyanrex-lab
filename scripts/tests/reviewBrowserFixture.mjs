@@ -1,10 +1,10 @@
-// Real Chrome and the shipped CSP, with synthetic replies for non-happy paths.
+// The shipped CSP in a real browser, with synthetic replies for non-happy paths.
 // reviewReceipt.live.mjs covers the separate two-Session Axum/SQL acceptance.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { after, before } from "node:test";
-import { pathToFileURL } from "node:url";
+import { launchClientBrowser } from "../../frontend/tests/helpers/clientBrowser.mjs";
 import { coldScriptLimits, receiptScripts, fileScripts, scriptSource } from "./reviewPageAssets.mjs";
 
 const root = new URL("../../engine/src/platform_http/review/", import.meta.url);
@@ -41,16 +41,13 @@ const fileAssets = new Map([
 ]);
 
 let browser;
-before(async () => {
-  const { chromium } = await import(pathToFileURL(process.env.CYANREX_PLAYWRIGHT_MODULE));
-  browser = await chromium.launch({ executablePath: process.env.CYANREX_CHROMIUM_PATH });
-});
+before(async () => { browser = await launchClientBrowser(); });
 after(async () => browser?.close());
 
 async function setup(t, replies, locale = "en", width = 390, listed = false, threads = false, messages = false,
   live = false, workspace = false, files = false) {
   const context = await browser.newContext({ viewport: { width, height: 812 }, locale, serviceWorkers: "block",
-    isMobile: width <= 500, hasTouch: width <= 500 });
+    isMobile: width <= 500 && browser.browserType().name() !== "firefox", hasTouch: width <= 500 });
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
   const csp = (await readFile(new URL("ui.rs", root), "utf8")).match(/const POLICY: &str = "([^"]+)";/)[1];
@@ -92,6 +89,8 @@ async function setup(t, replies, locale = "en", width = 390, listed = false, thr
     const action = url.pathname.slice(api.length);
     if (!url.pathname.startsWith(api) || req.method() !== "POST" || !Object.hasOwn(replies, action)
       || headers.origin !== origin || headers["x-cyanrex-platform-request"] !== "1") return invalid();
+    // The file client must never send the document path, even on a same-origin POST.
+    if (action.startsWith("files/") && headers.referer != null && headers.referer !== origin + "/") return invalid();
     const data = req.postDataJSON();
     calls.push({ action, data });
     const result = await replies[action](data);

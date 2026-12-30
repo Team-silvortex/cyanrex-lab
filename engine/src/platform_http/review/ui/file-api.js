@@ -68,9 +68,11 @@ async function call(send,route,payload,signal,bytes,expected) {
   const timer = setTimeout(abort,route === "publish" ? 1800000 : 60000);
   let response;
   try {
+    // Firefox and WebKit can also suppress the required POST Origin with
+    // no-referrer. Send at most the site origin, never the document path.
     response = await send("/platform/v1/reviews/files/"+route,{
       method:"POST",headers,body:bytes ?? JSON.stringify(payload),signal:controller.signal,
-      mode:"same-origin",credentials:"same-origin",referrerPolicy:"no-referrer",redirect:"error",cache:"no-store",
+      mode:"same-origin",credentials:"same-origin",referrerPolicy:"strict-origin",redirect:"error",cache:"no-store",
     });
     controller.signal.throwIfAborted();
     if ([401,403,404].includes(response.status)) throw Error("denied");

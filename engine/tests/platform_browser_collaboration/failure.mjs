@@ -3,7 +3,7 @@
 const labels = new Map([
   ["collaboration", ""], ["files", ""], ["fileScale", ""],
   ["library", "-library"], ["localHandoff", "-handoff"], ["personalBrowser", "-profile"],
-  ["editions", "-editions"],
+  ["editions", "-editions"], ["reference", "-reference"],
 ]);
 
 export function failurePoint(error) {

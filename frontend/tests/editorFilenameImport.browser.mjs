@@ -18,6 +18,87 @@ async function confirmReplacement(page, reset, filename, text) {
   await confirmation(page).waitFor({ state: "detached" });
 }
 
+for (const field of ["task-title", "editor-filename"]) {
+  for (const result of ["canceled", "refused"]) {
+    test(`a ${result} IME replacement preserves the ${field} selection and revision`, async () => {
+      const f = await setupTask(browser, { touch: true, viewport: { width: 360, height: 740 } });
+      try {
+        const { page } = f;
+        const title = field === "task-title";
+        const draft = taskDraft([textItem("minutes", { filename: "旧稿.txt", revision: 7 })], "旧" + "a".repeat(251));
+        await f.import(draft);
+        const input = page.getByTestId(field);
+        const original = title ? draft.title : draft.payload[0].filename;
+        await input.focus();
+        await input.evaluate(el => el.setSelectionRange(0, 1, "backward"));
+        const ime = await page.context().newCDPSession(page);
+        const compose = text => ime.send("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length });
+        try {
+          await compose("jy");
+          assert.equal((await input.inputValue()).slice(0, 2), "jy");
+          if (result === "canceled") await compose("");
+          else {
+            await ime.send("Input.insertText", { text: title ? "纪要" : "/" });
+            await page.locator(title ? ".task-draft-notice[role=alert]" : ".editor-notice[role=alert]").waitFor();
+          }
+          assert.equal(await input.inputValue(), original);
+          assert.deepEqual(await input.evaluate(el => [el === document.activeElement,
+            el.selectionStart, el.selectionEnd, el.selectionDirection]), [true, 0, 1, "backward"]);
+          assert.deepEqual(await f.export(), draft);
+          await input.focus();
+          await compose("x");
+          await compose("xin");
+          await ime.send("Input.insertText", { text: "新" });
+        } finally { await ime.detach(); }
+        const changed = "新" + original.slice(1);
+        assert.deepEqual(await f.export(), title ? { ...draft, title: changed }
+          : taskDraft([{ ...draft.payload[0], filename: changed, revision: 8 }], draft.title));
+        await f.assertLocalOnly();
+      } finally { await f.close(); }
+    });
+  }
+}
+
+for (const [earlier, newer] of [["append", "append"], ["replace", "replace"], ["draft", "draft"],
+  ["append", "replace"], ["replace", "draft"], ["draft", "append"]]) {
+  test(`a canceled second workspace chooser supersedes the first · ${earlier} then ${newer}`, async () => {
+    const f = await setupTask(browser, { touch: true, viewport: { width: 360, height: 740 } });
+    try {
+      const { page } = f;
+      const draft = taskDraft([textItem("minutes", { text: "Reading group" })], "May");
+      await f.import(draft);
+      const pick = async which => {
+        const wait = page.waitForEvent("filechooser");
+        const button = which === "draft" ? page.locator('[data-testid="task-draft-import"] + button')
+          : which === "append" ? page.getByTestId("task-text-import-open")
+          : page.locator(".language-editor-buttons button").first();
+        await button.tap();
+        return wait;
+      };
+      const file = earlier === "draft" ? { name: "old.json", mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(taskDraft([], "April"))) }
+        : { name: "old.txt", mimeType: "text/plain", buffer: Buffer.from("April") };
+      const pending = await pick(earlier);
+      await (await pick(newer)).setFiles([]);
+      await page.getByTestId("task-title").focus();
+      await pending.setFiles(file);
+      assert.equal(await confirmation(page).count(), 0, "the obsolete choice must not open a prompt");
+      assert.ok(await page.getByTestId("task-title").evaluate(el => el === document.activeElement));
+      assert.deepEqual(await f.export(), draft);
+      await (await pick(earlier)).setFiles(file);
+      await approve(page).tap();
+      await confirmation(page).waitFor({ state: "detached" });
+      const changed = await f.export();
+      if (earlier === "draft") assert.deepEqual(changed, taskDraft([], "April"));
+      else {
+        assert.equal(changed.payload.length, earlier === "replace" ? 1 : 2);
+        assert.equal(changed.payload.at(-1).text, "April");
+      }
+      await f.assertLocalOnly();
+    } finally { await f.close(); }
+  });
+}
+
 for (const action of ["append", "replace"]) {
   test("a late text file picker cannot target a replacement · " + action, async () => {
     const f = await setupTask(browser, { touch: true, viewport: { width: 360, height: 740 } });

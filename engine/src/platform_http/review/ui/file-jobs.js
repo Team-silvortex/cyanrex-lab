@@ -24,6 +24,8 @@ function failure(error, { name, direct, keep, phase, controller }) {
   if (phase === "readback") return idle("checkSavedFailed");
   if (code === "unconfirmed") return idle(code);
   if (controller.signal.aborted || error?.name === "AbortError") return idle("stopped");
+  // A file at the reserved folder name means no progress directory was opened.
+  if (direct && keep && code === "partsOccupied") return { ...idle(code), keep: false };
   if (storage) return idle(storage);
   if (["needsPicker", "occupied", "mismatch", "portable", "wrongProgress", "badName"].includes(code)) return idle(code);
   return idle(name === "import" ? "invalid" : "failed");

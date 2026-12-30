@@ -80,6 +80,8 @@ const ASSETS: &[Asset] = &[
         "receipt-dom.js",
         "receipt-mailboxes.js",
         "receipt-dates.js",
+        "receipt-context.js",
+        "receipt-comparison.js",
         "receipt-thread-view.js",
         "receipt-decision-view.js",
     ),

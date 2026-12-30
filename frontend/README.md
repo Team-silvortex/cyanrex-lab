@@ -1,15 +1,45 @@
 # cyanrex frontend
 
-Source **0.6.0** (**2026-10-15**) includes the layouts below; see [release validation](../reports/releases/0.6.0/README.md).
-Earlier dated browser counts retain their original implementation scope.
-
 [简体中文](README.zh-CN.md)
 
 Next.js workspace for Cyanrex collaboration, with eBPF lessons as one supported use case.
+This guide describes the current source tree. The [0.6.0 validation report](../reports/releases/0.6.0/README.md)
+and dated browser counts apply only to the versions tested.
 
 Pages compose shared components and feature controllers; runtime endpoints live under `src/config/`,
 and privileged behavior remains in the Engine. See the [system architecture](../docs/en/architecture.md)
 for the complete frontend/Engine boundary.
+
+## Finding your work
+
+On both `/login` and `/dashboard`, **On this device** groups **Local draft** and **Local files**.
+Either opens in its own tab without signing in. **New task draft** opens the workspace editor.
+Download a task draft before leaving that page.
+
+On small screens the navigation menu opens over the page. Press Tab to reach the first link.
+Press Esc or choose the current page to return focus to the menu button. Tab past the last item
+to continue into the page. Use the first keyboard link to skip navigation.
+If resizing hides the focused navigation control, focus moves to the menu button or the current
+page link. Focus inside the page stays in place.
+
+In `/learn/…`, **Contents** appears when a document has at least three second-level headings.
+Choose a heading to continue there, or close the list with Esc. Use Tab and the arrow keys to read
+a table wider than the reading column. The reader skips empty translations and names the language
+it shows. If no readable source is available, the link back to the Learning Center stays visible.
+Choosing **English** or **简体中文** inside an article keeps that edition on subsequent article
+links and reloads. It leaves the workspace language alone. Bundled JSON opens in a separate tab.
+For sources outside the bundle, copy the printed repository path or expand the dotted label to see it.
+Links in bold text and named citations work like other links. Examples in code remain plain text.
+
+Run `npm run test:documents` in `frontend/` to check language fallback, chapters and parsing without
+starting the app. With the production UI running, use `npm run test:documents-browser` for reading
+or `npm run test:layout-browser` and `npm run test:learning-browser` for the wider layout and learning
+checks. Set `CYANREX_UI_BASE_URL` to the UI address
+and `CYANREX_UI_ENGINE_URL` to the build's Engine address so the browser tests can serve mock responses.
+For the sidebar keyboard checks, run
+`node --test --test-name-pattern="short desktop sidebar|leaving compact navigation|choosing the current page|crossing the sidebar" tests/taskNavigation.browser.mjs`.
+With Playwright's Firefox or WebKit installed, select `CYANREX_TASK_TEST_BROWSER=firefox` or
+`CYANREX_TASK_TEST_BROWSER=webkit` for this command and leave `CYANREX_CHROMIUM_PATH` unset.
 
 ## Local draft
 
@@ -17,9 +47,15 @@ Choose [Local draft](../docs/en/editor.md#local-draft) on `/login` or `/dashboar
 `/personal/draft.html` shares the site's origin but does not read the workspace account or call the Engine.
 The [local coordinator](src/features/tasks/localDraft/coordinator.ts) binds actions to one open revision and gives the UI a display snapshot.
 
+If a Ctrl+S or Cmd+S save fails while writing, the warning appears beside the text. Your selection
+and unsaved changes stay in the editor. If a chosen file cannot be read, pick an accessible copy.
+
 - `npm run dev` generates `public/personal/` at startup and `npm run build` generates it after the build.
-  Run `npm run build:personal` after changing the entry during development. Only the editor registers the offline worker.
-  It supplies the bundled editor document with optional supported language fragments. It caches no sign-in responses or user content.
+  Run `npm run build:personal` after changing either entry. The draft and file library register separate
+  offline workers. Each serves its own bundled page with optional supported language fragments and
+  caches no sign-in responses or user content.
+- The personal bundler resolves dependencies relative to the project. Linking `node_modules` to a
+  shared npm installation keeps the build machine's directory out of exported pages.
 - From `frontend/`, run `node scripts/build-local-draft-preview.mjs` for a separate `../out/cyanrex-local-draft.html`.
   This file needs no server or service worker and uses storage separate from the website.
 - Run `npm run test:editor-languages` for storage, coordinator, worker and translation tests. After building, run
@@ -28,7 +64,7 @@ The [local coordinator](src/features/tasks/localDraft/coordinator.ts) binds acti
 
 ## Implemented pages
 
-- `/dashboard`: service overview and quick actions
+- `/dashboard`: task drafts, local work and workspace shortcuts
 - `/ebpf`: Monaco editor, templates, script persistence, runtime controls, and attachment management
 - `/helper`: engine and eBPF environment diagnostics
 - `/modules`: module catalog and lifecycle controls

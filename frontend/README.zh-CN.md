@@ -1,12 +1,34 @@
 # cyanrex 前端
 
-源码 **0.6.0**（**2026-10-15**）收录下列布局，见[发布验证](../reports/releases/0.6.0/README.md)。
-此前分日期的浏览器数量保留原实施范围。
-
 用于 Cyanrex 协作的 Next.js 工作区，支持 eBPF 教学等场景。
+本页介绍当前源码。[0.6.0 发布验证](../reports/releases/0.6.0/README.md)及带日期的浏览器测试数量仅适用于当时验证的版本。
 
 页面组合共享组件和功能控制器；运行时端点位于 `src/config/`，特权行为仍留在 Engine。
 完整前端／Engine 边界见[系统架构](../docs/zh-CN/architecture.md)。
+
+## 选择入口与阅读文档
+
+在登录页和工作台的**在本机工作**区域，选择**本机草稿**或**本机资料库**，均可免登录在新标签页打开。
+**新建任务草稿**会进入工作区编辑页。离开该页前请下载任务草稿。
+
+窄屏导航菜单浮在当前页面上。展开后按 Tab 可进入第一项，按 Esc 可回到菜单按钮。
+再次选择当前页时，焦点也会回到菜单按钮。从最后一项按 Tab 可进入正文。键盘的第一个链接可以跳过导航。
+调整窗口大小时，如果正在使用的导航控件被隐藏，焦点会移到菜单按钮或当前页链接。正文里的焦点保持原位。
+
+在 `/learn/…` 阅读文档时，有至少三个二级标题的文章会显示**本页目录**。选择章节可跳到对应标题，
+按 Esc 可收起目录。遇到宽表格，按 Tab 移入表格，再用左右方向键阅读。
+如果译文为空，页面会尝试其他语言并标明来源。没有可读正文时，仍可返回课程目录。
+在正文里选择 **English** 或 **简体中文**，继续阅读文内链接或刷新页面时会沿用所选版本，工作区语言保持不变。
+随文档提供的 JSON 会在新标签页打开。未随附的仓库文件可直接复制路径，或展开带点状下划线的名称查看路径。
+加粗文字里的链接和具名引用可以直接打开。代码示例中的链接语法会按原文显示。
+
+在 `frontend/` 运行 `npm run test:documents`，无需启动应用即可核对语言回退、目录和正文解析。
+启动已构建的前端后，用 `npm run test:documents-browser` 检查阅读页，或用 `npm run test:layout-browser`
+和 `npm run test:learning-browser` 检查更广的页面布局与学习场景。将 `CYANREX_UI_BASE_URL` 设为页面地址，
+将 `CYANREX_UI_ENGINE_URL` 设为构建时使用的 Engine 地址，便于浏览器测试提供模拟响应。
+可单独运行 `node --test --test-name-pattern="short desktop sidebar|leaving compact navigation|choosing the current page|crossing the sidebar" tests/taskNavigation.browser.mjs`
+检查短窗口侧栏和窄屏菜单的键盘顺序。若已安装 Playwright 的 Firefox 或 WebKit，运行这条命令时可设置
+`CYANREX_TASK_TEST_BROWSER=firefox` 或 `CYANREX_TASK_TEST_BROWSER=webkit`，并取消设置 `CYANREX_CHROMIUM_PATH`。
 
 ## 本机草稿
 
@@ -14,8 +36,12 @@
 `/personal/draft.html` 独立于工作区会话。网页与站点同源。它不读取工作区账号或调用 Engine。
 [本地协调器](src/features/tasks/localDraft/coordinator.ts)绑定一次打开的修订，页面只获取可展示的快照。
 
+写作时按 Ctrl+S 或 Cmd+S 保存失败，提示会出现在输入框旁，选区和未保存的改动都会保留。
+若导入时无法读取所选文件，可重新选择一份能打开的副本。
+
 - `npm run dev` 启动前和 `npm run build` 完成后生成 `public/personal/`。开发中改动入口后运行 `npm run build:personal`。
-  仅打开编辑器才注册离线组件。它只返回构建时打包的编辑器文档，允许已支持的语言片段，不缓存登录响应或用户内容。
+  草稿和文件库各自注册离线组件。每个组件只返回自己的预打包页面，允许已支持的语言片段，不缓存登录响应或用户内容。
+- 本机页面打包时按项目内的逻辑路径解析依赖。将 `node_modules` 链接到共享的 npm 安装目录时，导出页面也不会写入该目录的真实路径。
 - 从 `frontend/` 运行 `node scripts/build-local-draft-preview.mjs` 另行生成 `../out/cyanrex-local-draft.html`。
   该单文件无需服务器或离线组件。网页和文件使用不同的存储区。
 - 运行 `npm run test:editor-languages` 检查存储、协调器、离线组件和翻译。构建后从仓库根目录运行
@@ -23,7 +49,7 @@
 
 ## 已实现页面
 
-- `/dashboard`：服务概览和快捷操作
+- `/dashboard`：任务草稿、本机工作与工作区常用入口
 - `/ebpf`：Monaco 编辑器、模板、脚本持久化、运行时控制和 attachment 管理
 - `/helper`：Engine 与 eBPF 环境诊断
 - `/modules`：模块目录和生命周期控制

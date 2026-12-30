@@ -3,6 +3,7 @@ import { registerHooks } from "node:module";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { interfaceLocales } from "./helpers/interfaceLocales.mjs";
 
@@ -29,6 +30,37 @@ function flatten(dict, prefix = "", result = {}) {
 }
 const dictionaries = Object.fromEntries(Object.entries(translations).map(([locale, dict]) => [locale, flatten(dict)]));
 const placeholders = text => [...text.matchAll(/\{(\w+)\}/g)].map(match => match[1]).sort();
+
+test("the workspace selector preserves the registered language names and order", async () => {
+  const { localeLabels } = await import("../src/i18n/localeRegistry.ts");
+  assert.deepEqual(SUPPORTED_LOCALES.map(({ code, label }) => [code, label]), Object.entries(localeLabels));
+});
+
+test("locale sources have no dependency on the assembled workspace catalog, even through types", () => {
+  const directory = fileURLToPath(new URL("locales/", root));
+  const sources = readdirSync(directory).filter(name => name.endsWith(".ts")).map(name => path.join(directory, name));
+  // Include transitive type imports, which disappear from the production bundles.
+  const program = ts.createProgram(sources, {
+    module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, noLib: true, types: [],
+  });
+  const includes = name => Boolean(program.getSourceFile(fileURLToPath(new URL(name, root))));
+  assert.ok(includes("localeRegistry.ts"), "expected TypeScript to resolve shared locale types");
+  assert.deepEqual(["translations.ts", "catalog.ts"].filter(includes), []);
+});
+
+test("navigation, sign-in, dashboard and reading use their own locale without overrides", async () => {
+  const { layoutMessages } = await import("../src/i18n/locales/layout.ts");
+  const { authMessages } = await import("../src/i18n/locales/auth.ts");
+  const { dashboardMessages } = await import("../src/i18n/locales/dashboard.ts");
+  const { learnMessages } = await import("../src/i18n/locales/learn.ts");
+  const features = { layout: layoutMessages, auth: authMessages, dashboard: dashboardMessages, learn: learnMessages };
+  for (const [namespace, messages] of Object.entries(features)) {
+    assert.deepEqual(Object.keys(messages).sort(), [...interfaceLocales].sort(), namespace);
+    for (const locale of interfaceLocales) {
+      assert.deepEqual(translations[locale][namespace], messages[locale], `${locale}.${namespace}`);
+    }
+  }
+});
 
 test("plugin titles and descriptions resolve directly in every catalog locale", () => {
   const catalog = JSON.parse(readFileSync(new URL("../src/features/tasks/task-payload-catalog.json", import.meta.url), "utf8"));

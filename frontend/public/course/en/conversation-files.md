@@ -13,6 +13,11 @@
 
 The file list is separate from chat. Sharing leaves task content, messages, read positions, reviews and acceptance decisions unchanged. Each invitation holds up to 16 snapshots. The owner sends to one specific recipient. A new revision or invitation needs a new share.
 
+If you close **Files** or switch cards while choosing a file, check the current card and choose the file again.
+Even if you return to the same card, a late choice cannot open a snapshot preview or enable the original check.
+Cancelling a confirmation returns keyboard focus to the relevant file, download or permission control.
+When folder settings have collapsed, focus returns to the button that expands them.
+
 ## When the original is needed
 
 - **Prepare a private copy.** Choose the matching original and select **Check this file locally**. The size and ordered block fingerprint must match. A renamed file with identical contents works. Confirm the upload to the displayed workspace. The browser reads the file again in blocks. The host verifies the complete contents. The published copy is still private.
@@ -37,6 +42,9 @@ Blocks are at most 4 MiB. The 64 GiB protocol limit per original also depends on
 | --- | --- |
 | Upload stopped, browser closed or receipt lost | Sign in again and refresh the same conversation. For an unfinished upload, select the original again, check it and confirm continuation. Only missing blocks are sent. If any write lacks a reliable receipt, stop and ask the operator to check. Avoid sending duplicate cards. |
 | Download stopped, mismatch or lost permission | The browser discards uncommitted writes. Check the destination if the result is uncertain. Confirm again. If you opted to retain blocks, follow the steps above to check progress. |
+| A card fails to load after a selection change | Refresh checks the same card. If it has left the list, close and reopen **Files** and check which item you want. |
+| A folder or a nonempty file has the requested name | Pick another name and check the destination again. A folder created during confirmation also stops the save. |
+| A file named `Cyanrex-parts` blocks progress storage | Choose another destination folder or turn off resume. Changing the final filename cannot free the progress folder name. Leave the existing file in place. |
 | Folder access lost, drive disconnected, storage full or file in use | Check the device and free space, close other editors and choose a writable folder again. If you retained blocks, check their directory too. |
 | Original status unavailable | A freshly authorized list can still yield a snapshot. Refresh successfully before acting on the original. |
 | Original access revoked | Future blocks are denied. The snapshot stays readable in the active conversation. This grant cannot be reopened. |
@@ -94,6 +102,9 @@ Use each store’s `install_empty_namespace` on a fresh namespace. The linked ta
 ```
 
 ## Interface scope
+
+File requests stay on the current site. The browser must send the matching `Origin`. If it sends a
+`Referer`, it includes only the site origin, with no document path or query. Redirects remain blocked.
 
 Only this mode mounts same-origin POST requests under `/platform/v1/reviews/files/`. Use `list`, `send` and `status` for cards and status. Upload uses `reserve`, optional `progress` checks, `upload` and `publish`. Recipient grants use `allow` and `revoke`. Confirmed downloads use `manifest` and `chunk`. The manifest pins the file, version and access deadline. Original requests bind the conversation, task revision, peer, card ID and whole digest. Transfer selectors stay out of URLs. Every call requires the participant's own active session.
 

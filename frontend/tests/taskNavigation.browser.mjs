@@ -1,13 +1,203 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { baseUrl, engineUrl, setupTask, taskDraft } from "./helpers/taskPayloadEditorBrowser.mjs";
+import { setupWorkspace } from "./helpers/workspaceBrowser.mjs";
+import { interfaceLocales } from "./helpers/interfaceLocales.mjs";
+import { launchClientBrowser } from "./helpers/clientBrowser.mjs";
 
 let browser;
-before(async () => {
-  const { chromium } = await import(process.env.CYANREX_PLAYWRIGHT_MODULE || "playwright");
-  browser = await chromium.launch({ executablePath: process.env.CYANREX_CHROMIUM_PATH });
-});
+before(async () => { browser = await launchClientBrowser(); });
 after(async () => { await browser?.close(); });
+
+test("a short desktop sidebar keeps navigation next to the skip link in Tab order", async () => {
+  const f = await setupWorkspace(browser, { viewport: { width: 1024, height: 480 } });
+  const { page } = f;
+  try {
+    await page.goto(baseUrl + "/dashboard");
+    const skip = page.locator(".skip-link");
+    await skip.focus();
+    assert.ok(await page.locator(".sidebar").evaluate(el => el.scrollHeight > el.clientHeight));
+    await page.keyboard.press("Tab");
+    assert.ok(await page.locator("nav a").first().evaluate(el => el === document.activeElement),
+      "Tab should reach a link without a stop on the sidebar");
+    await page.keyboard.press("Shift+Tab");
+    assert.ok(await skip.evaluate(el => el === document.activeElement));
+    await f.assertLocalOnly();
+  } finally { await f.close(); }
+});
+
+test("choosing the current page in compact navigation leaves a visible keyboard target", async () => {
+  const f = await setupWorkspace(browser, { viewport: { width: 390, height: 740 } });
+  const { page } = f;
+  try {
+    await page.goto(baseUrl + "/dashboard");
+    const toggle = page.locator(".menu-toggle");
+    await toggle.focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    const current = page.locator('nav a[aria-current="page"]');
+    assert.ok(await current.evaluate(el => el === document.activeElement));
+    await page.keyboard.press("Enter");
+    await page.locator('.menu-toggle[aria-expanded="false"]').waitFor();
+    assert.ok(await toggle.evaluate(el => el === document.activeElement),
+      "a collapsed navigation link must not leave keyboard focus on the body");
+    await f.assertLocalOnly();
+  } finally { await f.close(); }
+});
+
+test("crossing the sidebar breakpoint keeps keyboard focus visible without taking it from the page", async () => {
+  const f = await setupWorkspace(browser, { viewport: { width: 981, height: 720 } });
+  const { page } = f;
+  const active = page.locator('.nav-list a[aria-current="page"]');
+  const toggle = page.locator(".menu-toggle");
+  const resize = async (width, target) => {
+    await page.setViewportSize({ width, height: 720 });
+    await page.waitForFunction(size => innerWidth === size, width);
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    assert.ok(await target.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return el === document.activeElement && r.width > 0 && r.height > 0
+        && el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    }), "expected a focused visible target at " + width);
+  };
+  try {
+    await page.goto(baseUrl + "/dashboard");
+    await active.focus();
+    await resize(980, toggle);
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+    await resize(981, active);
+    await page.locator(".sidebar-footer select").focus();
+    await resize(980, toggle);
+    await toggle.press("Enter");
+    await page.keyboard.press("Tab");
+    await resize(981, active);
+    const content = page.locator('main a[href="/tasks/new"]');
+    await content.focus();
+    await resize(980, content);
+    await resize(981, content);
+    await f.assertLocalOnly();
+  } finally { await f.close(); }
+});
+
+test("leaving compact navigation by keyboard reveals the real next target in both directions", async () => {
+  const f = await setupWorkspace(browser, { viewport: { width: 320, height: 480 }, initialLocale: "es", touch: true });
+  const { page } = f;
+  const toggle = page.locator(".menu-toggle");
+  try {
+    await page.goto(baseUrl + "/dashboard");
+    const first = page.locator('main a[href="/tasks/new"]');
+    await first.waitFor();
+    await toggle.focus();
+    await page.keyboard.press("Enter");
+    const menu = page.locator("#workspace-navigation");
+    assert.ok(await menu.evaluate(el => el.scrollHeight > el.clientHeight));
+    await page.keyboard.press("Tab");
+    assert.ok(await page.locator("nav a").first().evaluate(el => el === document.activeElement),
+      "Tab should focus the first link, even when the menu overflows");
+    await page.keyboard.press("Shift+Tab");
+    assert.ok(await toggle.evaluate(el => el === document.activeElement), "one step back returns to the toggle");
+    for (const item of await menu.locator("nav a, select, button").all()) {
+      await page.keyboard.press("Tab");
+      assert.ok(await item.evaluate(el => {
+        const bounds = el.getBoundingClientRect();
+        return el === document.activeElement &&
+          el.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2));
+      }), "each menu link, language selector and sign-out button must be in view on Tab");
+    }
+    await page.keyboard.press("Tab");
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false", "the menu must not cover the focused link");
+    assert.ok(await first.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return document.activeElement === el && box.top >= document.querySelector(".sidebar").getBoundingClientRect().bottom &&
+        box.bottom <= innerHeight && el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    }));
+    await page.keyboard.press("Shift+Tab");
+    assert.ok(await toggle.evaluate(el => el === document.activeElement));
+    await page.keyboard.press("Space");
+    await page.keyboard.press("Shift+Tab");
+    assert.ok(await page.locator(".skip-link").evaluate(el => el === document.activeElement));
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+    await page.keyboard.press("Enter");
+    assert.ok(await page.locator("main h2").evaluate(heading => {
+      const box = heading.getBoundingClientRect();
+      return heading.closest("main") === document.activeElement &&
+        box.top >= document.querySelector(".sidebar").getBoundingClientRect().bottom && box.bottom <= innerHeight;
+    }), "skipping navigation must reveal the page heading below the fixed bar");
+    await page.keyboard.press("Tab");
+    assert.ok(await first.evaluate(el => el === document.activeElement));
+    await f.assertLocalOnly();
+  } finally { await f.close(); }
+});
+
+test("opening and dismissing the compact menu does not move the page or replace unsaved work", async () => {
+  const f = await setupTask(browser, { viewport: { width: 390, height: 530 }, touch: true });
+  const { page } = f;
+  const toggle = page.locator(".menu-toggle");
+  try {
+    const title = page.getByTestId("task-title");
+    await title.fill("Library club minutes");
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const y = async () => (await title.boundingBox()).y;
+    const before = await y();
+    await toggle.tap();
+    assert.equal(await y(), before, "opening navigation must not push the draft down");
+    await page.locator(".sidebar-footer select").focus();
+    await page.keyboard.press("Escape");
+    assert.ok(await toggle.evaluate(el => el === document.activeElement));
+    assert.equal(await y(), before);
+    await page.setViewportSize({ width: 768, height: 900 });
+    await toggle.tap();
+    await page.touchscreen.tap(24, 865);
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+    assert.equal(await title.inputValue(), "Library club minutes");
+    await f.assertLocalOnly();
+  } finally { await f.close(); }
+});
+
+test("local documents are easy to find together on the first screen across UI languages", { timeout: 45000 }, async () => {
+  const f = await setupWorkspace(browser, { viewport: { width: 390, height: 740 }, touch: true });
+  const { page } = f;
+  try {
+    for (const path of ["/dashboard", "/login"]) {
+      await page.goto(baseUrl + path);
+      const draft = page.getByTestId("personal-entry");
+      const files = page.getByTestId("files-entry");
+      await draft.waitFor();
+      for (const locale of interfaceLocales) {
+        if (path === "/dashboard") await page.locator(".menu-toggle").click();
+        const language = page.locator(path === "/dashboard" ? ".sidebar-footer select" : ".auth-header select");
+        await language.selectOption(locale);
+        await page.locator('html[lang="' + locale + '"]').waitFor({ state: "attached" });
+        if (path === "/dashboard") await page.keyboard.press("Escape");
+        await page.evaluate(() => window.scrollTo(0, 0));
+        if (path === "/dashboard") {
+          assert.ok(await page.getByRole("heading", { level: 2, name: await page.title(), exact: true }).isVisible());
+          assert.equal(await page.locator(".mobile-page-title").isVisible(), false,
+            locale + " the compact bar must not repeat or truncate the heading just below it");
+        }
+        for (const entry of [draft, files]) {
+          const box = await entry.boundingBox();
+          assert.ok(box.y >= 0 && box.y + box.height <= 740 && box.height >= 44, path + " " + locale);
+          assert.ok(await entry.evaluate(link => {
+            const group = link.closest("section[aria-labelledby]");
+            const heading = document.getElementById(group?.getAttribute("aria-labelledby"));
+            const note = document.getElementById(link.getAttribute("aria-describedby"));
+            const readable = el => {
+              const r = el.getBoundingClientRect();
+              return el.innerText.trim().length > 0 && r.width > 0 && r.height > 0 &&
+                r.top >= 0 && r.bottom <= innerHeight &&
+                el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+            };
+            return group?.contains(heading) && readable(heading) && group.contains(note) && readable(note)
+              && readable(link) && group.querySelectorAll("a").length === 2;
+          }), locale + " local entries share a named section and a visible new-tab notice");
+        }
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      }
+    }
+    await f.assertLocalOnly();
+  } finally { await f.close(); }
+});
 
 test("the workspace opens a manual or guided draft without granting access", { timeout: 60000 }, async () => {
   for (const width of [1360, 320]) {

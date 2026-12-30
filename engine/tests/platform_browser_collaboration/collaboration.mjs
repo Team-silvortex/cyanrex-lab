@@ -286,6 +286,10 @@ async function run(config) {
     await row.locator(".open-thread").click();
     await state(page, "thread");
     assert.deepEqual(await page.locator("#thread-messages .message-body").allTextContents(), messages);
+    assert.equal(await page.inputValue("#message-text"), "");
+    assert.equal(await page.getAttribute("#messages-compare", "aria-expanded"), "false");
+    for (const id of ["comparison-find", "comparison-extra", "compared-messages", "compared-dates"])
+      assert.equal(await page.locator("#" + id + " > *").count(), 0);
   };
   const post = async (page, text) => {
     stage = "send-message";
@@ -415,6 +419,7 @@ async function run(config) {
   await owner.click("#messages-compare");
   await owner.click("#date-pairs button");
   assert.deepEqual(await owner.locator("#compared-messages blockquote").allTextContents(), [question, answer]);
+  assert.match(await owner.innerText("#comparison-hint"), /you requested a review/i);
   assert.equal(await owner.locator("#compared-dates input:checked").count(), 0);
   assert.ok(await owner.isDisabled("#dates-append"));
   assert.equal(await owner.inputValue("#message-text"), "");
@@ -439,8 +444,12 @@ async function run(config) {
   emit({ phase: "discussed" }); await advance();
   if (config.handoff) {
     const { publishFiles, receiveFiles, resumeFiles } = await import("./files.mjs");
+    const { referenceDuringReview, compareAfterRestart } = await import("./reference.mjs");
     const phase = async name => { emit({ phase: name }); await advance(); };
     const checks = { calls, phase, safety, directory, denied, scale: config.scale, mark: value => { stage = value; } };
+    const discussion = await referenceDuringReview({ owner, reviewer, question, answer, unsent, post, calls, mark: checks.mark });
+    await safety();
+    await phase("referenced");
     // This opt-in gate adds real offline work at both ends. All normal host,
     // byte and database assertions run identically in either mode.
     stage = "offline-reopen";
@@ -451,15 +460,20 @@ async function run(config) {
     await signOut();
     await phase("granted");
     await enter(false);
-    await thread(owner, yun, [question, answer]);
-    await thread(reviewer, yun, [question, answer]);
+    await thread(owner, yun, discussion);
+    await thread(reviewer, yun, discussion);
     await center(other);
+    stage = "reference-reopen";
+    await compareAfterRestart({ owner, reviewer, discussion, unsent, calls });
     const previous = await receiveFiles({ ...checks, owner, reviewer, other, large });
+    stage = "reference-before-signout";
+    assert.equal(await reviewer.textContent("#extra-reference blockquote"), discussion[2]);
+    assert.equal(await reviewer.inputValue("#message-text"), unsent + "\nCopy: Friday\nLayout: Wednesday\nRoom: Saturday");
     await signOut();
     await phase("checkpoint");
     await enter(false);
-    await thread(owner, yun, [question, answer]);
-    await thread(reviewer, yun, [question, answer]);
+    await thread(owner, yun, discussion);
+    await thread(reviewer, yun, discussion);
     await center(other);
     await resumeFiles({ ...checks, owner, reviewer, other, large, previous, withdraw: () => revoke(yun, "invited") });
     await signOut();
@@ -503,6 +517,18 @@ async function run(config) {
   assert.match(await reviewer.innerText("#thread-jump-review"), /you submitted a review/i);
   await thread(owner, yun, [question, answer]);
   assert.match(await owner.innerText("#thread-jump-review"), /you accepted this revision/i);
+  // Reopen the same two messages after a real review and acceptance. The
+  // latest recorded event is specific to the participant viewing the pair.
+  const sinceAcceptance = calls.length;
+  for (const [reader, event] of [[reviewer, /you submitted a review/i], [owner, /you accepted this revision/i]]) {
+    await reader.click("#messages-compare");
+    await reader.click("#date-pairs button");
+    assert.deepEqual(await reader.locator("#compared-messages blockquote").allTextContents(), [question, answer]);
+    assert.match(await reader.innerText("#comparison-hint"), event);
+    assert.equal(await reader.inputValue("#message-text"), "");
+    await reader.click("#messages-compare");
+  }
+  assert.ok(calls.slice(sinceAcceptance).every(([, action]) => action === "message-page"));
   await inbox(other, null);
   await denied(other, "open", revoked);
   await safety();

@@ -13,16 +13,22 @@ plugin catalog, third-party permissions, version checks, eBPF lesson exchange, O
 model text exchange and assistant guidance, that grew to 994 in 0.8.4.
 The dashboard, sign-in help, Lese progress controls, event filters and module details brought the total to **1,008 entries** in 0.8.5.
 [Local draft](editor.md#local-draft) added three entries in 0.8.6, bringing each main dictionary to **1,011 entries**.
-[Local files](local-files.md) adds three more, bringing each main dictionary to **1,014 entries**.
-Both editions share 75 messages per language. The website adds 39 for encrypted saves, unlocking, conflicts and recovery.
-The independent editor bundles its own 71 messages in each of the six languages. Its bookmark can retain the language without changing workspace preferences.
-The Traditional Chinese dictionaries are in `frontend/src/i18n/locales/zhHant*.ts`.
+[Local files](local-files.md) added three more, bringing each main dictionary to **1,014 entries**.
+The local section title, new-tab notice and chapter menu bring each of the six dictionaries to **1,017 entries**.
+Both editions of Local files share 77 messages per language. The website adds 39 for encrypted saves, unlocking, conflicts and recovery.
+The independent editor bundles its own 96 messages in each language. Its bookmark can retain the language without changing workspace preferences.
+`frontend/src/i18n/localeRegistry.ts` lists language codes, names and display order for both the
+workspace and local pages. Local pages bundle their own text. Workspace navigation, sign-in and
+reading messages for all six languages live in `locales/layout.ts`, `locales/auth.ts` and
+`locales/learn.ts`. The `locales/zhHant*.ts` files assemble the Traditional Chinese dictionary.
 Switching languages preserves task titles, file names, drafts, comments and code as entered.
 
-The course reader looks for the requested article under `docs/zh-Hant/`, then `docs/zh-CN/`,
-then `docs/en/`. The current collection contains Simplified Chinese and English originals.
-When a translation is missing, a notice identifies the displayed language and the article
-declares its own `lang`. The surrounding controls remain in Traditional Chinese.
+The current collection contains Simplified Chinese and English originals. The reader tries the
+selected language first. If a file is missing, blank, unreadable or contains only chapter aliases, Traditional Chinese falls
+back to Simplified Chinese and then English. Other languages try English and then Simplified Chinese,
+skipping sources already checked. A notice identifies the fallback language. Both the article and
+chapter list declare that language in `lang` while controls keep the selected language. If every
+source fails, the reader explains the failure and keeps the link back to the Learning Center.
 
 The separate Session and Task pages support six languages. Sharing, reviewer selection and
 receipts support English, Simplified Chinese, Traditional Chinese and Korean. These pages

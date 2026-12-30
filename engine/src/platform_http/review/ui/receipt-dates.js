@@ -297,6 +297,11 @@ export function datePanel({ el, locale, node, t }) {
     preview.setAttribute("role", "group");
     preview.setAttribute("aria-label", t("datesPreview"));
     preview.dir = "auto";
+    // Refer to the visible lines directly. The named group's accessible name
+    // describes the region but omits the proposed dates.
+    const changes = node("span");
+    changes.id = "dates-preview-lines";
+    preview.append(changes);
     status.id = "dates-status";
     status.className = "hint";
     status.setAttribute("role", "status");
@@ -305,7 +310,7 @@ export function datePanel({ el, locale, node, t }) {
     append.type = "button";
     append.id = "dates-append";
     append.setAttribute("aria-controls", "message-text");
-    append.setAttribute("aria-describedby", "dates-status dates-preview");
+    append.setAttribute("aria-describedby", "dates-status dates-preview-lines");
     const groups = new Map();
 
     function update() {
@@ -317,7 +322,7 @@ export function datePanel({ el, locale, node, t }) {
       }
       const plan = dateEdits(state, draft.value, t("datesPending"));
       const { text, remaining, key } = plan;
-      if (preview.textContent !== text) preview.textContent = text;
+      if (changes.textContent !== text) changes.textContent = text;
       preview.hidden = !text;
       const message = t(key).replace("{n}", remaining);
       if (status.textContent !== message) status.textContent = message;

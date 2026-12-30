@@ -1,59 +1,66 @@
-// Real Chrome via the shipped receipt and message center. All host replies,
-// users and minutes are synthetic. The real SQL exchange is checked separately.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { reachable } from "./platformMobile.mjs";
-import { entry, id, pageUrl, setup } from "./reviewBrowserFixture.mjs";
+import {
+  append, choose, composer, minutes, onlyReads, open, pair, preview, privateDraft, radios,
+} from "./helpers/reviewMessagePair.mjs";
 
-const issued = "2026-12-13T08:00:00Z", sent = "2026-12-13T08:05:00Z";
-const minutes = ["周四交稿\n排版：周二\n预算：9,500 元", "交稿：周五\n进场：周六\n通过"];
-const privateDraft = "预算：9,500 元  \n（第四版留在我这里）";
-const item = { kind: "active", entry, issued_at: issued, reviewed_at: null, accepted_at: null,
-  unread: true, text_unread: true };
-const choose = n => '#thread-messages [data-sequence="' + n + '"] .compare-pick';
-const pair = "#compared-dates", preview = "#dates-preview", append = "#dates-append";
-const radios = pair + " input[type=radio]";
-const composer = "#message-text";
+test("a date preview distinguishes a pending change from the unsent draft and keeps other lines", async t => {
+  const { page, calls, compare, fits } = await open(t, minutes, { width: 320 });
+  await page.fill(composer, privateDraft);
+  await compare();
+  const status = page.locator("#dates-status");
+  assert.match(await page.innerText("#comparison-hint"), /审阅进度.*收到审阅邀请/);
+  await page.locator(pair + " label").first().tap();
+  assert.match(await status.innerText(), /预览.*草稿.*发送/);
+  assert.equal(await page.inputValue(composer), privateDraft);
+  await page.tap(append);
+  const first = privateDraft + "\n周四交稿\n排版：周二\n进场：周六";
+  assert.equal(await page.inputValue(composer), first);
+  await page.tap("#composer-compare");
+  await page.locator(pair + " label").nth(2).tap();
+  for (const [lang, expected] of [["en", /Preview.*draft.*remain/i], ["ko", /미리 보기.*초안.*유지/],
+    ["zh-Hant", /預覽.*草稿.*保留/], ["zh-CN", /预览.*草稿.*保留/]]) {
+    await page.selectOption("#locale", lang);
+    assert.match(await status.innerText(), expected);
+    assert.equal(await page.inputValue(composer), first);
+    await fits();
+  }
+  await page.tap(append);
+  assert.match(await status.innerText(), /草稿尚未发送/);
+  assert.equal(await page.inputValue(composer), first.replace("周四交稿", "交稿 · 待定"));
+  onlyReads(calls);
+});
 
-async function open(t, texts = minutes, { width = 390, locale = "zh-CN", total = 2 } = {}) {
-  const session = { total, denied: false };
-  const ui = await setup(t, {
-    conversations: ({ box }) => ({ schema_version: 1, box, offset: 0, next_offset: null, items: [{ ...item, last_message_at: sent }] }),
-    "message-page": ({ box, after, before }) => {
-      if (session.denied) return Response.json({ schema_version: 1, error: { code: "not_found", outcome: "unconfirmed" } }, { status: 404 });
-      const end = before ? before - 1 : session.total;
-      const start = after ?? Math.max(0, end - 20);
-      return { schema_version: 1, box, item, total: session.total, first_unread: 2, read_through: 0,
-        messages: Array.from({ length: end - start }, (_, i) => {
-          const sequence = i + start + 1;
-          const own = sequence === 1 || sequence === 53;
-          return { sequence, own, unread: !own, message_id: id(100 + sequence),
-            sent_at: sent, text: texts[sequence - 1] ?? "Meeting note " + sequence };
-        }) };
-    },
-  }, locale, width, false, true, true, true);
-  const { page, state } = ui;
-  const center = new URL("messages", pageUrl).href;
-  await Promise.all([page.waitForURL(center), page.click("#center-link")]);
-  await state("draft");
-  await page.clock.install({ time: new Date(issued) });
-  await page.clock.pauseAt(new Date(sent));
-  await page.click("#center-inbox");
-  await page.click("#conversation-items .open-thread");
-  await state("thread");
-  const compare = async (a = 1, b = 2) => {
-    await page.click("#messages-compare");
-    await page.click(choose(b));
-    assert.ok(await page.isHidden(pair));
-    await page.click(choose(a));
-    assert.ok(await page.isVisible("#comparison-heading:focus"));
-  };
-  return { ...ui, compare, session };
-}
-
-function onlyReads(calls, extra = 0) {
-  assert.deepEqual(calls.map(call => call.action), ["conversations", ...Array(extra + 1).fill("message-page")]);
-  assert.ok(!JSON.stringify(calls).includes("9,500"));
+for (const locale of ["zh-CN", "zh-Hant", "en", "ko"]) {
+  test("the focused draft button describes exactly the dates about to change in " + locale, async t => {
+    const { page, calls, compare } = await open(t, minutes, { width: 320, locale });
+    const session = await page.context().newCDPSession(page);
+    const check = async lines => {
+      assert.equal(await page.innerText(preview), lines);
+      await page.focus(append);
+      const { nodes } = await session.send("Accessibility.getFullAXTree");
+      const button = nodes.find(n => n.role.value === "button" &&
+        n.properties?.some(p => p.name === "focused" && p.value.value));
+      assert.equal(button?.name.value, await page.innerText(append));
+      const status = await page.innerText("#dates-status");
+      // The title of a named preview group can hide its text from a button's description.
+      const words = value => value.replace(/\s+/gu, " ").trim();
+      assert.equal(words(button.description?.value ?? ""), words(status + " " + lines));
+    };
+    await page.fill(composer, privateDraft);
+    await compare();
+    await page.locator(pair + " label").first().click();
+    await check("周四交稿\n排版：周二\n进场：周六");
+    assert.equal(await page.inputValue(composer), privateDraft);
+    await page.keyboard.press("Enter");
+    await page.click("#composer-compare");
+    await page.locator(pair + " label").nth(1).click();
+    await check("交稿：周五");
+    assert.equal(await page.inputValue(composer), privateDraft + "\n周四交稿\n排版：周二\n进场：周六");
+    onlyReads(calls);
+    await session.detach();
+  });
 }
 
 test("reach a disputed date across already loaded history without rereading 63 notes or fetching on compare", async t => {
@@ -85,7 +92,7 @@ test("reach a disputed date across already loaded history without rereading 63 n
   assert.equal(await page.inputValue(composer), privateDraft + "\n交稿：周五\n排版：周二\n进场：周六");
   await page.tap("#messages-compare");
   assert.equal(await page.textContent("#date-pairs"), "");
-  onlyReads(calls, 3);
+  onlyReads(calls, { before: 44 }, { before: 24 }, { before: 4 });
 });
 
 test("a third position retires a shortcut without silently picking two or moving the keyboard", async t => {
@@ -106,7 +113,7 @@ test("a third position retires a shortcut without silently picking two or moving
   await page.click(choose(2));
   await page.click(choose(3));
   assert.ok(await page.isVisible(pair));
-  onlyReads(calls, 1);
+  onlyReads(calls, { after: 2 });
 });
 
 test("retiring a shortcut preserves a different keyboard choice and gives the last one a way back", async t => {
@@ -129,7 +136,7 @@ test("retiring a shortcut preserves a different keyboard choice and gives the la
   assert.ok(await page.isVisible("#comparison-heading:focus"));
   assert.ok(await page.isHidden("#date-pairs-title"));
   assert.ok(await page.isHidden(pair));
-  onlyReads(calls, 2);
+  onlyReads(calls, { after: 4 }, { after: 5 });
 });
 
 test("only one date needs a choice and the rest follows into an editable unsent reply", async t => {
@@ -447,7 +454,7 @@ test("an arrival at the conversation limit keeps the draft for copying and retir
   assert.ok(await page.locator(composer).evaluate(el => el.readOnly));
   assert.ok(await page.isDisabled("#message-send"));
   assert.ok(await page.isVisible("#comparison-heading:focus"));
-  onlyReads(calls, 1);
+  onlyReads(calls, { after: 99 });
 });
 
 test("keep independent choices through translation and a new arrival, then forget them on deselection", async t => {
@@ -483,7 +490,7 @@ test("keep independent choices through translation and a new arrival, then forge
   assert.equal(await page.locator(radios + ":checked").count(), 0);
   await stale.evaluate(fn => fn());
   assert.equal(await page.inputValue(composer), "");
-  onlyReads(calls, 1);
+  onlyReads(calls, { after: 2 });
 });
 
 test("leaving the page disposes of the selected dates, shortcut and pending edits", async t => {
@@ -530,7 +537,7 @@ test("a former pair cannot update a reopened draft, survive denied access or lea
   assert.equal(await page.inputValue(composer), "");
   assert.deepEqual(await page.evaluate(() => [localStorage.length, sessionStorage.length]), [0, 0]);
   onlyReads(calls.slice(0, 2));
-  onlyReads(calls.slice(2), 1);
+  onlyReads(calls.slice(2), { after: 2 });
 });
 
 test("a condition outside the selected pair is reachable without turning it into a vote", async t => {
@@ -585,5 +592,5 @@ test("new literal mentions preserve the focused link, never survive a change of 
   assert.equal(await links.count(), 0);
   assert.ok(await page.isVisible('#thread-messages [data-sequence="1"]:focus'));
   assert.equal(await page.inputValue(composer), "");
-  onlyReads(calls, 1);
+  onlyReads(calls, { after: 3 });
 });

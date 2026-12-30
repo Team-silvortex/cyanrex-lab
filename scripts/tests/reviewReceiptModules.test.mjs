@@ -56,7 +56,8 @@ test("a receipt timeline attributes each event to the correct side without readi
 });
 
 test("receipt panels can load in isolation and have no transport or shared flow of their own", async () => {
-  for (const name of ["receipt-dom.js", "receipt-mailboxes.js", "receipt-thread-view.js", "receipt-decision-view.js"]) {
+  for (const name of ["receipt-dom.js", "receipt-mailboxes.js", "receipt-thread-view.js", "receipt-decision-view.js",
+    "receipt-comparison.js", "receipt-context.js", "receipt-dates.js"]) {
     const file = new URL(name, root);
     const code = await readFile(file, "utf8");
     assert.doesNotMatch(code, /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource)\b|receipt-(?:api|flow)\.js/, name);

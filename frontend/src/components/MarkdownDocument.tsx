@@ -1,133 +1,129 @@
 import Link from "next/link";
-import { Fragment, ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
+
+import type { MarkdownBlock, MarkdownInline, MarkdownRow } from "../features/learning/markdownReader";
 
 type Props = {
-  markdown: string;
-  currentSlug: string;
+  blocks: readonly MarkdownBlock[];
   language?: string;
 };
 
-export default function MarkdownDocument({ markdown, currentSlug, language }: Props) {
-  const lines = markdown.replace(/\r\n/g, "\n").split("\n");
-  const blocks: ReactNode[] = [];
-  let index = 0;
+export default function MarkdownDocument({ blocks, language }: Props) {
+  const article = useRef<HTMLElement>(null);
 
-  while (index < lines.length) {
-    const line = lines[index];
-    if (!line.trim()) {
-      index += 1;
-      continue;
+  // On direct or cross-document navigation Next may scroll before the
+  // Markdown arrives. Never pull focus back from a reader using the menu.
+  useEffect(() => {
+    if (!location.hash || document.activeElement !== document.body) return;
+    let name;
+    try { name = decodeURIComponent(location.hash.slice(1)); }
+    catch { return; }
+    const heading = document.getElementById(name)?.closest<HTMLElement>("h1,h2,h3,h4");
+    if (heading && article.current?.contains(heading)) {
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView({ block: "start" });
     }
+  }, [blocks]);
 
-    if (line.startsWith("```")) {
-      const language = line.slice(3).trim();
-      const content: string[] = [];
-      index += 1;
-      while (index < lines.length && !lines[index].startsWith("```")) {
-        content.push(lines[index]);
-        index += 1;
-      }
-      index += 1;
-      blocks.push(<pre key={`code-${index}`}><code data-language={language}>{content.join("\n")}</code></pre>);
-      continue;
-    }
-
-    const heading = line.match(/^(#{1,4})\s+(.+)$/);
-    if (heading) {
-      const level = heading[1].length;
-      const content = inlineMarkdown(heading[2], currentSlug);
-      const key = `heading-${index}`;
-      blocks.push(level === 1 ? <h1 key={key}>{content}</h1>
-        : level === 2 ? <h2 key={key}>{content}</h2>
-          : level === 3 ? <h3 key={key}>{content}</h3>
-            : <h4 key={key}>{content}</h4>);
-      index += 1;
-      continue;
-    }
-
-    if (isTableHeader(lines, index)) {
-      const headers = tableCells(lines[index]);
-      const rows: string[][] = [];
-      index += 2;
-      while (index < lines.length && /^\s*\|.*\|\s*$/.test(lines[index])) {
-        rows.push(tableCells(lines[index]));
-        index += 1;
-      }
-      blocks.push(
-        <div key={`table-${index}`} style={{ overflowX: "auto" }}>
-          <table><thead><tr>{headers.map((cell, cellIndex) => <th key={cellIndex}>{inlineMarkdown(cell, currentSlug)}</th>)}</tr></thead>
-            <tbody>{rows.map((row, rowIndex) => <tr key={rowIndex}>{row.map((cell, cellIndex) => <td key={cellIndex}>{inlineMarkdown(cell, currentSlug)}</td>)}</tr>)}</tbody>
-          </table>
-        </div>,
-      );
-      continue;
-    }
-
-    if (/^\s*[-*]\s+/.test(line) || /^\s*\d+\.\s+/.test(line)) {
-      const ordered = /^\s*\d+\./.test(line);
-      const items: string[] = [];
-      const pattern = ordered ? /^\s*\d+\.\s+(.+)$/ : /^\s*[-*]\s+(.+)$/;
-      while (index < lines.length) {
-        const item = lines[index].match(pattern);
-        if (!item) break;
-        items.push(item[1]);
-        index += 1;
-      }
-      const children = items.map((item, itemIndex) => <li key={itemIndex}>{inlineMarkdown(item, currentSlug)}</li>);
-      blocks.push(ordered ? <ol key={`list-${index}`}>{children}</ol> : <ul key={`list-${index}`}>{children}</ul>);
-      continue;
-    }
-
-    const paragraph = [line.trim()];
-    index += 1;
-    while (index < lines.length && lines[index].trim() && !startsBlock(lines, index)) {
-      paragraph.push(lines[index].trim());
-      index += 1;
-    }
-    blocks.push(<p key={`paragraph-${index}`}>{inlineMarkdown(paragraph.join(" "), currentSlug)}</p>);
-  }
-
-  return <article className="markdown-document" lang={language}>{blocks}</article>;
+  return <article ref={article} className="markdown-document" lang={language}>{blocks.map(renderBlock)}</article>;
 }
 
-function inlineMarkdown(text: string, currentSlug: string): ReactNode[] {
-  const pattern = /(\[[^\]]+\]\([^)]+\)|`[^`]+`|\*\*[^*]+\*\*)/g;
-  return text.split(pattern).filter(Boolean).map((part, index) => {
-    const link = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
-    if (link) {
-      if (/^https?:\/\//.test(link[2])) {
-        return <a key={index} href={link[2]} target="_blank" rel="noreferrer">{link[1]}</a>;
-      }
-      return <Link key={index} href={resolveDocLink(currentSlug, link[2])}>{link[1]}</Link>;
+function renderBlock(block: MarkdownBlock) {
+  const key = `${block.kind}-${block.endLine}`;
+  switch (block.kind) {
+    case "heading": {
+      const Heading = `h${block.level}` as const;
+      const content = renderInline(block.content);
+      return <Heading key={key} id={block.id} tabIndex={-1}>
+        {block.alias ? <span id={block.alias} tabIndex={-1}>{content}</span> : content}
+      </Heading>;
     }
-    if (part.startsWith("`") && part.endsWith("`")) return <code key={index}>{part.slice(1, -1)}</code>;
-    if (part.startsWith("**") && part.endsWith("**")) return <strong key={index}>{part.slice(2, -2)}</strong>;
-    return <Fragment key={index}>{part}</Fragment>;
+    case "list": {
+      const items = block.items.map((item, i) => <li key={i}>{renderInline(item)}</li>);
+      return block.start === undefined ? <ul key={key}>{items}</ul> : <ol key={key} start={block.start}>{items}</ol>;
+    }
+    case "paragraph":
+      return <p key={key}>{renderInline(block.content)}</p>;
+    case "code":
+      return <pre key={key}><code data-language={block.language}>{block.text}</code></pre>;
+    case "table":
+      return <MarkdownTable key={key} headers={block.headers} rows={block.rows} />;
+  }
+}
+
+function linkLabel(text: string) {
+  const code = text.match(/^`([^`]+)`$/);
+  return code ? <code>{code[1]}</code> : text;
+}
+
+function renderInline(parts: MarkdownInline[]): React.ReactNode {
+  return parts.map((part, index) => {
+    switch (part.kind) {
+      case "external":
+      case "asset":
+        return <a key={index} href={part.href} target="_blank" rel="noreferrer">{linkLabel(part.text)}</a>;
+      case "reference":
+        return <SourceReference key={index} text={part.text} path={part.path} />;
+      case "fragment":
+        return <a key={index} href={part.href}>{linkLabel(part.text)}</a>;
+      case "document":
+        return <Link key={index} href={part.href}>{linkLabel(part.text)}</Link>;
+      case "code":
+        return <code key={index}>{part.text}</code>;
+      case "strong":
+        return <strong key={index}>{part.children ? renderInline(part.children) : part.text}</strong>;
+      case "text":
+        return <Fragment key={index}>{part.text}</Fragment>;
+    }
   });
 }
 
-function resolveDocLink(currentSlug: string, target: string): string {
-  const clean = target.split("#", 1)[0];
-  const base = currentSlug.split("/").slice(0, -1);
-  for (const segment of clean.split("/")) {
-    if (!segment || segment === ".") continue;
-    if (segment === "..") base.pop();
-    else base.push(segment);
-  }
-  return `/learn/${base.join("/").replace(/\.md$/, "")}`;
+// Only the newly revealed path should scroll. Keep keyboard focus on the
+// control and leave an open reference alone when the workspace rerenders.
+function revealPath(node: HTMLElement | null) {
+  node?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
-function startsBlock(lines: string[], index: number): boolean {
-  const line = lines[index];
-  return /^(#{1,4})\s+/.test(line) || line.startsWith("```")
-    || /^\s*[-*]\s+/.test(line) || /^\s*\d+\.\s+/.test(line) || isTableHeader(lines, index);
+function SourceReference({ text, path }: { text: string; path: string }) {
+  const [open, setOpen] = useState(false);
+  const label = text.replace(/^`([^`]+)`$/, "$1");
+  if (label === path) return <code dir="ltr">{path}</code>;
+  return <>
+    <button type="button" className="document-reference" title={path} aria-expanded={open}
+      onClick={() => setOpen(!open)}>
+      {linkLabel(text)}<span aria-hidden="true">{open ? " ▾" : " ▸"}</span>
+    </button>
+    {open && <> <code ref={revealPath} dir="ltr">{path}</code></>}
+  </>;
 }
 
-function isTableHeader(lines: string[], index: number): boolean {
-  return /^\s*\|.*\|\s*$/.test(lines[index] ?? "")
-    && /^\s*\|(?:\s*:?-+:?\s*\|)+\s*$/.test(lines[index + 1] ?? "");
-}
+type TableProps = { headers: MarkdownRow; rows: MarkdownRow[] };
 
-function tableCells(line: string): string[] {
-  return line.trim().replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim());
+function MarkdownTable({ headers, rows }: TableProps) {
+  const headerId = useId();
+  const wrapper = useRef<HTMLDivElement>(null);
+  const [scrollable, setScrollable] = useState(false);
+
+  useEffect(() => {
+    const box = wrapper.current;
+    if (!box?.firstElementChild) return;
+    // Text zoom can widen the table without changing the surrounding column.
+    const observer = new ResizeObserver(() => setScrollable(box.scrollWidth > box.clientWidth));
+    observer.observe(box);
+    observer.observe(box.firstElementChild);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div className="markdown-table" ref={wrapper} tabIndex={scrollable ? 0 : -1}
+      role={scrollable ? "group" : undefined} aria-labelledby={scrollable ? headerId : undefined}>
+      <table>
+        <thead><tr id={headerId}>{headers.map((cell, i) =>
+          <th key={i} scope="col">{renderInline(cell)}</th>)}</tr></thead>
+        <tbody>{rows.map((row, i) => (
+          <tr key={i}>{row.map((cell, j) => <td key={j}>{renderInline(cell)}</td>)}</tr>
+        ))}</tbody>
+      </table>
+    </div>
+  );
 }

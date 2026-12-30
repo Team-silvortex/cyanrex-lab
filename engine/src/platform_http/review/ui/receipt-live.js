@@ -38,8 +38,13 @@ export function enableJump(list, jump) {
 // Loading older pages can coincide with an incoming reply or a remote read marker.
 export function readingPosition(list, jump) {
   const top = list.scrollTop;
-  const atEnd = atBottom(list);
-  const anchor = [...list.children].find(row => row.offsetTop + row.offsetHeight > top);
+  // A reader can be at the end because they followed a quote there. Preserve
+  // the row they are using, unless they have already scrolled away from it.
+  const focused = list.contains(document.activeElement) && document.activeElement.closest("li");
+  const reading = focused && focused.offsetTop + focused.offsetHeight > top
+    && focused.offsetTop < top + list.clientHeight;
+  const atEnd = !reading && atBottom(list);
+  const anchor = reading ? focused : [...list.children].find(row => row.offsetTop + row.offsetHeight > top);
   if (!anchor) return null;
   const offset = anchor.offsetTop - top;
   const sequence = anchor.dataset.sequence;
@@ -57,6 +62,21 @@ export function readingPosition(list, jump) {
 
 export function conversationPanel({ el, t, node, flow, locale, show, displayPager, unreadBadge, timestamp }) {
   const list = el("conversation-items");
+  function reveal(target, previous) {
+    const rect = target.getBoundingClientRect();
+    const view = window.visualViewport;
+    const first = (view?.offsetTop ?? 0) + 8;
+    const last = first + (view?.height ?? innerHeight) - 16 - rect.height;
+    // Keep the focus ring in view. An oversized card starts at the title on
+    // Tab and keeps the reader's line on refresh. Move the page once: Firefox
+    // can reapply scrollIntoView after a subsequent scroll by the reader.
+    const top = last >= first ? Math.max(first, Math.min(rect.top, last))
+      : previous && previous.top + rect.height > first ? previous.top : first;
+    if (Math.abs(rect.top - top) >= 0.5) window.scrollBy(0, rect.top - top);
+  }
+  list.addEventListener("focusin", ({ target }) => {
+    if (target.matches(".open-thread:focus-visible")) reveal(target);
+  });
   for (const direction of ["prev", "next", "refresh"]) {
     el("conversations-" + direction).onclick = () => {
       if (flow.state.phase === "conversations") flow.conversations(flow.state.page.box, direction);
@@ -64,8 +84,14 @@ export function conversationPanel({ el, t, node, flow, locale, show, displayPage
   }
   el("conversations").onclick = flow.showConversations;
   return (page, reviewer, center) => {
-    const focused = list.contains(document.activeElement) ? document.activeElement.dataset.share : undefined;
-    list.replaceChildren();
+    const focused = page && list.contains(document.activeElement) && document.activeElement.matches(".open-thread")
+      ? document.activeElement : null;
+    const bounds = focused?.getBoundingClientRect();
+    // Rebuild around the active button so a passive refresh never fires
+    // another focus event for the same conversation.
+    const activeRow = focused?.parentElement;
+    let kept = false;
+    for (const row of [...list.children]) if (row !== activeRow) row.remove();
     el("conversation-peer").replaceChildren();
     show("conversations-panel", page);
     displayPager("conversations", page);
@@ -81,7 +107,8 @@ export function conversationPanel({ el, t, node, flow, locale, show, displayPage
     for (const item of page.items) {
       if (center?.onlyUnread && !item.text_unread && !item.unread) continue;
       const { entry, last_message_at: last } = item;
-      const row = node("li"), open = node("button"), summary = node("span");
+      const open = !kept && focused?.dataset.share === entry.delegation_id ? focused : node("button");
+      const summary = node("span");
       open.type = "button";
       open.className = "open-thread";
       open.dataset.share = entry.delegation_id;
@@ -92,12 +119,24 @@ export function conversationPanel({ el, t, node, flow, locale, show, displayPage
         if (center) badge.textContent = t(!item.text_unread ? "unreadUpdate" : item.unread ? "unreadBoth" : "unreadText");
         summary.append(badge);
       }
-      open.append(summary, timestamp(last ?? item.issued_at, format));
+      open.replaceChildren(summary, timestamp(last ?? item.issued_at, format));
       if (!last) open.append(node("small", t("startChat")));
-      row.append(open);
-      list.append(row);
-      if (focused === entry.delegation_id) open.focus({ preventScroll: true });
+      if (open === focused) kept = true;
+      else {
+        const row = node("li");
+        row.append(open);
+        list.insertBefore(row, kept ? null : activeRow ?? null);
+      }
     }
+    if (!kept) activeRow?.remove();
+    // The unread filter can remove a row. Return to the list, never a different
+    // share at the old position. Wait for the tools above the rows to settle.
+    if (focused) return () => {
+      if (document.hidden || document.activeElement !== (kept ? focused : document.body)) return;
+      const target = kept ? focused : el("conversations-heading");
+      if (!kept) target.focus({ preventScroll: true });
+      if (bounds.bottom > 0 && bounds.top < innerHeight) reveal(target, kept && bounds);
+    };
   };
 }
 

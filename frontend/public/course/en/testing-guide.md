@@ -183,6 +183,30 @@ Run `node --test scripts/tests/platformTaskInvitation.browser.mjs` for the UI ca
 
 Run `node --test scripts/tests/reviewFiles.browser.mjs` for four locales, narrow screens, session expiry and failed requests with a mock host. After building the local pages, run `node --test frontend/tests/localHandoff.browser.mjs` for offline export, import and relinking. Both require Chrome and Playwright.
 
+For a standalone recovery check, run `npm --prefix frontend run build:personal` and then
+`node --test --test-name-pattern='offline shelf with the host stopped' frontend/tests/localFiles.browser.mjs`.
+The tests stop the temporary site and verify that the worker can both reload the open bookmark and
+serve a new tab after the old one closes. HTTP requests during file operations fail the check. The
+cases cover moved originals, canceled reads, refused downloads, same-name choices and late file pickers.
+On retry, previously excluded files must stay out of the snapshot and the keyboard must reach the
+affected file's relink action. The invalid field and its correction must fit on a short screen. Changing
+another field must leave the error in place without taking keyboard focus.
+
+To include the public sign-in link and standalone HTML, set `CYANREX_UI_BASE_URL` to the local production
+frontend and run `node --test frontend/tests/localFiles.browser.mjs` without a name filter.
+To run these library tests, `reviewCenter.browser.mjs`, `reviewSync.browser.mjs` or `reviewFiles.browser.mjs`
+on additional engines, unset `CYANREX_CHROMIUM_PATH` and set
+`CYANREX_TASK_TEST_BROWSER` to `firefox` or `webkit` with the matching Playwright browser installed.
+Firefox keeps the narrow touch viewport without mobile emulation. The Playwright WebKit offline
+switch can block Blob reads, local HTML and worker navigation. Use the stopped site, worker responses
+and HTTP checks as evidence. Chromium and Firefox also use the offline switch. Input method checks
+use Chromium's IME controls or synthetic composition events on other engines.
+
+Direct-save checks simulate the picker. Chromium and Firefox
+require origin-private files (OPFS) for post-write checks. WebKit builds without OPFS use a single
+temporary host file and read it back through a file input. The test identifies the backend before
+writing. This does not validate a native folder picker, device permissions or WebKit OPFS support.
+
 The optional scale check `node --test scripts/tests/reviewFileScale.browser.mjs` needs Linux, Chrome, Playwright and sparse-file support. Set `TMPDIR` to a local test directory with ample space. The fixture generates 20 GiB plus 19 bytes with distinct content around 4 GiB, 16 GiB and the end. The sender UI reads 5,121 consecutive slices of at most 4 MiB. Compare its block fingerprint and whole digest with independent Node calculations. Workspace replies are synthetic. Cancellation at confirmation leaves network throughput untested.
 
 With both the Rust and frontend dependencies installed, run `bash scripts/test-platform-browser-library.sh`. It first builds the library bookmarks and runs all five checks. In the last case, the workspace file picker receives the third edition downloaded by the offline editor. After both participants compare dates, reopen the editor offline and verify the private fourth edition and the third-edition file. The ordinary host suite uses the same synthetic bytes without opening the offline editor.
@@ -1456,8 +1480,11 @@ Temporary Chrome profiles exercise the production page, standalone file and stor
 accounts, stop a loopback file server and pause a candidate before confirmation across an offline browser restart.
 Mock accounts establish UI separation only. Exiting Chrome cannot establish disk durability under system power loss.
 
-The frontend CI job runs the complete Task payload browser suite after its production build through
-`bash scripts/test-frontend-task-browser-ci.sh`. The wrapper requires an existing Chrome with JSPI,
+`npm --prefix frontend run test:documents` covers language fallback, cancelled reads and Markdown parsing.
+After the production build, frontend CI runs both the full Task payload and document browser suites
+through `bash scripts/test-frontend-task-browser-ci.sh`. To check just the reader against a local
+production build, run `npm --prefix frontend run test:documents-browser`. It checks chapter navigation,
+narrow-screen focus and article changes. The wrapper requires an existing Chrome with JSPI,
 pins official Playwright 1.62.1 in an exclusive temporary directory and starts only its own loopback
 Next server. It never retries a testcase or changes account trust. Local runs may explicitly reuse
 `CYANREX_PLAYWRIGHT_MODULE` (version 1.62.1) and `CYANREX_CHROMIUM_PATH` instead of installing tooling.

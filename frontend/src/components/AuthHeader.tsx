@@ -1,11 +1,13 @@
-import type { ReactNode } from "react";
 import Brand from "./Brand";
 import LanguageSwitcher from "./LanguageSwitcher";
 
-export default function AuthHeader({ title, children }: { title: string; children?: ReactNode }) {
+export function AuthBrand() {
+  return <div className="auth-header"><Brand /><LanguageSwitcher compact /></div>;
+}
+
+export default function AuthHeader({ title }: { title: string }) {
   return <>
-    <div className="auth-header"><Brand /><LanguageSwitcher compact /></div>
-    {children}
+    <AuthBrand />
     <h1>{title}</h1>
   </>;
 }

@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useComposedInput } from "../../components/useComposedInput";
 import type { FileMessages } from "../../i18n/locales/localFiles";
-import { estimateSnapshot, MAX_SNAPSHOT_BYTES, pendingBytes, type Item } from "./snapshot";
+import { estimateSnapshot, MAX_SNAPSHOT_BYTES, pendingBytes, validEntryName, validEntryNote, type Item } from "./snapshot";
 import type { Collection } from "./useFileCollection";
 import { bytes, FileCover, Popup, Status } from "./FileParts";
 
@@ -13,31 +14,36 @@ export function Review({ items, hideCovers, m, selection, compare }: Omit<Props,
   compare?: string;
   selection?: { included: Set<Item>; toggle: (item: Item) => void };
 }) {
+  const id = useId();
   return <ol className="review-list">{items.map((item, index) => (
     <li key={index}>
-      {selection && <label className="include">
-        <input type="checkbox" data-testid="files-include" disabled={!eligible(item)} checked={selection.included.has(item)}
-          aria-label={m.include + " · " + item.name} onChange={() => selection.toggle(item)} />
-      </label>}
-      {item.cover && !hideCovers && <FileCover value={item.cover} label={m.cover} />}
-      <div>
-        <bdi>{item.name}</bdi>
-        <small>{bytes(item.bytes)}{item.cover && hideCovers && " · " + m.cover}</small>
-        {item.note && <p dir="auto">{item.note}</p>}
-        {compare && <>
-          <Status item={item} m={m} />
-          {item.chunksSha256 && <details>
-            <summary>{compare}</summary>
-            <code>{item.chunksSha256}</code>
-          </details>}
-        </>}
+      <div className="review-identity">
+        {selection && <label className="include">
+          <input type="checkbox" data-testid="files-include" disabled={!eligible(item)} checked={selection.included.has(item)}
+            aria-label={m.include + " · " + (index + 1) + " · " + item.name}
+            aria-describedby={id + "-size-" + index + (item.note ? " " + id + "-note-" + index : "")}
+            onChange={() => selection.toggle(item)} />
+        </label>}
+        {item.cover && !hideCovers && <FileCover value={item.cover} label={m.cover} />}
+        <div>
+          {selection && (index + 1) + " · "}<bdi>{item.name}</bdi>
+          <small id={id + "-size-" + index}>{bytes(item.bytes)}{item.cover && hideCovers && " · " + m.cover}</small>
+        </div>
       </div>
+      {item.note && <p id={id + "-note-" + index} dir="auto">{item.note}</p>}
+      {compare && <>
+        <Status item={item} m={m} />
+        {item.chunksSha256 && <details>
+          <summary>{compare}</summary>
+          <code>{item.chunksSha256}</code>
+        </details>}
+      </>}
     </li>
   ))}</ol>;
 }
 
 function ReviewExport({ state, hideCovers, m }: Props) {
-  const [included, change] = useState(() => new Set(state.items.filter(eligible)));
+  const [included, change] = useState(() => new Set((state.exportSelection ?? state.items).filter(eligible)));
   const toggle = (item: Item) => {
     const next = new Set(included);
     if (next.has(item)) next.delete(item);
@@ -64,31 +70,43 @@ function EditItem({ state, m }: Pick<Props, "state" | "m">) {
   const [name, changeName] = useState(state.active.name);
   const [note, changeNote] = useState(state.active.note);
   const input = useRef<HTMLInputElement>(null);
+  const noteField = useRef<HTMLInputElement>(null);
   const [attempt, setAttempt] = useState(0);
-  const error = attempt ? state.error : undefined;
-  const missing = error === "invalid" && !name.trim();
+  const displayName = useComposedInput(input, name, event => changeName(event.currentTarget.value));
+  const description = useComposedInput(noteField, note, event => changeNote(event.currentTarget.value));
+  const trimmed = name.trim();
+  const invalidName = !validEntryName(trimmed);
+  const invalidNote = !validEntryNote(note);
+  const nameWarning = attempt && invalidName ? (trimmed ? m.invalidName : m.missingName) : undefined;
+  const noteWarning = attempt && invalidNote ? m.invalidNote : undefined;
+  function apply() {
+    if (invalidName || invalidNote) setAttempt(n => n + 1);
+    else state.edit(name, note);
+  }
+  // Move only on Apply. Correcting one field must not take the cursor to the other.
   useLayoutEffect(() => {
-    if (missing) input.current?.focus();
-  }, [attempt, missing]);
+    if (!attempt) return;
+    const field = [input.current, noteField.current].find(el => el?.getAttribute("aria-invalid") === "true");
+    const message = field?.getAttribute("aria-describedby");
+    if (!field || !message) return;
+    field.focus({ preventScroll: true });
+    document.getElementById(message)?.scrollIntoView({ block: "nearest" });
+    field.scrollIntoView({ block: "nearest" });
+  }, [attempt]);
   return <Popup heading={m.edit} onCancel={state.cancel} cancelText={m.cancel}
-    problem={error && !missing ? m[error] : undefined}
-    positive={{ label: m.apply, onClick: () => { setAttempt(n => n + 1); state.edit(name, note); } }}>
+    problem={state.error && m[state.error]} positive={{ label: m.apply, onClick: apply }}>
     <label>{m.name}
-      <input ref={input} required autoComplete="off" spellCheck={false} dir="auto" maxLength={255} value={name}
-        aria-invalid={missing || undefined} aria-describedby={missing ? "file-name-error" : undefined}
-        data-testid="files-name" onChange={event => {
-          if (!missing || event.target.value.trim()) setAttempt(0);
-          changeName(event.target.value);
-        }} />
+      <input ref={input} required autoComplete="off" spellCheck={false} dir="auto" maxLength={255} {...displayName}
+        aria-invalid={nameWarning ? true : undefined} aria-describedby={nameWarning && "file-name-error"}
+        data-testid="files-name" />
     </label>
-    {missing && <p role="alert" id="file-name-error">{m.missingName}</p>}
+    {nameWarning && <p role="alert" id="file-name-error">{nameWarning}</p>}
     <label>{m.note}
-      <input autoComplete="off" spellCheck={false} dir="auto" maxLength={512} value={note}
-        data-testid="files-note" onChange={event => {
-          if (!missing) setAttempt(0);
-          changeNote(event.target.value);
-        }} />
+      <input ref={noteField} autoComplete="off" spellCheck={false} dir="auto" maxLength={512}
+        aria-invalid={noteWarning ? true : undefined} aria-describedby={noteWarning && "file-note-error"}
+        data-testid="files-note" {...description} />
     </label>
+    {noteWarning && <p role="alert" id="file-note-error">{noteWarning}</p>}
   </Popup>;
 }
 
@@ -103,7 +121,7 @@ export default function FileDialogs({ state, m, hideCovers }: Props) {
       positive={{ label: m.remove, onClick: state.remove, danger: true }}>
       {label}<p>{m.removeHint}</p>
     </Popup>;
-    case "replace": return <Popup {...props} heading={m.replace}
+    case "replace": return <Popup {...props} reading heading={m.replace}
       positive={{ label: m.replace, onClick: () => state.load(dialog.incoming) }}>
       <p>{m.replaceHint}</p>
       <strong dir="auto">{dialog.incoming.title}</strong>
@@ -122,7 +140,7 @@ export default function FileDialogs({ state, m, hideCovers }: Props) {
       </Popup>;
     }
     case "review": return <ReviewExport state={state} m={m} hideCovers={hideCovers} />;
-    case "prepared": return <Popup {...props} heading={m.export} controls={<>
+    case "prepared": return <Popup {...props} reading heading={m.export} controls={<>
       {dialog.shareable && <button onClick={state.share} data-testid="files-share">{m.share}</button>}
       <button className="primary" onClick={state.save} data-testid="files-download-snapshot">
         {m.downloadSnapshot}
@@ -138,7 +156,7 @@ export default function FileDialogs({ state, m, hideCovers }: Props) {
       <p>{m.verified}</p>
       <p className="detail-name"><bdi>{dialog.file.name}</bdi> · {bytes(dialog.file.size)}</p>
     </Popup>;
-    case "view": return <Popup {...props} heading={m.previewLocal} cancelText={m.close}>
+    case "view": return <Popup {...props} reading heading={m.previewLocal} cancelText={m.close}>
       {label}
       {dialog.image ? <img src={dialog.image} alt={active.name} data-testid="files-image" /> :
         <><pre dir="auto" data-testid="files-excerpt">{dialog.text}</pre>

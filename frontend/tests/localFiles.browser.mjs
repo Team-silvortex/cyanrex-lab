@@ -1,12 +1,17 @@
 import assert from "node:assert/strict";
-import { after, before, test } from "node:test";
-import { mkdtemp, readFile, rename, rm, truncate, writeFile } from "node:fs/promises";
+import { after, before, describe, test } from "node:test";
+import { mkdtemp, readFile, rm, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { baseUrl } from "./helpers/taskPayloadEditorBrowser.mjs";
 import { interfaceLocales } from "./helpers/interfaceLocales.mjs";
-import { checkLatePicker, checkSnapshotWarning } from "./helpers/fileKeyboard.mjs";
+import { launchClientBrowser } from "./helpers/clientBrowser.mjs";
+import { bookmarkServer } from "./helpers/personalBrowser.mjs";
+import { checkEmptyShelf, checkSnapshotWarning } from "./helpers/fileKeyboard.mjs";
+import { emulateOffline, forbidHttp, registerFileRecovery } from "./helpers/fileRecovery.mjs";
+import { filePickerCases } from "./helpers/filePickerCases.mjs";
+import { fileReviewCases } from "./helpers/fileReviewCases.mjs";
 
 const path = "/personal/files.html";
 const worker = "/personal/files-offline.js";
@@ -23,14 +28,12 @@ const secret = "private original <img src='https://example.invalid/test'>";
 const source = input("work.txt", secret);
 const other = input("notes.csv", "date,subject");
 let browser;
-before(async () => {
-  const { chromium } = await import(process.env.CYANREX_PLAYWRIGHT_MODULE || "playwright");
-  browser = await chromium.launch({ headless: true, executablePath: process.env.CYANREX_CHROMIUM_PATH });
-});
+before(async () => { browser = await launchClientBrowser(); });
 after(async () => { await browser?.close(); });
 
 async function open(t, mobile = false, acceptDownloads = true) {
-  const device = mobile ? { viewport: { width: 320, height: 740 }, isMobile: true, hasTouch: true } : {};
+  const device = mobile ? { viewport: { width: 320, height: 740 }, hasTouch: true,
+    isMobile: browser.browserType().name() !== "firefox" } : {};
   const context = await browser.newContext({ ...device, acceptDownloads });
   t.after(() => context.close());
   context.setDefaultTimeout(6000);
@@ -47,6 +50,9 @@ async function ready(page) {
 async function fits(page) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
 }
+
+test("both empty shelf actions fit a short phone without scrolling", async t =>
+  checkEmptyShelf(await open(t, true), baseUrl + path));
 
 async function download(page, button) {
   const [event] = await Promise.all([page.waitForEvent("download"), go(page, button)]);
@@ -76,31 +82,58 @@ test("the public sign-in page opens an isolated, bookmarkable file shelf before 
     assert.ok(await by(page, "add").evaluate(el => el.getBoundingClientRect().height >= 44));
     await fits(page);
   }
-  await login.context().setOffline(true);
-  await page.reload();
+  await emulateOffline(login.context());
+  await checkBookmarkReload(page);
+});
+
+async function checkBookmarkReload(page) {
+  const response = await page.reload();
+  assert.ok(response.fromServiceWorker());
   await ready(page);
   await by(page, "add").waitFor();
   assert.equal(await page.locator("html").getAttribute("lang"), "zh-CN");
-});
+}
 
-async function pageWithShelf(t, mobile = false, acceptDownloads = true) {
-  const page = await open(t, mobile, acceptDownloads);
+async function pageWithShelf(t, mobile = false) {
+  const page = await open(t, mobile);
   await page.goto(baseUrl + path + "#zh-CN");
   await ready(page);
   return page;
 }
 
-for (const action of ["switch", "remove", "return", "suspend", "add", "link", "open"]) {
-  test("a late file choice cannot change a different selection · " + action, async t => {
-    const page = await pageWithShelf(t, true);
-    await page.context().setOffline(true);
-    await checkLatePicker(page, action);
-  });
+async function stopShelfOrigin(t, mobile, acceptDownloads) {
+  const host = await bookmarkServer(t, path, worker);
+  const url = host.site + path + "#zh-CN";
+  const warm = await open(t, mobile, acceptDownloads);
+  const context = warm.context();
+  await warm.goto(url);
+  await ready(warm);
+  await host.stop();
+  await emulateOffline(context);
+  return { warm, context, url };
 }
+
+async function offlineShelf(t, mobile = false, acceptDownloads = true) {
+  const { warm, context, url } = await stopShelfOrigin(t, mobile, acceptDownloads);
+  await warm.close();
+  const page = await context.newPage();
+  const response = await page.goto(url);
+  assert.ok(response.fromServiceWorker());
+  await ready(page);
+  await forbidHttp(t, context);
+  return page;
+}
+
+describe("offline shelf with the host stopped", () => {
+  test("the open bookmark reloads without the original website", async t =>
+    checkBookmarkReload((await stopShelfOrigin(t, true, true)).warm));
+  for (const [name, check] of [...filePickerCases, ...fileReviewCases]) test(name, async t => check(await offlineShelf(t, true)));
+  registerFileRecovery({ offlineShelf, by, go, choose, download });
+});
 
 for (const acceptDownloads of [false, true]) {
   test("snapshot export keeps unsaved edits protected · " + (acceptDownloads ? "completed" : "refused"), async t => {
-    const page = await pageWithShelf(t, false, acceptDownloads);
+    const page = await offlineShelf(t, false, acceptDownloads);
     await checkSnapshotWarning(page, acceptDownloads);
   });
 }
@@ -151,13 +184,11 @@ test("snapshot undo history stays with the original title until a replacement is
 });
 
 test("two separate offline profiles exchange a snapshot and require confirmation to save the verified original", async t => {
-  const sender = await pageWithShelf(t);
-  const reader = await pageWithShelf(t, true);
+  const sender = await offlineShelf(t);
+  const reader = await offlineShelf(t, true);
   const reads = [], downloads = [];
   reader.on("download", event => downloads.push(event.suggestedFilename()));
   reader.on("request", req => { if (/^https?:/.test(req.url())) reads.push(req.method()); });
-  await sender.context().setOffline(true);
-  await reader.context().setOffline(true);
   const snapshot = await makeSnapshot(sender);
   await sender.close();
   await choose(reader, "open", snapshot);
@@ -374,7 +405,8 @@ test("portable HTML starts cold offline, survives a restart and restores only th
   const boot = async () => {
     const page = await open(t);
     page.on("request", request => { if (/^https?:/.test(request.url())) network.push(request.method()); });
-    await page.context().setOffline(true);
+    await forbidHttp(t, page.context());
+    await emulateOffline(page.context());
     await page.goto(url);
     await page.locator('[data-testid="files-availability"][data-state="file"]').waitFor();
     assert.equal(await by(page, "row").count(), 0);
@@ -551,36 +583,6 @@ test("a verified local copy that changes is detached before another save", async
   assert.equal(await by(page, "download-original").count(), 0);
   assert.ok(await by(page, "link").isVisible());
   assert.deepEqual(downloads, []);
-});
-
-test("moving an actual file requires relinking and uses its new local name on download", async t => {
-  const directory = await mkdtemp(join(tmpdir(), "cyanrex-library-move-"));
-  t.after(() => rm(directory, { recursive: true, force: true }));
-  const oldPath = join(directory, "initial.txt");
-  const newPath = join(directory, "moved.txt");
-  const text = "local fixture\n".repeat(4000);
-  await writeFile(oldPath, text);
-  const page = await pageWithShelf(t);
-  await page.context().setOffline(true);
-  await choose(page, "add", oldPath);
-  await go(page, "export");
-  await go(page, "confirm");
-  await by(page, "download-snapshot").waitFor();
-  await go(page, "cancel");
-  await rename(oldPath, newPath);
-  await go(page, "preview");
-  await page.locator('[data-testid="files-error"][data-code="read"]').waitFor();
-  assert.equal(await by(page, "save-copy").count(), 0);
-  await choose(page, "link", newPath);
-  await go(page, "confirm");
-  await go(page, "preview");
-  assert.ok(await by(page, "excerpt").textContent() === text);
-  await go(page, "cancel");
-  await go(page, "save-copy");
-  await go(page, "confirm");
-  const result = await download(page, "download-original");
-  assert.equal(result.name, "moved.txt");
-  assert.ok(result.data.equals(Buffer.from(text)));
 });
 
 test("choosing a language before adding files localizes a fresh collection but preserves an existing title", async t => {

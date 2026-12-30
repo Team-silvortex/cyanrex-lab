@@ -4,9 +4,10 @@ import { readFile } from "node:fs/promises";
 import { interfaceLocales } from "./helpers/interfaceLocales.mjs";
 import {
   by, checkCompositionShortcut, checkDraftUnlock, checkFirstSaveError, checkHandoffPreview, checkLongTitle, checkMixedLineBreaks,
-  checkDraftHistory, checkDraftWriteFocus, checkLateDraft, checkRejectedEdit, checkRejectedImport, checkSavedFocus, checkTouchUndo,
-  firstSave, launch, more, phrase, protect, unlock,
+  checkDraftHistory, checkDraftWriteFocus, registerDraftPickerTests, checkRejectedEdit, checkRejectedImport, checkSavedFocus, checkTouchUndo,
+  checkShortcutFailure, checkUnreadableDraft, firstSave, launch, more, phrase, protect, unlock,
 } from "./helpers/offlineDraft.mjs";
+import { registerDraftCompositionTests } from "./helpers/draftComposition.mjs";
 import { doubleText, optionFits } from "../../scripts/tests/helpers/documentReadability.mjs";
 import {
   checkComparison, checkComparisonBounds, checkComparisonRestore, checkComparisonSwitch, checkComparisonZoom,
@@ -23,17 +24,18 @@ test("draft comparison can inspect an interrupted save without resolving it", { 
 test("a failed draft unlock keeps the retry field and explanation together", { timeout: 30000 }, checkDraftUnlock);
 test("a short first-save dialog shows repeated errors on Enter", { timeout: 30000 }, checkFirstSaveError);
 test("a refused import leaves the warning and More in view", { timeout: 30000 }, checkRejectedImport);
-test("a late draft picker cannot read into an accepted replacement", { timeout: 30000 }, checkLateDraft);
+test("an unreadable draft offers file selection again without a storage warning", checkUnreadableDraft);
+registerDraftPickerTests();
 test("touch undo preserves exact separators across save, restart and export", { timeout: 30000 }, checkTouchUndo);
 test("a blank line between mixed line endings survives editing, restart and export", { timeout: 30000 }, checkMixedLineBreaks);
 test("a slow draft save keeps focus through failure and cancellation", checkDraftWriteFocus);
 test("a draft save button returns to the revision while the shortcut preserves selection", checkSavedFocus);
+test("a failed save shortcut keeps the warning and selected field in view", checkShortcutFailure);
 for (const action of ["select", "replace", "title", "redo"])
   test("personal undo history stays with its owner · " + action, { timeout: 30000 }, t => checkDraftHistory(t, action));
-for (const field of ["title", "body"]) {
-  test(`oversized ${field} input explains the refusal and keeps the original selection`, { timeout: 30000 },
-    t => checkRejectedEdit(t, field));
-}
+for (const field of ["title", "body"])
+  test(`oversized ${field} input explains the refusal and keeps the original selection`, { timeout: 30000 }, t => checkRejectedEdit(t, field));
+registerDraftCompositionTests();
 test("save waits for IME commit in title and body, then cancellation preserves focus and text", { timeout: 30000 }, checkCompositionShortcut);
 test("keyboard cancellation returns to the text selection or the More disclosure without a download", { timeout: 30000 }, async t => {
   const f = await launch(t), page = await f.restart();
@@ -84,9 +86,7 @@ test("keyboard cancellation returns to the text selection or the More disclosure
   assert.equal(await by(page, "body").inputValue(), text);
   assert.deepEqual(downloads, []);
 });
-
 test("the offline handoff has a keyboard-readable source and cancels to a visible control", { timeout: 30000 }, checkHandoffPreview);
-
 test("offline minutes round-trip through the actual file after two browser restarts", { timeout: 45000 }, async t => {
   const f = await launch(t);
   const first = await f.restart();

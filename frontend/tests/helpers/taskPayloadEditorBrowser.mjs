@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { baseUrl, engineUrl } from "./actionSafetyBrowser.mjs";
+import { baseUrl, engineUrl, setupWorkspace } from "./workspaceBrowser.mjs";
 
 export { baseUrl, engineUrl };
 export const confirmation = page => page.getByRole("dialog", { name: "确认操作", exact: true });
@@ -9,49 +9,15 @@ export const textItem = (id, overrides = {}) => ({
 });
 export const taskDraft = (payload = [], title = "") => ({ format: "cyanrex.task-draft", version: 1, title, payload });
 
-// Real Next routes and Monaco models; only identity and unread-count reads are mocked.
-export async function setupTask(browser, { path = "/tasks/new", viewport = { width: 1440, height: 900 },
-  initialLocale = "zh-CN", uiBaseUrl = baseUrl, touch = false } = {}) {
-  const uiOrigin = new URL(uiBaseUrl).origin;
-  const context = await browser.newContext({ viewport, acceptDownloads: true, serviceWorkers: "block",
-    // Firefox supports touch input and the requested viewport, but not the mobile viewport flag.
-    hasTouch: touch, isMobile: touch && browser.browserType().name() !== "firefox" });
-  const errors = [], engineRequests = [];
-  if (initialLocale) await context.addInitScript(locale => localStorage.setItem("cyanrex_locale", locale), initialLocale);
-  const page = await context.newPage();
-  page.setDefaultTimeout(10000);
-  page.on("pageerror", error => errors.push(error.message));
-  page.on("websocket", () => errors.push("Unexpected WebSocket connection"));
-  await context.route("**/*", route => {
-    const request = route.request(), url = new URL(request.url());
-    if (url.origin === uiOrigin && ["GET", "HEAD"].includes(request.method())) return route.continue();
-    errors.push(`Unexpected request: ${request.method()} ${url.origin}${url.pathname}`);
-    return route.abort();
-  });
-  await context.route(`${engineUrl}/**`, route => {
-    const request = route.request(), url = new URL(request.url()), method = request.method();
-    engineRequests.push({ path: url.pathname, method, bytes: request.postDataBuffer()?.length || 0 });
-    const headers = {
-      "access-control-allow-origin": uiOrigin,
-      "access-control-allow-credentials": "true", "access-control-allow-methods": "GET, OPTIONS",
-      "access-control-allow-headers": "content-type", "cache-control": "no-store",
-    };
-    if (["/auth/me", "/events/unread-count"].includes(url.pathname)) {
-      if (method === "OPTIONS") return route.fulfill({ status: 204, headers });
-      if (method === "GET" && !url.search && !request.postData()) {
-        return route.fulfill({ headers, json: url.pathname === "/auth/me"
-          ? { authenticated: true, username: "payload-fixture-student", role: "student" } : { unread: 0 } });
-      }
-    }
-    errors.push(`Unexpected Engine request: ${method} ${url.pathname}`);
-    return route.fulfill({ status: 403, headers, json: { message: "Task payload fixtures forbid network writes" } });
-  });
+export async function setupTask(browser, { path = "/tasks/new", uiBaseUrl = baseUrl, ...options } = {}) {
+  const workspace = await setupWorkspace(browser, { ...options, uiBaseUrl });
+  const { page } = workspace;
   try {
     await page.goto(`${uiBaseUrl}${path}`);
     await page.getByTestId("task-title").waitFor();
     const items = page.getByTestId("task-payload-list").locator("button[data-payload-id]");
     const fixture = {
-      page, errors, engineRequests, items,
+      ...workspace, items,
       ids: () => items.evaluateAll(buttons => buttons.map(button => button.dataset.payloadId)),
       item: id => page.getByTestId("task-payload-list").locator(`button[data-payload-id=${JSON.stringify(id)}]`),
       source: () => page.evaluate(() => window.monaco.editor.getModels()[0]?.getValue()),
@@ -86,11 +52,12 @@ export async function setupTask(browser, { path = "/tasks/new", viewport = { wid
         assert.equal(await page.evaluate(() => window.monaco.editor.getModels().length), 1);
       },
       async export() {
-        const pending = page.waitForEvent("download");
         const button = page.getByTestId("task-draft-export");
-        if (touch) await button.tap();
-        else await button.click();
-        const download = await pending, chunks = [];
+        const [download] = await Promise.all([
+          page.waitForEvent("download"),
+          options.touch ? button.tap() : button.click(),
+        ]);
+        const chunks = [];
         for await (const chunk of await download.createReadStream()) chunks.push(chunk);
         assert.match(download.suggestedFilename(), /\.json$/i);
         return JSON.parse(Buffer.concat(chunks).toString("utf8"));
@@ -113,16 +80,9 @@ export async function setupTask(browser, { path = "/tasks/new", viewport = { wid
         await confirmation(page).getByRole("button", { name: "关闭", exact: true }).click();
         await confirmation(page).waitFor({ state: "detached" });
       },
-      async assertLocalOnly() {
-        assert.deepEqual(errors, []);
-        assert.ok(engineRequests.some(request => request.path === "/auth/me"));
-        assert.ok(engineRequests.every(request => ["/auth/me", "/events/unread-count"].includes(request.path)
-          && ["GET", "OPTIONS"].includes(request.method) && request.bytes === 0));
-      },
-      close: () => context.close(),
     };
     return fixture;
-  } catch (error) { await context.close(); throw error; }
+  } catch (error) { await workspace.close(); throw error; }
 }
 
 export async function waitForErrors(page, expected) {

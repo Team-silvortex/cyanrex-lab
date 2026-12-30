@@ -149,6 +149,7 @@ run_frontend_checks() {
   npm --prefix "$PROJECT_ROOT/frontend" run test:settings
   npm --prefix "$PROJECT_ROOT/frontend" run test:runner-inventory
   npm --prefix "$PROJECT_ROOT/frontend" run test:compiler-check
+  npm --prefix "$PROJECT_ROOT/frontend" run test:documents
   npm --prefix "$PROJECT_ROOT/frontend" run test:semantic-completion
   npm --prefix "$PROJECT_ROOT/frontend" run test:editor-languages
   npm --prefix "$PROJECT_ROOT/frontend" run test:task-content-save

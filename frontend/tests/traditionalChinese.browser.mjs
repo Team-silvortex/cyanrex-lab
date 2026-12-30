@@ -23,7 +23,8 @@ test("繁體中文 persists from login and shows the actual language of each cou
   const selector = page.locator("select");
   assert.equal(await selector.inputValue(), "en");
   await selector.selectOption({ label: "繁體中文" });
-  await page.getByRole("heading", { name: "登入", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "登入工作區", exact: true }).waitFor();
+  await page.getByRole("button", { name: "登入", exact: true }).waitFor();
   await page.reload();
   await page.waitForFunction(() => document.documentElement.lang === "zh-Hant");
   assert.equal(await selector.inputValue(), "zh-Hant");

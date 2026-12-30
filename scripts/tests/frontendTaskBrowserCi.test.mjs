@@ -5,7 +5,7 @@ import test from "node:test";
 
 const runner = new URL("../frontend-task-browser-ci.mjs", import.meta.url);
 
-test("frontend CI selects the built task payload suite, including Lese, once", async () => {
+test("frontend CI selects the built task payload and document suites once", async () => {
   const workflow = await readFile(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8");
   const frontend = workflow.split("\n  frontend:\n")[1]?.split("\n  sdk:\n")[0] ?? "";
   assert.equal((frontend.match(/bash scripts\/test-frontend-task-browser-ci\.sh/g) ?? []).length, 1);
@@ -13,7 +13,20 @@ test("frontend CI selects the built task payload suite, including Lese, once", a
   assert.match(frontend, /timeout-minutes: 15/);
   const { browserFiles } = await import(runner);
   const packageJson = JSON.parse(await readFile(new URL("../../frontend/package.json", import.meta.url)));
-  assert.deepEqual(browserFiles, packageJson.scripts["test:task-payload-browser"].split(" ").slice(2));
+  const selected = ["test:task-payload-browser", "test:documents-browser"].flatMap(name => {
+    assert.ok(packageJson.scripts[name]?.startsWith("node --test "), name);
+    return packageJson.scripts[name].split(" ").slice(2);
+  });
+  assert.deepEqual(browserFiles, selected);
+  assert.equal(new Set(browserFiles).size, browserFiles.length);
+  for (const name of ["markdownDocument", "courseReader"]) {
+    assert.ok(browserFiles.includes(`tests/${name}.browser.mjs`), name);
+  }
+  for (const name of ["markdownDocument", "courseDocument"]) {
+    assert.ok(packageJson.scripts["test:documents"].split(" ").includes(`tests/${name}.test.mjs`), name);
+  }
+  assert.match(frontend, /npm run test:documents\b/);
+  assert.match(await readFile(new URL("../quality-gate.sh", import.meta.url), "utf8"), /run test:documents\b/);
   assert.equal(browserFiles.filter(file => file === "tests/leseTaskHost.browser.mjs").length, 1);
   for (const testFile of ["tests/localDraftPreview.browser.mjs", "tests/localDraftStore.browser.mjs", "tests/personalEntry.browser.mjs",
     "tests/localFiles.browser.mjs", "tests/localCollection.browser.mjs", "tests/localHandoff.browser.mjs"]) {

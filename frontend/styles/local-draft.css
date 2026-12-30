@@ -66,9 +66,18 @@ button.danger:not(:disabled):hover { color: var(--danger); background: #fff6f6; 
 .local-label [aria-expanded] svg { transform: rotate(90deg); }
 .local-label [aria-expanded=true] svg { transform: rotate(-90deg); }
 .local-label[data-state="online"], .local-label[data-state="unsupported"] { color: #86500a; }
-#offline-info { border: 1px solid var(--line); background: white; padding: 16px 20px 8px; margin-bottom: 16px; border-radius: 14px; }
+#offline-panel {
+  display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between;
+  column-gap: 12px; padding: 8px 16px; margin-bottom: 16px;
+  border: 1px solid var(--line); background: white; border-radius: 14px;
+}
+#offline-panel p { min-width: 0; }
+#offline-info { padding-top: 6px; min-width: 0; }
 #offline-info p + p { margin-top: 6px; }
-#offline-info a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: .9rem; color: var(--teal); }
+#offline-panel a {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px;
+  font-size: .9rem; color: var(--teal); overflow-wrap: anywhere; text-underline-offset: .2em;
+}
 .local-header select { font-size: .88rem; border-color: transparent; padding: 6px; }
 .local-main { width: min(900px, 92%); margin: 0 auto; padding-block: clamp(18px, 5vh, 55px) 30px; }
 .local-tools, .local-actions, .local-more, .local-foot, .local-confirm, .local-copies {
@@ -191,6 +200,8 @@ dialog.draft-import { width: min(640px, 100%); }
   .local-label { flex: 1 1 6em; min-width: 0; text-align: center; font-size: .76rem; line-height: 1.25; overflow-wrap: anywhere; }
   .local-header select { flex: none; margin-inline-start: auto; }
   .local-main { width: calc(100% - 24px); padding-top: 16px; }
+  #offline-panel { margin-bottom: 12px; padding: 6px 10px; line-height: 1.35; }
+  #offline-panel a { min-width: 0; }
   .local-tools { gap: 10px; margin-bottom: 10px; }
   .local-status { font-size: .78rem; }
   .local-actions { gap: 5px; }
@@ -210,4 +221,5 @@ dialog.draft-import { width: min(640px, 100%); }
   .brand-mark { width: 27px; height: 27px; }
   .local-header select { padding-inline: 3px; }
   .local-label button { padding-inline: 0; gap: 2px; }
+  .local-actions button { padding-inline: 6px; }
 }
