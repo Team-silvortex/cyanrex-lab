@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
@@ -11,8 +12,8 @@ const pin = await json("vendor/lese/pin.json");
 const provenance = (await read("vendor/lese/README.md")).toString();
 
 test("the local bridge and registered Wasm are pinned to one LeseLang source revision", async () => {
-  assert.equal(pin.projectVersion, "0.5.1");
-  assert.equal(pin.revision, "4b6811bfbfe26633be40aa3574d4f8f59c853f05");
+  assert.equal(pin.projectVersion, "0.5.2");
+  assert.equal(pin.revision, "18e6d83c0eacebb96969839f1cd5e781ce6d22a5");
   assert.ok(provenance.includes("github.com/Team-silvortex/leselang/tree/" + pin.revision));
   const name = "@leselang/bridge";
   const path = "vendor/lese/leselang-bridge-" + pin.projectVersion + ".tgz";
@@ -22,9 +23,27 @@ test("the local bridge and registered Wasm are pinned to one LeseLang source rev
   assert.equal(lock[""].dependencies[name], "file:" + path);
   assert.equal(installed.resolved, "file:" + path);
   assert.equal(installed.version, pin.projectVersion);
+  const dockerfile = (await read("Dockerfile")).toString();
+  assert.ok(dockerfile.split(/\r?\n/).includes(`COPY ${path} ./vendor/lese/`));
   const bytes = await read(path);
   assert.equal(installed.integrity, "sha512-" + digest(bytes, "sha512", "base64"));
   assert.ok(provenance.includes(digest(bytes, "sha256", "hex")));
+});
+
+test("the vendored bridge contains the declared browser entry points and types", async () => {
+  const input = await read(`vendor/lese/leselang-bridge-${pin.projectVersion}.tgz`);
+  const tar = (...args) => execFileSync("tar", args, { input, encoding: "utf8" });
+  const manifest = JSON.parse(tar("-xzOf", "-", "package/package.json"));
+  assert.equal(manifest.name, "@leselang/bridge");
+  assert.equal(manifest.version, pin.projectVersion);
+  const members = new Set(tar("-tzf", "-").split(/\r?\n/));
+  for (const entry of [".", "./wasm"]) {
+    for (const kind of ["import", "types"]) {
+      const file = manifest.exports[entry][kind];
+      assert.match(file, /^\.\/dist\//);
+      assert.ok(members.has("package/" + file.slice(2)), file);
+    }
+  }
 });
 
 test("the pinned browser module imports only the registered exchange and liveness check", async () => {
@@ -37,7 +56,8 @@ test("the pinned browser module imports only the registered exchange and livenes
     { module: "lese", name: "exchange", kind: "function" },
   ]);
   const exports = WebAssembly.Module.exports(module);
-  for (const name of ["lese_describe", "lese_run", "lese_run_logged"]) {
-    assert.ok(exports.some(item => item.kind === "function" && item.name === name));
+  assert.ok(exports.some(item => item.kind === "memory" && item.name === "memory"));
+  for (const name of ["lese_describe", "lese_input_ptr", "lese_output_ptr", "lese_run", "lese_run_logged"]) {
+    assert.ok(exports.some(item => item.kind === "function" && item.name === name), name);
   }
 });

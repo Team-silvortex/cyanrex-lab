@@ -267,7 +267,7 @@ Given an already stored revision, an explicitly mounted review router supports a
 |---|---|---|
 | Who am I working with? | The opt-in review router supports individual invitations, activity and text in one authority | Who manages members, which history survives departure, and whether conversations should exist independently of a share |
 | Which version can a colleague see? | A saved Task can pin an exact revision, ordered attachments and bytes. Normal drafts stay local | Where to save and invite, and how to reconcile an unanswered write |
-| Who can act on my behalf? | Lese 0.5.1 has only the approved draft controls. An independent BYOK host processes one text item | Which actions can be registered, when to confirm, and how to identify completed steps after takeover |
+| Who can act on my behalf? | Lese 0.5.2 has only the approved draft controls. An independent BYOK host processes one text item | Which actions can be registered, when to confirm, and how to identify completed steps after takeover |
 | Why can another device read this? | Each page needs pairing and separate authorization for the participant and share. A second device of the same person receives read-only text | Who can authorize a different authority, when revocation takes effect, and how offline users see uncertainty |
 
 **Interaction principle.** Show the current discussion, the work at hand and a clear next action. Reveal the revision, recipient, proposed model disclosure and revocation limits when a decision is needed.

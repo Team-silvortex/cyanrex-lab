@@ -6,6 +6,7 @@ All notable changes to Cyanrex Lab are recorded here. The format follows [Keep a
 
 ## [0.9.2] - 2026-12-30
 
+- Upgrade the draft assistant to Lese 0.5.2. The page still requires consent to change the title or add a blank item. Opening the guide does not start the runtime.
 - [Compare two proposals](docs/en/review-http.md#conversations-and-message-history) by searching loaded messages. Keep a third message for context, check formal activity and preview only the dates you want to change. The draft button describes those changes. Check the title, shared revision and verdict before submitting a review.
 - Keep an unsent reply, keyboard focus and reading position as conversations reorder. Return to the heading when the focused conversation leaves the unread list. Keep the author and message ID visible on long group posts and preserve your place when switching review languages.
 - Open [local drafts](docs/en/editor.md) and files from either entry page. Canceled or rejected input conversions preserve selected text. Save errors stay near the selection, and unreadable imports have a distinct warning. On narrow screens, wider labels leave room for the first line of a draft and both local shortcuts. The skip link reveals the heading even when the menu wraps.

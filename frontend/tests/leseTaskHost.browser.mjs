@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import { checkDraft, checkSuccess, consentTarget, disposeEffect, grant, holdAddEffect, holdFirstCompilation,
   openAssistant, state, submit } from "./helpers/leseWasmBrowser.mjs";
@@ -13,6 +14,11 @@ after(async () => { await browser?.close(); });
 
 test("the local task guide is available before consent in every locale without opening the runtime",
   { timeout: 60000 }, async () => {
+    // The guide reads the pin even if an old bridge is still installed.
+    const manifest = new URL("../package.json", import.meta.resolve("@leselang/bridge"));
+    const bridge = JSON.parse(await readFile(manifest, "utf8"));
+    assert.equal(bridge.name, "@leselang/bridge");
+    assert.equal(bridge.version, "0.5.2", "installed draft bridge");
     const labels = new Set();
     for (const initialLocale of ["zh-CN", "zh-Hant", "en", "es", "ja", "ko"]) {
       const f = await setupTask(browser, { initialLocale, viewport: { width: 320, height: 790 }, touch: true });
@@ -29,7 +35,7 @@ test("the local task guide is available before consent in every locale without o
         await summary.tap();
         assert.equal(await guide.locator("li:visible").count(), 3);
         const content = await guide.innerText();
-        for (const value of ["0.5.1", "prepare_draft", "256", "32"]) assert.ok(content.includes(value), initialLocale);
+        for (const value of [bridge.version, "prepare_draft", "256", "32"]) assert.ok(content.includes(value), initialLocale);
         assert.doesNotMatch(content, /private|draftAgent\.|\{\w+\}/);
         assert.ok(await guide.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth));
         assert.equal(await page.evaluate(() => performance.getEntriesByType("resource")

@@ -241,7 +241,7 @@ A disabled plugin never blocks text editing, draft downloads or model result rev
 Choose **Lese draft assistant** on the dashboard or at the top of `/tasks/new`.
 From the workspace shortcut, press **Tab** once to enter the proposed title. Opening another
 draft closes the assistant and clears the previous proposal.
-Review the three steps and open **How the assistant works** for the Lese 0.5.1 limits.
+Review the three steps and open **How the assistant works** for the Lese 0.5.2 limits.
 Opening either view grants no access, loads no Wasm and contacts no model.
 The local assistant sees the title, item IDs, count and control state. It cannot read item contents.
 

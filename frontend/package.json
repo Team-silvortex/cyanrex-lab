@@ -68,7 +68,7 @@
     "lint": "next lint"
   },
   "dependencies": {
-    "@leselang/bridge": "file:vendor/lese/leselang-bridge-0.5.1.tgz",
+    "@leselang/bridge": "file:vendor/lese/leselang-bridge-0.5.2.tgz",
     "@monaco-editor/react": "^4.7.0",
     "monaco-editor": "^0.55.1",
     "next": "^15.5.29",
