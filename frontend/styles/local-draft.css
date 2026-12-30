@@ -221,5 +221,8 @@ dialog.draft-import { width: min(640px, 100%); }
   .brand-mark { width: 27px; height: 27px; }
   .local-header select { padding-inline: 3px; }
   .local-label button { padding-inline: 0; gap: 2px; }
-  .local-actions button { padding-inline: 6px; }
+  /* Leave room for the first line when both the save status and actions wrap. */
+  .local-status span { line-height: 1.35; }
+  .local-actions button { padding: 4px 6px; }
+  .local-title { line-height: 1.3; padding-block: 13px 10px; }
 }

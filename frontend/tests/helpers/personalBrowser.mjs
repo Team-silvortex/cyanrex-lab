@@ -102,11 +102,20 @@ export async function checkDraftOpening(t, locales) {
       document.documentElement.style.fontSize = "200%";
       window.scrollTo(0, 0);
     });
-    assert.ok(await body.evaluate(el => {
+    const firstLineVisible = () => body.evaluate(el => {
       const style = getComputedStyle(el);
       const line = el.getBoundingClientRect().top + parseFloat(style.paddingTop) + parseFloat(style.lineHeight);
       return line <= innerHeight && parseFloat(style.fontSize) >= 32;
-    }), locale + " at double text still shows the beginning of the draft");
+    });
+    assert.ok(await firstLineVisible(), locale + " at double text still shows the beginning of the draft");
+    if (locale === "es") {
+      const actions = page.locator(".local-actions button");
+      await actions.evaluateAll(buttons => buttons.forEach(b => { b.style.letterSpacing = ".06em"; }));
+      assert.ok(await firstLineVisible(), "wide action labels must leave the first line visible at double text");
+      assert.ok(await actions.evaluateAll(buttons => buttons.length >= 2 &&
+        buttons.every(b => b.getBoundingClientRect().height >= 44)));
+      await actions.evaluateAll(buttons => buttons.forEach(b => { b.style.letterSpacing = ""; }));
+    }
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
     await page.setViewportSize({ width: 320, height: 568 });

@@ -218,12 +218,13 @@
     background-size: 134px auto;
     background-image: linear-gradient(transparent 28px, #e4f5f2 67px), url("/coast.svg");
     background-repeat: repeat-x, no-repeat;
-    padding: 20px 16px;
+    padding: 16px;
   }
   .home-start > div { max-width: none; }
   .home-start h3 { margin-right: 94px; font-size: 1.32rem; }
-  .home-start p { margin-top: 16px; }
+  .home-start p { margin-block: 12px; }
   .draft-actions .button-link { flex: 1 1 max-content; padding-inline: 10px; }
+  .workspace-home .personal-entries { margin-top: 18px; }
 }
 @media (max-width: 500px) {
   .auth-shell { padding: 0; align-content: start; background: var(--panel); }

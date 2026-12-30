@@ -79,6 +79,14 @@ test("crossing the sidebar breakpoint keeps keyboard focus visible without takin
   } finally { await f.close(); }
 });
 
+async function assertSkipTarget(page) {
+  assert.ok(await page.locator("main h2").evaluate(heading => {
+    const box = heading.getBoundingClientRect();
+    return heading.closest("main") === document.activeElement &&
+      box.top >= document.querySelector(".sidebar").getBoundingClientRect().bottom && box.bottom <= innerHeight;
+  }), "skipping navigation must reveal the page heading below the fixed bar");
+}
+
 test("leaving compact navigation by keyboard reveals the real next target in both directions", async () => {
   const f = await setupWorkspace(browser, { viewport: { width: 320, height: 480 }, initialLocale: "es", touch: true });
   const { page } = f;
@@ -118,13 +126,25 @@ test("leaving compact navigation by keyboard reveals the real next target in bot
     assert.ok(await page.locator(".skip-link").evaluate(el => el === document.activeElement));
     assert.equal(await toggle.getAttribute("aria-expanded"), "false");
     await page.keyboard.press("Enter");
-    assert.ok(await page.locator("main h2").evaluate(heading => {
-      const box = heading.getBoundingClientRect();
-      return heading.closest("main") === document.activeElement &&
-        box.top >= document.querySelector(".sidebar").getBoundingClientRect().bottom && box.bottom <= innerHeight;
-    }), "skipping navigation must reveal the page heading below the fixed bar");
+    await assertSkipTarget(page);
     await page.keyboard.press("Tab");
     assert.ok(await first.evaluate(el => el === document.activeElement));
+    await f.assertLocalOnly();
+  } finally { await f.close(); }
+});
+
+test("the skip link clears a tall compact bar even after scrolling away from the heading", async () => {
+  const f = await setupWorkspace(browser, { viewport: { width: 320, height: 480 }, initialLocale: "es", touch: true });
+  const { page } = f;
+  try {
+    await page.goto(baseUrl + "/dashboard");
+    await page.locator(".menu-toggle").evaluate(button => {
+      button.style.fontSize = "1.125rem";
+      window.scrollTo(0, document.body.scrollHeight);
+    });
+    assert.ok(await page.evaluate(() => scrollY > 0));
+    await page.locator(".skip-link").press("Enter");
+    await assertSkipTarget(page);
     await f.assertLocalOnly();
   } finally { await f.close(); }
 });
@@ -195,6 +215,23 @@ test("local documents are easy to find together on the first screen across UI la
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       }
     }
+    await f.assertLocalOnly();
+  } finally { await f.close(); }
+});
+
+test("wider Spanish labels keep both local entries visible when the draft actions wrap", async () => {
+  const f = await setupWorkspace(browser, { viewport: { width: 390, height: 740 }, initialLocale: "es", touch: true });
+  const { page } = f;
+  try {
+    await page.goto(baseUrl + "/dashboard");
+    await page.locator(".workspace-home").evaluate(home => { home.style.letterSpacing = ".05em"; });
+    for (const id of ["personal-entry", "files-entry"]) {
+      const entry = page.getByTestId(id);
+      const bounds = await entry.boundingBox();
+      assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= 740 && bounds.height >= 44,
+        `${id} ends at ${bounds.y + bounds.height}px`);
+    }
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await f.assertLocalOnly();
   } finally { await f.close(); }
 });
