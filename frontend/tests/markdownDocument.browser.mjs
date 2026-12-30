@@ -115,19 +115,27 @@ test("a short Chinese title does not strand the last character at 200% text", as
 test("a short Chinese link can move intact to the next line; a longer one still wraps", async t => {
   // A fallback font can fit twenty Chinese characters on a 320px screen.
   const title = "本月读书分享会和下月读书分享会的资料汇总、推荐书单、作者介绍以及会后讨论记录";
-  const page = await read(t, `请在下一次见面之前阅读我们的[共读书单](books.md)。\n\n[${title}](notes.md)`,
-    { language: "zh-CN", width: 320 });
+  const page = await read(t, [
+    "请在下一次见面之前阅读我们的[共读书单](books.md)。",
+    "本期推荐 [共读书单](books.md)",
+    `[${title}](notes.md)`,
+  ].join("\n\n"), { language: "zh-CN", width: 320 });
   const links = page.getByRole("link");
   assert.equal(await links.first().evaluate(a => a.getClientRects().length), 1);
   assert.ok(await links.last().evaluate(a => a.getClientRects().length > 1));
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
-  // Leave room for only half the short label, using the glyphs the browser actually chose.
-  assert.ok(await links.first().evaluate(a => {
+  // Firefox and WebKit can wrap the preceding 的 together with the first link.
+  // Measure a separate line with a space so the break before the label is unambiguous.
+  assert.ok(await links.nth(1).evaluate(a => {
     const paragraph = a.closest("p"), prefix = document.createRange();
     prefix.selectNodeContents(paragraph);
     prefix.setEndBefore(a);
-    paragraph.style.maxInlineSize = `${prefix.getBoundingClientRect().width + a.getBoundingClientRect().width / 2}px`;
-    return a.getClientRects().length === 1 &&
+    const lead = prefix.getBoundingClientRect(), label = a.getBoundingClientRect();
+    if (label.top >= lead.bottom || a.getClientRects().length !== 1) return false;
+    const halfRoom = lead.width + label.width / 2;
+    paragraph.style.maxInlineSize = `${halfRoom}px`;
+    return Math.abs(paragraph.getBoundingClientRect().width - halfRoom) < 1 &&
+      prefix.getClientRects().length === 1 && a.getClientRects().length === 1 &&
       a.getBoundingClientRect().top > prefix.getBoundingClientRect().bottom;
   }), "a short label starts on the next line without splitting");
 });
