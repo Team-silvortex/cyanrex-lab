@@ -7,8 +7,8 @@ run_ignored_test() (
     return
   fi
 
-  local index="${CYANREX_CI_TEST_INDEX:?Missing CI test index}" key name filename deps
-  local filter=""
+  local index="${CYANREX_CI_TEST_INDEX:?Missing CI test index}" key name entry hash debug
+  local filter="" package="$PWD/engine" directory
   [[ "${1:-}" == --locked ]] || return 2
   case "${2:-}" in
     --lib) key=lib; name=cyanrex_engine; shift 2 ;;
@@ -34,13 +34,20 @@ run_ignored_test() (
     *) return 2 ;;
   esac
 
-  deps="${CARGO_TARGET_DIR:-engine/target}/debug/deps"
-  [[ "$deps" == /* ]] || deps="$PWD/$deps"
-  if ! IFS= read -r filename < "$index/$key" || [[ ! "$filename" =~ ^${name}-[0-9a-f]+$ ||
-       ! -f "$deps/$filename" || ! -x "$deps/$filename" || -L "$deps/$filename" ]]; then
+  debug="${CARGO_TARGET_DIR:-engine/target}/debug"
+  [[ "$debug" == /* ]] || debug="$PWD/$debug"
+  IFS= read -r entry < "$index/$key" || entry=
+  hash="${entry##*-}"
+  directory="$debug/${entry%/*}"
+  # Only accept the exact Cargo layout recorded by index-rust-ci-tests.mjs.
+  # Recheck the physical directory in this subshell before returning to the package.
+  if [[ ! "$hash" =~ ^[0-9a-f]+$ ||
+        ( "$entry" != "deps/$name-$hash" && "$entry" != "build/cyanrex-engine/$hash/out/$name-$hash" ) ||
+        ! -f "$debug/$entry" || ! -x "$debug/$entry" || -L "$debug/$entry" ]] ||
+      ! cd -P -- "$directory" || [[ "$PWD" != "$directory" ]]; then
     printf 'Missing or invalid CI test executable for %s\n' "$key" >&2
     return 1
   fi
-  cd engine || return 1
-  exec "$deps/$filename" ${filter:+"$filter"} "$@"
+  cd -- "$package" || return 1
+  exec "$debug/$entry" ${filter:+"$filter"} "$@"
 )

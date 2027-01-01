@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmod, copyFile, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, copyFile, mkdir, mkdtemp, readFile, realpath, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -52,12 +52,12 @@ test("the engine indexes after the default tests and routes each SQL selector th
   }
 });
 
-async function fixture(t) {
+async function fixture(t, layout = "deps") {
   const cwd = await realpath(await mkdtemp(join(tmpdir(), "rust ci-")));
   t.after(() => rm(cwd, { recursive: true, force: true }));
-  const deps = join(cwd, "engine/target/debug/deps");
+  const debug = join(cwd, "engine/target/debug");
   const manifest = join(cwd, "engine/Cargo.toml");
-  await mkdir(deps, { recursive: true });
+  await mkdir(debug, { recursive: true });
   await writeFile(manifest, "");
   const calls = join(cwd, "trace");
   const env = {
@@ -71,13 +71,15 @@ async function fixture(t) {
     'if [[ "$*" == *"--no-run"* ]]; then cat "$EVENTS"; exit "$CARGO_STATUS"; fi',
     'exit 37',
   ].join("\n"), { mode: 0o700 });
-  const artifact = (name, kind) => ({
+  const artifact = (name, kind, hash = "0123456789abcdef") => ({
     reason: "compiler-artifact", manifest_path: manifest, fresh: true, target: { name, kind: [kind] },
-    profile: { test: true }, executable: join(deps, name + "-0123456789abcdef"),
+    profile: { test: true },
+    executable: join(debug, layout === "deps" ? "deps" : `build/cyanrex-engine/${hash}/out`, `${name}-${hash}`),
   });
-  const lib = artifact("cyanrex_engine", "lib");
-  const target = artifact("notes_tdd", "test");
+  const lib = artifact("cyanrex_engine", "lib", "20063676290cf6a9");
+  const target = artifact("notes_tdd", "test", "3d5233cb49212d4e");
   for (const { executable } of [target, lib]) {
+    await mkdir(dirname(executable), { recursive: true });
     await writeFile(executable, [
       "#!/bin/bash", '[[ "$PWD" == "$RUNNER_TEMP/engine" && "$CYANREX_TEST_DATABASE_URL" == private-placeholder ]] || exit 42',
       'printf "%s %s %s\\n" "$$" "$0" "$*" >> "$CALLS"',
@@ -108,8 +110,71 @@ async function fixture(t) {
     assert.ok(publishedPath?.startsWith(cwd + "/"));
     return { CYANREX_CI_TEST_INDEX: publishedPath };
   }
-  return { prepare, activate, published, log, run, lib, target, finished, cwd, execute };
+  return { prepare, activate, published, log, run, lib, target, finished, cwd, debug, execute };
 }
+
+for (const layout of ["deps", "build"]) {
+  test(`Cargo ${layout} artifacts are indexed and used for both lib and integration list/exact`, async t => {
+    const { activate, debug, lib, target, run, log } = await fixture(t, layout);
+    const env = await activate();
+    const expected = [];
+    for (const [key, selector, artifact] of [
+      ["lib", "--lib", lib], ["test-notes_tdd", "--test notes_tdd", target],
+    ]) {
+      const entry = await readFile(join(env.CYANREX_CI_TEST_INDEX, key), "utf8");
+      assert.equal(entry, relative(debug, artifact.executable) + "\n");
+      for (const flag of ["--list", "--exact"]) {
+        const result = run(`--locked ${selector} suite::notes -- --ignored ${flag}`, env);
+        assert.equal(result.status, 0, result.stderr);
+        expected.push(`${artifact.executable} suite::notes --ignored ${flag}`);
+      }
+    }
+    assert.deepEqual((await log()).trim().split("\n").slice(1).map(line => line.replace(/^\d+ /, "")), expected);
+  });
+}
+
+async function mismatchedBuildPaths(lib, target) {
+  const wrongHash = join(dirname(lib.executable), basename(target.executable));
+  const wrongPackage = target.executable.replace("/build/cyanrex-engine/", "/build/other/");
+  await mkdir(dirname(wrongPackage), { recursive: true });
+  await copyFile(target.executable, wrongPackage);
+  await copyFile(target.executable, wrongHash);
+  return [lib.executable, wrongHash, wrongPackage];
+}
+
+test("Cargo build paths must match the reported package, target and output directory hash", async t => {
+  const { prepare, published, lib, target, finished } = await fixture(t, "build");
+  const paths = await mismatchedBuildPaths(lib, target);
+  for (const executable of [...paths, target.executable.replace("/out/", "/out/./")]) {
+    assert.notEqual((await prepare([lib, { ...target, executable }, finished])).status, 0, executable);
+    assert.equal(await published(), "");
+  }
+});
+
+test("an invalid or missing indexed build artifact never runs a different executable", async t => {
+  const { activate, debug, lib, target, run, log } = await fixture(t, "build");
+  const env = await activate();
+  const entry = join(env.CYANREX_CI_TEST_INDEX, "test-notes_tdd");
+  const args = "--locked --test notes_tdd suite::notes -- --ignored --exact";
+  const before = await log();
+  const valid = relative(debug, target.executable);
+  const paths = await mismatchedBuildPaths(lib, target);
+  await mkdir(join(debug, "deps"));
+  await copyFile(target.executable, join(debug, "deps", basename(target.executable)));
+  for (const path of [...paths.map(path => relative(debug, path)), "deps/../" + valid, target.executable]) {
+    await writeFile(entry, path + "\n");
+    assert.notEqual(run(args, env).status, 0, path);
+  }
+  await rm(entry);
+  assert.notEqual(run(args, env).status, 0, "missing index entry");
+  await writeFile(entry, valid + "\n");
+  const out = dirname(target.executable);
+  await rename(out, join(debug, "moved"));
+  assert.notEqual(run(args, env).status, 0, "missing executable with a stale deps copy");
+  await symlink(join(debug, "moved"), out);
+  assert.notEqual(run(args, env).status, 0, "symlinked output directory");
+  assert.equal(await log(), before);
+});
 
 test("direct runs keep package cwd, flags, inventory, inherited fixture and process isolation", async t => {
   const { activate, run, log } = await fixture(t);

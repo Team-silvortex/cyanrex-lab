@@ -8,9 +8,25 @@ function check(condition, message) {
   if (!condition) throw new Error(message);
 }
 
+// Cargo reports the executable, including which layout it used. Never search
+// the other layout if that exact artifact is missing.
+function testEntry(debug, key, name, path) {
+  const error = "Invalid Rust test executable for " + key;
+  const file = typeof path === "string" ? basename(path) : "";
+  const hash = file.slice(name.length + 1);
+  check(file.startsWith(name + "-") && /^[0-9a-f]+$/.test(hash), error);
+  const entry = [
+    join("deps", file),
+    join("build", "cyanrex-engine", hash, "out", file),
+  ].find(candidate => join(debug, candidate) === path);
+  check(entry && lstatSync(path).isFile() && realpathSync(path) === path, error);
+  accessSync(path, constants.X_OK);
+  return entry;
+}
+
 function testArtifacts(stdout) {
   const manifest = resolve("engine/Cargo.toml");
-  const deps = resolve(process.env.CARGO_TARGET_DIR || "engine/target", "debug/deps");
+  const debug = resolve(process.env.CARGO_TARGET_DIR || "engine/target", "debug");
   const targets = new Map();
   let done = false;
   for (const line of stdout.trimEnd().split("\n")) {
@@ -28,12 +44,7 @@ function testArtifacts(stdout) {
     check(/^\w+$/.test(name) && (!lib || name === "cyanrex_engine"), "Unexpected Rust target");
     const key = lib ? "lib" : "test-" + name;
     check(!targets.has(key), "Duplicate Rust test target " + key);
-    const path = event.executable;
-    check(typeof path === "string" && path === join(deps, basename(path))
-      && basename(path).startsWith(name + "-") && /^[0-9a-f]+$/.test(basename(path).slice(name.length + 1))
-      && lstatSync(path).isFile() && realpathSync(path) === path, "Invalid Rust test executable for " + key);
-    accessSync(path, constants.X_OK);
-    targets.set(key, basename(path));
+    targets.set(key, testEntry(debug, key, name, event.executable));
   }
   check(done && targets.has("lib") && targets.size > 1, "Incomplete Rust test build");
   return targets;
@@ -50,8 +61,8 @@ if (build.error) throw build.error;
 check(build.status === 0, "Cargo did not finish building CI tests");
 const targets = testArtifacts(build.stdout);
 const index = mkdtempSync(join(RUNNER_TEMP, "cyanrex-rust-tests-"));
-for (const [key, filename] of targets) {
-  writeFileSync(join(index, key), filename + "\n", { flag: "wx", mode: 0o600 });
+for (const [key, entry] of targets) {
+  writeFileSync(join(index, key), entry + "\n", { flag: "wx", mode: 0o600 });
 }
 // Publish only after the complete index is available. It is never put in the Cargo cache.
 appendFileSync(GITHUB_ENV, "CYANREX_CI_TEST_INDEX=" + index + "\n");

@@ -82,6 +82,8 @@ Cyanrex 的开发、验证、运维和分发工具，覆盖现有教学运行时
   [共用开发编译配置](../.github/rust-ci.toml)。保留回溯中的源码行号，只优化 `argon2`、
   `sha2` 和 `sqlx-postgres`，计算参数、测试数据、断言与时限保持不变。默认测试完成后，
   `index-rust-ci-tests.mjs` 从一次锁定依赖的 Cargo 构建报告中定位本轮测试程序。
+  索引保留 Cargo 报告的准确路径，支持 `debug/deps/` 和 `debug/build/cyanrex-engine/<hash>/out/`。
+  后一种布局的目录哈希必须与程序文件名的哈希后缀一致。
   SQL 脚本通过 `lib/ignored-tests.sh` 在包目录中按原顺序独立执行清单检查和精确用例，
   缺少指定程序时立即失败。本机日常运行和两轮浏览器检查仍使用 Cargo。作业期间请保持构建输入一致，
   不要跨作业复用 `CYANREX_CI_TEST_INDEX`，也不要在开发终端设置它。

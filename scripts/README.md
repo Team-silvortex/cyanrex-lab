@@ -91,7 +91,9 @@ fixtures or build-cache cleanup targets. The script catalogue below retains indi
   shared by the tests and browser builds. It keeps source lines in backtraces and optimizes only
   `argon2`, `sha2` and `sqlx-postgres`. Work factors, test data, checks and deadlines stay fixed.
   After the default tests, `index-rust-ci-tests.mjs` uses one locked Cargo build report to identify
-  the current test programs. The SQL scripts use `lib/ignored-tests.sh` to run each original
+  the current test programs. It records the exact path Cargo reported under `debug/deps/` or
+  `debug/build/cyanrex-engine/<hash>/out/`. For the latter, the directory hash must match
+  the executable suffix. The SQL scripts use `lib/ignored-tests.sh` to run each original
   inventory check and exact case separately in the package directory. A missing indexed target
   fails the job. Local runs and both browser phases still use Cargo.
   Keep the same build inputs throughout the job and never reuse
