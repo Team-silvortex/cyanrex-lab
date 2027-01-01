@@ -4,6 +4,7 @@ import WorkspaceIcon from "../../components/WorkspaceIcon";
 import { useComposedInput } from "../../components/useComposedInput";
 import { useFileChoice } from "../../components/useFileChoice";
 import { fileMessages, type FileMessages } from "../../i18n/locales/localFiles";
+import { localLeseMessages } from "../../i18n/locales/localLese";
 import type { Locale } from "../../i18n/localeRegistry";
 import { preferred } from "../personal/language";
 import type { Availability } from "../personal/offline";
@@ -12,6 +13,7 @@ import { useFileCollection, type Collection } from "./useFileCollection";
 import { bytes, FileCover, Status } from "./FileParts";
 import FileDialogs from "./FileDialogs";
 import { previewKind } from "./preview";
+import { fileGroup } from "./organize";
 import type { Item } from "./snapshot";
 
 type Props = { state: Collection; m: FileMessages };
@@ -48,12 +50,14 @@ function FilePicker({ action, onChoose, children, className }: {
   </>;
 }
 
-function Toolbar({ state, m, actions }: Props & ShelfOptions) {
+function Toolbar({ state, m, locale, actions }: Props & ShelfOptions & LibraryProps) {
   return <div className="file-actions">
     <FilePicker action="add" onChoose={state.add} className={state.items.length ? "" : "primary"}>
       <WorkspaceIcon name="plus" />{m.add}
     </FilePicker>
     <FilePicker action="open" onChoose={files => state.open(files[0])}>{m.open}</FilePicker>
+    {state.items.length > 1 && <button type="button" data-testid="files-organize" aria-haspopup="dialog"
+      onClick={() => state.show({ kind: "organize", original: state.items })}>{localLeseMessages[locale].organize}</button>}
     {actions}
     {state.items.length > 0 && <button className={actions ? "" : "primary"} data-testid="files-export"
       disabled={state.invalid === "invalid"} onClick={() => state.show({ kind: "review" })}>
@@ -84,18 +88,21 @@ function CoverTools({ state, m, hideCovers }: Props & Display) {
   </section>;
 }
 
-function Details({ state, m, hideCovers, recovery }: Props & Display & { recovery?: ReactNode }) {
+function Details({ state, m, locale, hideCovers, recovery }: Props & LibraryProps & Display & { recovery?: ReactNode }) {
   const { active, items, index } = state;
+  const kind = active.file && previewKind(active.file);
   return <section className="file-details" aria-labelledby="active-file">
     <div className="file-pair"><Status item={active} m={m} /><small>{bytes(active.bytes)}</small></div>
     <h2 id="active-file"><bdi>{active.name}</bdi></h2>
     {active.note && <p dir="auto">{active.note}</p>}
     {active.file ? <>
       {active.file.name !== active.name && <small><bdi>{active.file.name}</bdi></small>}
-      {previewKind(active.file) === "none" && <p>{m.metadata}</p>}
+      {kind === "none" && <p>{m.metadata}</p>}
       <div className="file-actions">
-        {previewKind(active.file) !== "none" &&
-          <button data-testid="files-preview" onClick={state.preview}>{m.previewLocal}</button>}
+        {kind !== "none" &&
+          <button data-testid="files-preview" onClick={() => state.preview()}>{m.previewLocal}</button>}
+        {kind === "text" && <button type="button" data-testid="files-review-text" aria-haspopup="dialog"
+          onClick={event => { if (event.nativeEvent.isTrusted) state.preview("review"); }}>{localLeseMessages[locale].review}</button>}
         <button data-testid="files-save-copy" onClick={() => state.show({ kind: "save" })}>
           <WorkspaceIcon name="download" size={17} />{m.saveCopy}
         </button>
@@ -130,11 +137,10 @@ function FileMark({ item }: { item: Item }) {
   </span>;
 }
 
-function FileList({ state, m, hideCovers, selected, children }: Props & Display & {
-  selected: RefObject<HTMLButtonElement | null>; children: ReactNode;
+function FileList({ state, m, locale, hideCovers, selected, list, children }: Props & LibraryProps & Display & {
+  selected: RefObject<HTMLButtonElement | null>; list: RefObject<HTMLOListElement | null>; children: ReactNode;
 }) {
   const { items, active, titleError } = state;
-  const list = useRef<HTMLOListElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const title = useComposedInput(input, state.title, event => state.rename(event.currentTarget.value), state.titleGeneration);
   const titleHint = useRef<HTMLParagraphElement>(null);
@@ -153,7 +159,7 @@ function FileList({ state, m, hideCovers, selected, children }: Props & Display 
     const bounds = container.getBoundingClientRect();
     if (row.top < bounds.top || row.height > bounds.height) container.scrollTop += row.top - bounds.top - 6;
     else if (row.bottom > bounds.bottom) container.scrollTop += row.bottom - bounds.bottom + 6;
-  }, [state.index, active, hideCovers, m]);
+  }, [state.index, active, items, list, hideCovers, m]);
   const sum = items.reduce((n, file) => n + file.bytes, 0);
   return <>
     <div className="collection-bar">
@@ -174,13 +180,15 @@ function FileList({ state, m, hideCovers, selected, children }: Props & Display 
       <ol className="file-list" ref={list}>{items.map((item, index) => (
         <li key={index}>
           <button ref={active === item ? selected : null} aria-pressed={active === item}
+            data-order-id={state.dialog?.kind === "organize" ? state.dialog.original.indexOf(item) : undefined}
             data-testid="files-row" onClick={() => state.select(index)}>
             {item.cover && !hideCovers ? <FileCover value={item.cover} label={m.cover} /> :
               <FileMark item={item} />}
             <span className="row-info">
               <bdi>{item.name}</bdi>
               {item.note && <small dir="auto">{item.note}</small>}
-              <small>{bytes(item.bytes)}<Status item={item} m={m} /></small>
+              <small><span>{localLeseMessages[locale][fileGroup(item.name)]} · {bytes(item.bytes)}</span>
+                <Status item={item} m={m} /></small>
             </span>
             <WorkspaceIcon name="next" size={17} />
           </button>
@@ -196,18 +204,19 @@ function initialSaver() {
   return browser.connection?.saveData === true;
 }
 
-function TemporaryShelf({ m }: LibraryProps) {
+function TemporaryShelf({ m, locale }: LibraryProps) {
   const state = useFileCollection(m.untitled);
-  return <Shelf state={state} m={m} />;
+  return <Shelf state={state} m={m} locale={locale} />;
 }
 
-export function Shelf({ state, m, actions, status, tip, paused }: Props & ShelfOptions) {
+export function Shelf({ state, m, locale, actions, status, tip, paused }: Props & ShelfOptions & LibraryProps) {
   const { items, work, dialog, error, notice, invalid } = state;
   const [hideCovers, setHide] = useState(initialSaver);
   const [dragging, drag] = useState(false);
   const warning = error ?? (state.titleError ? undefined : invalid);
   const alert = useRef<HTMLParagraphElement>(null);
   const selected = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLOListElement>(null);
   const intro = useRef<HTMLHeadingElement>(null);
   const opener = useRef<{
     button: HTMLButtonElement; count: number; keyboard: boolean; previousAlert: HTMLParagraphElement | null;
@@ -286,12 +295,12 @@ export function Shelf({ state, m, actions, status, tip, paused }: Props & ShelfO
         {empty ? <section className="empty">
           <div className="folder" aria-hidden="true"><span /><i /><b /></div>
           <h2 ref={intro} tabIndex={-1}>{m.intro}</h2>
-          <Toolbar state={state} m={m} />
+          <Toolbar locale={locale} state={state} m={m} />
           <small>{m.drop}</small>
         </section> : <>
-          <Toolbar state={state} m={m} actions={actions} />
-          <FileList state={state} m={m} hideCovers={hideCovers} selected={selected}>
-            <Details state={state} m={m} hideCovers={hideCovers} recovery={state.failedSource && feedback} />
+          <Toolbar locale={locale} state={state} m={m} actions={actions} />
+          <FileList locale={locale} list={list} state={state} m={m} hideCovers={hideCovers} selected={selected}>
+            <Details state={state} m={m} locale={locale} hideCovers={hideCovers} recovery={state.failedSource && feedback} />
           </FileList>
         </>}
       </PickerScope>
@@ -305,7 +314,7 @@ export function Shelf({ state, m, actions, status, tip, paused }: Props & ShelfO
       </>}
       {!work.sharing && <button disabled={work.stopping} onClick={state.cancel} data-testid="files-stop">{m.cancel}</button>}
     </div>}
-    <FileDialogs key={dialog?.kind} state={state} m={m} hideCovers={hideCovers} />
+    <FileDialogs key={dialog?.kind} locale={locale} list={list} state={state} m={m} hideCovers={hideCovers} />
   </main>;
 }
 

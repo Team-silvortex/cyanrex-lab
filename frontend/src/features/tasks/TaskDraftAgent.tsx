@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { useRouter } from "next/router";
 import WorkspaceIcon from "../../components/WorkspaceIcon";
 import { useI18n } from "../../i18n/context";
+import { localLeseMessages } from "../../i18n/locales/localLese";
 import type { AgentOutcome } from "@leselang/bridge";
 import type { DraftAgent, DraftAgentControls } from "./draftAgent";
 import pin from "../../../vendor/lese/pin.json";
@@ -14,10 +15,14 @@ type Step = typeof steps[number];
 type State = "locked" | "loading" | "ready" | "running" | "verified" | "failed";
 interface Grant { lifetime: AbortController; agent?: DraftAgent; running?: boolean }
 
-type Props = { controls: DraftAgentControls; busy: boolean; full: boolean; initialDraft: boolean; onEdit: () => void };
+type Props = {
+  controls: DraftAgentControls; busy: boolean; full: boolean; initialDraft: boolean;
+  onEdit: () => void; onTextReview?: () => void; onBodyReview?: () => void; onAssembly?: () => void;
+};
 
-export default function TaskDraftAgent({ controls, busy, full, initialDraft, onEdit }: Props) {
-  const { t } = useI18n();
+export default function TaskDraftAgent({ controls, busy, full, initialDraft, onEdit, onTextReview, onBodyReview, onAssembly }: Props) {
+  const { t, locale } = useI18n();
+  const copy = localLeseMessages[locale];
   const { events } = useRouter();
   const grant = useRef<Grant | null>(null);
   const leaving = useRef(false);
@@ -192,6 +197,19 @@ export default function TaskDraftAgent({ controls, busy, full, initialDraft, onE
         </ul>
       </details>
       {report && <details><summary>{t("draftAgent.report")}</summary><pre data-testid="lese-report">{JSON.stringify(report, null, 2)}</pre></details>}
+      {!running && !partial && (onTextReview || onBodyReview || onAssembly) && <div className="task-job-controls">
+        {([["review", null, onTextReview], ["body", "bodyRevision", onBodyReview], ["assembly", "assembly", onAssembly]] as const)
+          .map(([key, group, visit]) => visit && <button key={key} type="button" className="button-secondary draft-agent-review"
+            data-testid={"lese-go-to-" + key} disabled={busy} aria-controls={"lese-" + key + "-panel"}
+            onClick={event => {
+              if (!event.nativeEvent.isTrusted || leaving.current || !open) return;
+              flushSync(toggle);
+              visit();
+            }}>
+            {group ? t(group + (grant.current ? ".handoff" : ".name"))
+              : grant.current ? copy.reviewHandoff : copy.review} <WorkspaceIcon name="next" size={16} />
+          </button>)}
+      </div>}
     </section>
   </>;
 }

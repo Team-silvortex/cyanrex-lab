@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 task_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$task_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for task_work_pg_case in \
   postgres_tasks_keep_manual_and_catalog_work_across_reopen \
@@ -24,6 +25,6 @@ for task_work_pg_case in \
   faults::postgres_tasks_revision_overflow_does_not_wrap_or_append_an_event \
   timestamps::postgres_tasks_owned_times_cold_read_old_json_without_rewriting_or_clock_order_rules \
   timestamps::postgres_tasks_bad_or_unequal_times_reject_reads_and_transition_without_writes; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test task_store_tdd "$task_work_pg_case" -- --ignored --list | grep -Fx "$task_work_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test task_store_tdd "$task_work_pg_case" -- --ignored --exact --nocapture
+  run_ignored_test --locked --test task_store_tdd "$task_work_pg_case" -- --ignored --list | grep -Fx "$task_work_pg_case: test"
+  run_ignored_test --locked --test task_store_tdd "$task_work_pg_case" -- --ignored --exact --nocapture
 done

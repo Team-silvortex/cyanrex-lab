@@ -6,6 +6,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 upload_intent_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$upload_intent_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for upload_intent_pg_case in \
   baseline::postgres_first_reservation_persists_and_reopens \
@@ -20,8 +21,8 @@ for upload_intent_pg_case in \
   cases::schema::postgres_query_shadow_and_in_transaction_relation_replacement_are_rejected \
   cases::faults::postgres_postwrite_foreign_mutations_and_unexpected_deltas_never_confirm \
   cases::faults::postgres_insert_and_deferred_commit_faults_preserve_prior_reservations; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test file_upload_intent_tdd \
+  run_ignored_test --locked --test file_upload_intent_tdd \
     "$upload_intent_pg_case" -- --ignored --list | grep -Fx -- "$upload_intent_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test file_upload_intent_tdd \
+  run_ignored_test --locked --test file_upload_intent_tdd \
     "$upload_intent_pg_case" -- --ignored --exact --nocapture
 done

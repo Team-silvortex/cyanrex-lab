@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 recipient_grant_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$recipient_grant_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for recipient_grant_pg_case in \
   baseline::postgres_recipient_grant_records_exact_file_and_independent_accounts \
@@ -19,8 +20,8 @@ for recipient_grant_pg_case in \
   cases::schema::postgres_recipient_namespace_scope_incarnation_limits_and_relation_shape_are_not_adopted \
   cases::shadow::postgres_recipient_grant_raw_path_shadow_and_fresh_marker_drift_are_rejected \
   cases::waits::postgres_cancelled_real_recipient_deferred_wait_observes_rollback_without_retry_authority; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test file_recipient_grant_tdd \
+  run_ignored_test --locked --test file_recipient_grant_tdd \
     "$recipient_grant_pg_case" -- --ignored --list | grep -Fx "$recipient_grant_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test file_recipient_grant_tdd \
+  run_ignored_test --locked --test file_recipient_grant_tdd \
     "$recipient_grant_pg_case" -- --ignored --exact --nocapture
 done

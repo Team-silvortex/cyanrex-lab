@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 platform_replace_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$platform_replace_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for platform_replace_case in \
   behavior::postgres_platform_task_replace_empty_draft_title_commits_one_revision_event_without_file_changes \
@@ -17,6 +18,6 @@ for platform_replace_case in \
   permissions::postgres_platform_task_replace_requires_only_explicit_task_update_event_insert_and_original_read_profile \
   http::postgres_platform_task_replace_http_strict_manifest_private_outcomes_and_body_lifetime_capacity \
   host::postgres_platform_task_replace_real_loopback_host_edits_lists_and_reopens_exact_owned_content; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test platform_task_replace_connection_tdd "$platform_replace_case" -- --ignored --list | grep -Fx "$platform_replace_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test platform_task_replace_connection_tdd "$platform_replace_case" -- --ignored --exact
+  run_ignored_test --locked --test platform_task_replace_connection_tdd "$platform_replace_case" -- --ignored --list | grep -Fx "$platform_replace_case: test"
+  run_ignored_test --locked --test platform_task_replace_connection_tdd "$platform_replace_case" -- --ignored --exact
 done

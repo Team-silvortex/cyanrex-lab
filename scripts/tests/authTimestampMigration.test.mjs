@@ -120,7 +120,9 @@ cargo() {
   esac
 }
 ${commands}`;
-      const result = spawnSync("bash", ["-c", harness], { encoding: "utf8" });
+      const result = spawnSync("bash", ["-c", harness], {
+        cwd: new URL("../../", import.meta.url), encoding: "utf8", env: { PATH: process.env.PATH },
+      });
       assert.ifError(result.error);
       const visited = [...result.stderr.matchAll(/^VISIT (.+)$/gm)].map(match => match[1]);
       assert.deepEqual(visited, mode === "success" ? selected : selected.slice(0, index + 1), `${mode}/${index}`);

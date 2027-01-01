@@ -2,8 +2,8 @@ import { flushSync } from "react-dom";
 import { AgentSession, createRegisteredAgentHost, createRegisteredApplication, createSemanticProvider,
   type ControlState, type RegisteredActionContext } from "@leselang/bridge";
 import { createWasmTransport } from "@leselang/bridge/wasm";
-import pin from "../../../vendor/lese/pin.json";
 import { draftAgentCatalog } from "./draftAgentCatalog";
+import { loadDraftAgentModule } from "./draftAgentRuntime";
 import { draftAgentTask } from "./draftAgentTask";
 import { MAX_TASK_PAYLOAD_ITEMS, type TaskDraft } from "./taskDraft";
 
@@ -24,11 +24,7 @@ export async function openDraftAgent(controls: DraftAgentControls, signal: Abort
   signal.throwIfAborted();
   const title = controls.titleField.current, add = controls.addButton.current, list = controls.payloadList.current;
   if (!title || !add || !list) throw new Error("taskDraft.stale");
-  const response = await fetch("/lese/registered.wasm", {
-    signal, mode: "same-origin", credentials: "omit", redirect: "error", integrity: pin.wasmIntegrity,
-  });
-  if (!response.ok) throw new Error("lese_module_unavailable");
-  const module = await WebAssembly.compile(await response.arrayBuffer());
+  const module = await loadDraftAgentModule(signal);
   signal.throwIfAborted();
 
   // Pin the immutable model object at submission. Manual changes between

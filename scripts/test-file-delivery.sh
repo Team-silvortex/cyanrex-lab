@@ -6,6 +6,7 @@ set -euo pipefail
 command -v openssl >/dev/null
 delivery_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$delivery_repo_root"
+source scripts/lib/ignored-tests.sh
 
 delivery_cases=(
   source::postgres_delivery_fetches_authorized_large_and_empty_bytes_and_saves_new_selected_files
@@ -16,8 +17,8 @@ delivery_cases=(
   source::source_https::cancellation::postgres_openssl_explicit_tls_body_cancellation_closes_only_waiter_and_preserves_real_ack_prefix
 )
 for delivery_case in "${delivery_cases[@]}"; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test file_delivery_tdd \
+  run_ignored_test --locked --test file_delivery_tdd \
     "$delivery_case" -- --ignored --list | grep -Fx "$delivery_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test file_delivery_tdd \
+  run_ignored_test --locked --test file_delivery_tdd \
     "$delivery_case" -- --ignored --exact --nocapture
 done

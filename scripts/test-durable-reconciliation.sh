@@ -6,6 +6,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_PASSWORD?Set the disposable database password for the CLI fixture (explicit empty allowed)}"
 reconcile_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$reconcile_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for reconcile_pg_case in \
   postgres_reconcile_bootstrap_is_consistent_secret_free_and_read_only \
@@ -25,6 +26,6 @@ for reconcile_pg_case in \
   registry_timestamps::postgres_reconcile_invalid_registry_times_reject_their_exact_stage_without_writing \
   registry_timestamps::postgres_reconcile_finite_audit_times_preserve_sequence_based_history \
   registry_timestamps::postgres_session_command_bad_registry_times_cannot_authorize_a_binding; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test durable_reconciliation_tdd "$reconcile_pg_case" -- --ignored --list | grep -Fx "$reconcile_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test durable_reconciliation_tdd "$reconcile_pg_case" -- --ignored --exact --nocapture
+  run_ignored_test --locked --test durable_reconciliation_tdd "$reconcile_pg_case" -- --ignored --list | grep -Fx "$reconcile_pg_case: test"
+  run_ignored_test --locked --test durable_reconciliation_tdd "$reconcile_pg_case" -- --ignored --exact --nocapture
 done

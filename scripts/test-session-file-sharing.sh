@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 sharing_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$sharing_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for sharing_pg_case in \
   baseline::postgres_session_publisher_shares_exact_published_version_and_revokes_after_publisher_revocation \
@@ -17,8 +18,8 @@ for sharing_pg_case in \
   schema::postgres_session_sharing_rejects_namespace_scope_schema_and_incarnation_drift \
   selectors::postgres_session_sharing_compares_all_published_coordinates_and_exact_owner_generations \
   waits::postgres_session_sharing_real_waits_recheck_expiry_and_cancel_before_commit_with_rollback_observation; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_file_sharing_tdd \
+  run_ignored_test --locked --test session_file_sharing_tdd \
     "$sharing_pg_case" -- --ignored --list | grep -Fx "$sharing_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_file_sharing_tdd \
+  run_ignored_test --locked --test session_file_sharing_tdd \
     "$sharing_pg_case" -- --ignored --exact --nocapture
 done

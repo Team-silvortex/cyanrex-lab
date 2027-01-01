@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 publisher_grant_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$publisher_grant_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for publisher_grant_pg_case in \
   baseline::postgres_fresh_publisher_grant_issue_persists_and_reopens \
@@ -19,8 +20,8 @@ for publisher_grant_pg_case in \
   cases::deferred::postgres_publisher_grant_deferred_failures_original_relation_pins_and_path_drift_roll_back \
   cases::waits::postgres_cancelled_real_publisher_grant_deferred_flush_wait_retains_no_retry_authority \
   cases::shadow::postgres_publisher_grant_shadow_namespaces_and_marker_wait_drift_are_rejected; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test file_publisher_grant_tdd \
+  run_ignored_test --locked --test file_publisher_grant_tdd \
     "$publisher_grant_pg_case" -- --ignored --list | grep -Fx "$publisher_grant_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test file_publisher_grant_tdd \
+  run_ignored_test --locked --test file_publisher_grant_tdd \
     "$publisher_grant_pg_case" -- --ignored --exact --nocapture
 done

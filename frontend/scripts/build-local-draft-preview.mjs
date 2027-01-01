@@ -8,12 +8,32 @@ import nextWebpack from "next/dist/compiled/webpack/webpack.js";
 const local = relative => fileURLToPath(new URL(relative, import.meta.url));
 const hash = text => "'sha256-" + createHash("sha256").update(text).digest("base64") + "'";
 
-async function compile(directory, entry) {
+async function libraryResources() {
+  const [bytes, pin, license, css] = await Promise.all([
+    readFile(local("../public/lese/registered.wasm")), readFile(local("../vendor/lese/pin.json"), "utf8"),
+    readFile(local("../public/lese/LICENSE.txt"), "utf8"), readFile(local("../styles/document-review.css"), "utf8"),
+  ]);
+  const { wasmIntegrity, projectVersion } = JSON.parse(pin);
+  if (hash(bytes) !== "'" + wasmIntegrity + "'") throw new Error("Lese integrity mismatch");
+  // A local lockfile update can leave the previous bridge installed. Check the
+  // resolved package before publishing either copy of the self-contained page.
+  const manifest = new URL("../package.json", import.meta.resolve("@leselang/bridge"));
+  const bridge = JSON.parse(await readFile(manifest, "utf8"));
+  if (bridge.name !== "@leselang/bridge" || bridge.version !== projectVersion) {
+    throw new Error("Lese bridge version mismatch. Run npm ci in frontend.");
+  }
+  return { wasm: bytes.toString("base64"), css, license };
+}
+
+async function compile(directory, entry, resources) {
   nextWebpack.init();
   const compiler = nextWebpack.webpack({
     mode: "production", devtool: false, context: local("../"),
     entry: local(entry),
     output: { path: directory, filename: "local.js" },
+    plugins: resources ? [new nextWebpack.webpack.DefinePlugin({
+      CYANREX_LIBRARY_WASM: JSON.stringify(resources.wasm),
+    })] : [],
     optimization: { minimize: false },
     // Keep module IDs and webpack comments relative to this entry even when
     // node_modules points to a shared installation outside the project.
@@ -39,16 +59,18 @@ async function build(directory, { entry, css: sheet, page, worker: workerName })
   await mkdir(directory, { recursive: true });
   const staging = await mkdtemp(join(directory, ".cyanrex-local-"));
   try {
+    // The two file pages cannot fetch anything, including a runtime from our own origin.
+    const resources = sheet === "local-files" ? await libraryResources() : undefined;
     const [js, css, icon, license] = await Promise.all([
-      compile(staging, entry), readFile(local("../styles/" + sheet + ".css"), "utf8"),
+      compile(staging, entry, resources), readFile(local("../styles/" + sheet + ".css"), "utf8"),
       readFile(local("../public/cyanrex.svg"), "base64"), readFile(local("../node_modules/react/LICENSE"), "utf8"),
     ]);
     const script = js.replace(/\r\n?/g, "\n").replace(/<\/script/gi, "<\\/script");
     const logo = "data:image/svg+xml;base64," + icon;
-    const styles = css.replace(/\r\n?/g, "\n").replace('url("/cyanrex.svg")', 'url("' + logo + '")');
+    const styles = (css + (resources ? "\n" + resources.css : "")).replace(/\r\n?/g, "\n").replace('url("/cyanrex.svg")', 'url("' + logo + '")');
     const policy = ["default-src 'none'", "base-uri 'none'", "form-action 'none'", "connect-src 'none'",
       ...(workerName ? ["worker-src 'self'"] : []),
-      "img-src data:", "style-src " + hash(styles), "script-src " + hash(script)].join("; ");
+      "img-src data:", "style-src " + hash(styles), "script-src " + hash(script) + (resources ? " 'wasm-unsafe-eval'" : "")].join("; ");
     const html = [
       "<!doctype html>", '<html lang="en"><head><meta charset="utf-8">',
       '<meta http-equiv="Content-Security-Policy" content="' + policy + '">',
@@ -56,6 +78,7 @@ async function build(directory, { entry, css: sheet, page, worker: workerName })
       '<title>Cyanrex</title><link rel="icon" href="' + logo + '">',
       "<style>" + styles + "</style></head><body><div id=\"root\"></div>",
       "<!-- React, React DOM and Scheduler\n" + license + "\n-->",
+      ...(resources ? ["<!-- LeseLang\n" + resources.license.replaceAll("--", "- -") + "\n-->"] : []),
       "<script>" + script + "</script></body></html>",
     ].join("\n");
     const output = join(directory, page);

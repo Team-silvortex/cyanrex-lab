@@ -4,6 +4,14 @@ All notable changes to Cyanrex Lab are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.9.3] - 2027-01-01
+
+- [Organize the local library](docs/en/local-files.md#organize-the-list-with-lese) by file type, name or size. Preview the new order and restore the previous order without changing the files.
+- [Collect review notes](docs/en/editor.md#take-review-notes) from up to 12 excerpts across searches and pages. Return to the original lines, add a comment and preview the notes before downloading plain text.
+- [Assemble a draft or an index](docs/en/editor.md#assemble-documents-with-lese) in the order you choose. Keep the originals, take over a revision, hand it back or restore the previous text.
+- Upgrade the local library and editor to Lese 0.5.3. [Model edits](docs/en/editor.md#process-one-item-with-a-model) add a separate item by default. Replacing the current text requires explicit approval.
+- Reuse one locked Rust test build across the PostgreSQL CI checks. Each selected test still runs in a separate process.
+
 ## [0.9.2] - 2026-12-30
 
 - Upgrade the draft assistant to Lese 0.5.2. The page still requires consent to change the title or add a blank item. Opening the guide does not start the runtime.
@@ -185,16 +193,8 @@ This minor version collects the staged owned UTC timestamp boundary, compatible 
   Separately migrate `EnvironmentReport.generated_at` and its one native sample after the original ordered checks/overall result. Keep the five-field Serialize-only report, direct helper JSON and existing diagnostics; constructed time vectors and native-clock checks are not SQL, authorization cutover or kernel/eBPF acceptance.
   Rust consumers use checked `parse_wire`/`from_unix_parts` and `unix_seconds`/`subsec_nanoseconds`; this is not Rust source-type compatibility, while successful JSON retains its existing contract. No schema or authorization clock change is included; other service SQL paths remain separate.
   Differential/Unicode mutation tests retain the old oracle. Chrono is still present in 0.7.0; the dependency migration is not complete.
-- Add an explicit Linux-only local federation signing identity and `cyanrex-node` init/show CLI.
-  Persist checked Ed25519 PKCS#8 v2 with exclusive pending/no-replace publication, private inode
-  checks, bounded public metadata and conservative uncertain writes. Keep discovery unverified;
-  no signing oracle, pairing, transport, startup integration, workspace grant or key rotation is added.
-  The CLI remains source-only preparation, not an addition to the existing offline package.
-- Let the default-off Session page separately review removal of one existing text reference from
-  a clean, explicitly read manual Draft, including its final item. One existing PUT preserves all
-  remaining pins, labels and order without deleting Artifact bytes or publishing new content.
-  Keep Cancel-focused review, strict receipts, terminal unknown/denial handling and an explicit
-  fresh-read gate before further editing; no new route, grant, schema or retry is introduced.
+- Add an explicit Linux-only local federation signing identity and `cyanrex-node` init/show CLI. Persist checked Ed25519 PKCS#8 v2 with exclusive pending/no-replace publication, private inode checks, bounded public metadata and conservative uncertain writes. Keep discovery unverified; no signing oracle, pairing, transport, startup integration, workspace grant or key rotation is added. The CLI remains source-only preparation, not an addition to the existing offline package.
+- Let the default-off Session page separately review removal of one existing text reference from a clean, explicitly read manual Draft, including its final item. One existing PUT preserves all remaining pins, labels and order without deleting Artifact bytes or publishing new content. Keep Cancel-focused review, strict receipts, terminal unknown/denial handling and an explicit fresh-read gate before further editing; no new route, grant, schema or retry is introduced.
 - Integrate the pinned Lese registered Wasm host with the local Task draft. Explicit page consent permits only changing its title and adding one blank text item; verify rendered controls against the draft model and fence old effects on revocation, replacement and navigation. This is not server saving, arbitrary execution, a model-provider connection or platform Session authority.
 
 ### Fixed
@@ -207,9 +207,7 @@ This minor version collects the staged owned UTC timestamp boundary, compatible 
 
 ## [0.6.9] - 2026-12-02
 
-This patch connects explicit empty Task creation, first-text publication and one-item text append in the default-off private Session UI, retaining old content and independently confirmed Artifact/Task outcomes.
-It also improves unrelated-owner EventBus contention and release-profile performance measurement, and includes the earlier Quinn/Next dependency security fixes. Code and Run stay optional; normal-app/SDK saving, sharing, recovery and live federation/deployment remain separate.
-See [local release validation](reports/releases/0.6.9/README.md).
+This patch connects explicit empty Task creation, first-text publication and one-item text append in the default-off private Session UI, retaining old content and independently confirmed Artifact/Task outcomes. It also improves unrelated-owner EventBus contention and release-profile performance measurement, and includes the earlier Quinn/Next dependency security fixes. Code and Run stay optional; normal-app/SDK saving, sharing, recovery and live federation/deployment remain separate. See [local release validation](reports/releases/0.6.9/README.md).
 
 ### Added
 
@@ -1934,7 +1932,8 @@ cross-user collaboration. The frozen public API compatibility baseline remains 0
 The canonical package metadata advanced directly from `0.2.9` to `0.3.1`. Version `0.3.0` identifies
 the frozen API compatibility snapshot only; it was not a package release and must not be tagged.
 
-[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.9.2...HEAD
+[Unreleased]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.9.3...HEAD
+[0.9.3]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/Team-silvortex/cyanrex-lab/compare/v0.8.9...v0.9.0

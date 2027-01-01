@@ -112,8 +112,8 @@
     {
       "id": "UI02",
       "label": {
-        "en": "Page-local draft and Lese 0.5.2 actions",
-        "zh-CN": "本地草稿与 Lese 0.5.2 操作"
+        "en": "Page-local draft and Lese 0.5.3 actions",
+        "zh-CN": "本地草稿与 Lese 0.5.3 操作"
       },
       "architecture": "experience",
       "plane": "local-draft",

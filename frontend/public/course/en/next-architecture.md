@@ -31,7 +31,9 @@ Target repository: `Team-silvortex/cyanrex-lab` · This work does not reset the 
 | The author corrects one point | “Leave the date blank for now. Carry on with the rest.” Keep the delivered third revision, the budget and the unsent personal draft intact | Preserve the delivery record. Review a new revision separately. Carry over neither approval nor a lasting preference inferred from a single exception |
 | The author leaves again | Continue the remaining authorized work. Next time show new results, unresolved questions and any reason work stopped | Recheck the revision and participation rights. Pause affected work if either changed. Check the original receipt for uncertain delivery and leave it unresolved if no evidence is available |
 
-**How to disprove it.** If a reader must reread the entire chat to describe the dispute or take over every step after changing the date, the experience falls short. Someone proofreading a contract may want to read every line. Keep the full source accessible. Validate one handback with ordinary minutes before generalizing. The current Lese entry (UI06) covers two registered changes on a single draft page. Taking over stops future actions and preserves completed edits. Resumption across pages (UI07) and personal delegation (AI07) remain unverified.
+**How to disprove it.** If a reader must reread the entire chat to describe the dispute or take over every step after changing the date, the experience falls short. Someone proofreading a contract may want to read every line. Keep the full source accessible. Validate one handback with ordinary minutes before generalizing.
+
+**Local review in 0.9.3 · 2027-01-01.** In the library and the editor, a reader can keep both dates, look up the condition, return to each source passage and [take review notes](editor.md#take-review-notes) without picking a winner. A personal comment travels separately from the quoted lines. A reader who confirms the text file in another draft adds one item. The [seven local Lese tasks](current-capability-network.md) cover individual decisions on one page. The file carries no ongoing assignment, proof of delivery or formal decision. Resumption across pages (UI07) and personal delegation (AI07) remain unverified.
 
 ## 2026-12-26 Common membership, autonomous organizations and LeseLang
 
@@ -267,7 +269,7 @@ Given an already stored revision, an explicitly mounted review router supports a
 |---|---|---|
 | Who am I working with? | The opt-in review router supports individual invitations, activity and text in one authority | Who manages members, which history survives departure, and whether conversations should exist independently of a share |
 | Which version can a colleague see? | A saved Task can pin an exact revision, ordered attachments and bytes. Normal drafts stay local | Where to save and invite, and how to reconcile an unanswered write |
-| Who can act on my behalf? | Lese 0.5.2 has only the approved draft controls. An independent BYOK host processes one text item | Which actions can be registered, when to confirm, and how to identify completed steps after takeover |
+| Who can act on my behalf? | The first grant covered the title and a blank item. The [current six Lese tasks](current-capability-network.md#lese-coverage-by-action) have separate scopes. An independent BYOK host processes one text item | Which actions can be registered, when to confirm, and how to identify completed steps after takeover |
 | Why can another device read this? | Each page needs pairing and separate authorization for the participant and share. A second device of the same person receives read-only text | Who can authorize a different authority, when revocation takes effect, and how offline users see uncertainty |
 
 **Interaction principle.** Show the current discussion, the work at hand and a clear next action. Reveal the revision, recipient, proposed model disclosure and revocation limits when a decision is needed.

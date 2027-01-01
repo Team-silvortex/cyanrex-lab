@@ -14,7 +14,9 @@ model text exchange and assistant guidance, that grew to 994 in 0.8.4.
 The dashboard, sign-in help, Lese progress controls, event filters and module details brought the total to **1,008 entries** in 0.8.5.
 [Local draft](editor.md#local-draft) added three entries in 0.8.6, bringing each main dictionary to **1,011 entries**.
 [Local files](local-files.md) added three more, bringing each main dictionary to **1,014 entries**.
-The local section title, new-tab notice and chapter menu bring each of the six dictionaries to **1,017 entries**.
+Model result comparison, number hints and Lese body revisions bring each of the six dictionaries to **1,056 entries**.
+[Document assembly with Lese](editor.md#assemble-documents-with-lese) adds 36 messages in
+`locales/assembly.ts`, bringing each of the six main dictionaries to **1,092 entries**.
 Both editions of Local files share 77 messages per language. The website adds 39 for encrypted saves, unlocking, conflicts and recovery.
 The independent editor bundles its own 96 messages in each language. Its bookmark can retain the language without changing workspace preferences.
 `frontend/src/i18n/localeRegistry.ts` lists language codes, names and display order for both the
@@ -109,6 +111,8 @@ translated or rewritten by this pass.
 - `traditionalChinese.browser.mjs` checks saved preferences, course fallback order, mixed-script
   content and cancelling removal on a 320 px screen.
 - `koreanLocale.test.mjs` checks Korean keys, parameters, critical safety copy and legacy display.
+  It also checks assembly file names, selection counts, move positions and actions in all six languages.
+  The messages distinguish a verified but unsaved item from an added item that still needs review.
 - `koreanProviders.test.mjs` exercises actual providers/markers and all 121 legacy templates with the
   merged Korean dictionary, keeping insertion, raw diagnostics and repair identities unchanged.
 - `koreanLocale.browser.mjs` checks live model/undo preservation, cancelled confirmation at 390/320 px,

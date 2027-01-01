@@ -18,6 +18,7 @@
   border-color: var(--accent-line);
 }
 .draft-agent-toggle[aria-expanded=true] { background: var(--accent-soft); }
+.draft-agent-review { display: flex; gap: 8px; align-items: center; justify-self: start; min-height: 48px; white-space: normal; }
 .draft-agent-toggle, .draft-agent-actions button { text-wrap: balance; }
 .task-draft-agent:lang(ko), .draft-agent-toggle:lang(ko) { word-break: keep-all; overflow-wrap: anywhere; }
 .draft-agent-toggle svg:last-child { transform: rotate(90deg); }
@@ -25,6 +26,8 @@
 .task-text-job { min-width: 0; padding: 4px 18px; overflow-wrap: anywhere; font-size: 14px; }
 .task-text-job summary { padding-block: 12px; min-height: 44px; font-weight: 600; cursor: pointer; }
 .task-text-job summary span { margin-inline-start: 6px; }
+.task-text-job :is(summary, button, input, textarea, p[tabindex]) { scroll-margin-block: var(--workspace-scroll-offset, 8px) 8px; }
+.task-text-job p[tabindex]:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .task-job-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding-block: 4px 14px; }
 .task-job-body p { margin: 0; line-height: 1.6; }
 .task-job-instruction { white-space: pre-wrap; max-height: 12rem; overflow-y: auto; }
@@ -33,6 +36,34 @@
 .task-job-body code { white-space: pre-wrap; padding: 10px; background: var(--bg-soft); border-radius: 8px; }
 .task-job-body button { min-height: 44px; white-space: normal; justify-self: start; }
 .task-job-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.task-job-revise { display: flex; align-items: center; gap: 10px; min-height: 48px; cursor: pointer; line-height: 1.5; }
+.task-job-revise input[type=checkbox] { flex: none; width: 20px; height: 20px; min-height: 0; margin: 0; accent-color: var(--accent); }
+.body-revision-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 12px; }
+.body-revision-fields :is(select, input) { width: 100%; min-width: 0; }
+.body-revision :is(button, summary) { min-height: 48px; }
+.body-revision pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
+.body-revision p[data-state] { padding: 12px; border-radius: 8px; background: var(--bg-soft); }
+.assembly-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 14px; }
+.assembly-picker section { min-width: 0; }
+.assembly-heading { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; min-height: 48px; }
+.assembly-scroll {
+  margin: 6px 0 0; padding: 4px 10px; max-height: 19rem; overflow-y: auto; scroll-padding-block: 5px;
+  border: 1px solid var(--line); border-radius: 10px;
+}
+.assembly-scroll:empty { display: none; }
+.assembly-scroll > :not(:first-child) { border-block-start: 1px solid var(--line); }
+.assembly-scroll label { padding-block: 6px; }
+.assembly-scroll label:has(:checked) { color: var(--accent); }
+.assembly-scroll li {
+  display: grid; gap: 4px; grid-template-columns: auto minmax(0, 1fr) 44px 44px;
+  align-items: center; padding-block: 4px; line-height: 1.5; counter-increment: source;
+}
+.assembly-scroll li::before { content: counter(source) "."; color: var(--muted); }
+.assembly-scroll li button { padding: 0; width: 44px; min-height: 44px; display: grid; place-items: center; }
+.assembly-scroll button[aria-disabled=true] { opacity: .5; cursor: default; }
+.assembly-scroll button:first-of-type svg { transform: rotate(-90deg); }
+.assembly-scroll button:last-of-type svg { transform: rotate(90deg); }
+.assembly-picker .meta { margin-top: 8px; }
 .task-draft-workspace .page-header { margin-bottom: 0; }
 .task-draft-workspace .page-header h2 { font-size: 24px; margin: 4px 0 6px; }
 .task-draft-local-note {

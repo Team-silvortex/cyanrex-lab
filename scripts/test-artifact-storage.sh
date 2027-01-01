@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 artifact_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$artifact_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for artifact_pg_case in \
   postgres_artifacts_preserve_exact_bytes_and_immutable_revisions_after_reopen \
@@ -26,6 +27,6 @@ for artifact_pg_case in \
   faults::postgres_artifacts_bound_persisted_payloads_and_reject_unsupported_contracts \
   timestamps::postgres_artifacts_owned_times_cold_read_legacy_snapshot_and_outbox_without_rewriting \
   timestamps::postgres_artifacts_bad_or_unequal_json_times_reject_read_and_revise_without_writes; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test artifact_store_tdd "$artifact_pg_case" -- --ignored --list | grep -Fx "$artifact_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test artifact_store_tdd "$artifact_pg_case" -- --ignored --exact --nocapture
+  run_ignored_test --locked --test artifact_store_tdd "$artifact_pg_case" -- --ignored --list | grep -Fx "$artifact_pg_case: test"
+  run_ignored_test --locked --test artifact_store_tdd "$artifact_pg_case" -- --ignored --exact --nocapture
 done

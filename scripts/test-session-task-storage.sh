@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 session_task_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$session_task_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for session_task_pg_case in \
   postgres_session_tasks_owner_is_derived_without_teacher_or_deployment_grants \
@@ -24,6 +25,6 @@ for session_task_pg_case in \
   concurrency::postgres_session_tasks_expiry_is_checked_after_registry_and_event_waits \
   concurrency::postgres_session_tasks_cancelled_event_rolls_back_and_restores_source_pool \
   concurrency::postgres_session_tasks_membership_suspension_waits_then_denies_future_commands; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_task_tdd "$session_task_pg_case" -- --ignored --list | grep -Fx "$session_task_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_task_tdd "$session_task_pg_case" -- --ignored --exact --nocapture
+  run_ignored_test --locked --test session_task_tdd "$session_task_pg_case" -- --ignored --list | grep -Fx "$session_task_pg_case: test"
+  run_ignored_test --locked --test session_task_tdd "$session_task_pg_case" -- --ignored --exact --nocapture
 done

@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 session_content_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$session_content_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for session_content_pg_case in \
   behavior::postgres_session_content_reads_ordered_unicode_revisions_and_empty_tasks \
@@ -40,6 +41,6 @@ for session_content_pg_case in \
   catalog_lifecycle::postgres_session_content_catalog_current_owner_lifecycle_and_expiry_after_event_wait_fail_closed \
   catalog_composition::postgres_session_content_catalog_composed_packages_keep_text_versions_and_isolated_admission \
   catalog_assessment_binding::postgres_session_content_catalog_unbound_assessment_roundtrips_and_binding_drift_never_writes; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_task_content_tdd "$session_content_pg_case" -- --ignored --list | grep -Fx "$session_content_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_task_content_tdd "$session_content_pg_case" -- --ignored --exact --nocapture
+  run_ignored_test --locked --test session_task_content_tdd "$session_content_pg_case" -- --ignored --list | grep -Fx "$session_content_pg_case: test"
+  run_ignored_test --locked --test session_task_content_tdd "$session_content_pg_case" -- --ignored --exact --nocapture
 done

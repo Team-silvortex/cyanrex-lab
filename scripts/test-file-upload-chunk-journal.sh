@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 chunk_journal_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$chunk_journal_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for chunk_journal_pg_case in \
   baseline::postgres_fresh_chunk_journal_install_is_acknowledged \
@@ -18,8 +19,8 @@ for chunk_journal_pg_case in \
   cases::reads::postgres_status_observation_never_accesses_source_or_files_or_restores_dispatch \
   cases::schema::postgres_journal_installation_schema_pins_and_bad_records_fail_closed \
   cases::capacity::postgres_chunk_capacity_and_concurrent_coordinate_admission_are_bounded; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test file_upload_chunk_journal_tdd \
+  run_ignored_test --locked --test file_upload_chunk_journal_tdd \
     "$chunk_journal_pg_case" -- --ignored --list | grep -Fx "$chunk_journal_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test file_upload_chunk_journal_tdd \
+  run_ignored_test --locked --test file_upload_chunk_journal_tdd \
     "$chunk_journal_pg_case" -- --ignored --exact --nocapture
 done

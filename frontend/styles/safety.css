@@ -13,8 +13,12 @@
 .safety-details dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .safety-dialog pre { max-height: 220px; overflow: auto; }
 .safety-text-preview { overflow-wrap: anywhere; font-size: 14px; }
+.safety-text-preview mark { background: #ffe0a1; color: inherit; border-bottom: 2px solid #926012; }
+.safety-text-preview mark:empty { border-inline-start: 2px solid #926012; }
 .safety-text-preview pre { margin: 6px 0 14px; padding: 12px; white-space: pre-wrap; line-height: 1.55; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-soft); }
 .safety-dialog summary { cursor: pointer; }
+.safety-comparison-note { display: block; margin-bottom: 12px; padding: 8px 12px; border-radius: 8px; color: var(--warning); background: var(--warning-soft); }
+.safety-comparison > summary { min-height: 44px; padding-block: 12px; font-weight: 600; color: var(--accent); overflow-wrap: anywhere; }
 .safety-phrase { margin-top: 20px; }
 .safety-fingerprint { display: block; margin-top: 5px; font-size: 12px; color: var(--muted); }
 .safety-fingerprint code { display: block; user-select: all; line-height: 1.5; color: var(--accent); }
@@ -31,6 +35,8 @@
   .safety-file-review[open] { display: flex; flex-direction: column; }
   .safety-file-review > :not(.safety-file-info) { flex-shrink: 0; }
   .safety-file-info { overflow: auto; min-height: 100px; border-bottom: 1px solid var(--line); }
+  /* The comparison fills this scroll area. Keep all four sides of the focus ring inside it. */
+  .safety-file-info :is(.safety-text-preview pre, .safety-comparison > summary):focus-visible { outline-offset: -4px; }
   .safety-file-info .brand-kicker { margin-top: 0; }
 }
 @media (max-width: 600px) {

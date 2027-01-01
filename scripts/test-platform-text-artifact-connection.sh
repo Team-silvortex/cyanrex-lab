@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 platform_text_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$platform_text_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for platform_text_case in \
   behavior::postgres_platform_text_artifact_commits_exact_empty_unicode_and_maximum_text \
@@ -15,6 +16,6 @@ for platform_text_case in \
   faults::postgres_platform_text_artifact_immediate_and_deferred_publication_faults_never_confirm \
   waits::postgres_platform_text_artifact_observed_deferred_waits_recheck_expiry_bytes_root_and_cancel \
   permissions::postgres_platform_text_artifact_narrow_insert_profile_and_read_only_policy_are_not_repaired; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test platform_text_artifact_connection_tdd "$platform_text_case" -- --ignored --list | grep -Fx "$platform_text_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test platform_text_artifact_connection_tdd "$platform_text_case" -- --ignored --exact
+  run_ignored_test --locked --test platform_text_artifact_connection_tdd "$platform_text_case" -- --ignored --list | grep -Fx "$platform_text_case: test"
+  run_ignored_test --locked --test platform_text_artifact_connection_tdd "$platform_text_case" -- --ignored --exact
 done

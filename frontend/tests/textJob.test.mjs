@@ -36,6 +36,26 @@ test("results have a closed envelope and cannot carry a path, a command, unrevie
   invalid(() => jobs.readTextResult(Buffer.alloc(jobs.MAX_RESULT_FILE + 1, 32), id));
 });
 
+test("the review hint compares whole numeric fragments, including internal punctuation", () => {
+  const source = "The agreed deadline is 03 June. A contributor suggested 06 June. "
+    + "The change requires an editor signature. No editor has signed.";
+  assert.equal(jobs.hasUnmatchedSourceNumber(source, "03 June stands until an editor signs."), true);
+  assert.equal(jobs.hasUnmatchedSourceNumber(source, "06 June is pending. Keep 03 June."), false);
+  for (const [original, changed] of [
+    ["06", "106"], ["06", "6"], ["14:30", "this afternoon"], ["14:30", "14 and 30"],
+    ["03/06/27", "03-06-27"], ["03", "03/06/27"], ["06", "2027-06-03"], ["250", "250.75"],
+    ["1,250.75", "1250.75"], ["７：０５", "７:０５"], ["٤٫٢", "٤ ٢"], ["६", "६०"],
+    ["原定 6 月 3 日，提议改为 6 月 6 日。", "交稿仍定在 6 月 3 日。"],
+    ["当初は6月3日、変更案は6月6日", "6月3日"], ["6월 3일 또는 6월 6일", "6월 3일"],
+  ]) assert.equal(jobs.hasUnmatchedSourceNumber(original, changed), true);
+});
+
+test("repetitions, extra numbers and non-decimal characters do not trigger a review hint", () => {
+  assert.equal(jobs.hasUnmatchedSourceNumber("Notes Ⅲ", "Version 3"), false);
+  assert.equal(jobs.hasUnmatchedSourceNumber("14:30, repeated 14:30.", "2 guests at 14:30!"), false);
+  assert.equal(jobs.hasUnmatchedSourceNumber("７：０５, ٤٫٢, 03-06-27", "٤٫٢, 03-06-27, ７：０５."), false);
+});
+
 test("one new plain text output preserves title, original ids, content, revisions and existing files", () => {
   const item = draft.createTextPayloadItem("old");
   const first = { ...item, revision: 8, filename: "Model-Result.txt", language: "rust", text: "Original" };

@@ -1,0 +1,13 @@
+# Only in the disposable Rust job. Tests inherit dev so the intervening browser
+# builds reuse the same binaries. Keep source lines, assertions and overflow checks.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.sha2]
+opt-level = 3
+
+[profile.dev.package.sqlx-postgres]
+opt-level = 3

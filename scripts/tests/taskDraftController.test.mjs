@@ -22,7 +22,8 @@ test("Task draft view owns only rendering and mounted DOM handles, not mutable d
   assert.match(view, /import\s*\{\s*useTaskDraftController\s*\}\s*from\s*["']\.\/useTaskDraftController["']/);
   assert.match(view, /useTaskDraftController\s*\(\s*t\s*\)/);
   const handles = { upload: "HTMLInputElement", textFiles: "HTMLInputElement", titleField: "HTMLInputElement",
-    feedback: "HTMLParagraphElement", addButton: "HTMLButtonElement", payloadList: "HTMLUListElement" };
+    feedback: "HTMLParagraphElement", addButton: "HTMLButtonElement", payloadList: "HTMLUListElement", bodyPanel: "HTMLDetailsElement",
+    reviewPanel: "HTMLDetailsElement", assemblyPanel: "HTMLDetailsElement" };
   assert.equal([...view.matchAll(/\buseRef\s*</g)].length, Object.keys(handles).length);
   for (const [name, type] of Object.entries(handles)) assert.match(view, new RegExp(`const\\s+${name}\\s*=\\s*useRef<${type}>\\(null\\)`));
   assert.match(view, /<p\b[^>]*\bref=\{feedback\}/);
@@ -87,7 +88,7 @@ test("the standalone browser build ships the exact embedded plugin catalog", asy
 });
 
 test("converted contents require one reviewed replacement after local preparation", async () => {
-  const importer = section(codeOnly(await read(controllerPath)), "const importPayload =", "const textJob =");
+  const importer = section(codeOnly(await read(controllerPath)), "const importPayload =", "const reviewRevision =");
   const steps = ["revision.current", "await readPayloadFile", "revision.current !== expected",
     "prepareTaskPayload(", "safety.request(", "checkReviewed(expected, signal)", "commit(next, true)"];
   let position = -1;
@@ -106,7 +107,7 @@ test("converted contents require one reviewed replacement after local preparatio
 
 test("only the host verifies local grants before reading and again at the reviewed replacement", async () => {
   const controller = codeOnly(await read(controllerPath));
-  const flow = section(controller, "const importPayload =", "const textJob =");
+  const flow = section(controller, "const importPayload =", "const reviewRevision =");
   const steps = ["permit(entry)", "entry && !grant", "await readPayloadFile", "grant?.aborted",
     "prepareTextPluginDraft(", '!permit(entry, "replace")', "safety.inspect(", "return;", "safety.request(",
     "checkReviewed(expected, signal)", 'permit(entry, "replace") !== grant', "commit(next, true)"];
@@ -157,6 +158,28 @@ test("only a built-in card may request a reviewed export and the callback cannot
   assert.doesNotMatch(host, /\b(?:exportTaskPayload|downloadFor|downloadLocalJson|taskPayloadExample)\b/);
 });
 
+test("Lese assembly exposes a preview and one guarded append, without selecting or replacing the draft", async () => {
+  const controller = codeOnly(await read(controllerPath));
+  const flow = section(controller, "const reviewRevision =", "const textJob =");
+  const operations = ["revision.current", "useReviewedDraftRun(", "appendAssembly:", "checkReviewed(reviewRevision, signal)", "commit(next)"];
+  let last = -1;
+  for (const operation of operations) {
+    const index = flow.indexOf(operation, last + 1);
+    assert.ok(index > last, operation);
+    last = index;
+  }
+  assert.equal([...flow.matchAll(/\bcommit\(/g)].length, 1);
+  assert.doesNotMatch(flow, /\b(?:choose|setDraft|setSelectedId)\(/);
+  const run = codeOnly(await read("frontend/src/features/tasks/useReviewedDraftRun.ts"));
+  assert.match(run, /trustedOnly:\s*true/);
+  assert.equal([...run.matchAll(/\bappendAssembly\(/g)].length, 1);
+  assert.ok(run.includes("matchesAssembly(draft, run.after!, item)"));
+  for (const file of ["AssemblyPanel.tsx", "assemblyReview.ts", "documentAssembly.ts", "useReviewedDraftRun.ts"]) {
+    assert.doesNotMatch(codeOnly(await read("frontend/src/features/tasks/" + file)),
+      /\b(?:fetch|WebSocket|XMLHttpRequest|localStorage|sessionStorage|indexedDB|eval|Function|credential_ref|api_key|base_url)\b/);
+  }
+});
+
 test("model exchange reviews one selected input and appends plain text through the same draft guard", async () => {
   const controller = codeOnly(await read(controllerPath));
   const flow = section(controller, "const textJob = useTextJob(", "const selectItem =");
@@ -165,7 +188,8 @@ test("model exchange reviews one selected input and appends plain text through t
   assert.doesNotMatch(flow, /commit\(next, true|readGrantedDraft|setDraft\(/);
   const hook = codeOnly(await read("frontend/src/features/tasks/useTextJob.ts"));
   assert.ok(hook.includes("createTextRequest(instruction, selected.text)"));
-  assert.ok(hook.includes("readTextResult(bytes, ticket.id)"));
+  assert.ok(hook.includes("readTextResult(bytes, ticket.job.id)"));
+  assert.ok(hook.includes("requestPreviews(ticket.job, selected!.filename)"));
   assert.equal([...hook.matchAll(/safety\.request\(/g)].length, 2);
   for (const file of ["useTextJob.ts", "textJob.ts", "TaskTextJob.tsx"]) {
     assert.doesNotMatch(codeOnly(await read("frontend/src/features/tasks/" + file)),
@@ -179,7 +203,7 @@ test("controller exposes only render data and bounded operations, with selection
   assert.ok(returned, "one explicit final controller return surface");
   const entries = returned.split(",").map(entry => entry.trim()).filter(Boolean);
   const names = entries.map(entry => entry.split(":")[0].trim()).sort();
-  assert.deepEqual(names, ["draft", "generation", "selectedId", "selected", "dirty", "notice", "plugins", "textJob", "busy", "dialog", "readGrantedDraft", ...operations].sort());
+  assert.deepEqual(names, ["draft", "generation", "selectedId", "selected", "dirty", "notice", "plugins", "textJob", "bodyRevision", "assembly", "busy", "dialog", "readGrantedDraft", ...operations].sort());
   const readGranted = section(controller, "const readGrantedDraft =", "const changeItem =");
   for (const guard of ["!mounted.current", "generation !== generationRef.current", "safety.isBusy()", "return draftRef.current;"]) {
     assert.ok(readGranted.includes(guard), guard);

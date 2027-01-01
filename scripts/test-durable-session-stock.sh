@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 session_stock_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$session_stock_repo_root"
+source scripts/lib/ignored-tests.sh
 session_stock_prefix=services::auth_service::durable_source::session_stock_sql_tests
 
 for session_stock_case in \
@@ -17,6 +18,6 @@ for session_stock_case in \
   concurrency::postgres_session_stock_independent_repeatable_read_sources_compete_for_the_last_persisted_session \
   concurrency::postgres_session_stock_actual_post_insert_cancellation_preserves_stock_and_otp_after_observed_rollback; do
   session_stock_name="$session_stock_prefix::$session_stock_case"
-  cargo test --manifest-path engine/Cargo.toml --locked --lib "$session_stock_name" -- --ignored --list | grep -Fx "$session_stock_name: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --lib "$session_stock_name" -- --ignored --exact
+  run_ignored_test --locked --lib "$session_stock_name" -- --ignored --list | grep -Fx "$session_stock_name: test"
+  run_ignored_test --locked --lib "$session_stock_name" -- --ignored --exact
 done

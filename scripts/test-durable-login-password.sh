@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 login_password_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$login_password_repo_root"
+source scripts/lib/ignored-tests.sh
 login_password_prefix=services::auth_service::durable_source::password_work::login_sql_tests
 
 for login_password_case in \
@@ -16,6 +17,6 @@ for login_password_case in \
   behavior::postgres_login_password_input_profile_and_source_errors_are_not_dummy_fallbacks \
   behavior::postgres_login_password_missing_denials_retain_the_per_username_attempt_budget; do
   login_password_name="$login_password_prefix::$login_password_case"
-  cargo test --manifest-path engine/Cargo.toml --locked --lib "$login_password_name" -- --ignored --list | grep -Fx "$login_password_name: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --lib "$login_password_name" -- --ignored --exact --nocapture
+  run_ignored_test --locked --lib "$login_password_name" -- --ignored --list | grep -Fx "$login_password_name: test"
+  run_ignored_test --locked --lib "$login_password_name" -- --ignored --exact --nocapture
 done

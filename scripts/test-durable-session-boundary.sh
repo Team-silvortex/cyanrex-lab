@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 session_boundary_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$session_boundary_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for session_boundary_pg_case in \
   postgres_session_boundary_logout_cannot_confirm_against_redirected_empty_sessions \
@@ -26,6 +27,6 @@ for session_boundary_pg_case in \
   timestamps::postgres_session_boundary_password_change_rejects_unrepresentable_authorizing_expiry \
   owned_timestamps::postgres_session_boundary_owned_times_keep_legacy_precision_and_database_issuance_clock \
   owned_timestamps::postgres_session_boundary_owned_bad_times_are_readonly_and_repairable; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test durable_session_boundary_tdd "$session_boundary_pg_case" -- --ignored --list | grep -Fx "$session_boundary_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test durable_session_boundary_tdd "$session_boundary_pg_case" -- --ignored --exact --nocapture
+  run_ignored_test --locked --test durable_session_boundary_tdd "$session_boundary_pg_case" -- --ignored --list | grep -Fx "$session_boundary_pg_case: test"
+  run_ignored_test --locked --test durable_session_boundary_tdd "$session_boundary_pg_case" -- --ignored --exact --nocapture
 done

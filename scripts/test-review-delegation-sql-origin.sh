@@ -9,6 +9,7 @@ fi
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 review_origin_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$review_origin_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for review_origin_pg_case in \
   behavior::postgres_review_sql_origins_install_reopen_and_preserve_immutable_mapping_for_both_task_versions \
@@ -28,8 +29,8 @@ for review_origin_pg_case in \
   faults::postgres_review_sql_origin_mapping_cannot_be_rewritten_by_a_deferred_ledger_trigger \
   privileges::postgres_review_sql_origins_issue_with_metadata_only_privileges_and_keep_original_search_path \
   privileges::postgres_review_sql_origins_preserve_read_only_pool_policy_for_bound_writes; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test review_delegation_sql_origin_tdd \
+  run_ignored_test --locked --test review_delegation_sql_origin_tdd \
     "$review_origin_pg_case" -- --ignored --list | grep -Fx "$review_origin_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test review_delegation_sql_origin_tdd \
+  run_ignored_test --locked --test review_delegation_sql_origin_tdd \
     "$review_origin_pg_case" -- --ignored --exact --nocapture
 done

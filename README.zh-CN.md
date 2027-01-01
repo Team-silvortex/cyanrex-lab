@@ -16,7 +16,7 @@ Cyanrex 是一个自托管的协作与教学平台。你可以在手机、平板
 
 [重看 13 秒](.github/media/stargazing-zh.webp) · [静态图](.github/media/stargazing-zh.png) · [示例 JSON](examples/stargazing-zh.json)
 
-版本：`0.9.2`
+版本：`0.9.3`
 
 演示使用真实审阅界面和离线示例数据。**双人会话需要宿主单独启用消息功能。**
 默认 Docker 环境可以体验本地草稿和教学应用。
@@ -53,6 +53,7 @@ cd cyanrex-lab
 使用独立自托管宿主时，可[交付一份本机正文](docs/zh-CN/editor.md#交付一份本机正文)到自己的私有草稿，并在断线后核对结果。
 从当前源码构建的网站还可以打开[本机资料库](docs/zh-CN/local-files.md)，加密保存一份文件清单，断网后继续整理。原件留在原处。只想分享部分条目时，可导出明文快照。
 从空白开始时，可在工作台打开 [Lese 草稿助手](docs/zh-CN/editor.md#用-lese-整理当前草稿)，查看步骤，授权后写入标题并添加一个空白文本项。运行中随时可以接手。
+用当前源码构建时，还能把观星计划和清单[按顺序汇编成一份新稿](docs/zh-CN/editor.md#用-lese-汇编资料)，或只列文件名。原件保留，新稿可以手写修改或[继续交给 Lese 修订](docs/zh-CN/editor.md#用-lese-修订正文)。
 在[插件目录](docs/zh-CN/task-draft-publication.md#插件的系统兼容性)可查看当前系统能用哪些插件。
 也可以[用自己的模型](docs/zh-CN/ai-agent-integration.md#用自己的模型处理文本)整理一份选中的文本，核对后将结果追加到草稿。
 [编辑器指南](docs/zh-CN/editor.md)介绍了文本导入、Android 操作和 14 种编辑器语言配置。

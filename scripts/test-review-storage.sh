@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 review_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$review_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for review_pg_case in \
   postgres_reviews_preserve_pins_and_comment_history_after_reopen \
@@ -26,6 +27,6 @@ for review_pg_case in \
   faults::postgres_reviews_historical_reads_validate_events_and_unchanged_subject \
   timestamps::postgres_reviews_owned_times_cold_read_legacy_history_and_outbox_without_rewriting \
   timestamps::postgres_reviews_bad_or_unequal_json_times_reject_read_and_revise_without_writes; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test review_store_tdd "$review_pg_case" -- --ignored --list | grep -Fx "$review_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test review_store_tdd "$review_pg_case" -- --ignored --exact --nocapture
+  run_ignored_test --locked --test review_store_tdd "$review_pg_case" -- --ignored --list | grep -Fx "$review_pg_case: test"
+  run_ignored_test --locked --test review_store_tdd "$review_pg_case" -- --ignored --exact --nocapture
 done

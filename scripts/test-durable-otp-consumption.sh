@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 otp_consumption_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$otp_consumption_repo_root"
+source scripts/lib/ignored-tests.sh
 otp_consumption_prefix=services::auth_service::durable_source::otp::consumption_sql_tests
 
 for otp_consumption_case in \
@@ -20,6 +21,6 @@ for otp_consumption_case in \
   faults::postgres_otp_consumption_cancellation_at_post_write_wait_rolls_back_pending_consumption \
   faults::postgres_otp_consumption_real_collision_pins_highest_step_and_cannot_retarget_at_commit; do
   otp_consumption_name="$otp_consumption_prefix::$otp_consumption_case"
-  cargo test --manifest-path engine/Cargo.toml --locked --lib "$otp_consumption_name" -- --ignored --list | grep -Fx "$otp_consumption_name: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --lib "$otp_consumption_name" -- --ignored --exact --nocapture
+  run_ignored_test --locked --lib "$otp_consumption_name" -- --ignored --list | grep -Fx "$otp_consumption_name: test"
+  run_ignored_test --locked --lib "$otp_consumption_name" -- --ignored --exact --nocapture
 done

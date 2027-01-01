@@ -6,6 +6,7 @@ Cyanrex 的开发、验证、运维和分发工具，覆盖现有教学运行时
 | 需要 | 从这里开始 |
 |---|---|
 | 快速检查小组、审阅或文件面板 | `node scripts/check-collaboration-ui.mjs` · [模块和选项](../docs/zh-CN/architecture.md#collaboration-ui) |
+| 预览合成文本请求，选测 OpenAI、本机模型和编辑器 | `node scripts/check-text-model.mjs --openai` · [文本模型实测](../docs/zh-CN/testing-guide.md#文本模型实测) |
 | 按模块和边界选择测试 | [当前测试指南](../docs/zh-CN/testing-guide.md) |
 | 区分现用服务和准备层 | [平台关系图](../docs/zh-CN/platform-network.md) |
 | 初始化或检查新的协作权威来源 | [原生初始化指南](../docs/zh-CN/collaboration-provisioning.md) |
@@ -77,6 +78,13 @@ Cyanrex 的开发、验证、运维和分发工具，覆盖现有教学运行时
   对端拒绝、原绑定和信号排空，不证明局域网／浏览器部署。
 - 用 `node scripts/inspect-test-builds.mjs` 统计 `engine/target/debug/deps` 中的集成测试可执行文件。
   硬链接只计一次，遇到符号链接目录会跳过。命令只读，清理步骤见[贡献指南](../CONTRIBUTING.zh-CN.md)。
+- [Rust CI 作业](../.github/workflows/ci.yml)让测试和浏览器构建在一次性检出目录中
+  [共用开发编译配置](../.github/rust-ci.toml)。保留回溯中的源码行号，只优化 `argon2`、
+  `sha2` 和 `sqlx-postgres`，计算参数、测试数据、断言与时限保持不变。默认测试完成后，
+  `index-rust-ci-tests.mjs` 从一次锁定依赖的 Cargo 构建报告中定位本轮测试程序。
+  SQL 脚本通过 `lib/ignored-tests.sh` 在包目录中按原顺序独立执行清单检查和精确用例，
+  缺少指定程序时立即失败。本机日常运行和两轮浏览器检查仍使用 Cargo。作业期间请保持构建输入一致，
+  不要跨作业复用 `CYANREX_CI_TEST_INDEX`，也不要在开发终端设置它。
 - `quality-gate.sh`：用于提交／CI 检查的单命令质量门禁。
   - 每种模式还检查文件行数、版本／OpenAPI 漂移及仓库工具
   - 默认：运行后端、前端和 JavaScript SDK 检查

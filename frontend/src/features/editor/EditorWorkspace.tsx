@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref, type RefObject } from "react";
+import { memo, useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref, type RefObject } from "react";
 import type * as Monaco from "monaco-editor";
 import { useI18n } from "../../i18n/context";
 import { useConfirmedAction } from "../../components/useConfirmedAction";
@@ -17,6 +17,12 @@ const editorTools = [
 export type TextEditorDocument = {
   id: string; revision: number; filename: string; language: string; text: string;
 };
+export type ReviewBodyHandle = {
+  readonly owner: object;
+  matches(item: TextEditorDocument): boolean;
+  locate(expected: TextEditorDocument, start: number, end: number): boolean;
+  replace(expected: TextEditorDocument, text: string): void;
+};
 type TextEditorPatch = Partial<Pick<TextEditorDocument, "filename" | "language" | "text">>;
 type Props = {
   item: TextEditorDocument;
@@ -26,6 +32,7 @@ type Props = {
   inputRef: RefObject<HTMLTextAreaElement | null>;
   fileChoice: ReturnType<typeof useFileChoice>;
   focusBodyRef?: Ref<() => void>;
+  bodyRef?: Ref<ReviewBodyHandle>;
   onInputModeChange?: (native: boolean) => void;
 };
 
@@ -57,6 +64,30 @@ const DocumentFields = memo(function DocumentFields({ filename, language, busy, 
   </>;
 });
 
+// A textarea can have the right selection while still showing the first line.
+// Measure only on an explicit jump, with the same soft wrapping and padding.
+// Never set the live field's value: that would reset its native undo history.
+function revealTextSelection(field: HTMLTextAreaElement) {
+  if (!field.parentElement || field.scrollHeight <= field.clientHeight) return;
+  const measure = document.createElement("textarea");
+  measure.className = field.className;
+  measure.readOnly = true;
+  measure.inert = true;
+  measure.spellcheck = false;
+  measure.rows = 1;
+  Object.assign(measure.style, {
+    position: "fixed", top: "0", left: "0", visibility: "hidden", overflow: "hidden",
+    boxSizing: "border-box", border: "0", height: "0", minHeight: "0", width: field.clientWidth + "px",
+  });
+  field.parentElement.appendChild(measure);
+  try {
+    measure.value = field.value.slice(0, field.selectionEnd);
+    const style = getComputedStyle(measure);
+    const bottom = measure.scrollHeight - parseFloat(style.paddingBottom);
+    field.scrollTop = bottom - (field.clientHeight + parseFloat(style.lineHeight)) / 2;
+  } finally { measure.remove(); }
+}
+
 function TouchText({ inputRef, feedback, owner, source, busy, update }: {
   inputRef: Props["inputRef"]; feedback: RefObject<HTMLParagraphElement | null>;
   owner: number; source: string; busy: boolean; update: (patch: TextEditorPatch) => boolean;
@@ -74,18 +105,20 @@ export default function EditorWorkspace(props: Props) {
   return <DocumentEditor key={props.nativeInput ? "native" : "monaco"} {...props} />;
 }
 
-function DocumentEditor({ item, onChange, disabled = false, nativeInput, inputRef, focusBodyRef, onInputModeChange, fileChoice }: Props) {
+function DocumentEditor({ item, onChange, disabled = false, nativeInput, inputRef, focusBodyRef, bodyRef, onInputModeChange, fileChoice }: Props) {
   const { t } = useI18n();
   const container = useRef<HTMLDivElement>(null);
   const upload = useRef<HTMLInputElement>(null);
   const mounted = useRef(true);
+  const owner = useRef({});
+  const composing = useRef<HTMLElement | null>(null);
   const [history, setHistory] = useState({ body: 0, name: 0 });
-  const live = useRef({ item, onChange, disabled, generation: history.body });
-  live.current = { item, onChange, disabled, generation: history.body };
+  const [working, setWorking] = useState(false);
+  const live = useRef({ item, onChange, disabled, working, generation: history.body });
+  live.current = { item, onChange, disabled, working, generation: history.body };
   const editorSession = useRef<EditorSession | null>(null);
   const [problems, setProblems] = useState<Monaco.editor.IMarker[]>([]);
   const [notice, setNotice] = useState("");
-  const [working, setWorking] = useState(false);
   const safety = useConfirmedAction();
   const commit = (patch: TextEditorPatch, expected = live.current.item.revision) => {
     const current = live.current;
@@ -144,13 +177,58 @@ function DocumentEditor({ item, onChange, disabled = false, nativeInput, inputRe
   const { filename, language } = item;
   const profile = resolveEditorLanguage(language);
   const unsupportedHint = !getEditorLanguage(language);
-  useEffect(() => {
+  useLayoutEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
+    // A synchronous replacement must expose its new model before the caller re-reads it.
     session?.synchronize(content.language, content);
   }, [session, content]);
+  useImperativeHandle(bodyRef, (): ReviewBodyHandle => {
+    // Read the actual input only on review, commit or verification. A native IME
+    // preview can still be pending even when its text equals the accepted source.
+    const matches = (expected: TextEditorDocument) => {
+      const { item, generation, disabled, working } = live.current;
+      if (!mounted.current || disabled || working || safety.isBusy() || composing.current?.isConnected
+        || item.id !== expected.id || item.revision !== expected.revision || item.text !== expected.text
+        || item.filename !== expected.filename || item.language !== expected.language) return false;
+      if (!nativeInput) return editorSession.current?.matches({ text: item.text, generation }) ?? false;
+      const field = inputRef.current;
+      return !!field?.isConnected && !field.disabled && !field.readOnly && field.value === item.text.replace(/\r\n?/g, "\n");
+    };
+    function locate(expected: TextEditorDocument, start: number, end: number) {
+      if (!matches(expected) || start < 0 || start >= end || end > expected.text.length) return false;
+      // Review offsets are in the original string. Only the display normalizes
+      // line breaks, and Monaco keeps a leading BOM outside its editable range.
+      const offset = (at: number, eol: string) => expected.text.slice(0, at).replace(/\r\n?|\n/g, eol).length;
+      if (nativeInput) {
+        const field = inputRef.current!;
+        field.focus({ preventScroll: true });
+        field.setSelectionRange(offset(start, "\n"), offset(end, "\n"));
+        revealTextSelection(field);
+        field.scrollIntoView({ block: "center", inline: "nearest" });
+        return document.activeElement === field;
+      }
+      const session = editorSession.current;
+      const model = session?.editor.getModel();
+      if (!session || !model) return false;
+      const bom = model.getValueLength(undefined, true) - model.getValueLength();
+      if (start < bom) return false;
+      const position = (at: number) => model.getPositionAt(offset(at, model.getEOL()) - bom);
+      const range = session.monaco.Range.fromPositions(position(start), position(end));
+      if (model.getValueInRange(range) !== expected.text.slice(start, end)) return false;
+      session.editor.focus();
+      session.editor.setSelection(range);
+      session.editor.revealRangeInCenter(range, session.monaco.editor.ScrollType.Immediate);
+      container.current?.scrollIntoView({ block: "center", inline: "nearest" });
+      return session.editor.hasTextFocus();
+    }
+    return { owner: owner.current, matches, locate, replace(expected, text) {
+      if (!matches(expected)) throw new Error("taskDraft.stale");
+      replace({ text }, expected.revision);
+    } };
+  }, [nativeInput, inputRef, safety.isBusy]);
   const update = useCallback((patch: TextEditorPatch) => {
     if (busy) return false;
     try { commitRef.current(patch); return true; }
@@ -200,10 +278,15 @@ function DocumentEditor({ item, onChange, disabled = false, nativeInput, inputRe
     session.editor.focus();
     const action = session.editor.getAction(id);
     if (!action || !action.isSupported()) { setNotice("editor.actionUnavailable"); return; }
+    // An already pending review can resume before React paints the busy state.
+    live.current.working = true;
     setWorking(true);
     try { await action.run(); }
     catch { if (mounted.current) setNotice("editor.actionUnavailable"); }
-    finally { if (mounted.current) setWorking(false); }
+    finally {
+      live.current.working = false;
+      if (mounted.current) setWorking(false);
+    }
   };
 
   // Only the native surface needs React to paint its value. Monaco paints its own model.
@@ -213,7 +296,10 @@ function DocumentEditor({ item, onChange, disabled = false, nativeInput, inputRe
   const { dialog } = safety;
   return useMemo(() => <div className="language-workspace">
     {dialog}
-    <section className="panel language-editor-panel">
+    <section className="panel language-editor-panel"
+      onCompositionStartCapture={event => { if (event.target instanceof HTMLElement) composing.current = event.target; }}
+      onCompositionEndCapture={() => { composing.current = null; }}
+      onBlurCapture={event => { if (event.target === composing.current) composing.current = null; }}>
       <div className="language-editor-toolbar">
         <DocumentFields key={history.name} owner={history.name} feedback={feedback} filename={filename}
           language={language} busy={busy} update={update} />

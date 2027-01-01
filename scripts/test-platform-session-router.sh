@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL URL with runtime-role password authentication}"
 platform_session_router_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$platform_session_router_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for platform_session_router_case in \
   behavior::postgres_platform_session_router_confirmed_login_query_logout_share_original_binding \
@@ -14,6 +15,6 @@ for platform_session_router_case in \
   faults::postgres_platform_session_router_readonly_and_missing_delete_never_clear_unconfirmed_logout \
   lifetime::postgres_platform_session_router_cancelled_observed_sql_wait_drains_without_manufacturing_success \
   lifetime::postgres_platform_session_router_cancelled_confirmed_delivery_preserves_committed_login_or_logout; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test platform_session_router_tdd "$platform_session_router_case" -- --ignored --list | grep -Fx "$platform_session_router_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test platform_session_router_tdd "$platform_session_router_case" -- --ignored --exact
+  run_ignored_test --locked --test platform_session_router_tdd "$platform_session_router_case" -- --ignored --list | grep -Fx "$platform_session_router_case: test"
+  run_ignored_test --locked --test platform_session_router_tdd "$platform_session_router_case" -- --ignored --exact
 done

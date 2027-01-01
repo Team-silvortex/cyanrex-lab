@@ -394,26 +394,42 @@ async fn postgres_review_http_changes_requested() {
     let f = Fixture::ready().await;
     let (owner, reviewer) = (&f.auth.learner_token, &f.auth.target_token);
     let task = f.create(vec![]).await;
-    let app = f.router();
-    let key = f.invite(&app, &task.task).await;
-    let mut edit = submit(key);
-    edit["verdict"] = json!("changes_requested");
-    edit["comment"] = json!("Please add the missing decision.");
-    f.post(&app, reviewer, "submit", &edit, S::OK).await;
-    let opinion = f.post(&app, owner, "opinion", &grant(key), S::OK).await;
-    assert!(opinion["verdict"] == edit["verdict"] && opinion["comment"] == edit["comment"]);
-    let selectors = decision(&opinion);
-    f.post(
-        &app,
-        owner,
-        "accept",
-        &confirm(selectors.clone()),
-        S::NOT_FOUND,
-    )
-    .await;
-    f.post(&app, owner, "acceptance", &selectors, S::NOT_FOUND)
+    let draft = f.create(vec![]).await;
+    let notes = f
+        .artifact(b"Meeting minutes: next meeting on Friday.")
         .await;
-    assert_eq!(f.approvals().await, 0);
+    let manifest = content::manifest("Meeting minutes", vec![notes]);
+    let minutes = f.replace(owner, &draft, manifest).await.unwrap();
+    assert_eq!(u64::from(minutes.task.revision), 2);
+    let app = f.router();
+    let edit_request = "Please add the missing decision.";
+    let note = "已阅纪要。\nFriday works for me.";
+    for (document, verdict, comment) in [
+        (&task.task, "changes_requested", edit_request),
+        (&minutes.task, "commented", note),
+    ] {
+        let key = f.invite(&app, document).await;
+        let mut edit = submit(key);
+        edit["verdict"] = json!(verdict);
+        edit["comment"] = json!(comment);
+        let submitted = f.post(&app, reviewer, "submit", &edit, S::OK).await;
+        let opinion = f.post(&app, owner, "opinion", &grant(key), S::OK).await;
+        assert!(opinion == submitted);
+        assert!(opinion["verdict"] == verdict && opinion["comment"] == comment);
+        assert!(opinion["task_id"] == json!(document.reference.task_id));
+        assert!(opinion["task_revision"] == json!(document.revision));
+        assert!(opinion["reviewer_id"] == json!(f.reviewer.principal().principal_id));
+        assert!(opinion["review_revision"] == 1 && opinion["policy"] == json!(policy()));
+        let selectors = decision(&opinion);
+        let request = confirm(selectors.clone());
+        f.post(&app, owner, "accept", &request, S::NOT_FOUND).await;
+        f.post(&app, owner, "acceptance", &selectors, S::NOT_FOUND)
+            .await;
+        let reread = f.post(&app, owner, "opinion", &grant(key), S::OK).await;
+        assert!(reread == opinion);
+        assert_eq!(f.approvals().await, 0);
+    }
+    f.unchanged(&minutes, 3).await;
     drop(app);
     f.cleanup().await;
 }

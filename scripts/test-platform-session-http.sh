@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 session_http_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$session_http_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for session_http_pg_case in \
   behavior::postgres_session_http_bad_expiry_remains_private_unavailable_and_same_pool_recovers \
@@ -15,6 +16,6 @@ for session_http_pg_case in \
   waits::postgres_session_http_get_rechecks_expiry_after_an_observed_source_row_lock_wait \
   waits::postgres_session_http_actual_delete_lock_timeout_returns_unconfirmed_without_cookie_clear \
   capacity_sql::postgres_session_http_held_response_and_cancelled_actual_logout_wait_preserve_independent_results; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test platform_session_http_tdd "$session_http_pg_case" -- --ignored --list | grep -Fx "$session_http_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test platform_session_http_tdd "$session_http_pg_case" -- --ignored --exact
+  run_ignored_test --locked --test platform_session_http_tdd "$session_http_pg_case" -- --ignored --list | grep -Fx "$session_http_pg_case: test"
+  run_ignored_test --locked --test platform_session_http_tdd "$session_http_pg_case" -- --ignored --exact
 done

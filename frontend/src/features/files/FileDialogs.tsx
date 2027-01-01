@@ -1,8 +1,11 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { useComposedInput } from "../../components/useComposedInput";
 import type { FileMessages } from "../../i18n/locales/localFiles";
 import { estimateSnapshot, MAX_SNAPSHOT_BYTES, pendingBytes, validEntryName, validEntryNote, type Item } from "./snapshot";
 import type { Collection } from "./useFileCollection";
+import type { Locale } from "../../i18n/localeRegistry";
+import OrganizeDialog from "./OrganizeDialog";
+import TextPreview from "./TextPreview";
 import { bytes, FileCover, Popup, Status } from "./FileParts";
 
 type Props = { state: Collection; m: FileMessages; hideCovers: boolean };
@@ -110,12 +113,15 @@ function EditItem({ state, m }: Pick<Props, "state" | "m">) {
   </Popup>;
 }
 
-export default function FileDialogs({ state, m, hideCovers }: Props) {
+export default function FileDialogs({ state, m, hideCovers, locale, list }: Props & {
+  locale: Locale; list: RefObject<HTMLOListElement | null>;
+}) {
   const { dialog, active } = state;
   if (!dialog) return null;
   const props = { onCancel: state.cancel, cancelText: m.cancel, problem: state.error && m[state.error] };
   const label = <p className="detail-name"><bdi>{active.name}</bdi> · {bytes(active.bytes)}</p>;
   switch (dialog.kind) {
+    case "organize": return <OrganizeDialog key={locale} state={state} locale={locale} list={list} close={m.close} />;
     case "edit": return <EditItem state={state} m={m} />;
     case "remove": return <Popup {...props} heading={m.remove}
       positive={{ label: m.remove, onClick: state.remove, danger: true }}>
@@ -156,11 +162,9 @@ export default function FileDialogs({ state, m, hideCovers }: Props) {
       <p>{m.verified}</p>
       <p className="detail-name"><bdi>{dialog.file.name}</bdi> · {bytes(dialog.file.size)}</p>
     </Popup>;
-    case "view": return <Popup {...props} reading heading={m.previewLocal} cancelText={m.close}>
-      {label}
-      {dialog.image ? <img src={dialog.image} alt={active.name} data-testid="files-image" /> :
-        <><pre dir="auto" data-testid="files-excerpt">{dialog.text}</pre>
-          {dialog.partial && <p>{m.excerpt}</p>}</>}
-    </Popup>;
+    case "view": return dialog.image ? <Popup {...props} reading heading={m.previewLocal} cancelText={m.close}>
+      {label}<img src={dialog.image} alt={active.name} data-testid="files-image" />
+    </Popup> : <TextPreview key={locale} m={m} locale={locale} label={label} onCancel={state.cancel}
+      text={dialog.text ?? ""} partial={!!dialog.partial} reviewText={!!dialog.reviewText} />;
   }
 }

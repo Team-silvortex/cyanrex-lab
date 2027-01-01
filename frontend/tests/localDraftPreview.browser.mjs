@@ -5,7 +5,7 @@ import { interfaceLocales } from "./helpers/interfaceLocales.mjs";
 import {
   by, checkCompositionShortcut, checkDraftUnlock, checkFirstSaveError, checkHandoffPreview, checkLongTitle, checkMixedLineBreaks,
   checkDraftHistory, checkDraftWriteFocus, registerDraftPickerTests, checkRejectedEdit, checkRejectedImport, checkSavedFocus, checkTouchUndo,
-  checkShortcutFailure, checkUnreadableDraft, firstSave, launch, more, phrase, protect, unlock,
+  checkShortcutFailure, checkUnreadableDraft, firstSave, launch, more, openLargeDraft, phrase, protect, unlock,
 } from "./helpers/offlineDraft.mjs";
 import { registerDraftCompositionTests } from "./helpers/draftComposition.mjs";
 import { doubleText, optionFits } from "../../scripts/tests/helpers/documentReadability.mjs";
@@ -359,11 +359,9 @@ test("edits cannot strand a draft above the portable size limit", { timeout: 350
     id: "part" + i, revision: 1, kind: "text", language: "plaintext", filename: "part.txt",
     text: i ? "a".repeat(256 * 1024) : "before",
   }));
-  const text = JSON.stringify({ format: "cyanrex.task-draft", version: 1, title: "Large", payload });
-  await by(page, "more").click();
-  await by(page, "import").setInputFiles({ name: "large.json", mimeType: "application/json", buffer: Buffer.from(text) });
-  await by(page, "confirm").click();
-  await by(page, "body").fill("b".repeat(256 * 1024));
+  const replacement = "b".repeat(256 * 1024);
+  await openLargeDraft(page, payload, replacement);
+  await by(page, "body").fill(replacement);
   await page.getByRole("alert").filter({ hasText: "8 MiB" }).waitFor();
   assert.equal(await by(page, "body").inputValue(), "before");
   await by(page, "body").fill("after");

@@ -18,7 +18,7 @@ test("the local task guide is available before consent in every locale without o
     const manifest = new URL("../package.json", import.meta.resolve("@leselang/bridge"));
     const bridge = JSON.parse(await readFile(manifest, "utf8"));
     assert.equal(bridge.name, "@leselang/bridge");
-    assert.equal(bridge.version, "0.5.2", "installed draft bridge");
+    assert.equal(bridge.version, "0.5.3", "installed draft bridge");
     const labels = new Set();
     for (const initialLocale of ["zh-CN", "zh-Hant", "en", "es", "ja", "ko"]) {
       const f = await setupTask(browser, { initialLocale, viewport: { width: 320, height: 790 }, touch: true });

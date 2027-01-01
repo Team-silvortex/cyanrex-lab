@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -227,6 +227,26 @@ async function pickDraft(page) {
   const pending = page.waitForEvent("filechooser");
   await page.locator("#file-actions button").first().tap();
   return pending;
+}
+
+export async function openLargeDraft(page, payload, replacement) {
+  const text = JSON.stringify({ format: "cyanrex.task-draft", version: 1, title: "Large", payload });
+  const bytes = Buffer.byteLength(text), limit = 8 * 1024 * 1024;
+  assert.ok(bytes <= limit);
+  assert.ok(bytes - Buffer.byteLength(payload[0].text) + Buffer.byteLength(replacement) > limit);
+
+  // Keep the full document on disk, outside the browser automation message.
+  const file = join(await mkdtemp(join(directory, "import-")), "large.json");
+  await writeFile(file, text, { flag: "wx", mode: 0o600 });
+  await by(page, "more").click();
+  const [picker] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    page.getByRole("button", { name: "打开 JSON 草稿" }).click(),
+  ]);
+  await picker.setFiles(file);
+  await by(page, "confirm").click();
+  assert.equal(await by(page, "body").inputValue(), payload[0].text);
+  assert.equal(await by(page, "items").locator("option").count(), payload.length);
 }
 
 export async function checkUnreadableDraft(t) {

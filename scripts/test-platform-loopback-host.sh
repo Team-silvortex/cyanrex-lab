@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL URL with runtime-role password authentication}"
 platform_loopback_host_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$platform_loopback_host_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for platform_loopback_host_case in \
   behavior::postgres_platform_loopback_host_capless_http_login_cookie_query_logout_and_sigterm \
@@ -15,6 +16,6 @@ for platform_loopback_host_case in \
   waits::postgres_platform_loopback_host_killed_observed_startup_wait_leaves_no_backend_or_mutation \
   startup::postgres_platform_loopback_host_occupied_bind_and_failed_storage_never_report_ready \
   waits::postgres_platform_loopback_host_sigterm_drains_observed_session_work_without_compensation; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test platform_loopback_host_tdd "$platform_loopback_host_case" -- --ignored --list | grep -Fx "$platform_loopback_host_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test platform_loopback_host_tdd "$platform_loopback_host_case" -- --ignored --exact
+  run_ignored_test --locked --test platform_loopback_host_tdd "$platform_loopback_host_case" -- --ignored --list | grep -Fx "$platform_loopback_host_case: test"
+  run_ignored_test --locked --test platform_loopback_host_tdd "$platform_loopback_host_case" -- --ignored --exact
 done

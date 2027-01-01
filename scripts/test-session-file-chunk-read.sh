@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 chunk_read_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$chunk_read_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for chunk_read_pg_case in \
   baseline::postgres_current_recipient_reads_verified_original_chunk_and_retains_capacity_until_drop \
@@ -17,8 +18,8 @@ for chunk_read_pg_case in \
   gap::postgres_chunk_read_rejects_original_source_registry_recipient_and_publication_drift_across_gap \
   waits::postgres_chunk_read_final_wait_rechecks_exact_session_and_recipient_expiry_before_bytes_escape \
   cancellation::postgres_chunk_read_cancelled_final_wait_releases_private_buffer_and_sql_locks_without_writes; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_file_chunk_read_tdd \
+  run_ignored_test --locked --test session_file_chunk_read_tdd \
     "$chunk_read_pg_case" -- --ignored --list | grep -Fx "$chunk_read_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_file_chunk_read_tdd \
+  run_ignored_test --locked --test session_file_chunk_read_tdd \
     "$chunk_read_pg_case" -- --ignored --exact --nocapture
 done

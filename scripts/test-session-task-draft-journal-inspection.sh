@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 draft_journal_inspection_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$draft_journal_inspection_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for draft_journal_inspection_case in \
   behavior::postgres_draft_journal_inspection_reopens_fresh_session_and_reports_recorded_prefixes \
@@ -17,6 +18,6 @@ for draft_journal_inspection_case in \
   lifecycle::postgres_draft_journal_inspection_requires_current_session_and_membership \
   lifecycle::postgres_draft_journal_inspection_rechecks_expiry_after_journal_wait \
   concurrency::postgres_draft_journal_inspection_cancelled_and_concurrent_reads_leave_resources_untouched; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_task_draft_journal_inspection_tdd "$draft_journal_inspection_case" -- --ignored --list | grep -Fx "$draft_journal_inspection_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_task_draft_journal_inspection_tdd "$draft_journal_inspection_case" -- --ignored --exact --nocapture
+  run_ignored_test --locked --test session_task_draft_journal_inspection_tdd "$draft_journal_inspection_case" -- --ignored --list | grep -Fx "$draft_journal_inspection_case: test"
+  run_ignored_test --locked --test session_task_draft_journal_inspection_tdd "$draft_journal_inspection_case" -- --ignored --exact --nocapture
 done

@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 task_content_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$task_content_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for task_content_pg_case in \
   behavior::postgres_task_content_keeps_32_ordered_exact_pins_and_duplicate_filename_labels \
@@ -30,6 +31,6 @@ for task_content_pg_case in \
   concurrency::postgres_task_content_cancelled_event_wait_rolls_back_and_restores_the_pool \
   timestamps::postgres_task_content_owned_times_cold_read_old_json_and_manifest_without_rewriting \
   timestamps::postgres_task_content_bad_or_unequal_times_reject_reads_and_edits_without_writes; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test task_content_store_tdd "$task_content_pg_case" -- --ignored --list | grep -Fx "$task_content_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test task_content_store_tdd "$task_content_pg_case" -- --ignored --exact --nocapture
+  run_ignored_test --locked --test task_content_store_tdd "$task_content_pg_case" -- --ignored --list | grep -Fx "$task_content_pg_case: test"
+  run_ignored_test --locked --test task_content_store_tdd "$task_content_pg_case" -- --ignored --exact --nocapture
 done

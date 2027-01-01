@@ -9,7 +9,7 @@ const MAX_PIXELS = 16 * 1024 ** 2;
 export function previewKind(file: File) {
   if (!Number.isSafeInteger(file.size) || file.size <= 0) return "none";
   if (file.size <= MAX_IMAGE_BYTES && /\.(?:png|jpe?g)$/i.test(file.name)) return "image";
-  if (file.size <= MAX_TEXT_BYTES && /\.(?:txt|md|csv|tsv|json|log|srt)$/i.test(file.name)) return "text";
+  if (file.size <= MAX_TEXT_BYTES && /\.(?:txt|md|markdown|mdown|csv|tsv|json|log|srt)$/i.test(file.name)) return "text";
   return "none";
 }
 

@@ -10,6 +10,7 @@ import "../styles/home.css";
 import "../styles/safety.css";
 import "../styles/editor.css";
 import "../styles/task-draft.css";
+import "../styles/document-review.css";
 import "../styles/settings.css";
 import "../styles/events.css";
 

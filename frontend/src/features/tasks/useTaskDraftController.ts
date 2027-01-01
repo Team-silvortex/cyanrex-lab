@@ -13,6 +13,9 @@ import type { PayloadSource } from "./taskPluginAccess";
 import { useTaskPlugins } from "./useTaskPlugins";
 import { appendTextResult } from "./textJob";
 import { useTextJob } from "./useTextJob";
+import { useBodyRevision } from "./useBodyRevision";
+import { useReviewedDraftRun } from "./useReviewedDraftRun";
+import { assemblyReview } from "./assemblyReview";
 import { readPayloadFile } from "./readPayloadFile";
 import {
   addPayloadItem, createTaskDraft, createTextPayloadItem, MAX_TASK_DRAFT_BYTES, MAX_TASK_PAYLOAD_ITEMS,
@@ -35,6 +38,8 @@ export function useTaskDraftController(t: (key: string, vars?: Record<string, st
   const [generation, setGeneration] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selectedRef = useRef<string | null>(null);
+  const selectionRef = useRef(0);
+  const selection = selectionRef.current;
   const [dirty, setDirty] = useState(false);
   const [notice, setNotice] = useState<string | { key: "taskDraft.payloadTooLarge"; max: number }>("");
   const mounted = useRef(true);
@@ -47,7 +52,10 @@ export function useTaskDraftController(t: (key: string, vars?: Record<string, st
     return () => { mounted.current = false; revision.current++; };
   }, []);
 
-  const choose = useCallback((id: string | null) => { selectedRef.current = id; setSelectedId(id); }, []);
+  const choose = useCallback((id: string | null) => {
+    if (selectedRef.current !== id) selectionRef.current++;
+    selectedRef.current = id; setSelectedId(id);
+  }, []);
   const commit = useCallback((next: TaskDraft, replace = false, empty = false) => {
     // Update authority refs before scheduling renders, including title-only edits.
     draftRef.current = next;
@@ -252,9 +260,22 @@ export function useTaskDraftController(t: (key: string, vars?: Record<string, st
       commit(next, true);
     });
   };
+  const reviewRevision = revision.current;
+  const reviews = useReviewedDraftRun({
+    appendAssembly: (next, signal) => {
+      checkReviewed(reviewRevision, signal);
+      commit(next);
+    },
+    selected, draft, generation, selection, safety, t, readGrantedDraft,
+    isCurrent: expected => mounted.current && generationRef.current === generation
+      && selectionRef.current === selection && selectedRef.current === selectedId && draftRef.current === expected,
+  });
+  const { reviewModel, controls } = useBodyRevision(reviews);
+  const bodyRevision = { editorRef: reviews.editorRef, controls };
+  const assembly = assemblyReview(reviews, localItemId);
   const textJob = useTextJob({
     selected, generation, revision: revision.current, safety, t,
-    isCurrent: () => mounted.current && generationRef.current === generation
+    reviewModel, isCurrent: () => mounted.current && generationRef.current === generation && selectionRef.current === selection
       && selectedRef.current === selectedId && draftRef.current === draft,
     prepare: text => {
       const id = localItemId(), expected = revision.current;
@@ -262,6 +283,7 @@ export function useTaskDraftController(t: (key: string, vars?: Record<string, st
       return { filename: next.payload[next.payload.length - 1].filename, append: signal => {
         checkReviewed(expected, signal);
         commit(next); choose(id);
+        return id;
       } };
     },
   });
@@ -271,7 +293,7 @@ export function useTaskDraftController(t: (key: string, vars?: Record<string, st
   const selectPayload = useCallback(selectItem, [choose, safety.isBusy]);
 
   return {
-    draft, generation, selectedId, selected, dirty, notice, plugins, downloadFor, textJob, busy: safety.busy, dialog: safety.dialog,
+    draft, generation, selectedId, selected, dirty, notice, plugins, downloadFor, textJob, bodyRevision, assembly, busy: safety.busy, dialog: safety.dialog,
     readGrantedDraft, changeTitle, addText, changeItem, removeText, reset, importDraft, importFiles, importPayload, exportDraft, selectItem: selectPayload,
   };
 }

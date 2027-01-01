@@ -5,10 +5,11 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 content_index_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$content_index_repo_root"
+source scripts/lib/ignored-tests.sh
 
 run_content_index_case() {
-  cargo test --manifest-path engine/Cargo.toml --locked --test "$1" "$2" -- --ignored --list | grep -Fx "$2: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test "$1" "$2" -- --ignored --exact --nocapture
+  run_ignored_test --locked --test "$1" "$2" -- --ignored --list | grep -Fx "$2: test"
+  run_ignored_test --locked --test "$1" "$2" -- --ignored --exact --nocapture
 }
 
 for content_index_pg_case in \

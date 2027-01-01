@@ -9,6 +9,7 @@ fi
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 review_ledger_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$review_ledger_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for review_ledger_pg_case in \
   behavior::postgres_review_delegation_empty_payload_history_reopens_and_revokes_once \
@@ -31,15 +32,15 @@ for review_ledger_pg_case in \
   concurrency::postgres_review_delegation_concurrent_quota_has_no_eviction_or_overflow \
   concurrency::postgres_review_delegation_queued_writer_observes_fresh_retained_quota_after_real_wait \
   concurrency::postgres_review_delegation_canceled_deferred_wait_rolls_back_pending_mutation; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test review_delegation_store_tdd \
+  run_ignored_test --locked --test review_delegation_store_tdd \
     "$review_ledger_pg_case" -- --ignored --list | grep -Fx "$review_ledger_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test review_delegation_store_tdd \
+  run_ignored_test --locked --test review_delegation_store_tdd \
     "$review_ledger_pg_case" -- --ignored --exact --nocapture
 done
 
 # Borrowed writers must reject stale snapshots without changing caller transaction settings.
 review_ledger_context_case='services::review_delegation_store::writer_context_tests::postgres_review_delegation_borrowed_writers_reject_snapshot_isolation_without_coercion'
-cargo test --manifest-path engine/Cargo.toml --locked --lib \
+run_ignored_test --locked --lib \
   "$review_ledger_context_case" -- --ignored --list | grep -Fx "$review_ledger_context_case: test"
-cargo test --manifest-path engine/Cargo.toml --locked --lib \
+run_ignored_test --locked --lib \
   "$review_ledger_context_case" -- --ignored --exact --nocapture

@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 review_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$review_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for review_pg_case in \
   postgres_session_reviews_pin_history_targets_evidence_and_configured_human_policy \
@@ -25,6 +26,6 @@ for review_pg_case in \
   concurrency::postgres_session_reviews_expiry_after_resource_and_event_waits_returns_nothing \
   concurrency::postgres_session_reviews_logout_order_preserves_single_transaction_authority \
   concurrency::postgres_session_reviews_cancelled_write_rolls_back_without_touching_inputs; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_review_tdd "$review_pg_case" -- --ignored --list | grep -Fx "$review_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_review_tdd "$review_pg_case" -- --ignored --exact --nocapture
+  run_ignored_test --locked --test session_review_tdd "$review_pg_case" -- --ignored --list | grep -Fx "$review_pg_case: test"
+  run_ignored_test --locked --test session_review_tdd "$review_pg_case" -- --ignored --exact --nocapture
 done

@@ -69,15 +69,15 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt
+        with: { components: rustfmt }
+      - run: mkdir .cargo && cp .github/rust-ci.toml .cargo/config.toml
       - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: engine -> target
+        with: { workspaces: "engine -> target" }
       - name: Check formatting
         run: command -v openssl >/dev/null && cargo fmt --manifest-path engine/Cargo.toml -- --check
       - name: Run tests
         run: cargo test --manifest-path engine/Cargo.toml --locked
+      - run: node scripts/index-rust-ci-tests.mjs
       - name: Run real PostgreSQL UTC timestamp codec integration
         env: { CYANREX_TEST_DATABASE_URL: "postgres://cyanrex_test:cyanrex-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test" }
         run: bash scripts/test-utc-timestamp-postgres.sh
@@ -89,14 +89,14 @@ jobs:
           CYANREX_DB_FALLBACK: "true"
           CYANREX_TEST_DATABASE_URL: postgres://cyanrex_test:cyanrex-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test
         run: |
-          set -euo pipefail
+          set -euo pipefail; source scripts/lib/ignored-tests.sh
           task_pg_case=services::learning_store::feedback::tests::postgres_feedback_migrates_legacy_rows_and_serializes_updates
-          cargo test --manifest-path engine/Cargo.toml --locked --lib "$task_pg_case" -- --ignored --list | grep -Fx "$task_pg_case: test"
-          cargo test --manifest-path engine/Cargo.toml --locked --lib "$task_pg_case" -- --ignored --exact --nocapture && bash scripts/test-learning-sql-reads.sh && bash scripts/test-learning-feedback-timestamps.sh
+          run_ignored_test --locked --lib "$task_pg_case" -- --ignored --list | grep -Fx "$task_pg_case: test"
+          run_ignored_test --locked --lib "$task_pg_case" -- --ignored --exact --nocapture && bash scripts/test-learning-sql-reads.sh && bash scripts/test-learning-feedback-timestamps.sh
       - name: Run real PostgreSQL authentication integration
         env: { CYANREX_DB_FALLBACK: "true", CYANREX_TEST_DATABASE_URL: "postgres://cyanrex_test:cyanrex-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test" }
         run: |
-          set -euo pipefail
+          set -euo pipefail; source scripts/lib/ignored-tests.sh
           for task_auth_pg_case in \
             services::auth_service::postgres_tests::postgres_registration_persists_accounts_and_serializes_duplicates \
             services::auth_service::postgres_tests::postgres_revoked_session_cannot_revive_in_fallback \
@@ -123,23 +123,23 @@ jobs:
             services::auth_service::postgres_timestamp_tests::postgres_live_auth_legacy_expiries_keep_wire_precision_owner_and_native_twelve_hours \
             services::auth_service::postgres_timestamp_tests::postgres_live_auth_bad_expiries_fail_closed_without_cache_fallback_and_recover \
             services::auth_service::postgres_timestamp_tests::postgres_live_auth_bad_expiry_eviction_survives_later_query_failure; do
-            cargo test --manifest-path engine/Cargo.toml --locked --lib "$task_auth_pg_case" -- --ignored --list | grep -Fx "$task_auth_pg_case: test" && cargo test --manifest-path engine/Cargo.toml --locked --lib "$task_auth_pg_case" -- --ignored --exact --nocapture || exit
+            run_ignored_test --locked --lib "$task_auth_pg_case" -- --ignored --list | grep -Fx "$task_auth_pg_case: test" && run_ignored_test --locked --lib "$task_auth_pg_case" -- --ignored --exact --nocapture || exit
           done
       - name: Run real PostgreSQL event and script boundaries
         env: { CYANREX_DB_FALLBACK: "true", CYANREX_TEST_DATABASE_URL: "postgres://cyanrex_test:cyanrex-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test" }
         run: |
-          set -euo pipefail
+          set -euo pipefail; source scripts/lib/ignored-tests.sh
           task_event_pg_case=services::event_bus::tests::deletion::postgres_filtered_delete_preserves_uncached_rows_and_read_flags
-          cargo test --manifest-path engine/Cargo.toml --locked --lib "$task_event_pg_case" -- --ignored --list | grep -Fx "$task_event_pg_case: test"
-          cargo test --manifest-path engine/Cargo.toml --locked --lib "$task_event_pg_case" -- --ignored --exact --nocapture
+          run_ignored_test --locked --lib "$task_event_pg_case" -- --ignored --list | grep -Fx "$task_event_pg_case: test"
+          run_ignored_test --locked --lib "$task_event_pg_case" -- --ignored --exact --nocapture
           task_script_pg_case=script_postgres::scripts_use_postgres_without_file_fallback_and_keep_owner_boundaries_after_reload
-          cargo test --manifest-path engine/Cargo.toml --locked --test module_boundaries_tdd "$task_script_pg_case" -- --ignored --list | grep -Fx "$task_script_pg_case: test"
-          cargo test --manifest-path engine/Cargo.toml --locked --test module_boundaries_tdd "$task_script_pg_case" -- --ignored --exact --nocapture
+          run_ignored_test --locked --test module_boundaries_tdd "$task_script_pg_case" -- --ignored --list | grep -Fx "$task_script_pg_case: test"
+          run_ignored_test --locked --test module_boundaries_tdd "$task_script_pg_case" -- --ignored --exact --nocapture
           bash scripts/test-script-timestamps.sh
       - name: Run real PostgreSQL event ordering and retention
         env: { CYANREX_DB_FALLBACK: "true", CYANREX_TEST_DATABASE_URL: "postgres://cyanrex_test:cyanrex-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test" }
         run: |
-          set -euo pipefail
+          set -euo pipefail; source scripts/lib/ignored-tests.sh
           for task_event_pg_case in \
             services::event_bus::tests::persistence::postgres_mark_read_waits_for_previously_queued_events \
             services::event_bus::tests::persistence::postgres_deletion_cannot_be_undone_by_its_pending_publications \
@@ -195,14 +195,14 @@ jobs:
             services::event_bus::tests::persistence::settings::postgres_settings_cancelled_update_orders_later_events_under_new_policy \
             services::event_bus::tests::persistence::settings::postgres_settings_sql_timeout_preserves_uncommitted_policy_and_history \
             services::event_bus::tests::persistence::settings::postgres_settings_success_reloads_and_preserves_read_flags_and_capacity; do
-            cargo test --manifest-path engine/Cargo.toml --locked --lib "$task_event_pg_case" -- --ignored --list | grep -Fx "$task_event_pg_case: test"
-            cargo test --manifest-path engine/Cargo.toml --locked --lib "$task_event_pg_case" -- --ignored --exact --nocapture
+            run_ignored_test --locked --lib "$task_event_pg_case" -- --ignored --list | grep -Fx "$task_event_pg_case: test"
+            run_ignored_test --locked --lib "$task_event_pg_case" -- --ignored --exact --nocapture
           done
       - name: Run real PostgreSQL collaboration identity integration
         env:
           CYANREX_TEST_DATABASE_URL: postgres://cyanrex_test:cyanrex-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test
         run: |
-          set -euo pipefail
+          set -euo pipefail; source scripts/lib/ignored-tests.sh
           for task_identity_pg_case in \
             postgres_identity_schema_and_bootstrap_are_repeatable_and_concurrent \
             postgres_identity_bootstrap_rejects_rebinding_and_preserves_archived_workspace \
@@ -221,14 +221,14 @@ jobs:
             faults::postgres_identity_cancelled_binding_rolls_back_without_publishing_an_id \
             timestamps::postgres_identity_nullable_retirement_rejects_invalid_nonnull_times_without_reviving_accounts \
             timestamps::postgres_identity_retirement_trigger_invalid_time_rolls_back_binding_and_principal timestamps::postgres_identity_owned_retirement_samples_statement_once_and_rejects_finite_rewrites; do
-            cargo test --manifest-path engine/Cargo.toml --locked --test collaboration_identity_store_tdd "$task_identity_pg_case" -- --ignored --list | grep -Fx "$task_identity_pg_case: test"
-            cargo test --manifest-path engine/Cargo.toml --locked --test collaboration_identity_store_tdd "$task_identity_pg_case" -- --ignored --exact --nocapture
+            run_ignored_test --locked --test collaboration_identity_store_tdd "$task_identity_pg_case" -- --ignored --list | grep -Fx "$task_identity_pg_case: test"
+            run_ignored_test --locked --test collaboration_identity_store_tdd "$task_identity_pg_case" -- --ignored --exact --nocapture
           done
       - name: Run real PostgreSQL collaboration access integration
         env:
           CYANREX_TEST_DATABASE_URL: postgres://cyanrex_test:cyanrex-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test
         run: |
-          set -euo pipefail
+          set -euo pipefail; source scripts/lib/ignored-tests.sh
           for task_access_pg_case in \
             postgres_access_schema_is_explicit_repeatable_and_fail_closed \
             postgres_access_policy_reload_and_compare_swap_prevent_stale_regrant \
@@ -245,14 +245,14 @@ jobs:
             faults::postgres_access_deferred_commit_failure_preserves_prior_policy \
             faults::postgres_access_corrupt_or_missing_state_never_uses_cached_allow \
             faults::postgres_access_cancelled_change_and_waiting_preview_do_not_publish_stale_allow; do
-            cargo test --manifest-path engine/Cargo.toml --locked --test collaboration_access_store_tdd "$task_access_pg_case" -- --ignored --list | grep -Fx "$task_access_pg_case: test"
-            cargo test --manifest-path engine/Cargo.toml --locked --test collaboration_access_store_tdd "$task_access_pg_case" -- --ignored --exact --nocapture
+            run_ignored_test --locked --test collaboration_access_store_tdd "$task_access_pg_case" -- --ignored --list | grep -Fx "$task_access_pg_case: test"
+            run_ignored_test --locked --test collaboration_access_store_tdd "$task_access_pg_case" -- --ignored --exact --nocapture
           done
       - name: Run real PostgreSQL collaboration policy audit integration
         env:
           CYANREX_TEST_DATABASE_URL: postgres://cyanrex_test:cyanrex-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test
         run: |
-          set -euo pipefail
+          set -euo pipefail; source scripts/lib/ignored-tests.sh
           for task_audit_pg_case in \
             postgres_audit_upgrade_is_explicit_repeatable_and_preserves_observed_baselines \
             postgres_audit_upgrade_rejects_unprepared_unknown_or_conflicting_storage \
@@ -274,14 +274,14 @@ jobs:
             timestamps::postgres_policy_audit_old_receipt_times_fail_history_and_replay_with_healthy_head \
             timestamps::postgres_policy_audit_invalid_inserted_time_rolls_back_membership_grant_and_receipt timestamps::postgres_policy_audit_owned_time_keeps_database_default_trigger_return_and_current_authority timestamps::postgres_policy_audit_owned_time_preserves_sql_quantization_boundaries_and_replay
           do
-            cargo test --manifest-path engine/Cargo.toml --locked --test collaboration_policy_audit_tdd "$task_audit_pg_case" -- --ignored --list | grep -Fx "$task_audit_pg_case: test"
-            cargo test --manifest-path engine/Cargo.toml --locked --test collaboration_policy_audit_tdd "$task_audit_pg_case" -- --ignored --exact --nocapture
+            run_ignored_test --locked --test collaboration_policy_audit_tdd "$task_audit_pg_case" -- --ignored --list | grep -Fx "$task_audit_pg_case: test"
+            run_ignored_test --locked --test collaboration_policy_audit_tdd "$task_audit_pg_case" -- --ignored --exact --nocapture
           done
       - name: Run real PostgreSQL collaboration identity audit integration
         env:
           CYANREX_TEST_DATABASE_URL: postgres://cyanrex_test:cyanrex-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test
         run: |
-          set -euo pipefail
+          set -euo pipefail; source scripts/lib/ignored-tests.sh
           for task_lifecycle_pg_case in \
             postgres_lifecycle_upgrade_is_explicit_repeatable_and_fences_unattributed_writers \
             postgres_lifecycle_upgrade_requires_policy_audit_and_effective_managers \
@@ -302,14 +302,14 @@ jobs:
             timestamps::postgres_lifecycle_timestamp_reads_cover_nullable_retirement_head_history_and_old_replay \
             timestamps::postgres_lifecycle_audit_append_invalid_time_rolls_back_binding_and_retirement timestamps::postgres_lifecycle_owned_time_keeps_database_default_trigger_return_and_current_manager timestamps::postgres_lifecycle_owned_time_preserves_sql_quantization_retired_values_and_sequence_history retired_timestamps::postgres_lifecycle_owned_retirement_keeps_old_json_precision_and_rejects_sql_head_mismatch
           do
-            cargo test --manifest-path engine/Cargo.toml --locked --test collaboration_identity_audit_tdd "$task_lifecycle_pg_case" -- --ignored --list | grep -Fx "$task_lifecycle_pg_case: test"
-            cargo test --manifest-path engine/Cargo.toml --locked --test collaboration_identity_audit_tdd "$task_lifecycle_pg_case" -- --ignored --exact --nocapture
+            run_ignored_test --locked --test collaboration_identity_audit_tdd "$task_lifecycle_pg_case" -- --ignored --list | grep -Fx "$task_lifecycle_pg_case: test"
+            run_ignored_test --locked --test collaboration_identity_audit_tdd "$task_lifecycle_pg_case" -- --ignored --exact --nocapture
           done
       - name: Run real PostgreSQL durable authentication source integration
         env:
           CYANREX_TEST_DATABASE_URL: postgres://cyanrex_test:cyanrex-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test
         run: |
-          set -euo pipefail
+          set -euo pipefail; source scripts/lib/ignored-tests.sh
           for task_auth_source_pg_case in \
             postgres_source_install_is_explicit_empty_only_scoped_and_repeatable \
             postgres_source_registration_and_login_keep_stable_incarnation_after_reload \
@@ -326,14 +326,14 @@ jobs:
             faults::postgres_source_session_read_waits_for_revocation_commit \
             faults::postgres_source_post_insert_rechecks_credentials_and_exact_account_generation
           do
-            cargo test --manifest-path engine/Cargo.toml --locked --test durable_auth_source_tdd "$task_auth_source_pg_case" -- --ignored --list | grep -Fx "$task_auth_source_pg_case: test"
-            cargo test --manifest-path engine/Cargo.toml --locked --test durable_auth_source_tdd "$task_auth_source_pg_case" -- --ignored --exact --nocapture
+            run_ignored_test --locked --test durable_auth_source_tdd "$task_auth_source_pg_case" -- --ignored --list | grep -Fx "$task_auth_source_pg_case: test"
+            run_ignored_test --locked --test durable_auth_source_tdd "$task_auth_source_pg_case" -- --ignored --exact --nocapture
           done
       - name: Run real PostgreSQL account deletion integration
         env:
           CYANREX_TEST_DATABASE_URL: postgres://cyanrex_test:cyanrex-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test
         run: |
-          set -euo pipefail
+          set -euo pipefail; source scripts/lib/ignored-tests.sh
           for task_deletion_pg_case in \
             postgres_deletion_atomically_retires_revokes_all_sessions_and_preserves_history \
             postgres_deletion_exact_coordinates_actor_and_scope_are_required \
@@ -351,14 +351,14 @@ jobs:
             concurrency::postgres_deletion_racing_policy_revoke_preserves_a_source_manager \
             concurrency::postgres_deletion_serializes_with_logout_in_both_orders \
             concurrency::postgres_deletion_blocks_validation_and_recreation_until_commit; do
-            cargo test --manifest-path engine/Cargo.toml --locked --test durable_account_deletion_tdd "$task_deletion_pg_case" -- --ignored --list | grep -Fx "$task_deletion_pg_case: test"
-            cargo test --manifest-path engine/Cargo.toml --locked --test durable_account_deletion_tdd "$task_deletion_pg_case" -- --ignored --exact --nocapture
+            run_ignored_test --locked --test durable_account_deletion_tdd "$task_deletion_pg_case" -- --ignored --list | grep -Fx "$task_deletion_pg_case: test"
+            run_ignored_test --locked --test durable_account_deletion_tdd "$task_deletion_pg_case" -- --ignored --exact --nocapture
           done
       - name: Run real PostgreSQL session-authorized collaboration integration
         env:
           CYANREX_TEST_DATABASE_URL: postgres://cyanrex_test:cyanrex-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test
         run: |
-          set -euo pipefail
+          set -euo pipefail; source scripts/lib/ignored-tests.sh
           for task_session_command_pg_case in \
             postgres_session_commands_require_explicit_source_and_both_audit_schemas \
             postgres_session_commands_derive_actor_and_verify_exact_target_incarnation \
@@ -377,14 +377,14 @@ jobs:
             faults::postgres_session_commands_missing_audit_never_uses_cached_authority \
             faults::postgres_session_commands_post_write_rechecks_actor_session_and_target_source
           do
-            cargo test --manifest-path engine/Cargo.toml --locked --test durable_collaboration_tdd "$task_session_command_pg_case" -- --ignored --list | grep -Fx "$task_session_command_pg_case: test"
-            cargo test --manifest-path engine/Cargo.toml --locked --test durable_collaboration_tdd "$task_session_command_pg_case" -- --ignored --exact --nocapture
+            run_ignored_test --locked --test durable_collaboration_tdd "$task_session_command_pg_case" -- --ignored --list | grep -Fx "$task_session_command_pg_case: test"
+            run_ignored_test --locked --test durable_collaboration_tdd "$task_session_command_pg_case" -- --ignored --exact --nocapture
           done
       - name: Run real PostgreSQL password change integration
         env:
           CYANREX_TEST_DATABASE_URL: postgres://cyanrex_test:cyanrex-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test
         run: |
-          set -euo pipefail
+          set -euo pipefail; source scripts/lib/ignored-tests.sh
           for task_password_pg_case in \
             postgres_password_change_revokes_all_sessions_and_preserves_identity \
             postgres_password_change_requires_reauthentication_and_bounded_inputs \
@@ -403,14 +403,14 @@ jobs:
             registry::postgres_password_change_preserves_grants_and_never_reactivates_retired_identity \
             registry::postgres_password_change_serializes_session_authorized_binding \
             registry::postgres_password_change_serializes_administrative_account_deletion; do
-            cargo test --manifest-path engine/Cargo.toml --locked --test durable_password_change_tdd "$task_password_pg_case" -- --ignored --list | grep -Fx "$task_password_pg_case: test"
-            cargo test --manifest-path engine/Cargo.toml --locked --test durable_password_change_tdd "$task_password_pg_case" -- --ignored --exact --nocapture
+            run_ignored_test --locked --test durable_password_change_tdd "$task_password_pg_case" -- --ignored --list | grep -Fx "$task_password_pg_case: test"
+            run_ignored_test --locked --test durable_password_change_tdd "$task_password_pg_case" -- --ignored --exact --nocapture
           done
       - name: Run real PostgreSQL authority bootstrap integration
         env:
           CYANREX_TEST_DATABASE_URL: postgres://cyanrex_test:cyanrex-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test
         run: |
-          set -euo pipefail
+          set -euo pipefail; source scripts/lib/ignored-tests.sh
           for task_bootstrap_pg_case in \
             postgres_bootstrap_commits_source_owner_grant_and_audit_together \
             postgres_bootstrap_repeated_or_changed_requests_never_regrant_or_reveal_secrets \
@@ -426,15 +426,15 @@ jobs:
             concurrency::postgres_bootstrap_concurrent_requests_choose_only_one_complete_authority \
             concurrency::postgres_bootstrap_installers_wait_for_commit_without_partial_activation \
             concurrency::postgres_bootstrap_existing_installer_wins_without_implicit_manager_adoption; do
-            cargo test --manifest-path engine/Cargo.toml --locked --test durable_bootstrap_tdd "$task_bootstrap_pg_case" -- --ignored --list | grep -Fx "$task_bootstrap_pg_case: test"
-            cargo test --manifest-path engine/Cargo.toml --locked --test durable_bootstrap_tdd "$task_bootstrap_pg_case" -- --ignored --exact --nocapture
+            run_ignored_test --locked --test durable_bootstrap_tdd "$task_bootstrap_pg_case" -- --ignored --list | grep -Fx "$task_bootstrap_pg_case: test"
+            run_ignored_test --locked --test durable_bootstrap_tdd "$task_bootstrap_pg_case" -- --ignored --exact --nocapture
           done
       - name: Run real PostgreSQL local provisioning integration
         env:
           CYANREX_TEST_DATABASE_URL: postgres://cyanrex_test:cyanrex-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test
           CYANREX_TEST_DATABASE_PASSWORD: cyanrex-ci-only
         run: |
-          set -euo pipefail
+          set -euo pipefail; source scripts/lib/ignored-tests.sh
           for task_provision_pg_case in \
             postgres_provision_plan_and_inspect_are_read_only_and_ignore_ambient_configuration \
             postgres_provision_apply_delivers_private_enrollment_only_after_atomic_commit \
@@ -445,8 +445,8 @@ jobs:
             postgres_provision_unconfirmed_write_retains_marker_and_never_automatically_retries \
             postgres_provision_post_commit_delivery_failure_preserves_database_and_replaced_file \
             postgres_provision_process_cancellation_never_removes_evidence_or_seeds_a_session; do
-            cargo test --manifest-path engine/Cargo.toml --locked --test provision_postgres_tdd "$task_provision_pg_case" -- --ignored --list | grep -Fx "$task_provision_pg_case: test"
-            cargo test --manifest-path engine/Cargo.toml --locked --test provision_postgres_tdd "$task_provision_pg_case" -- --ignored --exact --nocapture
+            run_ignored_test --locked --test provision_postgres_tdd "$task_provision_pg_case" -- --ignored --list | grep -Fx "$task_provision_pg_case: test"
+            run_ignored_test --locked --test provision_postgres_tdd "$task_provision_pg_case" -- --ignored --exact --nocapture
           done
       - name: Run real PostgreSQL lifecycle reconciliation integration
         env: { CYANREX_TEST_DATABASE_URL: "postgres://cyanrex_test:cyanrex-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cyanrex_test", CYANREX_TEST_DATABASE_PASSWORD: cyanrex-ci-only }

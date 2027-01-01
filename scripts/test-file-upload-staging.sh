@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 upload_staging_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$upload_staging_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for upload_staging_pg_case in \
   baseline::postgres_upload_bound_chunk_has_exact_local_receipt \
@@ -16,8 +17,8 @@ for upload_staging_pg_case in \
   cases::finalization::postgres_same_bytes_new_inode_after_stage_receipt_never_confirms \
   cases::workers::postgres_control_admission_and_cancelled_real_worker_preserve_attempt_states \
   cases::workers::postgres_input_failures_retain_unknown_files_and_never_adopt_matching_legacy_bytes; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test file_upload_staging_tdd \
+  run_ignored_test --locked --test file_upload_staging_tdd \
     "$upload_staging_pg_case" -- --ignored --list | grep -Fx "$upload_staging_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test file_upload_staging_tdd \
+  run_ignored_test --locked --test file_upload_staging_tdd \
     "$upload_staging_pg_case" -- --ignored --exact --nocapture
 done

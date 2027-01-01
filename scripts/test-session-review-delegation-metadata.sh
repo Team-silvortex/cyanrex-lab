@@ -9,6 +9,7 @@ fi
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 review_metadata_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$review_metadata_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for review_metadata_pg_case in \
   behavior::postgres_session_review_metadata_role_free_owner_reads_expired_trusted_metadata \
@@ -27,9 +28,9 @@ for review_metadata_pg_case in \
   faults::postgres_session_review_metadata_deferred_membership_fault_rolls_back \
   faults::postgres_session_review_metadata_deferred_foreign_ledger_fault_rolls_back \
   waits::postgres_session_review_metadata_wait_rechecks_fresh_session_expiry; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_review_delegation_metadata_tdd \
+  run_ignored_test --locked --test session_review_delegation_metadata_tdd \
     "$review_metadata_pg_case" -- --ignored --list | grep -Fx "$review_metadata_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_review_delegation_metadata_tdd \
+  run_ignored_test --locked --test session_review_delegation_metadata_tdd \
     "$review_metadata_pg_case" -- --ignored --exact --nocapture
 done
 
@@ -37,8 +38,8 @@ for review_metadata_lib_case in \
   services::review_delegation_store::read_context_tests::postgres_review_delegation_borrowed_read_fences_exact_owner_without_resource_lookup \
   services::review_delegation_store::read_context_tests::postgres_review_delegation_borrowed_read_rejects_stale_snapshots_and_unbound_store \
   services::review_delegation_store::read_context_tests::postgres_review_delegation_borrowed_read_retains_original_selected_and_absence; do
-  cargo test --manifest-path engine/Cargo.toml --locked --lib \
+  run_ignored_test --locked --lib \
     "$review_metadata_lib_case" -- --ignored --list | grep -Fx "$review_metadata_lib_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --lib \
+  run_ignored_test --locked --lib \
     "$review_metadata_lib_case" -- --ignored --exact --nocapture
 done

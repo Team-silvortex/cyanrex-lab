@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 index_http_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$index_http_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for index_http_pg_case in \
   behavior::postgres_index_http_committed_mixed_metadata_pages_and_positional_cursors \
@@ -15,6 +16,6 @@ for index_http_pg_case in \
   artifact_independence::postgres_index_http_metadata_does_not_read_artifact_namespace_or_blobs \
   waits::postgres_index_http_real_row_wait_expiry_discards_metadata \
   capacity_sql::postgres_index_http_real_wait_cancellation_and_response_lifetime_release_capacity; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test task_content_index_http_tdd "$index_http_pg_case" -- --ignored --list | grep -Fx "$index_http_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test task_content_index_http_tdd "$index_http_pg_case" -- --ignored --exact --nocapture
+  run_ignored_test --locked --test task_content_index_http_tdd "$index_http_pg_case" -- --ignored --list | grep -Fx "$index_http_pg_case: test"
+  run_ignored_test --locked --test task_content_index_http_tdd "$index_http_pg_case" -- --ignored --exact --nocapture
 done

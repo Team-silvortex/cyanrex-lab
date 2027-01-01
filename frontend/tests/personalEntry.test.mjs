@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { cp, mkdtemp, readFile, rm, symlink } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -162,7 +162,7 @@ test("the worker only replays the exact public editor for a top-level GET", asyn
 
 test("relocating a personal build with shared dependencies keeps the page and worker byte-identical", async () => {
   const copy = join(dir, "relocated");
-  for (const name of ["scripts", "src", "styles", "config", "public/cyanrex.svg"]) {
+  for (const name of ["scripts", "src", "styles", "config", "public/cyanrex.svg", "public/lese", "vendor/lese/pin.json"]) {
     await cp(new URL("../" + name, import.meta.url), join(copy, name), { recursive: true });
   }
   await symlink(new URL("../node_modules", import.meta.url), join(copy, "node_modules"), "junction");
@@ -172,6 +172,19 @@ test("relocating a personal build with shared dependencies keeps the page and wo
   const digest = source => createHash("sha256").update(source).digest("hex");
   assert.equal(digest(await readFile(join(out, "draft.html"))), digest(html));
   assert.equal(digest(await readFile(join(out, "offline.js"))), digest(worker));
+  // A new pin with an old npm install must never publish a mixed pair.
+  const pinPath = join(copy, "vendor/lese/pin.json");
+  const pin = await readFile(pinPath, "utf8");
+  await writeFile(pinPath, JSON.stringify({ ...JSON.parse(pin), projectVersion: "0.0.0" }));
+  await assert.rejects(relocated.buildPortableFiles(out), /Lese bridge version/);
+  await assert.rejects(relocated.buildFilesEntry(out), /Lese bridge version/);
+  for (const name of ["cyanrex-local-files.html", "files.html", "files-offline.js"]) {
+    await assert.rejects(readFile(join(out, name)), { code: "ENOENT" });
+  }
+  await writeFile(pinPath, pin);
+  await writeFile(join(copy, "public/lese/registered.wasm"), "fixture");
+  await assert.rejects(relocated.buildPortableFiles(out), /Lese integrity/);
+  await assert.rejects(relocated.buildFilesEntry(out), /Lese integrity/);
 });
 
 test("only the embedded code and style run and no server or user data enters the editor bundle", () => {
@@ -204,6 +217,22 @@ test("the standalone HTML retains its no-worker policy", async () => {
   assert.ok(!workspaceMessages.test(standalone));
 });
 
+async function assertBundledLese(document) {
+  const pin = JSON.parse(await readFile(new URL("../vendor/lese/pin.json", import.meta.url), "utf8"));
+  const wasm = await readFile(new URL("../public/lese/registered.wasm", import.meta.url));
+  const license = await readFile(new URL("../public/lese/LICENSE.txt", import.meta.url), "utf8");
+  const script = document.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  const csp = document.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1];
+  const hash = value => "sha256-" + createHash("sha256").update(value).digest("base64");
+  assert.equal(hash(wasm), pin.wasmIntegrity);
+  assert.ok(document.includes(license.trim()));
+  assert.equal(script.split(wasm.toString("base64")).length, 2, "one pinned local module");
+  assert.ok(!script.includes("/lese/registered.wasm"));
+  assert.ok(csp.split("; ").includes("connect-src 'none'"));
+  assert.ok(csp.split("; ").includes("script-src '" + hash(script) + "' 'wasm-unsafe-eval'"));
+  assert.ok(!html.includes("wasm-unsafe-eval") && !html.includes(wasm.toString("base64")));
+}
+
 test("file library has one dedicated local store and cannot claim the editor or account", async () => {
   const files = origin + "/personal/files.html";
   const script = origin + "/personal/files-offline.js";
@@ -211,6 +240,7 @@ test("file library has one dedicated local store and cannot claim the editor or 
   const source = await readFile(join(dir, "files-offline.js"), "utf8");
   const document = await readFile(output, "utf8");
   assert.equal(output, join(dir, "files.html"));
+  await assertBundledLese(document);
   assert.match(document, /indexedDB\.open/);
   assert.match(document, /cyanrex\.personal-files/);
   assert.ok(!/\/auth\/me|__NEXT_DATA__|\/platform\/v1\//.test(document));
@@ -242,6 +272,7 @@ test("portable file library boots with no site, worker, storage or bundled user 
   const file = await builder.buildPortableFiles(dir);
   assert.equal(file, join(dir, "cyanrex-local-files.html"));
   const standalone = await readFile(file, "utf8");
+  await assertBundledLese(standalone);
   const policy = standalone.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1];
   assert.match(policy, /connect-src 'none'/);
   assert.doesNotMatch(policy, /worker-src/);

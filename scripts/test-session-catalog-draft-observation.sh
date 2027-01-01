@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 catalog_observation_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$catalog_observation_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for catalog_observation_pg_case in \
   behavior::postgres_catalog_observation_preflight_ready_complete_and_replaced_session_never_reads \
@@ -15,6 +16,6 @@ for catalog_observation_pg_case in \
   lifecycle::postgres_catalog_observation_original_session_reauthenticates_each_read_and_lock_expiry_discards_results \
   concurrency::postgres_catalog_observation_cancelled_artifact_and_task_reads_preserve_all_state_rows_files_and_pool \
   concurrency::postgres_catalog_observation_pending_creator_visibility_cannot_prove_previous_or_later_commit; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_catalog_draft_observation_tdd "$catalog_observation_pg_case" -- --ignored --list | grep -Fx "$catalog_observation_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_catalog_draft_observation_tdd "$catalog_observation_pg_case" -- --ignored --exact --nocapture
+  run_ignored_test --locked --test session_catalog_draft_observation_tdd "$catalog_observation_pg_case" -- --ignored --list | grep -Fx "$catalog_observation_pg_case: test"
+  run_ignored_test --locked --test session_catalog_draft_observation_tdd "$catalog_observation_pg_case" -- --ignored --exact --nocapture
 done

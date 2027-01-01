@@ -50,7 +50,8 @@ Session 到期。这里只认证元数据管理，不认证历史签发、内容
 
 [R4a 双人审阅 HTTP 接口](review-http.md)使用独占测试库。执行 `bash scripts/test-session-review-http.sh`，
 八项进程内路由测试覆盖无教学角色的独立会话、无附件任务、指定版本的附件、同一账本中不同参与人的隔离、
-明确接纳和响应丢失。另在允许创建角色和数据库的独占 PostgreSQL 实例运行
+明确接纳和响应丢失。“要求修改”和“仅评论”均须原样读回，不能生成接纳记录。后者使用修订至第二版的纪要，
+核对意见绑定的准确版本，以及尝试接纳后原文和意见仍然不变。另在允许创建角色和数据库的独占 PostgreSQL 实例运行
 `bash scripts/test-platform-review-preflight.sh`。七项 R4b1 宿主预检测试覆盖无教学角色的双方、
 账本权限、存储绑定和等待任务锁期间过期。0.7.6 的 R4b2 增加四项组合路由测试，覆盖双人审阅、
 接纳和撤销，以及只读分享、预检后的拒绝、配置不符和并发名额共享。
@@ -170,7 +171,7 @@ Firefox 保留窄屏和触控，不使用移动视口标志。Playwright 的 Web
 
 第五组还会直接使用断网资料库导出的清单，接收方用工作区下载的快照和原件，在另一个离线配置中改名、保存、重启并确认关联。宿主、浏览器进程和登录会话都重新建立过。已保留 2 块的 9 块文件只应请求余下 7 块。另查目标名不符、权限已撤销和本机副本内容变化时均停止。系统目录选择器由临时浏览器的独立文件系统替代，写入、取消和重启后的校验都在真实 Chrome 上运行。另用零字节原件区分授权下载的空文件与中断留下的空目标。
 
-在上述双工具链命令前设置 `CYANREX_TEST_GIB_HANDOFF=1` 或 `CYANREX_TEST_GIB_HANDOFF=4`，可额外收发 1 GiB 或 4 GiB 加 19 字节的文件。分别用 257 或 1,025 块核对原件，后一项的末块从第 4,294,967,296 字节偏移处开始。请把 `TMPDIR` 指向符合[暂存目录要求](conversation-files.md#宿主准备)的独占磁盘目录，分别留出至少 5 GiB 或 20 GiB 可用空间。测试每传输 64 MiB 报告一次进度，本机核对大样本时每经过 1 GiB 也会报告进度。仅此样本所在的协作测试启用 `profile.test.package.sha2.opt-level=3`，避免未优化的双重摘要计算耗尽单阶段时限。断言和时限保持一致。写入完成后重新打开文件，用 Web Crypto 逐块核对独立生成的摘要。若中止，请确认专用测试进程已退出，再检查临时目录。此项不进入默认 CI。
+在上述双工具链命令前设置 `CYANREX_TEST_GIB_HANDOFF=1` 或 `CYANREX_TEST_GIB_HANDOFF=4`，可额外收发 1 GiB 或 4 GiB 加 19 字节的文件。分别用 257 或 1,025 块核对原件，后一项的末块从第 4,294,967,296 字节偏移处开始。请把 `TMPDIR` 指向符合[暂存目录要求](conversation-files.md#宿主准备)的独占磁盘目录，分别留出至少 5 GiB 或 20 GiB 可用空间。测试每传输 64 MiB 报告一次进度，本机核对大样本时每经过 1 GiB 也会报告进度。在本地，只有启用该大样本的协作测试会指定 `profile.test.package.sha2.opt-level=3`，避免未优化的双重摘要计算耗尽单阶段时限。Rust CI 作业会为常规测试单独启用这项依赖优化。断言和时限保持一致。写入完成后重新打开文件，用 Web Crypto 逐块核对独立生成的摘要。若中止，请确认专用测试进程已退出，再检查临时目录。此项不进入默认 CI。
 
 TLS 验证使用独立 HTTP 客户端，不安装系统证书。这些检查不覆盖跨设备组网。
 
@@ -722,6 +723,73 @@ AI Agent 配置另选 `ai_agent_settings_tdd`、私有存储取消单元、`test
 `test:ai-agents-browser` 及 SDK Agent 运行/类型/包测试。边界为教师/CSRF → 修订配置 → 准确 UI 确认，
 以及有限工具、逐次批准、恶意调用与禁止自动重试；合成协议格式不证明真实模型服务验收。
 
+## 文本模型实测
+
+在已安装锁定依赖的测试检出目录运行。修改文本宿主后，可先选一个样本检查协议和回复。
+改动[结果核对界面](editor.md#用模型处理一个条目)后，重新构建网页，再加 `--editor` 验证完整往返。
+默认门禁只跑离线替身。以下两条命令只构建 SDK 和预览目标，`attempts` 为 0。
+
+```bash
+npm --prefix sdk-js run build
+node scripts/check-text-model.mjs reminder-zh responses --openai
+```
+
+### OpenAI 官方接口
+
+`--openai` 指定 [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini)
+和 `https://api.openai.com/v1`。默认使用 `responses`，也可显式选 `chat`。
+先核对预览里的模型和目标地址。只有同时指定 `--openai --live` 时才读取仓库根目录私有
+`.env.local` 中唯一的 `OPENAI_API_KEY`，不使用继承的同名变量。请用已获授权的专用密钥，
+保持文件不被 Git 跟踪，Linux 和 macOS 上仅限当前用户读写。不要把密钥填进命令或网页。
+
+下面每条 `--live` 命令**各发一次可能计费的请求**，按需选择。只发送固定合成文本和处理要求，
+专用密钥仅供独立宿主向官方接口认证。脚本不把密钥写入配置、请求文件或结果摘要。
+
+```bash
+node scripts/check-text-model.mjs reminder-zh responses --openai --live
+npm --prefix frontend run build
+node scripts/check-text-model.mjs deadline chat --openai --live --editor
+node scripts/check-text-model.mjs reading-zh responses --openai --live --editor --revise
+```
+
+### 本机模型 API 快速验证
+
+省略 `--openai` 时，目标固定为 `http://127.0.0.1:11434/v1` 下的本机接口。
+不读取项目密钥。仅在本机已提供 `llama3.2:3b` 时选择需要的那条命令。
+
+```bash
+node scripts/check-text-model.mjs
+node scripts/check-text-model.mjs reminder-zh chat --live
+npm --prefix frontend run build
+node scripts/check-text-model.mjs deadline responses --live --editor
+```
+
+### 如何判断结果
+
+两种入口都不接受自定义正文、模型、地址或密钥参数，不安装模型、不切换服务商、不自动重试。
+
+- `reminder`（默认）和 `reminder-zh` 检查英、中文单行提醒的时间、会议室编号、数字数量和文字特征。
+  `deadline` 分别检查约定日期、提议日期、待签字要求及三行格式。`room` 只保留编号，故意省略时间。
+- `reading-zh` 核对读书会时间、房间编号、所带物品和单行格式。搭配 `--editor` 时，用支持 Wasm JSPI
+  的 Chrome [汇编两份资料](editor.md#用-lese-汇编资料)，再手写要带的物品。请求必须与固定样本完全一致。
+  草稿标题和未选项不进入请求。回复省略合稿标题序号时会触发数字核对提示。`assembled: true` 表示经过汇编步骤，
+  还要核对 `status` 和 `review`。不带 `--editor` 时只检查固定样本。
+- `responses`（默认）、`chat`、`messages` 分别对应 `/responses`、`/chat/completions`、`/messages`。
+  `messages` 只供本机兼容性测试。每次查看输出中的样本、协议、`checks` 和退出码。
+- `--editor` 使用[浏览器测试](#插件适配和模型文本交换)的工具。将 `CYANREX_PLAYWRIGHT_MODULE` 设为
+  Playwright 1.62.1 模块入口的绝对路径，`CYANREX_CHROMIUM_PATH` 设为 Chrome 可执行文件的绝对路径。脚本在本机临时端口
+  打开当前构建的编辑器。登录态与未读数使用夹具。浏览器导出请求，独立宿主调用模型。
+  脚本核对预览、取消和草稿不变。样本符合检查时默认再确认一次追加，拒绝旧结果复用，并在全新浏览器上下文中
+  重新导入、核对正文。`build` 标明所用的网页构建。
+- `--revise` 只和 `--live --editor` 一起使用。在上面的命令末尾加上该选项，改为验证一次经确认的
+  Lese 正文修订。需要支持 Wasm JSPI 的 Chrome。检查默认未勾选、核对报告、原条目版号加一、
+  其他条目和标题不变、旧回复失效，以及独立重开。`revise: true` 仅表示所选模式，请同时核对
+  `status`、`checks` 和 `review`。每次带 `--live` 的运行都可能产生一次新的请求费用。
+- `sample-mismatch` 以非零状态退出。编辑器模式下会取消写入，检查能否回到原要求继续编辑。
+  `attempts` 统计宿主提交尝试，无法证明服务端已执行。`hostMs` 含子进程与文件交接，
+  `elapsedMs` 还含预览和所选界面操作。脚本只输出摘要，清理本次临时文件。
+  字面检查不能证明语义正确，模型表现波动和界面故障要分别记录。
+
 ## 安全的默认流程
 
 从用于测试的检出目录开始。启动前清除继承的部署配置，尤其是 `DATABASE_URL`、`CYANREX_*`、
@@ -969,9 +1037,10 @@ bash scripts/test-session-task-revisions.sh
 替换草稿的第一轮渲染就必须移除旧请求编号和文件选择器。
 
 目录测试模拟桌面、移动、ChromeOS 和未知环境，包括确认中途系统信号变化。编辑器测试覆盖单份正文导出、
-畸形与错配结果、读取期间编辑、页面退出、取消和确认追加。SDK 测试使用模拟传输。
-这些测试不需要服务商密钥，不会产生模型账单。如需独立验证实际推理，请按
-[本机示例](ai-agent-integration.md#先试本机示例)使用合成文字，区分实机、模拟环境和实际服务商。
+畸形与错配结果、读取期间编辑、页面退出、对照原文、数字提醒、取消、放弃后继续编辑要求和确认追加。
+SDK 测试使用模拟传输。这些测试不需要服务商密钥，不会产生模型账单。如需独立验证实际推理，
+可选[文本模型实测](#文本模型实测)或[手动示例](ai-agent-integration.md#先试本机示例)。
+请区分实机、模拟环境和实际服务商。
 
 ### Android 触屏和键盘
 
@@ -1236,6 +1305,8 @@ npm --prefix frontend run test:editor-intelligence-browser
 
 `node --test scripts/tests/leseRuntime.test.mjs` 离线核对 Lese 源码修订、包锁、摘要和 Wasm 接口。
 用 `npm --prefix frontend run test:lese-task-browser` 可单独运行 Lese 验收，需要支持 Wasm JSPI 的浏览器。
+`leseBody.browser.mjs` 用合成文档核对六种语言、桌面和触屏、人工接手、恢复和迟到的回执。
+模型回复来自离线文件夹具。默认回归不读取模型密钥。
 测试在六种语言下展开引导，确认授权前不加载模块，并验证摘要不符或缺失 JSPI 时拒绝编辑。
 还会用含特殊字符的标题核对 256 字节边界，对照页面与下载的草稿 JSON，在实际 Wasm Effect
 交付前切换路由。返回页面并重新授权后释放旧调用，先检查新草稿，再提交新任务。
@@ -1243,6 +1314,38 @@ npm --prefix frontend run test:editor-intelligence-browser
 接手时分别让 Monaco 正常加载和延迟加载，确认首次输入写入当前文本项，已经移到标题的光标不会被抢走。
 测试也会在添加文本项前后分别接手。添加前确认光标回到标题，旧正文保持原样。添加后在触屏上直接输入，
 等先前的应答返回，再下载草稿核对条目编号和手写正文。
+
+[整理清单](local-files.md#用-lese-整理清单)与[审阅文本](editor.md#用-lese-审阅文本)共用以下离线检查。
+先完成生产前端构建，浏览器套件使用上面的 Wasm JSPI 环境和本地测试地址。
+
+```bash
+cd frontend
+node --experimental-strip-types --test tests/{fileOrganization,documentReview,reviewNotes,reviewNotesCopy,localLeseCopy,localLeseAgent}.test.mjs
+node --test --test-concurrency=1 tests/leseFiles.browser.mjs tests/leseDocument.browser.mjs tests/leseNotes.browser.mjs
+```
+
+- `leseFiles` 用断网书签和单文件版核对类型、名称、大小、同名原件、勾选范围、恢复顺序、接手时机。
+  单独保存清单再重开，顺序保留，临时回执和恢复机会不保留。预览检查还覆盖 512 KiB 边界、六语窄屏和跨页定位。
+- `leseDocument` 使用合成纪要，核对触屏与 Monaco 的选区、手改后回读的换行符、条目切换、过期结果和不支持 JSPI 时的提示。
+- `leseNotes` 跨页和查找词摘录，返回同一处原文，核对同一行的不同摘录、重写说明、停止与迟到回执。
+  下载文件应与预览逐字节一致，另一份草稿确认导入后只新增一项。模拟发起下载失败，仍能读到预览。
+  三组都只核对本地动作。触屏使用浏览器模拟，未覆盖实体手机或正式审阅提交。
+
+单独核对[资料汇编](editor.md#用-lese-汇编资料)时，在仓库根目录运行以下离线回归。
+浏览器套件沿用上面的本机页面和 Wasm JSPI 环境，资料使用合成文档。
+
+```bash
+node --experimental-strip-types --test frontend/tests/documentAssembly.test.mjs frontend/tests/reviewedDraft.test.mjs
+npm --prefix frontend run test:lese-task-browser
+```
+
+- `documentAssembly.test.mjs` 核对勾选顺序、重名标记、纯文件名目录、单项及整稿大小限制，
+  并检查原件原位保留且末尾只新增一项。`reviewedDraft.test.mjs` 核对一次确认、两处回读和失败后不自动重试。
+- `leseAssembly.browser.mjs` 从工作区草稿进入，核对键盘排序、取消预览、六语窄屏和同名目录。
+  检查目录预览与新条目都不含正文。打开合稿手写修改，下载并重开草稿，独立核对原件和新稿。
+- `leseAssemblyHandback.browser.mjs` 分别在写入前和写入后接手。写入前应无新增项。
+  写入后若未能核对，应保留一项并提示检查。迟到的回复不能抹掉手写修改，也不能补报核对成功。
+  页面核对和下载复查都不证明服务端保存。
 
 [本机草稿](editor.md#本机草稿)由 `frontend/tests/localDraft.test.mjs` 和 `personalEntry.test.mjs` 核对协调器、存储回执和离线地址范围。
 下列浏览器套件还会运行 `personalEntry.browser.mjs`、`localDraftPreview.browser.mjs` 和 `localDraftStore.browser.mjs`。

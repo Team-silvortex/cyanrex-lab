@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL URL with runtime-role password authentication}"
 platform_session_connection_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$platform_session_connection_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for platform_session_connection_case in \
   behavior::postgres_platform_session_connection_minimal_role_queries_and_logs_out_existing_sessions \
@@ -14,6 +15,6 @@ for platform_session_connection_case in \
   triggers::postgres_platform_session_connection_delete_path_redirection_rolls_back_without_clearing_cookie \
   waits::postgres_platform_session_connection_rechecks_original_owner_after_source_wait_and_cancellation \
   triggers::postgres_platform_session_connection_flushes_deferred_delete_reinsertion_before_success; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test platform_session_connection_tdd "$platform_session_connection_case" -- --ignored --list | grep -Fx "$platform_session_connection_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test platform_session_connection_tdd "$platform_session_connection_case" -- --ignored --exact
+  run_ignored_test --locked --test platform_session_connection_tdd "$platform_session_connection_case" -- --ignored --list | grep -Fx "$platform_session_connection_case: test"
+  run_ignored_test --locked --test platform_session_connection_tdd "$platform_session_connection_case" -- --ignored --exact
 done

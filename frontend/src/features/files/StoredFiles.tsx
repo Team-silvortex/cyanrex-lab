@@ -157,7 +157,7 @@ function Editor(props: Props) {
 
   return <>
     {session.blocked && <div className="local-alert"><Problem store={store} c={c} /></div>}
-    <Shelf state={state} m={m} tip={temporary ? m.temporary : c.scope} actions={actions} status={status}
+    <Shelf state={state} m={m} locale={props.locale} tip={temporary ? m.temporary : c.scope} actions={actions} status={status}
       paused={!!store.prompt || store.busy} />
     <Controls key={store.prompt} state={state} {...props} />
   </>;

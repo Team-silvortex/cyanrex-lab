@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 draft_observation_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$draft_observation_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for draft_observation_pg_case in \
   behavior::postgres_draft_observation_ready_unpolled_and_complete_have_no_unknown_step \
@@ -19,6 +20,6 @@ for draft_observation_pg_case in \
   lifecycle::postgres_draft_observation_expiry_during_exact_read_lock_wait_discards_result \
   concurrency::postgres_draft_observation_pending_creator_visibility_does_not_prove_final_outcome \
   concurrency::postgres_draft_observation_cancelled_read_preserves_progress_sql_files_and_pool; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_task_draft_observation_tdd "$draft_observation_pg_case" -- --ignored --list | grep -Fx "$draft_observation_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_task_draft_observation_tdd "$draft_observation_pg_case" -- --ignored --exact --nocapture
+  run_ignored_test --locked --test session_task_draft_observation_tdd "$draft_observation_pg_case" -- --ignored --list | grep -Fx "$draft_observation_pg_case: test"
+  run_ignored_test --locked --test session_task_draft_observation_tdd "$draft_observation_pg_case" -- --ignored --exact --nocapture
 done

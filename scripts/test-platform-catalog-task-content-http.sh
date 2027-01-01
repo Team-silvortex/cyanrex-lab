@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 catalog_http_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$catalog_http_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for catalog_http_pg_case in \
   behavior::postgres_catalog_http_mixed_frozen_packages_versions_and_bindings_roundtrip_all_four_commands \
@@ -15,6 +16,6 @@ for catalog_http_pg_case in \
   faults::postgres_catalog_http_post_write_definition_bytes_session_and_commit_faults_stay_unconfirmed \
   waits::postgres_catalog_http_expiry_at_observed_read_write_wait_and_post_write_blob_loss_fail_closed \
   capacity_sql::postgres_catalog_http_shared_budget_covers_committed_body_sql_wait_cancel_and_eof; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test catalog_task_content_http_tdd "$catalog_http_pg_case" -- --ignored --list | grep -Fx "$catalog_http_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test catalog_task_content_http_tdd "$catalog_http_pg_case" -- --ignored --exact --nocapture
+  run_ignored_test --locked --test catalog_task_content_http_tdd "$catalog_http_pg_case" -- --ignored --list | grep -Fx "$catalog_http_pg_case: test"
+  run_ignored_test --locked --test catalog_task_content_http_tdd "$catalog_http_pg_case" -- --ignored --exact --nocapture
 done

@@ -9,6 +9,7 @@ if (( $# != 0 )); then
 fi
 learning_sql_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$learning_sql_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for learning_sql_case in \
   'lib|services::learning_store::feedback::tests::sql_read_tests::postgres_learning_selected_corrupt_rows_fail_all_five_reads_without_fallback_or_latched_disable' \
@@ -23,6 +24,6 @@ for learning_sql_case in \
   else
     learning_sql_target=(--test "$learning_sql_kind")
   fi
-  cargo test --manifest-path engine/Cargo.toml --locked "${learning_sql_target[@]}" "$learning_sql_name" -- --ignored --list | grep -Fx "$learning_sql_name: test"
-  cargo test --manifest-path engine/Cargo.toml --locked "${learning_sql_target[@]}" "$learning_sql_name" -- --ignored --exact --nocapture
+  run_ignored_test --locked "${learning_sql_target[@]}" "$learning_sql_name" -- --ignored --list | grep -Fx "$learning_sql_name: test"
+  run_ignored_test --locked "${learning_sql_target[@]}" "$learning_sql_name" -- --ignored --exact --nocapture
 done

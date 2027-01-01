@@ -320,7 +320,8 @@ basename → 共用暂存 worker 准入 → 实际原源核验 → 独占新文�
 | `/settings` | 事件和编译设置、指标、Agent 与课堂管理面板 | 现有设置、Runner 和课堂 API |
 | `/terminal` | 结构化管理命令 | 类型化分发器，不是任意 shell |
 | `/tasks/new` | 任务标题、可选文本 payload、本地导入导出与编辑 | 仅本地；外层仍检查登录 |
-| `/tasks/new#lese` | 展开当前草稿的 [Lese 计划](editor.md#用-lese-整理当前草稿) | 仅本地。授权与运行需要分别确认。 |
+| `/tasks/new#lese` | 展开当前草稿的 [Lese 计划](editor.md#用-lese-整理当前草稿)，也可跳到[文本审阅](editor.md#用-lese-审阅文本)、[正文修订](editor.md#用-lese-修订正文)或[资料汇编](editor.md#用-lese-汇编资料) | 仅本地。标题授权与运行分开。审阅不改稿，修订正文、添加合稿或目录均须单独确认，不自动保存。 |
+| `/personal/files.html` 与离线单文件 | [整理清单](local-files.md#用-lese-整理清单)或在文本预览中[审阅](editor.md#用-lese-审阅文本) | 整理只变更清单顺序。审阅只查已预览的文字。[审阅摘记](editor.md#带走审阅摘记)可单独下载。编辑器中的所选文本也支持审阅和摘记。 |
 | `/editor` | 同一任务草稿容器的兼容入口 | 仅本地；不是第二套编辑器数据模型 |
 
 本地草稿持有已接受的内容和本地修订号。受控编辑器持有 Monaco 模型与本地语言工具，不持有服务端

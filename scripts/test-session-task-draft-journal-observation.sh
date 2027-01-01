@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 draft_journal_observation_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$draft_journal_observation_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for draft_journal_observation_case in \
   behavior::postgres_draft_journal_observation_matches_committed_artifacts_and_tasks \
@@ -19,6 +20,6 @@ for draft_journal_observation_case in \
   lifecycle::postgres_draft_journal_observation_requires_current_session_and_membership \
   lifecycle::postgres_draft_journal_observation_resource_wait_expiry_and_cancellation_are_read_only \
   concurrency::postgres_draft_journal_observation_holds_original_journal_guard_across_resource_wait; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_task_draft_journal_observation_tdd "$draft_journal_observation_case" -- --ignored --list | grep -Fx "$draft_journal_observation_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_task_draft_journal_observation_tdd "$draft_journal_observation_case" -- --ignored --exact --nocapture
+  run_ignored_test --locked --test session_task_draft_journal_observation_tdd "$draft_journal_observation_case" -- --ignored --list | grep -Fx "$draft_journal_observation_case: test"
+  run_ignored_test --locked --test session_task_draft_journal_observation_tdd "$draft_journal_observation_case" -- --ignored --exact --nocapture
 done

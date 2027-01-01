@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 task_revision_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$task_revision_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for task_revision_pg_case in \
   behavior::postgres_session_task_revision_replaces_exact_inputs_without_rewriting_artifacts_or_reviews \
@@ -24,6 +25,6 @@ for task_revision_pg_case in \
   concurrency::postgres_session_task_revision_waiting_for_old_task_lock_observes_fresh_revision \
   concurrency::postgres_session_task_revision_expiry_after_task_artifact_and_event_waits_never_commits \
   concurrency::postgres_session_task_revision_cancellation_at_event_wait_rolls_back_and_restores_pool; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_task_revision_tdd "$task_revision_pg_case" -- --ignored --list | grep -Fx "$task_revision_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_task_revision_tdd "$task_revision_pg_case" -- --ignored --exact --nocapture
+  run_ignored_test --locked --test session_task_revision_tdd "$task_revision_pg_case" -- --ignored --list | grep -Fx "$task_revision_pg_case: test"
+  run_ignored_test --locked --test session_task_revision_tdd "$task_revision_pg_case" -- --ignored --exact --nocapture
 done

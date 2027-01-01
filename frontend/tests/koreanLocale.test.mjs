@@ -22,12 +22,78 @@ const flatten = (object, prefix = "", result = {}) => {
 const english = flatten(translations.en);
 const parameters = value => [...value.matchAll(/\{(\w+)\}/g)].map(match => match[1]).sort();
 
+test("Lese assembly distinguishes source order, review, and write outcomes in every interface language", () => {
+  const keys = ["name", "handoff", "scope", "mode", "combine", "index", "combineName", "indexName",
+    "filename", "sources", "order", "selectAll", "clear", "selected", "select", "moveUp", "moveDown",
+    "moved", "preview", "nameInvalid", "nameTaken", "confirmCombine", "confirmIndex", "reviewCombine",
+    "reviewIndex", "result", "running", "verifying", "verified", "stopped", "retained", "failed", "edit",
+    "next", "removed", "orderHint"];
+  const fields = { selected: ["count"], moveUp: ["name"], moveDown: ["name"], moved: ["name", "position"] };
+  const outcomes = ["running", "verifying", "verified", "stopped", "retained", "failed", "removed"];
+  const notices = {
+    "zh-CN": { unsaved: /未保存/, duplicate: /重复添加/ },
+    "zh-Hant": { unsaved: /未儲存/, duplicate: /重複新增/ },
+    en: { unsaved: /unsaved|not saved/i, duplicate: /twice|duplicate/i },
+    es: { unsaved: /falta guardar|sin guardar/i, duplicate: /dos veces|duplicar/i },
+    ja: { unsaved: /保存していません|未保存/, duplicate: /重複|二重/ },
+    ko: { unsaved: /저장되지 않|저장하지 않/, duplicate: /중복|두 번/ },
+  };
+  for (const { code } of SUPPORTED_LOCALES) {
+    const messages = translations[code].assembly;
+    assert.ok(messages, code);
+    assert.deepEqual(Object.keys(messages).sort(), [...keys].sort(), code);
+    for (const key of keys) {
+      const label = `${code}.assembly.${key}`;
+      assert.ok(messages[key]?.trim(), label);
+      assert.deepEqual(parameters(messages[key]), fields[key] ?? [], label);
+      if (code !== "en") assert.notEqual(messages[key], translations.en.assembly[key], label);
+      if (code === "ko") assert.match(messages[key], /[\uac00-\ud7a3]/u, label);
+    }
+    for (const key of ["name", "confirmCombine", "confirmIndex"]) assert.match(messages[key], /Lese/, code);
+    for (const key of ["combineName", "indexName"]) assert.match(messages[key], /^[^/\\]+\.txt$/, code);
+    assert.match(messages.nameInvalid, /\.txt/, code);
+    for (const [left, right] of [["combine", "index"], ["combineName", "indexName"], ["selectAll", "clear"],
+      ["moveUp", "moveDown"], ["confirmCombine", "confirmIndex"], ["reviewCombine", "reviewIndex"],
+      ["nameInvalid", "nameTaken"], ["edit", "next"]]) {
+      assert.notEqual(messages[left], messages[right], `${code}.assembly.${left}/${right}`);
+    }
+    assert.equal(new Set(outcomes.map(key => messages[key])).size, outcomes.length, code);
+    assert.match(messages.verified, notices[code].unsaved, `${code}.assembly.verified`);
+    assert.match(messages.retained, notices[code].duplicate, `${code}.assembly.retained`);
+  }
+});
+
+test("Lese body revisions distinguish review, write and recovery in every interface language", () => {
+  const keys = ["name", "scope", "mode", "append", "replace", "find", "replacement", "paragraph",
+    "preview", "matches", "noMatch", "unchanged", "invalid", "unavailable", "revise", "warning",
+    "modelWarning", "reviewModel", "original", "proposed", "compare", "revision", "running", "verifying",
+    "verified", "stopped", "retained", "failed", "stale", "takeover", "edit", "restore", "restored",
+    "restoredWarning", "next", "handoff", "firstChange"];
+  for (const { code } of SUPPORTED_LOCALES) {
+    const messages = translations[code].bodyRevision;
+    assert.ok(messages, code);
+    for (const key of keys) {
+      const label = `${code}.bodyRevision.${key}`;
+      assert.ok(messages[key]?.trim(), label);
+      if (code !== "en") assert.notEqual(messages[key], translations.en.bodyRevision[key], label);
+    }
+    for (const key of ["name", "revise", "reviewModel"]) assert.match(messages[key], /Lese/, code);
+    assert.deepEqual(parameters(messages.matches), ["count"], code);
+    assert.deepEqual(parameters(messages.revision), ["revision"], code);
+    assert.deepEqual(parameters(messages.firstChange), ["line"], code);
+    assert.notEqual(messages.warning, messages.modelWarning, code);
+    assert.notEqual(messages.original, messages.proposed, code);
+    const outcomes = ["verified", "stopped", "retained", "failed", "stale", "restored"];
+    assert.equal(new Set(outcomes.map(key => messages[key])).size, outcomes.length, code);
+  }
+});
+
 test("Korean is an explicit selectable locale with a complete independent dictionary", () => {
   assert.deepEqual(SUPPORTED_LOCALES.find(locale => locale.code === "ko"), { code: "ko", label: "한국어" });
   assert.ok(translations.ko, "persisted Korean preferences must resolve their own dictionary");
   assert.notEqual(translations.ko, translations.en);
   const korean = flatten(translations.ko);
-  assert.equal(Object.keys(english).length, 1017);
+  assert.equal(Object.keys(english).length, 1092);
   assert.deepEqual(Object.keys(korean).sort(), Object.keys(english).sort());
   for (const [key, value] of Object.entries(korean)) {
     assert.ok(value.trim(), key);
@@ -52,6 +118,7 @@ test("Korean translates critical identity safety editor and local-only notices r
     "taskDraft.payloadClearSearch", "taskDraft.payloadOptional", "taskDraft.payloadChoose", "taskDraft.payloadOutputs", "taskDraft.payloadLocal",
     "compat.system", "compat.available", "compat.unsupported", "compat.blocked", "compat.unknown", "compat.excluded",
     "textJob.name", "textJob.scope", "textJob.review", "textJob.profileNote", "textJob.privacy", "textJob.badResult",
+    "textJob.compare", "textJob.numberHint",
     "taskDraft.pluginThirdParty", "taskDraft.pluginImportNote", "taskDraft.pluginBlocked", "taskDraft.pluginPreviewNote",
     "taskDraft.pluginReplaceNote", "taskDraft.pluginRevoke", "taskDraft.pluginRemoveNote", "taskDraft.pluginExpired",
     "taskDraft.pluginUpgradeNote", "taskDraft.pluginWrongName", "taskDraft.pluginConflict", "taskDraft.pluginNoHash", "taskDraft.pluginRestrict",

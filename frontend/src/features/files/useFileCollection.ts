@@ -3,6 +3,7 @@ import {
   addOriginals, checkName, estimateSnapshot, linkOriginal, MAX_SNAPSHOT_BYTES, openSnapshot, pendingBytes,
   prepareSnapshot, renameEntry, validCollectionTitle, type Item, type Progress, type Snapshot,
 } from "./snapshot";
+import { requestDownload } from "../personal/requestDownload";
 import type { CollectionDraft } from "./collection";
 import { initialShelf, reduceShelf, shelfModified } from "./shelfState";
 import { imagePreview, makeCover, previewKind, readExcerpt } from "./preview";
@@ -11,10 +12,10 @@ import { createOperation, failureCode, type FileFailure } from "./operation";
 type Sheet =
   | { kind: "replace"; incoming: Snapshot }
   | { kind: "link"; file: File }
-  | { kind: "view"; image?: string; text?: string; partial?: boolean }
+  | { kind: "view"; image?: string; text?: string; partial?: boolean; reviewText?: boolean }
   | { kind: "prepared"; snapshot: File; shareable: boolean; selected: Item[] }
   | { kind: "copy"; file: File }
-  | { kind: "edit" } | { kind: "remove" } | { kind: "review" } | { kind: "save" };
+  | { kind: "organize"; original: readonly Item[] } | { kind: "edit" } | { kind: "remove" } | { kind: "review" } | { kind: "save" };
 type Work = { done: number; total: number; stopping?: boolean; sharing?: boolean };
 type Notice = "requested" | "snapshotRequested" | "handedOff";
 export type Collection = ReturnType<typeof useFileCollection>;
@@ -22,21 +23,6 @@ export type Collection = ReturnType<typeof useFileCollection>;
 function allowShare(snapshot: File) {
   try { return !!navigator.share && navigator.canShare?.({ files: [snapshot] }) === true; }
   catch { return false; }
-}
-
-function requestDownload(file: File) {
-  // No sender-supplied path, URL, filename or MIME type can initiate a download.
-  const url = URL.createObjectURL(file.slice(0, file.size, "application/octet-stream"));
-  try {
-    const link = document.createElement("a");
-    link.download = file.name;
-    link.href = url;
-    link.rel = "noopener";
-    link.click();
-  } finally {
-    // Give the browser time to take ownership of the Blob. It provides no "saved to disk" event.
-    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
-  }
 }
 
 export function useFileCollection(initialTitle: string, saved?: CollectionDraft) {
@@ -164,6 +150,12 @@ export function useFileCollection(initialTitle: string, saved?: CollectionDraft)
     dispatch({ type: "move", step });
   }
 
+  function organize(ordered: readonly Item[], signal: AbortSignal) {
+    signal.throwIfAborted();
+    if (!mounted.current || jobs.busy() || dialog?.kind !== "organize") throw new Error("localReview.stale");
+    dispatch({ type: "organize", expected: items, ordered, index, generation: pickerGeneration });
+  }
+
   function edit(name: string, note: string) {
     try {
       const updated = { ...renameEntry(active, name.trim()), note };
@@ -225,12 +217,12 @@ export function useFileCollection(initialTitle: string, saved?: CollectionDraft)
     }, { sharing: true });
   }
 
-  function preview() {
+  function preview(mode: "read" | "review" = "read") {
     const file = active.file;
     if (!file || dialog) return;
     if (previewKind(file) === "text") {
-      start(0, signal => readExcerpt(file, signal), result => setDialog({ kind: "view", ...result }), original(file));
-    } else if (previewKind(file) === "image") {
+      start(0, signal => readExcerpt(file, signal), result => setDialog({ kind: "view", reviewText: mode === "review", ...result }), original(file));
+    } else if (mode === "read" && previewKind(file) === "image") {
       start(0, signal => imagePreview(file, signal), image => setDialog({ kind: "view", image }), original(file));
     }
   }
@@ -244,10 +236,10 @@ export function useFileCollection(initialTitle: string, saved?: CollectionDraft)
 
   return {
     title, titleError, titleGeneration, items, index, pickerGeneration, active, dialog, notice, work, invalid, size, modified,
-    exportSelection: shelf.exportSelection, error: failure?.code, failedSource: failure?.source,
+    previousOrder: shelf.previousOrder, exportSelection: shelf.exportSelection, error: failure?.code, failedSource: failure?.source,
     select(index: number) { clear(); dispatch({ type: "select", index }); },
     rename(title: string) { clear(); dispatch({ type: "rename", title }); },
-    add, open, move, show, cancel, load, edit, remove, verify, prepare, save, share, preview, cover,
+    add, open, move, organize, show, cancel, load, edit, remove, verify, prepare, save, share, preview, cover,
     removeCover() { clear(); dispatch({ type: "edit", item: { ...active, cover: undefined } }); },
     unlink() { clear(); dispatch({ type: "link", item: { ...active, file: undefined } }); },
   };

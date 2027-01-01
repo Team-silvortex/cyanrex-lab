@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 catalog_task_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$catalog_task_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for catalog_task_pg_case in \
   postgres_session_catalog_tasks_keep_non_teaching_definitions_and_exact_ordered_inputs \
@@ -27,6 +28,6 @@ for catalog_task_pg_case in \
   metadata::postgres_session_catalog_tasks_provider_free_metadata_drift_and_unknown_pins_never_write \
   composition::postgres_session_catalog_tasks_composed_packages_keep_exact_versions_and_isolated_admission \
   assessment_binding::postgres_session_catalog_tasks_unbound_assessment_metadata_roundtrips_and_binding_drift_never_writes; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_catalog_task_tdd "$catalog_task_pg_case" -- --ignored --list | grep -Fx "$catalog_task_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_catalog_task_tdd "$catalog_task_pg_case" -- --ignored --exact --nocapture
+  run_ignored_test --locked --test session_catalog_task_tdd "$catalog_task_pg_case" -- --ignored --list | grep -Fx "$catalog_task_pg_case: test"
+  run_ignored_test --locked --test session_catalog_task_tdd "$catalog_task_pg_case" -- --ignored --exact --nocapture
 done

@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 draft_intent_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$draft_intent_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for draft_intent_pg_case in \
   behavior::postgres_draft_intent_registration_reopens_ready_metadata_without_publication \
@@ -19,6 +20,6 @@ for draft_intent_pg_case in \
   faults::postgres_draft_intent_deferred_commit_failure_never_confirms_registration \
   concurrency::postgres_draft_intent_cancelled_insert_wait_rolls_back_without_publication \
   concurrency::postgres_draft_intent_pending_writer_serializes_read_and_cancelled_observer_is_read_only; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_task_draft_intent_tdd "$draft_intent_pg_case" -- --ignored --list | grep -Fx "$draft_intent_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_task_draft_intent_tdd "$draft_intent_pg_case" -- --ignored --exact --nocapture
+  run_ignored_test --locked --test session_task_draft_intent_tdd "$draft_intent_pg_case" -- --ignored --list | grep -Fx "$draft_intent_pg_case: test"
+  run_ignored_test --locked --test session_task_draft_intent_tdd "$draft_intent_pg_case" -- --ignored --exact --nocapture
 done

@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 session_recipient_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$session_recipient_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for session_recipient_pg_case in \
   baseline::postgres_session_recipient_grant_reads_only_exact_current_recipient_metadata \
@@ -14,8 +15,8 @@ for session_recipient_pg_case in \
   lifecycle::postgres_session_recipient_metadata_requires_current_audited_human_and_account_generation \
   records::postgres_session_recipient_selected_canonical_and_history_faults_do_not_leak_foreign_records \
   waits::postgres_session_recipient_row_waits_recheck_expiry_cancel_and_fence_history_append; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_file_recipient_grant_tdd \
+  run_ignored_test --locked --test session_file_recipient_grant_tdd \
     "$session_recipient_pg_case" -- --ignored --list | grep -Fx "$session_recipient_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_file_recipient_grant_tdd \
+  run_ignored_test --locked --test session_file_recipient_grant_tdd \
     "$session_recipient_pg_case" -- --ignored --exact --nocapture
 done

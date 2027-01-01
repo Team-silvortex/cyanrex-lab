@@ -10,7 +10,10 @@ import { executeChromeProbe } from "./chrome-probe-child.mjs";
 export const browserFiles = ["tests/taskPayloadEditor.browser.mjs", "tests/editorFilenameImport.browser.mjs",
   "tests/taskNavigation.browser.mjs", "tests/taskTextFiles.browser.mjs", "tests/taskPayloadImport.browser.mjs",
   "tests/taskPluginPlatform.browser.mjs", "tests/ebpfTeachingPayload.browser.mjs", "tests/textJob.browser.mjs",
-  "tests/leseTaskHost.browser.mjs", "tests/localDraftStore.browser.mjs", "tests/localDraftPreview.browser.mjs",
+  "tests/leseTaskHost.browser.mjs", "tests/leseBody.browser.mjs",
+  "tests/leseAssembly.browser.mjs", "tests/leseAssemblyHandback.browser.mjs",
+  "tests/leseDocument.browser.mjs", "tests/leseFiles.browser.mjs", "tests/leseNotes.browser.mjs",
+  "tests/localDraftStore.browser.mjs", "tests/localDraftPreview.browser.mjs",
   "tests/personalEntry.browser.mjs", "tests/localFiles.browser.mjs", "tests/localCollection.browser.mjs", "tests/localHandoff.browser.mjs",
   "tests/markdownDocument.browser.mjs", "tests/courseReader.browser.mjs"];
 const baseUrl = "http://127.0.0.1:3217";

@@ -1,0 +1,66 @@
+/* Shared by the file preview and the task editor. No external assets. */
+.document-review {
+  display: grid; gap: 10px; min-width: 0; grid-template-columns: minmax(0, 1fr);
+  line-height: 1.55; overflow-wrap: anywhere;
+}
+.document-review :is(p, ol) { margin: 0; }
+.document-review .field-label { display: grid; gap: 5px; min-width: 0; }
+.document-review .field-label textarea {
+  min-width: 0; width: 100%; min-height: 46px; padding: 9px 12px; font: inherit; line-height: 1.5;
+  font-weight: 400; font-size: 16px; border: 1px solid var(--input-line, var(--line)); border-radius: 9px;
+  color: var(--fg, var(--ink)); background: var(--bg, white); resize: vertical;
+}
+.document-review [role="alert"] { color: var(--warn, currentColor); }
+.document-review :is([role="status"], li) { scroll-margin-block: var(--workspace-scroll-offset, 6px) 6px; }
+.document-review [role="status"]:focus-visible { outline: 2px solid var(--accent, var(--teal)); outline-offset: 1px; }
+.document-review .review-pages { margin-bottom: 10px; }
+.document-review .review-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.document-review :is(button, summary), .local-run-report summary { min-height: 44px; white-space: normal; }
+.document-review [role="status"]:empty { display: none; }
+.document-review [role="status"]:not(:empty), .document-review .review-boundary {
+  padding: 10px 12px; background: var(--bg-soft, var(--soft)); border-radius: 9px;
+}
+.document-review [role="status"][data-state="failed"] { border-inline-start: 3px solid var(--warn, currentColor); }
+.document-review .review-findings { padding: 0; list-style: none; display: grid; gap: 8px; }
+.document-review .review-findings li { min-width: 0; }
+.document-review :is(.review-findings button, .review-jump) {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; justify-content: space-between;
+  width: 100%; height: auto; padding: 10px 12px; line-height: 1.55; text-align: start; font-size: 14px;
+}
+.document-review bdi mark { background: #ffe399; color: #153f42; border-radius: 2px; }
+.document-review :is(.review-findings, .review-jump) bdi {
+  flex-basis: 100%; min-width: 0; color: var(--fg, var(--ink)); font-size: 16px; font-weight: 400;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.document-review .review-pick { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 4px; }
+.document-review .review-pick > small { grid-column: 1 / -1; color: var(--warn, currentColor); }
+.document-review .review-check { display: grid; place-items: center; min-height: 44px; cursor: pointer; }
+.document-review .review-check input {
+  width: 20px; height: 20px; min-height: 0; margin: 0; padding: 0; cursor: inherit; accent-color: var(--accent, var(--teal));
+}
+.document-review .review-pick:has(input:checked) button,
+.document-review .review-actions button[aria-pressed="true"] {
+  background: var(--bg-soft, var(--soft)); border-color: var(--accent, var(--teal));
+}
+.document-review .review-notes {
+  min-width: 0; border: 1px solid var(--input-line, var(--line)); border-radius: 10px;
+  scroll-margin-block-start: var(--workspace-scroll-offset, 6px);
+}
+.document-review .review-notes-jump { margin-top: 10px; max-width: 100%; overflow-wrap: anywhere; }
+.document-review .review-notes > summary {
+  padding: 10px 12px; color: var(--accent, var(--teal)); font-weight: 600; cursor: pointer;
+}
+.review-notes-content { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); padding: 0 12px 12px; }
+.review-notes-content > ol { padding: 0; list-style: none; }
+.review-notes-content li {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 6px;
+  border-bottom: 1px solid var(--input-line, var(--line)); padding-block: 4px 10px; font-size: 14px;
+}
+.review-notes-content li > button { min-width: 0; overflow-wrap: anywhere; }
+.document-review .review-notes-content > pre {
+  margin: 0; padding: 10px; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere;
+  border-inline-start: 3px solid var(--accent, var(--teal)); background: var(--bg-soft, var(--soft));
+}
+.review-notes-content > button { justify-self: start; }
+.local-run-report summary { padding-block: 10px; cursor: pointer; }
+.local-run-report pre { font: 14px/1.5 monospace; white-space: pre-wrap; overflow-wrap: anywhere; }

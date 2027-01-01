@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 draft_inspection_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$draft_inspection_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for draft_inspection_pg_case in \
   behavior::postgres_draft_inspection_parsed_checkpoint_survives_attempt_drop_and_source_reopen \
@@ -19,6 +20,6 @@ for draft_inspection_pg_case in \
   lifecycle::postgres_draft_inspection_current_session_revocation_and_wait_expiry_discard_results \
   concurrency::postgres_draft_inspection_cancelled_read_preserves_checkpoint_sql_files_and_pool \
   concurrency::postgres_draft_inspection_pending_creator_visibility_never_reserves_or_recovers_targets; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_task_draft_inspection_tdd "$draft_inspection_pg_case" -- --ignored --list | grep -Fx "$draft_inspection_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_task_draft_inspection_tdd "$draft_inspection_pg_case" -- --ignored --exact --nocapture
+  run_ignored_test --locked --test session_task_draft_inspection_tdd "$draft_inspection_pg_case" -- --ignored --list | grep -Fx "$draft_inspection_pg_case: test"
+  run_ignored_test --locked --test session_task_draft_inspection_tdd "$draft_inspection_pg_case" -- --ignored --exact --nocapture
 done

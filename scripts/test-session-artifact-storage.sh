@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 session_artifact_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$session_artifact_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for session_artifact_pg_case in \
   postgres_session_artifacts_derive_owner_and_preserve_exact_old_content \
@@ -25,6 +26,6 @@ for session_artifact_pg_case in \
   concurrency::postgres_session_artifacts_cancelled_revision_retains_file_and_restores_source_pool \
   concurrency::postgres_session_artifacts_membership_suspension_waits_then_denies_read_and_revision \
   concurrency::postgres_session_artifacts_exact_read_waits_for_trusted_revision_without_mixed_head; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_artifact_tdd "$session_artifact_pg_case" -- --ignored --list | grep -Fx "$session_artifact_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_artifact_tdd "$session_artifact_pg_case" -- --ignored --exact --nocapture
+  run_ignored_test --locked --test session_artifact_tdd "$session_artifact_pg_case" -- --ignored --list | grep -Fx "$session_artifact_pg_case: test"
+  run_ignored_test --locked --test session_artifact_tdd "$session_artifact_pg_case" -- --ignored --exact --nocapture
 done

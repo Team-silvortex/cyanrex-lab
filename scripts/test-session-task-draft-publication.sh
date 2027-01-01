@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 session_draft_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$session_draft_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for session_draft_pg_case in \
   behavior::postgres_draft_publication_empty_plan_creates_only_one_authorized_task \
@@ -19,6 +20,6 @@ for session_draft_pg_case in \
   cancellation::postgres_draft_publication_cancelled_task_wait_preserves_inputs_without_confirmation \
   lifecycle::postgres_draft_publication_each_step_reauthenticates_logout_and_membership_revocation \
   lifecycle::postgres_draft_publication_final_task_wait_rechecks_database_session_expiry; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_task_draft_publication_tdd "$session_draft_pg_case" -- --ignored --list | grep -Fx "$session_draft_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_task_draft_publication_tdd "$session_draft_pg_case" -- --ignored --exact --nocapture
+  run_ignored_test --locked --test session_task_draft_publication_tdd "$session_draft_pg_case" -- --ignored --list | grep -Fx "$session_draft_pg_case: test"
+  run_ignored_test --locked --test session_task_draft_publication_tdd "$session_draft_pg_case" -- --ignored --exact --nocapture
 done

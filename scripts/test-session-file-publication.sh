@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 file_publication_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$file_publication_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for session_file_publication_pg_case in \
   baseline::postgres_current_role_free_session_with_exact_active_grant_publishes_real_confirmed_bytes \
@@ -17,8 +18,8 @@ for session_file_publication_pg_case in \
   cancellation::postgres_session_file_publication_cancelled_deferred_commit_wait_is_terminal_and_observed_rollback_is_not_retry_authority \
   concurrency::postgres_session_file_publication_queued_rr_writers_use_fresh_retained_quota_and_preserve_readonly_defaults \
   finalization::postgres_session_file_publication_independently_visible_ack_then_original_files_or_records_drift_is_unconfirmed; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_file_publication_tdd \
+  run_ignored_test --locked --test session_file_publication_tdd \
     "$session_file_publication_pg_case" -- --ignored --list | grep -Fx "$session_file_publication_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_file_publication_tdd \
+  run_ignored_test --locked --test session_file_publication_tdd \
     "$session_file_publication_pg_case" -- --ignored --exact --nocapture
 done

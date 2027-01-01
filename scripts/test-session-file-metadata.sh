@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 session_file_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$session_file_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for session_file_pg_case in \
   baseline::postgres_session_upload_reservation_commits_and_gets_context_owner \
@@ -17,8 +18,8 @@ for session_file_pg_case in \
   cases::faults::postgres_session_upload_trigger_drift_and_deferred_faults_roll_back_exactly \
   cases::waits::postgres_session_metadata_row_and_marker_waits_recheck_freshness_expiry_and_cancel \
   cases::concurrency::postgres_session_upload_concurrent_quota_reservations_use_fresh_source_transactions; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_file_metadata_tdd \
+  run_ignored_test --locked --test session_file_metadata_tdd \
     "$session_file_pg_case" -- --ignored --list | grep -Fx "$session_file_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_file_metadata_tdd \
+  run_ignored_test --locked --test session_file_metadata_tdd \
     "$session_file_pg_case" -- --ignored --exact --nocapture
 done

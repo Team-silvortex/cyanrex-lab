@@ -9,6 +9,7 @@ activate the general platform in an existing deployment.
 | Need | Start here |
 |---|---|
 | Check groups, reviews or file panels | `node scripts/check-collaboration-ui.mjs` · [Modules and options](../docs/en/architecture.md#collaboration-ui) |
+| Preview a synthetic request or test OpenAI, a local model and the editor | `node scripts/check-text-model.mjs --openai` · [Opt-in live check](../docs/en/testing-guide.md#text-model-checks) |
 | Choose tests by module and boundary | [Current testing guide](../docs/en/testing-guide.md) |
 | Understand which services are live or preparatory | [Platform map](../docs/en/platform-network.md) |
 | Initialize or inspect a fresh collaboration authority | [Native provisioning guide](../docs/en/collaboration-provisioning.md) |
@@ -86,6 +87,15 @@ fixtures or build-cache cleanup targets. The script catalogue below retains indi
 - Run `node scripts/inspect-test-builds.mjs` to count distinct test binaries under
   `engine/target/debug/deps`. Hard links count once. The check is read-only and skips linked directories.
   See [local build disk usage](../CONTRIBUTING.md#local-build-disk-usage) for cleanup instructions.
+- The [Rust CI job](../.github/workflows/ci.yml) uses a [job-only dev profile](../.github/rust-ci.toml)
+  shared by the tests and browser builds. It keeps source lines in backtraces and optimizes only
+  `argon2`, `sha2` and `sqlx-postgres`. Work factors, test data, checks and deadlines stay fixed.
+  After the default tests, `index-rust-ci-tests.mjs` uses one locked Cargo build report to identify
+  the current test programs. The SQL scripts use `lib/ignored-tests.sh` to run each original
+  inventory check and exact case separately in the package directory. A missing indexed target
+  fails the job. Local runs and both browser phases still use Cargo.
+  Keep the same build inputs throughout the job and never reuse
+  `CYANREX_CI_TEST_INDEX` between jobs or set it in a development shell.
 - `quality-gate.sh`: single-command quality gate for submit/CI checks.
   - every mode also checks file length, version/OpenAPI drift, and repository tooling
   - default: run backend + frontend + JavaScript SDK checks

@@ -15,6 +15,8 @@ test("the real local file controls the preview path, not the imported label", ()
   for (const [name, size, kind] of [
     ["x.jpg", MiB * 4, "image"], ["x.PNG", MiB * 4 + 1, "none"], ["x.svg", 12, "none"],
     ["x.pdf", 123, "none"], ["x.md", 20, "text"], ["x.html", 111, "none"],
+    ["notes.MARKDOWN", 33, "text"], ["notes.mdown", 64 * MiB, "text"], ["notes.mdown", 64 * MiB + 1, "none"],
+    ["notes.markdown.html", 21, "none"],
     ["x.csv", 64 * MiB, "text"], ["x.txt", 64 * MiB + 1, "none"], ["x.mp4", 2 ** 34, "none"],
     ["x.jpg", undefined, "none"], ["x.jpg", 0, "none"], ["x.txt", 0.2, "none"],
   ]) assert.equal(previewKind({ name, size }), kind);

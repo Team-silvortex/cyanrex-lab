@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 session_cleanup_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$session_cleanup_repo_root"
+source scripts/lib/ignored-tests.sh
 session_cleanup_prefix=services::auth_service::durable_source::session_cleanup::sql_tests
 
 for session_cleanup_case in \
@@ -18,6 +19,6 @@ for session_cleanup_case in \
   faults::postgres_session_cleanup_deferred_commit_failure_returns_no_confirmed_count \
   faults::postgres_session_cleanup_cancellation_during_post_delete_wait_is_observed_rolled_back; do
   session_cleanup_name="$session_cleanup_prefix::$session_cleanup_case"
-  cargo test --manifest-path engine/Cargo.toml --locked --lib "$session_cleanup_name" -- --ignored --list | grep -Fx "$session_cleanup_name: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --lib "$session_cleanup_name" -- --ignored --exact --nocapture
+  run_ignored_test --locked --lib "$session_cleanup_name" -- --ignored --list | grep -Fx "$session_cleanup_name: test"
+  run_ignored_test --locked --lib "$session_cleanup_name" -- --ignored --exact --nocapture
 done

@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 platform_http_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$platform_http_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for platform_http_pg_case in \
   capacity_sql::postgres_platform_http_capacity_retains_committed_content_response_until_body_end_or_drop \
@@ -20,6 +21,6 @@ for platform_http_pg_case in \
   faults::postgres_platform_http_post_write_old_blob_loss_is_rechecked_before_http_success \
   faults::postgres_platform_http_schema_two_is_not_upgraded_or_used_as_a_fallback \
   faults::postgres_platform_http_competing_edits_have_one_success_and_one_stale_response; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test platform_http_tdd "$platform_http_pg_case" -- --ignored --list | grep -Fx "$platform_http_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test platform_http_tdd "$platform_http_pg_case" -- --ignored --exact --nocapture
+  run_ignored_test --locked --test platform_http_tdd "$platform_http_pg_case" -- --ignored --list | grep -Fx "$platform_http_pg_case: test"
+  run_ignored_test --locked --test platform_http_tdd "$platform_http_pg_case" -- --ignored --exact --nocapture
 done

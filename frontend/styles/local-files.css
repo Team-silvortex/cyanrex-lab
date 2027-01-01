@@ -305,3 +305,16 @@ dialog footer { flex-wrap: wrap; justify-content: flex-end; padding: 14px 24px 2
   .local-status span { margin-right: auto; }
   .local-unlock .file-actions button { flex: 1 auto; }
 }
+
+
+.popup-content:has(> .order-preview) { gap: 10px; }
+.order-preview { margin-block: 0; padding-inline-start: 1.7em; }
+.order-preview li { border-top: 1px solid var(--line); padding: 9px 5px; }
+.order-preview li::marker { color: var(--muted); font-variant-numeric: tabular-nums; }
+.order-preview li[aria-current] { background: var(--soft); }
+.order-preview small { display: block; }
+.order-summary { background: var(--soft); padding: 10px 12px; border-radius: 9px; }
+.order-summary[data-state="ready"] { background: none; padding: 0; font-weight: 600; }
+.popup-content :is(.order-preview, .order-summary, [role="group"]):focus { outline-offset: 1px; }
+.popup-content mark { background: #ffe399; color: #153f42; }
+.popup-content .document-review { padding-bottom: 16px; border-block-end: 1px solid var(--line); }

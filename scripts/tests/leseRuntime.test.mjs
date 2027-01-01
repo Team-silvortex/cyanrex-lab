@@ -12,8 +12,9 @@ const pin = await json("vendor/lese/pin.json");
 const provenance = (await read("vendor/lese/README.md")).toString();
 
 test("the local bridge and registered Wasm are pinned to one LeseLang source revision", async () => {
-  assert.equal(pin.projectVersion, "0.5.2");
-  assert.equal(pin.revision, "18e6d83c0eacebb96969839f1cd5e781ce6d22a5");
+  assert.equal(pin.projectVersion, "0.5.3");
+  assert.equal(pin.revision, "4bf946f7304e55247e1cd7b174502834cfd5a697");
+  assert.equal(pin.wasmIntegrity, "sha256-x41TUvvJn0GwqI4x7/BCW987gPQj6dxiQl3d83EIh68=");
   assert.ok(provenance.includes("github.com/Team-silvortex/leselang/tree/" + pin.revision));
   const name = "@leselang/bridge";
   const path = "vendor/lese/leselang-bridge-" + pin.projectVersion + ".tgz";
@@ -36,6 +37,8 @@ test("the vendored bridge contains the declared browser entry points and types",
   const manifest = JSON.parse(tar("-xzOf", "-", "package/package.json"));
   assert.equal(manifest.name, "@leselang/bridge");
   assert.equal(manifest.version, pin.projectVersion);
+  assert.equal(manifest.license, "MIT");
+  assert.equal(tar("-xzOf", "-", "package/LICENSE"), (await read("public/lese/LICENSE.txt")).toString());
   const members = new Set(tar("-tzf", "-").split(/\r?\n/));
   for (const entry of [".", "./wasm"]) {
     for (const kind of ["import", "types"]) {

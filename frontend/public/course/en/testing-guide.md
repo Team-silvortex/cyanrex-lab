@@ -56,6 +56,9 @@ a write. An earlier decision must survive later revisions without qualifying the
 [R4a two-person HTTP](review-http.md) uses `bash scripts/test-session-review-http.sh` with a
 disposable database. Its eight in-process router cases include two role-free Sessions, an empty
 Task, pinned content, shared-ledger pair isolation, explicit decisions and response loss.
+Requests for changes and comments must round-trip unchanged without recording acceptance.
+The comment case uses revision two of a meeting note and checks that the opinion names that
+revision and that both text and opinion survive an attempted acceptance.
 Run `bash scripts/test-platform-review-preflight.sh` on a disposable PostgreSQL instance
 that allows role and database creation. Seven R4b1 cases check the retained host's owner
 preflight, including role-free members, ledger permissions, pinned storage and expiry during
@@ -213,7 +216,7 @@ With both the Rust and frontend dependencies installed, run `bash scripts/test-p
 
 The last case also uses an export from the offline library. The recipient opens the downloaded snapshot in a separate offline profile, renames the collection, saves, restarts and links the downloaded original. The host, Chrome process and sign-in sessions all restart. For nine blocks, two retained pieces should leave just seven requests. Check rejection on changed output name, revoked permission and changed local contents. The picker returns a disposable origin-private directory. Chrome performs the writes, cancellation and restart checks. A separate zero-byte original distinguishes an authorized empty download from an empty destination left by interruption.
 
-Set `CYANREX_TEST_GIB_HANDOFF=1` or `CYANREX_TEST_GIB_HANDOFF=4` on the same combined command to transfer 1 or 4 GiB plus 19 bytes in 257 or 1,025 blocks each way. In the larger sample the final block starts at offset 4,294,967,296. Set `TMPDIR` to a private disk directory meeting the [staging requirements](conversation-files.md#host-preparation), with at least 5 or 20 GiB free respectively. The test reports every 64 MiB during transfer and at each GiB boundary during local verification of the larger file. Only this opt-in collaboration run uses `profile.test.package.sha2.opt-level=3` to keep the block and whole-file checks within the usual phase deadline. Assertions and timeouts stay the same. After saving, the test reopens the file and uses Web Crypto to compare each block against independent source digests. If interrupted, check the temporary directory after the test processes have exited. This extra check runs outside default CI.
+Set `CYANREX_TEST_GIB_HANDOFF=1` or `CYANREX_TEST_GIB_HANDOFF=4` on the same combined command to transfer 1 or 4 GiB plus 19 bytes in 257 or 1,025 blocks each way. In the larger sample the final block starts at offset 4,294,967,296. Set `TMPDIR` to a private disk directory meeting the [staging requirements](conversation-files.md#host-preparation), with at least 5 or 20 GiB free respectively. The test reports every 64 MiB during transfer and at each GiB boundary during local verification of the larger file. For local runs, only this opt-in collaboration test requests `profile.test.package.sha2.opt-level=3` to keep the block and whole-file checks within the usual phase deadline. The Rust CI job enables this dependency optimization separately for its regular tests. Assertions and timeouts stay the same. After saving, the test reopens the file and uses Web Crypto to compare each block against independent source digests. If interrupted, check the temporary directory after the test processes have exited. This extra check runs outside default CI.
 
 The TLS case uses a private HTTP client. It does not install a certificate. These checks do not cover separate devices on a network.
 
@@ -854,6 +857,82 @@ Names such as `authSession` identify the matching files in `frontend/tests`; exa
 are listed in `frontend/package.json`. Use `--list` before an exact Rust filter: a mistyped filter can
 otherwise report success with zero tests. The explicit storage runners enforce this check themselves.
 
+## Text model checks
+
+Start in a test checkout with the locked dependencies installed. After a text host change, choose one
+sample to check the protocol and reply. After a [result review](editor.md#process-one-item-with-a-model)
+change, rebuild the frontend and include `--editor`. The default gate uses offline fixtures only.
+These two commands build the SDK and preview the destination with `attempts` at zero.
+
+```bash
+npm --prefix sdk-js run build
+node scripts/check-text-model.mjs reminder-zh responses --openai
+```
+
+### Official OpenAI API
+
+`--openai` selects [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini)
+at `https://api.openai.com/v1`. Choose `responses` (default) or `chat`.
+Check the model and destination in the preview. Only `--openai --live` reads the single
+`OPENAI_API_KEY` entry from a private `.env.local` at the repository root. The check ignores
+an inherited key of the same name. Use a dedicated authorized key and keep the file out of Git.
+On Linux and macOS, restrict access to the owner. Never enter a key on the command line or in the page.
+
+Choose the check you need. Each `--live` command below **sends one potentially billable request**.
+The input consists of a fixed synthetic sample and editing instructions. Only the standalone host
+uses the key to authenticate with OpenAI. The script keeps the key out of profiles, request files and summaries.
+
+```bash
+node scripts/check-text-model.mjs reminder-zh responses --openai --live
+npm --prefix frontend run build
+node scripts/check-text-model.mjs deadline chat --openai --live --editor
+node scripts/check-text-model.mjs reading-zh responses --openai --live --editor --revise
+```
+
+### Local text model checks
+
+Omitting `--openai` pins the destination to `http://127.0.0.1:11434/v1` and leaves the project key
+untouched. Run a live check only if your local service already provides `llama3.2:3b`.
+
+```bash
+node scripts/check-text-model.mjs
+node scripts/check-text-model.mjs reminder-zh chat --live
+npm --prefix frontend run build
+node scripts/check-text-model.mjs deadline responses --live --editor
+```
+
+### Reading the results
+
+Both modes reject arbitrary text, models, destinations and key arguments. The check never
+installs a model, switches providers or retries automatically.
+
+- `reminder` (default) and `reminder-zh` check the time, room code, number count and script in a one-line
+  English or Chinese reminder. `deadline` checks the agreed date, proposal, pending signature and exact
+  three-line format separately. `room` extracts only the code and deliberately omits the time.
+- `reading-zh` checks the time, room, item to bring and single-line format. With `--editor`, Chrome with
+  Wasm JSPI [assembles two notes](editor.md#assemble-documents-with-lese), then the test types the item to bring.
+  The request must exactly match the fixed sample, excluding the draft title and unselected note.
+  The omitted heading numbers trigger the number hint. Read `assembled: true` together with `status`
+  and `review`. Without `--editor` the check uses just the fixed sample.
+- `responses` (default), `chat` and `messages` select `/responses`, `/chat/completions` and `/messages`.
+  Only the local check offers `messages`. Read the sample, protocol, `checks` and exit status together.
+- `--editor` uses the [browser test tools](#plugin-eligibility-and-text-exchange). Supply absolute paths
+  to the Playwright 1.62.1 module in `CYANREX_PLAYWRIGHT_MODULE` and to the Chrome executable
+  in `CYANREX_CHROMIUM_PATH`. It serves
+  the existing build on a temporary loopback port. The session and unread count use fixtures. The browser
+  exports the request and the standalone host calls the model. The check compares the preview, cancels
+  and verifies the unchanged draft. For matching samples it defaults to a single append, rejects reuse of
+  the old reply, then imports and reads the result in a fresh browser context. `build` identifies the UI.
+- Add `--revise` to `--live --editor` to check one reviewed Lese body revision. Use Chrome with Wasm JSPI.
+  The check verifies that the option starts off, inspects the receipt, checks a single revision increment
+  and unchanged siblings and title, rejects reuse, then reopens the export. `revise: true` names the mode.
+  Check `status`, `checks` and `review` for the outcome. Each `--live` run can incur a new charge.
+- `sample-mismatch` exits nonzero. The editor check cancels and verifies a return to the original
+  instructions for editing. `attempts` counts host submission attempts without proving server execution.
+  `hostMs` includes process and file overhead. `elapsedMs` also includes preview and any UI work. The script
+  prints a summary and cleans up its temporary files. Literal checks cannot establish meaning. Record
+  model variation separately from UI failures.
+
 ## Safe default workflow
 
 Run from a checkout intended for testing. Remove inherited deployment configuration before starting:
@@ -1145,9 +1224,11 @@ The first render of a replacement draft must be free of the previous request ID 
 
 The catalog suite supplies synthetic desktop, mobile, ChromeOS and unknown platform hints, including
 a change during confirmation. The draft suite checks one-file disclosure, malformed and mismatched results,
-mid-read changes, page exit, cancellation and append-only confirmation. SDK tests use simulated transports.
+mid-read changes, page exit, source comparison, number hints, cancellation, returning to the instructions
+after discarding a request and append-only confirmation. SDK tests use simulated transports.
 None require provider keys or authorize billable requests. To exercise an actual service separately,
-use the [opt-in example](ai-agent-integration.md#try-the-local-example) with synthetic text.
+use the [text model check](#text-model-checks) or the
+[manual example](ai-agent-integration.md#try-the-local-example) with synthetic text.
 Record actual hardware and provider separately from emulation.
 
 ### Android touch and keyboard
@@ -1458,6 +1539,8 @@ npm --prefix frontend run test:multi-language-editor-browser
 npm --prefix frontend run test:editor-intelligence-browser
 ```
 
+`leseBody.browser.mjs` covers six languages, desktop and touch, handback, recovery and delayed replies.
+It uses synthetic documents and offline result files. The default tests require no model credentials.
 Run `node --test scripts/tests/leseRuntime.test.mjs` for the offline revision, package lock,
 digest and Wasm interface checks. Run `npm --prefix frontend run test:lese-task-browser` to
 isolate the Lese cases using a browser with Wasm JSPI. These check all six locales before
@@ -1472,6 +1555,49 @@ the first manual line reaches the selected item unless the user moved focus to t
 Tests also take over on both sides of the append. Before the write, focus returns to the title
 and the previous item stays intact. After the write, typing on touch must survive a delayed
 reply. The exported draft must contain the original item ID and the exact manual text.
+
+For [list organization](local-files.md#organize-the-list-with-lese) and
+[text review](editor.md#review-text-with-lese), build the production frontend first.
+Use the local test URL and Wasm JSPI environment described above.
+
+```bash
+cd frontend
+node --experimental-strip-types --test tests/{fileOrganization,documentReview,reviewNotes,reviewNotesCopy,localLeseCopy,localLeseAgent}.test.mjs
+node --test --test-concurrency=1 tests/leseFiles.browser.mjs tests/leseDocument.browser.mjs tests/leseNotes.browser.mjs
+```
+
+- `leseFiles` covers the offline bookmark and portable page. Check type, name, size,
+  duplicate names, export choices, restore and takeover. Save separately and reopen to
+  verify the order persists without an undo or receipt. Previews cover the 512 KiB limit,
+  six narrow layouts and locating results on another page.
+- `leseDocument` uses synthetic minutes. Check the touch and Monaco selections, line endings
+  after hand editing, item changes, late results and missing JSPI feedback.
+- `leseNotes` checks picks across pages and searches, distinct excerpts on one line, returning to
+  the source, replacing a comment and stopping a late result. Check that a download failure keeps
+  the preview and a successful download matches it byte for byte. A separate draft gains just one
+  item after confirming import. These local checks use emulated touch and do not cover physical
+  phones or formal review submission.
+
+For [document assembly](editor.md#assemble-documents-with-lese), run these offline checks from the
+repository root. The browser suite uses synthetic documents, the local page and the Wasm JSPI
+environment described above.
+
+```bash
+node --experimental-strip-types --test frontend/tests/documentAssembly.test.mjs frontend/tests/reviewedDraft.test.mjs
+npm --prefix frontend run test:lese-task-browser
+```
+
+- `documentAssembly.test.mjs` checks selection order, duplicate names, a names-only index, item and
+  draft size limits, and exactly one append with all originals in place. `reviewedDraft.test.mjs`
+  checks one-use confirmation, two independent observations and no automatic retry after failure.
+- `leseAssembly.browser.mjs` starts in the workspace draft and checks keyboard reordering, preview
+  cancellation, narrow layouts in six languages and duplicate names in an index. Check that the
+  index preview and new item omit all body text. Open a compilation, edit it by hand, download the
+  draft and reopen it for an independent check of the originals and new item.
+- `leseAssemblyHandback.browser.mjs` takes over before and after the write. Before the write, expect
+  no new item. After the write, an incomplete check should leave one new item and a prompt to inspect
+  it. A late reply must preserve manual edits and cannot turn that result into a verified one.
+  The page and downloaded copy provide no evidence of a server save.
 
 For [local drafts](editor.md#local-draft), `frontend/tests/localDraft.test.mjs` and `personalEntry.test.mjs`
 check the coordinator, storage receipts and offline URL limits. The browser suite below includes

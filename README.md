@@ -17,7 +17,7 @@ Code and execution are optional. Plugin compatibility depends on where the opera
 
 [Replay 13s](.github/media/stargazing-en.webp) · [Still image](.github/media/stargazing-en.png) · [Sample JSON](examples/stargazing-en.json)
 
-Version: `0.9.2`
+Version: `0.9.3`
 
 The demo uses the review UI with sample data offline. **Conversations require a host with messaging enabled.**
 The default Docker setup gives you the local draft editor and the teaching app.
@@ -57,6 +57,7 @@ For an encrypted copy you can reopen offline, choose [Local draft](docs/en/edito
 With the separate self-hosted workspace, [deliver one local text](docs/en/editor.md#deliver-one-local-text) to your private draft and verify the result after a disconnection.
 On a site built from the current source, [Local files](docs/en/local-files.md) can also save one encrypted list for offline use. Originals stay in place. You can export a plaintext snapshot of selected entries.
 To start from scratch, open the [Lese draft assistant](docs/en/editor.md#use-lese-on-the-current-draft) in the workspace. Review the steps and grant access to set the title and add a blank item. You can take over during the run.
+In a build from the current source, [combine the stargazing plan and checklist](docs/en/editor.md#assemble-documents-with-lese) in your chosen order or list just the file names. Edit the new item by hand or [review a Lese revision](docs/en/editor.md#revise-body-text-with-lese). The originals stay intact.
 Check the [plugin catalog](docs/en/task-draft-publication.md#plugin-os-compatibility) for OS compatibility.
 You can also [use your own model](docs/en/ai-agent-integration.md#use-your-own-model-for-text) to process one selected text item and review the result before appending it.
 See the [editor guide](docs/en/editor.md) for text imports, Android and 14 language profiles.

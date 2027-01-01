@@ -4,7 +4,8 @@ import type { useConfirmedAction } from "../../components/useConfirmedAction";
 import { downloadLocalJson } from "../../utils/downloadLocalJson";
 import { readPayloadFile } from "./readPayloadFile";
 import type { TextPayloadItem } from "./taskDraft";
-import { createTextRequest, MAX_RESULT_FILE, readTextResult } from "./textJob";
+import type { useBodyRevision } from "./useBodyRevision";
+import { createTextRequest, hasUnmatchedSourceNumber, MAX_RESULT_FILE, readTextResult } from "./textJob";
 
 type Context = {
   selected?: TextPayloadItem;
@@ -13,10 +14,12 @@ type Context = {
   safety: ReturnType<typeof useConfirmedAction>;
   t: (key: string) => string;
   isCurrent: () => boolean;
-  prepare: (text: string) => { filename: string; append: (signal: AbortSignal) => void };
+  reviewModel: ReturnType<typeof useBodyRevision>["reviewModel"];
+  prepare: (text: string) => { filename: string; append: (signal: AbortSignal) => string };
 };
 
-type Ticket = { id: string; lifetime: AbortController; reading: boolean; valid: () => boolean };
+type TextRequest = ReturnType<typeof createTextRequest>;
+type Ticket = { job: TextRequest; lifetime: AbortController; reading: boolean; valid: () => boolean };
 type View = {
   generation: number; revision: number; selectedId?: string;
   pending?: string; reading?: boolean; error?: string;
@@ -24,7 +27,7 @@ type View = {
 export type TextJobControls = ReturnType<typeof useTextJob>;
 
 /** In-memory handoff. Never store the request on a server or trust a result as an instruction. */
-export function useTextJob({ selected, generation, revision, safety, t, isCurrent, prepare }: Context) {
+export function useTextJob({ selected, generation, revision, safety, t, isCurrent, prepare, reviewModel }: Context) {
   const { events } = useRouter();
   const outstanding = useRef<Ticket | null>(null);
   const scope = useRef<AbortController | null>(null);
@@ -74,6 +77,10 @@ export function useTextJob({ selected, generation, revision, safety, t, isCurren
       ? { generation, revision, selectedId, error: "textJob.changed" } : null);
   }, [generation, revision, selectedId, retire]);
 
+  const requestPreviews = (job: TextRequest, filename: string) => [
+    { label: t("textJob.instruction"), text: job.instruction },
+    { label: filename, text: job.text },
+  ];
   const request = (instruction: string) => {
     const lifetime = scope.current?.signal;
     if (!lifetime || lifetime.aborted || !selected || outstanding.current || safety.isBusy() || !isCurrent()) return;
@@ -82,20 +89,19 @@ export function useTextJob({ selected, generation, revision, safety, t, isCurren
       const job = createTextRequest(instruction, selected.text);
       safety.request({
         lifetime, action: t("textJob.download"), description: t("textJob.review"), dangerous: false,
-        textPreviews: [{ label: t("textJob.instruction"), text: job.instruction },
-          { label: selected.filename, text: job.text }],
+        textPreviews: requestPreviews(job, selected.filename),
       }, signal => {
         if (lifetime.aborted || signal.aborted || outstanding.current || !isCurrent()) throw new Error(t("taskDraft.stale"));
         downloadLocalJson(`cyanrex-request-${job.id}.json`, JSON.stringify(job));
-        outstanding.current = { id: job.id, lifetime: new AbortController(), reading: false, valid: isCurrent };
+        outstanding.current = { job, lifetime: new AbortController(), reading: false, valid: isCurrent };
         setView({ ...owner, pending: job.id });
       });
     } catch { setView({ ...owner, error: "textJob.invalid" }); }
   };
 
-  const accept = async (file?: File) => {
+  const accept = async (file: File | undefined, onAppended: (id: string) => void, revise = false) => {
     const ticket = outstanding.current;
-    if (!file || !ticket || ticket.id !== pending || ticket.reading || !ticket.valid() || safety.isBusy()) return;
+    if (!file || !ticket || ticket.job.id !== pending || ticket.reading || !ticket.valid() || safety.isBusy()) return;
     const lifetime = ticket.lifetime.signal;
     const live = () => !lifetime.aborted && outstanding.current === ticket && ticket.valid();
     ticket.reading = true;
@@ -104,16 +110,29 @@ export function useTextJob({ selected, generation, revision, safety, t, isCurren
     try {
       const bytes = await readPayloadFile(file, MAX_RESULT_FILE, lifetime);
       if (!live() || safety.isBusy()) return;
-      const text = readTextResult(bytes, ticket.id);
+      const text = readTextResult(bytes, ticket.job.id);
+      if (revise) {
+        // Stop before committing and the user can still review this same file.
+        // A successful write has advanced the draft, so only compare ticket identity here.
+        error = reviewModel({ mode: "model", value: text, instruction: ticket.job.instruction, lifetime, live, consume() {
+          if (outstanding.current === ticket) clear();
+        } });
+        return;
+      }
       const { filename, append } = prepare(text);
       safety.request({
         lifetime, action: t("textJob.append"), description: t("textJob.verify"), dangerous: false,
         targets: [selected!.filename], textPreviews: [{ label: filename, text }],
+        comparison: {
+          label: t("textJob.compare"), previews: requestPreviews(ticket.job, selected!.filename),
+          note: hasUnmatchedSourceNumber(ticket.job.text, text) ? t("textJob.numberHint") : undefined,
+        },
       }, signal => {
         if (!live() || signal.aborted) throw new Error(t("taskDraft.stale"));
-        append(signal);
+        const addedId = append(signal);
         outstanding.current = null;
         setView(null);
+        onAppended(addedId);
       });
     } catch (cause) {
       error = cause instanceof Error && ["taskDraft.tooMany", "taskDraft.tooLarge"].includes(cause.message)

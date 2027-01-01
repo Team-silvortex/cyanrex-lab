@@ -4,7 +4,7 @@
 
 **2026-12-29 · Sixth review**　Both groups now use their own regular pages for [stage six](development-order.md). **The two owners can agree to quote one post while each group keeps its own membership, archives and discussion.** After local publication, the sender can check the receipt. Acceptance on two independent physical Linux machines is still pending.
 
-**Version note.** The baseline remains v0.9.0. Version 0.9.1 includes group lookup and date comparison from two originals. Version 0.9.2 includes the group reading fix and lets readers keep a third message for context. The draft assistant uses Lese 0.5.2. The v0.9.0 evidence still covers Lese 0.5.1. The local checks below retain their original scope and maturity scores.
+**Version note.** The baseline remains v0.9.0. Version 0.9.1 includes group lookup and date comparison from two originals. Version 0.9.2 includes the group reading fix and lets readers keep a third message for context. Version 0.9.2 shipped Lese 0.5.2. Version 0.9.3 ships Lese 0.5.3. The v0.9.0 evidence still covers Lese 0.5.1. The local checks below retain their original scope and maturity scores.
 
 [v0.9.0](https://github.com/Team-silvortex/cyanrex-lab/commit/f840f72b021540b24aaecfc43bfb9ba3fe427800) includes local draft comparison and group quotations. The **working tree** also supports exact local IDs, literal text search and returning to a passage. Readers can move between review activity and the first unread message on one share, compare two original messages and return to an unsent reply. For an explicitly named item, a reader can compare two different dates and revise one line while keeping other arrangements intact. The tables match implementations and regressions by revision for each step. There is no aggregate completion percentage.
 
@@ -115,6 +115,25 @@ Classify the 65 open edges by the less ready endpoint. Separate entries and prot
 
 ### Lese coverage by action
 
+**0.9.3 · 2027-01-01.** UI02 and UI06 cover six tasks in the draft editor.
+FL06 has three in the local library. Both offer text review and note previews, giving seven distinct registered tasks.
+Each grant covers just one task.
+
+| Task | Result | Checks on this page |
+|---|---|---|
+| `prepare_draft` | A title and a blank text item | [Take over between steps and keep finished edits](../../frontend/tests/leseTaskHost.browser.mjs) |
+| `revise_text` | [Append a paragraph, replace all, restore or accept a reviewed model reply](editor.md#revise-body-text-with-lese) | [Compare the editor, revision and exported draft](../../frontend/tests/leseBody.browser.mjs) |
+| `assemble_text` | [A new draft containing selected texts in the chosen order](editor.md#assemble-documents-with-lese) | [Revise after a manual edit and keep the originals](../../frontend/tests/leseAssembly.browser.mjs) |
+| `index_text` | Numbered file names only, with original positions for duplicates | [Interrupt before and after the write and check late replies](../../frontend/tests/leseAssemblyHandback.browser.mjs) |
+| `organize_files` | [Group by type, sort by name or size and confirm a restore](local-files.md#organize-the-list-with-lese) | [Check the order, selected file, export choices and offline reopen](../../frontend/tests/leseFiles.browser.mjs) |
+| `review_document` | [Locate to-dos or exact text in a preview or the selected item](editor.md#review-text-with-lese) | [Read the original passage](../../frontend/tests/leseFiles.browser.mjs) and [compare the editor selection and hand-edited download](../../frontend/tests/leseDocument.browser.mjs) |
+| `prepare_review_notes` | [A plain text preview of excerpts, line numbers and a personal comment](editor.md#take-review-notes) | [Pick across pages, revisit the source, download and import into another draft](../../frontend/tests/leseNotes.browser.mjs). Download and import are separate user decisions |
+
+Open the new item to edit by hand or separately export a model request.
+[The local check](ai-agent-integration.md#verification-and-references) includes reopening a downloaded copy.
+Importing that copy ends prior grants. Cross-page execution, resuming after a restart and physical devices
+remain unverified for these new actions. The release evidence and scores below are unchanged.
+
 Inspect discovery, consent, verification and takeover through the relevant D/C/V/O coordinates and edges. There is no inventory of all eligible application actions from which to compute a global percentage.
 
 | Observation | v0.9.0 evidence | Still unverified |
@@ -170,7 +189,7 @@ FD08 has no recipient write path. FD04 pairing conveys no workspace permission. 
 
 | Boundary | Available capability | Separate decision |
 |---|---|---|
-| UI02, UI06, UI07 | Pinned Lese 0.5.2 can change a title and add a blank item with page consent. The draft assistant shows a plan, verifies the result and hands back control while retaining completed edits | Registered actions, per-step consent, cancellation and reconciliation across surfaces |
+| UI02, UI06, UI07 | Lese 0.5.3 can change a title and add a blank item with page consent. The draft assistant shows a plan, verifies the result and hands back control while retaining completed edits | Registered actions, per-step consent, cancellation and reconciliation across surfaces |
 | AI01, AI02 | Teachers store connection descriptions. SDK hosts select tools, provide guidance and approve writes | Trusted hosts retain secrets. Tool declarations do not create an autonomous AI03 identity |
 | AI04, AI05 | Standalone `cyanrex-text` supports five protocol options. Choose a model, preview, submit once and review the result before appending | AI06 needs a disclosure, cancellation and posting policy inside a conversation. Real providers remain unverified |
 | RN03, RN04 | Signed compute workers support probes and compilation checks | Durable generic runs, restart reconciliation and isolation evidence |
@@ -298,7 +317,7 @@ V2 covers only the stated `evidence.scope`. Neighboring edges inherit no executi
 | Coordinate | Capability | Plane | State | D/C/V/O |
 |---|---|---|---|---|
 | UI01 | Localized application shell and safe interaction | teaching-app | implemented | 2/2/2/? |
-| UI02 | Page-local draft and Lese 0.5.2 actions | local-draft | implemented | 3/2/2/? |
+| UI02 | Page-local draft and Lese 0.5.3 actions | local-draft | implemented | 3/2/2/? |
 | UI03 | Bounded payload import and local export | local-draft | implemented | 2/2/2/? |
 | UI04 | Controlled payload editor and local language assistance | local-draft | implemented | 2/2/2/? |
 | UI05 | External LSP and project workspace target | external-proposal | planned | 1/0/0/? |
@@ -439,7 +458,7 @@ The [fifth inventory in v0.9.0](https://github.com/Team-silvortex/cyanrex-lab/bl
 | Team ID | Cyanrex evidence | What joint acceptance still needs |
 |---|---|---|
 | E04 · Gewyvern | DM05, E096–E097, a fixed report fixture becomes a summary and is explicitly published | A pinned real producer, authorized inputs, original evidence and positive and negative cases |
-| E05 · Lese | UI02, UI06 and [the 0.5.2 revision and integrity pin](../../frontend/vendor/lese/pin.json) | Independently verified registered actions with takeover, per-step outcomes and revocation |
+| E05 · Lese | UI02, UI06 and [the 0.5.3 revision and integrity pin](../../frontend/vendor/lese/pin.json) | Independently verified registered actions with takeover, per-step outcomes and revocation |
 | E11 · Kyuubiki / Viento | WK02, WK07 and WK09 describe revision and review requirements | An agreed artifact contract, source revisions, rejection fixtures and independent review |
 
 Team IDs and local three-digit edge IDs have separate namespaces. These interfaces remain candidates pending joint acceptance.

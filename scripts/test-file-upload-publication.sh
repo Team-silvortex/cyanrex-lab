@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 upload_publication_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$upload_publication_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for upload_publication_pg_case in \
   baseline::postgres_publication_installer_acknowledges_one_fresh_empty_namespace \
@@ -20,8 +21,8 @@ for upload_publication_pg_case in \
   cases::finalization::postgres_independently_visible_ack_then_source_or_journal_drift_is_unconfirmed \
   cases::finalization::postgres_independently_visible_ack_then_original_inode_or_root_drift_is_unconfirmed \
   cases::publication_ack::postgres_independently_visible_ack_then_publication_row_or_schema_drift_is_unconfirmed; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test file_upload_publication_tdd \
+  run_ignored_test --locked --test file_upload_publication_tdd \
     "$upload_publication_pg_case" -- --ignored --list | grep -Fx "$upload_publication_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test file_upload_publication_tdd \
+  run_ignored_test --locked --test file_upload_publication_tdd \
     "$upload_publication_pg_case" -- --ignored --exact --nocapture
 done

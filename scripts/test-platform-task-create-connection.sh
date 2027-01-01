@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 platform_create_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$platform_create_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for platform_create_case in \
   behavior::postgres_platform_task_create_commits_empty_draft_and_owner_private_list_reopen \
@@ -15,6 +16,6 @@ for platform_create_case in \
   permissions::postgres_platform_task_create_requires_narrow_insert_privileges_and_explicit_read_write_role \
   http::postgres_platform_task_create_http_strict_wire_observed_cancel_and_response_capacity \
   host::postgres_platform_task_create_real_loopback_host_creates_lists_and_reopens_private_empty_work; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test platform_task_create_connection_tdd "$platform_create_case" -- --ignored --list | grep -Fx "$platform_create_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test platform_task_create_connection_tdd "$platform_create_case" -- --ignored --exact
+  run_ignored_test --locked --test platform_task_create_connection_tdd "$platform_create_case" -- --ignored --list | grep -Fx "$platform_create_case: test"
+  run_ignored_test --locked --test platform_task_create_connection_tdd "$platform_create_case" -- --ignored --exact
 done

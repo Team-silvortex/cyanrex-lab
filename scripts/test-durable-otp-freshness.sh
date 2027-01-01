@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 otp_freshness_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$otp_freshness_repo_root"
+source scripts/lib/ignored-tests.sh
 otp_freshness_prefix=services::auth_service::durable_source::otp::sql_tests
 
 for otp_freshness_case in \
@@ -16,6 +17,6 @@ for otp_freshness_case in \
   postgres_otp_login_rechecks_freshness_while_password_executor_is_held \
   postgres_otp_freshness_does_not_claim_single_use_across_independent_sources; do
   otp_freshness_name="$otp_freshness_prefix::$otp_freshness_case"
-  cargo test --manifest-path engine/Cargo.toml --locked --lib "$otp_freshness_name" -- --ignored --list | grep -Fx "$otp_freshness_name: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --lib "$otp_freshness_name" -- --ignored --exact --nocapture
+  run_ignored_test --locked --lib "$otp_freshness_name" -- --ignored --list | grep -Fx "$otp_freshness_name: test"
+  run_ignored_test --locked --lib "$otp_freshness_name" -- --ignored --exact --nocapture
 done

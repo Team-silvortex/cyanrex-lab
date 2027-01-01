@@ -6,6 +6,7 @@ set -euo pipefail
 command -v openssl >/dev/null
 platform_loopback_tls_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$platform_loopback_tls_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for platform_loopback_tls_case in \
   behavior::postgres_platform_loopback_tls_host_real_https_ipv4_ipv6_secure_cookie_login_query_logout_and_signals \
@@ -16,6 +17,6 @@ for platform_loopback_tls_case in \
   notify::postgres_platform_loopback_host_systemd_ready_then_login_stopping_and_clean_exit \
   notify::postgres_platform_loopback_tls_host_systemd_ready_then_https_login_stopping_and_clean_exit \
   notify::postgres_platform_loopback_tls_host_notify_startup_failure_silent_and_shutdown_send_failure_still_drains; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test platform_loopback_tls_host_tdd "$platform_loopback_tls_case" -- --ignored --list | grep -Fx "$platform_loopback_tls_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test platform_loopback_tls_host_tdd "$platform_loopback_tls_case" -- --ignored --exact
+  run_ignored_test --locked --test platform_loopback_tls_host_tdd "$platform_loopback_tls_case" -- --ignored --list | grep -Fx "$platform_loopback_tls_case: test"
+  run_ignored_test --locked --test platform_loopback_tls_host_tdd "$platform_loopback_tls_case" -- --ignored --exact
 done

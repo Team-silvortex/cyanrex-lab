@@ -1,9 +1,11 @@
 # Project status
 
-Reviewed **2026-12-30**. Source baseline is **0.9.2**. The API compatibility baseline remains **0.3.0**. Fixed-slot Session-page saving requires both default-off publication/UI flags.
+Reviewed **2027-01-01**. Source baseline is **0.9.3**. The API compatibility baseline remains **0.3.0**. Fixed-slot Session-page saving requires both default-off publication/UI flags.
 
 Cyanrex is a local-first **collaboration platform** that can be self-hosted. A Task can contain notes, configuration or code. Users can edit text without running it or requesting assessment. The existing eBPF teaching workflow remains supported.
 
+- **Draft assembly and revision in 0.9.3.** [Assemble documents with Lese](editor.md#assemble-documents-with-lese) in the order you choose or make an index of names. Keep all originals. [Review a Lese edit](editor.md#revise-body-text-with-lese), take over, hand back or restore the previous body. [Model output](editor.md#process-one-item-with-a-model) appends by default. [OpenAI checks](ai-agent-integration.md#verification-and-references) covered appending and revising a Chinese reminder and a date proposal. A local model sometimes omitted the reminder text. An isolated PostgreSQL 16 check confirmed that commenting on revision two of the minutes created no acceptance.
+- **Local library and review notes in 0.9.3.** The library and editor use Lese 0.5.3. [Organize a list](local-files.md#organize-the-list-with-lese) by type, display name or size, preview the order and restore it if needed. [Text review](editor.md#review-text-with-lese) locates to-dos and exact phrases in file previews or the editor. [Review notes](editor.md#take-review-notes) gather selected passages and a personal comment. Download the checked preview and confirm import in another draft. All three run on the page without a model.
 - **Editing and reading in 0.9.2.** Canceling an input conversion keeps the selected text in [local drafts](editor.md) and file details. Check the name and note beside each selection when [exporting files](local-files.md). The reader keeps the selected language when following chapter links.
 - **Comparing proposals in 0.9.2, verified locally.** When a third proposal appears or “copy” becomes “submission”, search [loaded messages](review-http.md#conversations-and-message-history) for two originals. Check the formal activity beside them and keep a separate reference outside the date preview. Posted messages survived reopening. The search, selections and unsent reply stayed private. First-time readers’ understanding of proposals, conditions and decisions is still untested.
 - **Review in 0.9.1.** [Return to a discussion](review-http.md#conversations-and-message-history) from the formal activity on one share, find the first unread reply, compare two originals and return to an unsent draft. The date prototype can find two different dates for the same item in loaded messages. Follow a matching phrase to check a condition such as editorial sign-off and return to the same choice. Change the copy deadline while keeping the handwritten budget, layout and room dates intact. Adding or updating dates requires explicit action and never sends, marks read or submits a review. Interpreting free conversation, revising the original document and resuming after leaving remain [design goals](next-architecture.md).
@@ -53,9 +55,8 @@ The [historical acceptance record](acceptance.md) preserves the 2026-09-09 check
 
 ### Local Task payload editing
 
-`/tasks/new` and `/editor` share a local draft of 0–32 text items up to 256 KiB each. The eBPF workbench stays separate.
-The draft owns filenames, language hints and text. Reviewed imports check revisions and generations, with atomic multi-file append.
-JSON sizes are bounded. Export downloads a copy without saving to a server. Download before leaving to avoid data loss.
+`/tasks/new` and `/editor` share a local draft of 0–32 items. Each holds a file name, a language hint and up to 256 KiB of text. The eBPF workbench stays separate.
+Confirmed imports check revisions and generations and append all files together. JSON size limits apply. Download a copy before leaving. Export does not save to a server.
 **0.8.4.** [Plugin eligibility](task-draft-publication.md#plugin-os-compatibility) depends on the client.
 The [text host](ai-agent-integration.md#use-your-own-model-for-text) accepts a dedicated key or an unkeyed local model. Appending a result requires review.
 
@@ -209,8 +210,7 @@ The teaching runtime has local leases/quotas/timeouts and a signed Runner Agent 
 registration, jobs, probes and compile-only diagnostics. Runner Agents are compute workers, not AI
 identities, general Task orchestration or remote kernel sandboxes.
 
-AI connection profiles and explicitly selected SDK tool adapters assist a trusted host. The host
-owns secrets, approval and disclosure. The independent [cyanrex-text host](ai-agent-integration.md#use-your-own-model-for-text) submits one reviewed item to a chosen model.
+The trusted host manages profiles, selected SDK adapters, secrets, approval and disclosure. [cyanrex-text](ai-agent-integration.md#use-your-own-model-for-text) submits one reviewed item to a chosen model.
 In-conversation model access, autonomous delegation and an executable plugin runtime remain open.
 
 Resource outboxes exist, but a generic durable business-event dispatcher, cursor replay,

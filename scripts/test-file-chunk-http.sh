@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 chunk_http_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$chunk_http_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for chunk_http_pg_case in \
   baseline::postgres_chunk_http_returns_verified_private_bytes_for_current_exact_recipient \
@@ -13,8 +14,8 @@ for chunk_http_pg_case in \
   storage::postgres_chunk_http_selected_storage_corruption_rejects_without_partial_disclosure_or_repairs \
   response_lifetime::postgres_chunk_http_binary_response_frame_clones_slices_and_unclaimed_results_retain_both_budgets \
   waits::postgres_chunk_http_real_final_wait_expiry_cancel_and_lease_cleanup_discard_private_bytes; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test file_chunk_read_http_tdd \
+  run_ignored_test --locked --test file_chunk_read_http_tdd \
     "$chunk_http_pg_case" -- --ignored --list | grep -Fx "$chunk_http_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test file_chunk_read_http_tdd \
+  run_ignored_test --locked --test file_chunk_read_http_tdd \
     "$chunk_http_pg_case" -- --ignored --exact --nocapture
 done

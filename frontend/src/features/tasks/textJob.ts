@@ -26,6 +26,16 @@ export function readTextResult(bytes: Uint8Array, expectedId: string) {
   return checked(result.text, bodyBytes);
 }
 
+// A literal review hint only. Preserve separators between digits and ignore repetition.
+export function hasUnmatchedSourceNumber(source: string, result: string): boolean {
+  // Keep 6 月 3 日 and 6 月 6 日 distinct even though both dates use the same digits.
+  const fragments = /\p{Nd}+(?:(?:[.,:/，．：／٫٬‐‑–－-]|\p{Zs}*[年月년월]\p{Zs}*)\p{Nd}+)*/gu;
+  const originals = source.match(fragments);
+  if (!originals) return false;
+  const returned = new Set(result.match(fragments));
+  return originals.some(value => !returned.has(value));
+}
+
 export function appendTextResult(draft: TaskDraft, text: string, id: string) {
   const names = new Set(draft.payload.map(item => item.filename.toLowerCase()));
   let filename = "model-result.txt";

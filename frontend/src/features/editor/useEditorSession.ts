@@ -11,6 +11,7 @@ type EditorSource = { text: string; generation: number };
 export type EditorSession = {
   editor: Monaco.editor.IStandaloneCodeEditor;
   monaco: typeof Monaco;
+  matches: (source: EditorSource) => boolean;
   synchronize: (language: string, source: EditorSource) => void;
 };
 
@@ -103,7 +104,14 @@ export function useEditorSession(
         intelligence.dispose(); markers.dispose(); changed.dispose();
         editor.dispose(); model.dispose();
       };
-      setSession({ editor, monaco, synchronize(language, source) {
+      const matches = ({ text, generation }: EditorSource) =>
+        active && !synchronizing && !callbacks.current.readOnly && !editor.inComposition && !editor.getRawOptions().readOnly
+        && !!container.current?.isConnected && container.current.contains(editor.getDomNode())
+        && editor.getModel() === model && !model.isDisposed() && current.version === model.getVersionId()
+        && current.generation === generation && current.text === text
+        // Normalize only the display comparison. Keep the payload's exact separators and BOM.
+        && model.getValue(monaco.editor.EndOfLinePreference.LF, true) === text.replace(/\r\n?/g, "\n");
+      setSession({ editor, monaco, matches, synchronize(language, source) {
         if (!active || editor.getModel() !== model) return;
         const profile = resolveEditorLanguage(language);
         // Even an identical imported file starts a new history. A React echo,

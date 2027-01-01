@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 file_management_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$file_management_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for file_management_pg_case in \
   baseline::postgres_session_explicit_role_free_manager_issues_with_derived_attribution \
@@ -17,8 +18,8 @@ for file_management_pg_case in \
   relations::postgres_session_file_grants_reject_original_source_registry_and_target_relation_replacement \
   waits::postgres_session_file_grant_real_waits_recheck_expiry_logout_fresh_marker_and_cancelled_writes \
   concurrency::postgres_session_file_grant_queued_rr_quota_and_revoke_cas_use_fresh_transactions_without_overriding_readonly; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_file_grant_management_tdd \
+  run_ignored_test --locked --test session_file_grant_management_tdd \
     "$file_management_pg_case" -- --ignored --list | grep -Fx "$file_management_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_file_grant_management_tdd \
+  run_ignored_test --locked --test session_file_grant_management_tdd \
     "$file_management_pg_case" -- --ignored --exact --nocapture
 done

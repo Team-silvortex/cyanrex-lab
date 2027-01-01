@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 manifest_http_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$manifest_http_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for manifest_http_case in \
   authorization::postgres_manifest_http_maps_current_session_membership_and_workspace_lifecycle_privately \
@@ -15,8 +16,8 @@ for manifest_http_case in \
   storage::postgres_manifest_http_sanitizes_selected_corruption_and_original_pinned_configuration_errors \
   storage::postgres_manifest_http_uses_only_original_source_transaction_without_detached_store_or_file_reads \
   waits::postgres_manifest_http_uses_final_source_clock_after_real_selected_publication_wait; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test file_download_manifest_http_tdd \
+  run_ignored_test --locked --test file_download_manifest_http_tdd \
     "$manifest_http_case" -- --ignored --list | grep -Fx "$manifest_http_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test file_download_manifest_http_tdd \
+  run_ignored_test --locked --test file_download_manifest_http_tdd \
     "$manifest_http_case" -- --ignored --exact --nocapture
 done

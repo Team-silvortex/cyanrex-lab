@@ -28,6 +28,19 @@ test("frontend CI selects the built task payload and document suites once", asyn
   assert.match(frontend, /npm run test:documents\b/);
   assert.match(await readFile(new URL("../quality-gate.sh", import.meta.url), "utf8"), /run test:documents\b/);
   assert.equal(browserFiles.filter(file => file === "tests/leseTaskHost.browser.mjs").length, 1);
+  assert.equal(browserFiles.filter(file => file === "tests/leseBody.browser.mjs").length, 1);
+  assert.ok(packageJson.scripts["test:lese-task-browser"].split(" ").includes("tests/leseBody.browser.mjs"));
+  assert.ok(packageJson.scripts["test:editor-languages"].split(" ").includes("tests/bodyRevision.test.mjs"));
+  for (const file of ["tests/leseAssembly.browser.mjs", "tests/leseAssemblyHandback.browser.mjs",
+    "tests/leseDocument.browser.mjs", "tests/leseFiles.browser.mjs", "tests/leseNotes.browser.mjs"]) {
+    assert.equal(browserFiles.filter(path => path === file).length, 1, file);
+    assert.ok(packageJson.scripts["test:lese-task-browser"].split(" ").includes(file), file);
+  }
+  for (const file of ["tests/documentAssembly.test.mjs", "tests/reviewedDraft.test.mjs",
+    "tests/fileOrganization.test.mjs", "tests/documentReview.test.mjs", "tests/localLeseCopy.test.mjs", "tests/localLeseAgent.test.mjs",
+    "tests/reviewNotes.test.mjs", "tests/reviewNotesCopy.test.mjs"]) {
+    assert.ok(packageJson.scripts["test:editor-languages"].split(" ").includes(file), file);
+  }
   for (const testFile of ["tests/localDraftPreview.browser.mjs", "tests/localDraftStore.browser.mjs", "tests/personalEntry.browser.mjs",
     "tests/localFiles.browser.mjs", "tests/localCollection.browser.mjs", "tests/localHandoff.browser.mjs"]) {
     assert.equal(browserFiles.filter(file => file === testFile).length, 1, testFile);

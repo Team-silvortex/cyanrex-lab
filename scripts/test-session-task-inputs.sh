@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 task_inputs_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$task_inputs_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for task_inputs_pg_case in \
   postgres_session_task_inputs_pin_exact_versions_and_preserve_input_order \
@@ -27,6 +28,6 @@ for task_inputs_pg_case in \
   concurrency::postgres_session_task_inputs_expiry_after_input_and_event_waits_returns_nothing \
   concurrency::postgres_session_task_inputs_membership_revocation_waits_and_denies_future_access \
   concurrency::postgres_session_task_inputs_cancelled_write_rolls_back_without_touching_input_files; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_task_inputs_tdd "$task_inputs_pg_case" -- --ignored --list | grep -Fx "$task_inputs_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test session_task_inputs_tdd "$task_inputs_pg_case" -- --ignored --exact --nocapture
+  run_ignored_test --locked --test session_task_inputs_tdd "$task_inputs_pg_case" -- --ignored --list | grep -Fx "$task_inputs_pg_case: test"
+  run_ignored_test --locked --test session_task_inputs_tdd "$task_inputs_pg_case" -- --ignored --exact --nocapture
 done

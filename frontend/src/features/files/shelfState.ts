@@ -10,6 +10,9 @@ type ShelfState = {
   index: number;
   pickerGeneration: number;
   dirty: boolean;
+  // One in-memory inverse. Selection and title edits keep it. Replacing or
+  // modifying an entry must release any references to the former originals.
+  previousOrder?: readonly Item[];
   // Keep a confirmed subset on this open shelf. A browser handoff cannot
   // tell us whether the user saved the file. Never match names or positions.
   exportSelection?: readonly Item[];
@@ -20,6 +23,7 @@ type Change =
   | { type: "select"; index: number }
   | { type: "add"; items: Item[]; initialTitle: string }
   | { type: "move"; step: -1 | 1 }
+  | { type: "organize"; expected: readonly Item[]; ordered: readonly Item[]; index: number; generation: number }
   | { type: "remove"; initialTitle: string }
   | { type: "edit" | "link"; item: Item }
   | { type: "unreadable"; item: Item }
@@ -50,7 +54,8 @@ export function reduceShelf(state: ShelfState, change: Change): ShelfState {
   if (change.type === "rename") return { ...state, title: change.title, dirty: true };
   // Even a return to the same row, or a replacement at the same index, ends
   // the previous file choice. Only loading another list discards title undo.
-  const next = { ...state, pickerGeneration: state.pickerGeneration + 1 };
+  const next = { ...state, pickerGeneration: state.pickerGeneration + 1,
+    previousOrder: change.type === "select" ? state.previousOrder : undefined };
   const { items, index, exportSelection } = state;
   function replace(position: number, updated: Item) {
     const previous = items[position];
@@ -69,6 +74,24 @@ export function reduceShelf(state: ShelfState, change: Change): ShelfState {
       const moved = items.slice();
       [moved[index], moved[position]] = [moved[position], moved[index]];
       return { ...next, items: moved, index: position, dirty: true };
+    }
+    case "organize": {
+      if (change.expected !== items || change.index !== index || change.generation !== state.pickerGeneration ||
+          !Array.isArray(change.ordered) || change.ordered.length !== items.length) return state;
+      // Each current object must occur exactly once. Keep our own array so a
+      // later change to a preview cannot change the shelf or its selection.
+      const remaining = new Set(items);
+      const ordered: Item[] = [];
+      let changed = false;
+      for (let i = 0; i < items.length; i++) {
+        const item = change.ordered[i];
+        if (!remaining.delete(item)) return state;
+        if (item !== items[i]) changed = true;
+        ordered.push(item);
+      }
+      if (!changed) return state;
+      return { ...next, items: ordered, index: ordered.indexOf(items[index]), dirty: true,
+        previousOrder: change.ordered === state.previousOrder ? undefined : items };
     }
     case "remove": {
       const kept = items.filter((_, i) => i !== index);

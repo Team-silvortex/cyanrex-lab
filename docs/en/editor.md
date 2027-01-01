@@ -230,8 +230,21 @@ or history navigation, session changes, browser crashes or restoration. Download
 Select a text item and expand **Process text with a model**. The preview contains just your instructions and
 the selected text. Download the request and keep the page and draft unchanged while you
 [process it on a trusted host](ai-agent-integration.md#use-your-own-model-for-text). Choose the result
-on the same page and confirm to add `model-result.txt` while keeping the original. Discarding, editing
-or leaving the page invalidates the request. There is no automatic upload.
+on the same page. Expand **Compare with the instructions and original text** to see exactly what you
+exported. By default, confirming adds `model-result.txt` and keeps the original.
+
+To edit the selected item, check **After review, use Lese to update the original instead of adding a new item**
+**before** choosing the result file. Compare the instructions, source and full reply, then confirm.
+Each request starts with this option off. If you stop before the write or your browser cannot run Lese,
+you can uncheck the option, select the same reply and confirm an append without another model call.
+
+The editor flags numbers missing in their original form. Formatting changes or a deliberate omission,
+such as extracting only a room code, can trigger this hint. You can still confirm. Check what each date
+refers to and who needs to sign. A model can turn a proposal into a decision while preserving every number.
+
+Cancel to choose another result for the same request. To revise the instructions, select **Discard request**.
+The cursor returns to the end of your instructions. A new download requires a matching new result. Editing
+the draft, switching items or leaving the page also invalidates the old request. There is no automatic upload.
 
 [Plugin OS compatibility](task-draft-publication.md#plugin-os-compatibility) is independent of the browser editor.
 A disabled plugin never blocks text editing, draft downloads or model result review.
@@ -241,7 +254,7 @@ A disabled plugin never blocks text editing, draft downloads or model result rev
 Choose **Lese draft assistant** on the dashboard or at the top of `/tasks/new`.
 From the workspace shortcut, press **Tab** once to enter the proposed title. Opening another
 draft closes the assistant and clears the previous proposal.
-Review the three steps and open **How the assistant works** for the Lese 0.5.2 limits.
+Review the three steps and open **How the assistant works** for the Lese 0.5.3 limits.
 Opening either view grants no access, loads no Wasm and contacts no model.
 The local assistant sees the title, item IDs, count and control state. It cannot read item contents.
 
@@ -265,6 +278,113 @@ text editor. **Prepare another** keeps access active and waits for you to start 
 Leaving the page or replacing the draft also ends access. Returning to the page requires a
 fresh grant and a new submission. This workflow edits page memory. Creating or saving a
 server Task uses a separate interface.
+
+## Review text with Lese
+
+Open a text preview in the [local library](local-files.md#organize-the-list-with-lese) or
+select a text item on `/tasks/new` or `/editor`. Choose **Lese · Review text**. Jumping
+here from the draft assistant ends its title access.
+
+1. Leave the field blank or enter only spaces. Choose **Start review** to find unchecked list items at the
+   start of a line and fixed markers such as `- [ ]`, `TODO`, `FIXME` and `pending confirmation`.
+   Or type exact text and press Enter. Matching is case-sensitive, including spaces at either
+   end. Enter a single line of at most 100 UTF-16 code units.
+2. Check the scope and line count. A file preview covers at most the first 512 KiB. The
+   editor checks the selected item only. Results show the first hit per line, up to 40 lines
+   per page. Paging uses the same text without rereading the original.
+3. Choose **Show in text**. In a preview, follow the highlight and use **Back to review results**
+   to return to that hit. Hiding the review restores your earlier reading position. In the
+   editor, return to the hit or edit the selection. Run the check again after changing text,
+   switching items or editing the query.
+
+`review_document` checks the current text and the displayed hits locally. Check the highlighted
+words in context. For example, “no pending confirmation” still contains a cue. A task phrased
+differently may go undetected. The check calls no model and never edits, saves or submits
+a formal review. The separate local draft page keeps its own reading tools.
+
+## Take review notes
+
+If the minutes mention both Thursday and Friday as the deadline, keep both passages and
+the condition about editorial sign-off together. The next reader can check the disagreement.
+
+1. After [reviewing text](#review-text-with-lese), choose **Select excerpts**. Pick up to 12,
+   in the order you want. Changing searches, paging and clearing results preserve your picks.
+   The same excerpt on the same line counts once. Long lines contribute only the part shown.
+2. Expand **Review notes**. Follow any excerpt to the original and return to that pick.
+   Remove individual excerpts or add a **Personal comment** of up to 500 UTF-16 code units.
+   Each quotation has a line number and appears separately from the comment.
+3. Choose **Prepare notes with Lese** and read the plain text preview. It identifies the
+   512 KiB limit when the preview covers only the beginning of a file. Stopping keeps your
+   picks and comment. Changing either requires a new preview.
+4. Choose **Download .txt** separately. Check the browser's downloads for the file. In
+   another draft, choose **Add text files**, select `cyanrex-review.txt` and confirm to
+   add a new item alongside the existing text.
+
+`prepare_review_notes` checks the excerpts locally and prepares a preview. It never picks
+a deadline, edits the draft or submits a review. The download is **unencrypted plain text**.
+It omits the source name, full document and execution report unless you include that information
+yourself. Read the excerpts and comment before sharing. You can collapse **Review notes** and
+keep searching. Closing the entire review or file preview, leaving the page, editing the source
+or changing the item or language clears the notes.
+
+## Revise body text with Lese
+
+On `/tasks/new` or `/editor`, select one text item and expand **Lese · Revise body text** below the editor.
+You can also get here from **Lese draft assistant**. The shortcut ends access to the title.
+Each body change needs its own confirmation.
+
+1. Choose **Append a paragraph** or **Replace all**. Search for a single line of literal, case-sensitive
+   text. For example, check how many places say “Wednesday” before changing them all to “Thursday”.
+   Leave the replacement empty to remove the matches. The result must still contain text.
+2. **Preview changes** shows the filename, current revision and full proposal. Open **Compare with original**.
+   Each pane shows the line number and brings the first difference into view. Only the first difference is
+   marked. Check the remaining edits before confirming. The local `revise_text` task receives a temporary
+   identifier and check results. This action makes no model call.
+3. **Take over** stops further work. If the write already happened, inspect the text before doing anything
+   else. After verification, choose **Continue editing** to write by hand or **Revise again** for another
+   proposal. Changing the draft, selection or input surface, or leaving the page ends an outstanding edit.
+
+Replacing the body clears the editor’s undo history. After verification, **Restore original** lets you
+review the previous text and bring it back as a new revision, provided the draft and selection are still
+unchanged. Only the last change is available for recovery. Changes live in the current page.
+Choose **Download task draft** to keep a copy. The execution report cannot recover the text.
+
+## Assemble documents with Lese
+
+On `/tasks/new` or `/editor`, use **Add text** or **Add text files** to prepare your sources.
+Select an item, then expand **Lese · Assemble documents** below the editor. You can also start from
+**Lese draft assistant** at the top. If it has title access, choose **End access and open document assembly**.
+Assembly runs on this device without calling a model.
+
+1. Under **Select sources**, check at least one item. **Order in draft** follows your selection order.
+   **Select all** adds the remaining sources at the end. Use the up and down buttons to move an
+   introduction ahead of meeting notes, for example.
+   The original items stay in place.
+2. Choose **Combine full text** to copy each numbered file name and its text, or **Index only** for a
+   numbered list of file names. For duplicate names, `1. Notes.txt [#3]` means the first entry in
+   the output comes from the third item in the draft.
+3. Keep the suggested name or enter an unused `.txt` file name without a path. Choose **Preview new draft**.
+   For a compilation, expand **Compare with original** to read each source and check its revision.
+   The index preview omits all source text. Press `Esc` to cancel. Each confirmation appends one item
+   and keeps the title, all originals and the current selection.
+
+Start with fewer than 32 items in the draft. Numbering, file names and separators count toward the 256 KiB
+text limit. If the compilation is too large, select fewer sources or use an index. The complete draft
+must still fit in 8 MiB of JSON.
+
+**Take over.** Choose **Take over** or close the panel to stop a run. If you stop before the write,
+no item is added. Choose **Back to assembly** to adjust your selection. If the item was added but
+could not be verified, it remains in the draft. Choose **Open new draft** and inspect the contents
+to avoid adding it twice. Editing the draft or switching items before the write requires a fresh preview
+and confirmation, even if you switch back.
+
+**Check and keep a copy.** “Item added and verified” means the page checked the item list and current
+draft. The result is still unsaved. The execution report contains no body text.
+Choose **Open new draft** to edit it by hand without changing the
+originals. To keep just the index, open that item and choose **Download this content**.
+**Download task draft** includes every original in the JSON, even the text of unselected items.
+For an independent check, use **Open task draft** in a separate blank task draft. Check the originals,
+the single new item at the end and any manual edits.
 
 ## Local services and isolation limits
 

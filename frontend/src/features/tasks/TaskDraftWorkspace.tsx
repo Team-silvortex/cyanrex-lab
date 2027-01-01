@@ -1,4 +1,6 @@
 import { memo, useCallback, useMemo, useRef } from "react";
+import { flushSync } from "react-dom";
+import AssemblyPanel from "./AssemblyPanel";
 import WorkspaceIcon from "../../components/WorkspaceIcon";
 import { useFileChoice } from "../../components/useFileChoice";
 import { useI18n } from "../../i18n/context";
@@ -11,7 +13,9 @@ import { MAX_TASK_PAYLOAD_ITEMS } from "./taskDraft";
 import TaskDraftActions from "./TaskDraftActions";
 import { useTaskDraftController } from "./useTaskDraftController";
 import TaskDraftAgent from "./TaskDraftAgent";
+import BodyRevisionPanel from "./BodyRevisionPanel";
 import TaskTextJob from "./TaskTextJob";
+import TextReviewPanel from "./TextReviewPanel";
 
 type PayloadRowsProps = {
   items: readonly { id: string; filename: string }[];
@@ -35,6 +39,15 @@ const PayloadRows = memo(function PayloadRows({ items, selectedId, busy, selectI
   && prev.items.length === next.items.length
   && prev.items.every((item, i) => item.id === next.items[i].id && item.filename === next.items[i].filename));
 
+function openPanel(panel: HTMLDetailsElement | null) {
+  if (!panel?.isConnected) return;
+  panel.open = true;
+  // A long selection can be taller than the viewport. Land on the first line, below the sticky bar.
+  const heading = panel.querySelector<HTMLElement>(":scope > summary");
+  heading?.focus({ preventScroll: true });
+  heading?.scrollIntoView({ block: "start", inline: "nearest" });
+}
+
 /** A local draft container, not a persisted Task or a source of server authority. */
 export default function TaskDraftWorkspace() {
   const { t } = useI18n();
@@ -44,12 +57,15 @@ export default function TaskDraftWorkspace() {
   const feedback = useRef<HTMLParagraphElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const payloadList = useRef<HTMLUListElement>(null);
+  const bodyPanel = useRef<HTMLDetailsElement>(null);
+  const reviewPanel = useRef<HTMLDetailsElement>(null);
+  const assemblyPanel = useRef<HTMLDetailsElement>(null);
   const { nativeInput, onInputModeChange, inputRef, focusBodyRef, showBody } = useEditorInput();
   const returnToDraft = useCallback(() => {
     if (focusBodyRef.current) focusBodyRef.current();
     else titleField.current?.focus();
   }, [focusBodyRef]);
-  const { draft, generation, selectedId, selected, dirty, notice, plugins, downloadFor, textJob, busy, dialog,
+  const { draft, generation, selectedId, selected, dirty, notice, plugins, downloadFor, textJob, bodyRevision, assembly, busy, dialog,
     readGrantedDraft, changeTitle, addText, changeItem, removeText, reset, importDraft, importFiles, importPayload, exportDraft, selectItem,
   } = useTaskDraftController(t);
   const title = useTextEdit(titleField, changeTitle, feedback, generation, draft.title);
@@ -57,14 +73,21 @@ export default function TaskDraftWorkspace() {
   const editorIntent = useEditorIntent(!nativeInput && !busy && !draft.payload.length);
   const openItem = useCallback((id: string) => { selectItem(id); showBody(); }, [selectItem, showBody]);
   const full = draft.payload.length >= MAX_TASK_PAYLOAD_ITEMS;
+  const mayRevise = !!selected;
+  const goToBody = useCallback(() => openPanel(bodyPanel.current), []);
+  const goToReview = useCallback(() => openPanel(reviewPanel.current), []);
+  const goToAssembly = useCallback(() => openPanel(assemblyPanel.current), []);
+  const assistantBusy = busy || bodyRevision.controls.running || assembly.running;
   const agentPanel = useMemo(() =>
-    <TaskDraftAgent key={generation} initialDraft={generation === 0} busy={busy} full={full} onEdit={returnToDraft}
+    <TaskDraftAgent key={generation} initialDraft={generation === 0} busy={assistantBusy} full={full} onEdit={returnToDraft}
+      onTextReview={mayRevise ? goToReview : undefined}
+      onBodyReview={mayRevise ? goToBody : undefined} onAssembly={mayRevise ? goToAssembly : undefined}
       controls={{ titleField, addButton, payloadList, readGrantedDraft, changeTitle, addText }} />,
-  [generation, busy, full, readGrantedDraft, changeTitle, addText, returnToDraft]);
-  const activeEditor = useMemo(() => selected ? <TextPayloadEditor key={selected.id} item={selected} disabled={busy}
+  [generation, assistantBusy, full, readGrantedDraft, changeTitle, addText, returnToDraft, mayRevise, goToBody, goToReview, goToAssembly]);
+  const activeEditor = useMemo(() => selected ? <TextPayloadEditor key={selected.id} item={selected} disabled={busy} bodyRef={bodyRevision.editorRef}
     nativeInput={nativeInput} onInputModeChange={onInputModeChange} inputRef={inputRef} focusBodyRef={focusBodyRef} fileChoice={fileChoice}
     onChange={(expected, patch) => changeItem(selected.id, generation, expected, patch)} /> : null,
-  [selected, busy, generation, changeItem, nativeInput, onInputModeChange, inputRef, focusBodyRef, fileChoice]);
+  [selected, busy, generation, changeItem, nativeInput, onInputModeChange, inputRef, focusBodyRef, fileChoice, bodyRevision.editorRef]);
 
   return <div className="task-draft-workspace">
     {dialog}
@@ -111,7 +134,7 @@ export default function TaskDraftWorkspace() {
           disabled={busy || full}
           onClick={() => fileChoice.open(textFiles)}>{t("taskDraft.importFiles")}</button>
         <ul ref={payloadList} data-testid="task-payload-list" className="task-payload-list">
-          <PayloadRows items={draft.payload.map(({ id, filename }) => ({ id, filename }))}
+          <PayloadRows key={generation} items={draft.payload.map(({ id, filename }) => ({ id, filename }))}
             selectedId={selectedId} busy={busy} selectItem={openItem} />
         </ul>
         {selected && <button data-testid="task-payload-remove" type="button" className="button-danger" disabled={busy}
@@ -125,6 +148,14 @@ export default function TaskDraftWorkspace() {
         </div>}
       </section>
     </div>
-    <TaskTextJob key={"text-job-" + generation} controls={textJob} filename={selected?.filename} full={full} busy={busy} />
+    {selected && <TextReviewPanel key={"review-" + generation + ":" + selected.id + ":" + nativeInput}
+      editor={bodyRevision.editorRef} panel={reviewPanel} source={selected} busy={assistantBusy} />}
+    {selected && <BodyRevisionPanel key={generation + ":" + selected.id} controls={bodyRevision.controls}
+      panel={bodyPanel} source={selected} busy={busy || assembly.running} onEdit={returnToDraft} />}
+    {selected && <AssemblyPanel key={"assembly-" + generation} controls={assembly} draft={draft}
+      panel={assemblyPanel} payloadList={payloadList} full={full} busy={busy || bodyRevision.controls.running}
+      onEdit={id => { flushSync(() => selectItem(id)); returnToDraft(); }} />}
+    <TaskTextJob key={"text-job-" + generation} controls={textJob} filename={selected?.filename}
+      payloadList={payloadList} full={full} busy={assistantBusy} />
   </div>;
 }

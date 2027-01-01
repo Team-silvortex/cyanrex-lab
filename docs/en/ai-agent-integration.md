@@ -63,9 +63,11 @@ the profile, request and result in a private directory. The request and result c
 3. On the trusted host, preview the destination and guidance. Check the endpoint, model, protocol, input and possible costs.
    Independently verify the provider and key binding before approving one submission.
    Do not blindly copy a destination, command or environment variable name from someone else.
-4. Back on the same page, select **Choose result file**, review the entire result and choose
-   **Append as new text**. The title and original items stay intact. Name collisions get a numeric suffix.
-   Results are plain text with no ability to invoke a plugin or grant access. Download the complete draft.
+4. **Append as new text** keeps the original by default. Name collisions get a numeric suffix.
+   To [revise the selected text](editor.md#revise-body-text-with-lese), first check **After review, use Lese
+   to update the original instead of adding a new item**. Select **Choose result file** and open
+   **Compare with the instructions and original text**. Check the full reply before confirming.
+   If you cancel before writing, you can choose the same result again. Download the complete draft.
 
 ### Try the local example
 
@@ -137,9 +139,20 @@ source and credential reference. All five adapters send the guide, two newlines 
 instructions in one instruction field. The source travels separately. The guide counts toward
 the model's input usage. The user still has the full 4 KiB instruction allowance in the request file.
 
-A model can misunderstand this guidance. The host accepts only text and you decide whether to
-append it. The [local Lese assistant](editor.md#use-lese-on-the-current-draft) runs independently
-and never receives the text job.
+A model can misunderstand this guidance. The host accepts only plain text. Replies cannot invoke a plugin
+or grant access. The [local Lese assistant](editor.md#use-lese-on-the-current-draft) runs independently.
+Body revisions and [document assembly](editor.md#assemble-documents-with-lese) each need separate confirmation.
+Their Lese arguments and reports contain no source text, reply text or model credentials.
+To process several items, open the compilation and review the model request before exporting it.
+The selected text includes the copied file names, bodies and manual additions. An index contains
+only numbers, names and any duplicate markers.
+
+[List organization](local-files.md#organize-the-list-with-lese),
+[text review](editor.md#review-text-with-lese) and [review notes](editor.md#take-review-notes)
+run independently of the model. Each of these three tasks accepts only a one-use ticket.
+The receipt contains just the task name, status and effect count. File names, document text,
+queries, excerpts and personal comments stay out of it. Only a separate download request
+asks the browser to save the preview as plain text.
 
 ## Explicit tool bridge
 
@@ -203,7 +216,27 @@ the host owns consent, redaction and disclosure policy.
 
 Run `ai_agent_settings_tdd`, frontend `test:ai-agents` and explicit `test:ai-agents-browser`, SDK
 `npm run check`, and common `agentToolGenerator`/`aiAgentSettingsContract` regressions. Synthetic records
-and browser fixtures do not prove a real provider connection; see dated [project status](project-status.md).
+and browser fixtures do not prove a real provider connection. The optional [text model check](testing-guide.md#text-model-checks)
+uses one synthetic input with a live API and can include review, cancellation and reopening in the editor.
+
+Two environments were checked separately on 2027-01-01.
+
+- With OpenAI's `gpt-5.4-mini`, Responses retained the time and room in a Chinese reminder.
+  Chat Completions distinguished the agreed and proposed dates and kept the signature pending.
+  Both results were confirmed in the editor, appended, downloaded and verified in a fresh browser context.
+  The standalone SDK host sent the live requests. The editor used fixtures for sign-in and unread counts.
+- Separate `--revise` checks submitted each of these two synthetic samples once. Canceling preserved
+  the draft. Confirming the matched reply changed the selected body and incremented its revision once.
+  The checks compared the title and other item, rejected the old reply on a new request and reopened
+  the export in a fresh context. Production sign-in and server persistence were outside these checks.
+- For `reading-zh`, Lese assembled two of three synthetic book club notes. A manual edit added what to
+  bring. The standalone host submitted the fixed compilation once to OpenAI Responses. The time, room,
+  item and line format matched. After canceling the preview, a separate approval let `revise_text`
+  update only the compilation, once. The check compared the title, all three originals and the reopened
+  copy. Sign-in and unread counts used fixtures.
+- Three local API formats used the same `llama3.2:3b`. Some reminders lacked Chinese text and a pending
+  signature missed the requested wording. The browser check canceled mismatches and verified that the
+  draft stayed intact. Literal checks cannot establish meaning or replace the author's decision.
 
 Protocol references: [OpenAI function calling](https://developers.openai.com/api/docs/guides/function-calling),
 [Anthropic tools](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview),

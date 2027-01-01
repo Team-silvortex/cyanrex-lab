@@ -9,11 +9,12 @@ if (( $# != 0 )); then
 fi
 utc_timestamp_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$utc_timestamp_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for utc_timestamp_pg_case in \
   protocol::postgres_owned_timestamp_binary_roundtrips_finite_boundaries_and_nullable_arrays \
   protocol::postgres_owned_timestamp_rejects_invalid_binary_values_without_panicking_or_mutation \
   protocol::postgres_owned_timestamp_text_protocol_keeps_existing_normal_iso_output_contract; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test utc_timestamp_postgres_tdd "$utc_timestamp_pg_case" -- --ignored --list | grep -Fx "$utc_timestamp_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test utc_timestamp_postgres_tdd "$utc_timestamp_pg_case" -- --ignored --exact --nocapture
+  run_ignored_test --locked --test utc_timestamp_postgres_tdd "$utc_timestamp_pg_case" -- --ignored --list | grep -Fx "$utc_timestamp_pg_case: test"
+  run_ignored_test --locked --test utc_timestamp_postgres_tdd "$utc_timestamp_pg_case" -- --ignored --exact --nocapture
 done

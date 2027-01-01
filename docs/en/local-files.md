@@ -29,6 +29,36 @@ If you switch entries, remove an item, start saving or reopen the picker, the ea
 Choose the file again for the current entry. Opening a snapshot starts a fresh undo history for the list name.
 Canceling a conversion in your input method preserves the selected text in the title, display name or note.
 
+## Organize the list with Lese
+
+Add at least two items and choose **Lese · Organize list**. Check the original positions
+and the current selection in the preview before choosing **Confirm new order**.
+
+- **Group by type** lists documents, spreadsheets, images, audio, videos, archives and other
+  items in that order. Only the display name extension counts. A picture renamed to end in
+  `.txt` joins the documents group. Its contents and format stay the same.
+- **Display name** uses the interface language and sorts 2 before 10. **Largest first** uses
+  exact byte counts. Ties and items within a group keep their relative order.
+- Only the list order on this page changes. The selection, notes, original file references and
+  export choices follow the items. Organizing reads no originals and never saves automatically.
+  To undo the last sort, choose **Restore original order**, check it and confirm separately.
+  Editing an item, moving it manually or reopening the list clears this option.
+
+If you take over after the order changed, check the list. An unverified change remains in place
+without a retry. To keep the order after reopening, save the list separately on the website or
+export a snapshot from the portable edition.
+
+With a linked local text file selected, choose **Lese · Review text** or
+[locate to-dos in a text preview](editor.md#review-text-with-lese). This opens a bounded
+preview. Choose **Start review** to search. Preview support depends on the original file's
+extension and size. You can group PDFs without reading their contents.
+To keep a few passages together, select them across pages, open
+[Review notes](editor.md#take-review-notes) and check the text before downloading it.
+Save the plain text separately before leaving the preview. Lists and snapshots omit the notes.
+Organization, review and notes run locally with the included Lese 0.5.3.
+Without Wasm JSPI you can still arrange the list by hand,
+read previews and export snapshots.
+
 ## Continue on this device
 
 1. Open the website library, add files, change names, reorder items or write notes. Choose **Save locally**.
@@ -127,7 +157,7 @@ In a workspace with [Files in a conversation](conversation-files.md) enabled, th
 | Collection | 1 to 32 items. Each source needs a known size of at most 64 GiB. |
 | Saved list | Up to 640 KiB of encoded private metadata, enough for 32 entries with covers. The snapshot budget is separate. |
 | Snapshot | At most 64 KiB for the entire UTF-8 JSON, including text and covers. Uncheck items, remove covers or shorten notes to fit. |
-| Text | Local UTF-8 TXT, MD, CSV, TSV, JSON, LOG and SRT files up to 64 MiB. A manual preview reads at most the first 512 KiB. |
+| Text | Local UTF-8 TXT, Markdown (MD, MARKDOWN, MDOWN), CSV, TSV, JSON, LOG and SRT files up to 64 MiB. A manual preview reads at most the first 512 KiB. |
 | Images | Manually selected PNG and JPEG files up to 4 MiB. Header and dimension checks precede local decoding. The rendered preview is capped at 512 KiB. |
 | Other files | Large videos, PDFs, archives and other formats show details and an optional cover. No automatic unpacking, execution or remote content. |
 

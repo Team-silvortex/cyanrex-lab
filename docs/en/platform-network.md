@@ -388,7 +388,8 @@ the sidebar handles navigation and session visibility, while Engine guards autho
 | `/settings` | Event/compiler settings, metrics, Agent and classroom management panels | Existing settings, Runner and classroom APIs |
 | `/terminal` | Structured management commands | Typed dispatcher, not an arbitrary shell |
 | `/tasks/new` | Task title and optional text payloads, local import/export and editing | Local only; session-gated shell |
-| `/tasks/new#lese` | Open the [Lese plan](editor.md#use-lese-on-the-current-draft) for this draft | Local only. Grant access and start the task separately. |
+| `/tasks/new#lese` | Open the [Lese plan](editor.md#use-lese-on-the-current-draft) or jump to [text review](editor.md#review-text-with-lese), [body revision](editor.md#revise-body-text-with-lese) or [document assembly](editor.md#assemble-documents-with-lese) | Local only. Grant title access and start separately. Review leaves the draft intact. Confirm each body edit, compilation or index independently. No autosave. |
+| `/personal/files.html` and the portable page | [Organize a list](local-files.md#organize-the-list-with-lese) or [review a text preview](editor.md#review-text-with-lese) | Only the list order changes. Review reads the preview alone. Download [review notes](editor.md#take-review-notes) separately. The editor offers both review and notes on its selected item. |
 | `/editor` | Compatibility entry to the same task draft container | Local only; not a second editor data model |
 
 The local draft owns accepted content and local revision numbers. The controlled editor owns Monaco

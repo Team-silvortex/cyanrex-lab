@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 platform_content_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$platform_content_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for platform_content_case in \
   behavior::postgres_platform_task_content_reopens_empty_and_ordered_exact_unicode_revisions \
@@ -15,6 +16,6 @@ for platform_content_case in \
   permissions::postgres_platform_task_content_narrow_runtime_privileges_never_fall_back_or_auto_grant \
   http::postgres_platform_task_content_http_read_only_wire_observed_cancel_and_body_capacity \
   host::postgres_platform_task_content_real_loopback_host_reopens_private_work_without_write_routes; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test platform_task_content_connection_tdd "$platform_content_case" -- --ignored --list | grep -Fx "$platform_content_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test platform_task_content_connection_tdd "$platform_content_case" -- --ignored --exact
+  run_ignored_test --locked --test platform_task_content_connection_tdd "$platform_content_case" -- --ignored --list | grep -Fx "$platform_content_case: test"
+  run_ignored_test --locked --test platform_task_content_connection_tdd "$platform_content_case" -- --ignored --exact
 done

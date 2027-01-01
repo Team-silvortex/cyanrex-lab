@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CYANREX_TEST_DATABASE_URL:?Set an explicit disposable PostgreSQL database URL}"
 upload_whole_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$upload_whole_repo_root"
+source scripts/lib/ignored-tests.sh
 
 for upload_whole_pg_case in \
   baseline::postgres_whole_upload_observation_verifies_real_bound_bytes \
@@ -15,8 +16,8 @@ for upload_whole_pg_case in \
   cases::finalization::postgres_postio_source_wait_drift_cannot_return_an_observation \
   cases::finalization::postgres_postio_original_files_or_root_replacement_are_unconfirmed \
   cases::workers::postgres_shared_controls_and_existing_staging_worker_admission_fail_closed; do
-  cargo test --manifest-path engine/Cargo.toml --locked --test file_upload_whole_tdd \
+  run_ignored_test --locked --test file_upload_whole_tdd \
     "$upload_whole_pg_case" -- --ignored --list | grep -Fx "$upload_whole_pg_case: test"
-  cargo test --manifest-path engine/Cargo.toml --locked --test file_upload_whole_tdd \
+  run_ignored_test --locked --test file_upload_whole_tdd \
     "$upload_whole_pg_case" -- --ignored --exact --nocapture
 done
