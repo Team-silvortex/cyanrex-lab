@@ -92,11 +92,17 @@ test("phone editor exports only reviewed text and appends one separately confirm
   assert.equal(await f.item(appended.id).getAttribute("aria-pressed"), "true");
 });
 
-test("a narrow, enlarged result opens at the review instructions with cancel still in view", { timeout: 60000 }, async t => {
+test("a narrow, enlarged result opens at the review instructions with cancel still in view",
+  { timeout: 60000 }, t => checkNarrowReview(t, false));
+test("a wider typeface keeps the number warning and both review actions visible on a small phone",
+  { timeout: 60000 }, t => checkNarrowReview(t, true));
+
+async function checkNarrowReview(t, wide) {
   const f = await editor(t);
   const id = await f.request();
   await f.page.setViewportSize({ width: 320, height: 568 });
   await f.page.addStyleTag({ content: ".safety-dialog :is(p, button, summary, pre, strong, code) { font-size: 26px !important; }" });
+  if (wide) await f.page.addStyleTag({ content: '.safety-dialog, .safety-dialog * { font-family: "DejaVu Sans", monospace !important; }' });
   const dialog = f.page.getByRole("dialog");
   for (const locale of interfaceLocales) {
     await f.page.locator(".menu-toggle").tap();
@@ -110,9 +116,12 @@ test("a narrow, enlarged result opens at the review instructions with cancel sti
       const warning = el.querySelector(".safety-comparison-note")?.getBoundingClientRect();
       const area = el.querySelector(".safety-file-info").getBoundingClientRect();
       const cancel = document.activeElement.getBoundingClientRect();
+      const confirm = el.querySelector(".safety-actions .button-primary").getBoundingClientRect();
       return warning && start.top >= area.top && warning.bottom <= area.bottom + 1
-        && area.bottom <= cancel.top && cancel.bottom <= innerHeight && el.scrollWidth <= el.clientWidth + 1;
-    }), locale + " review hint and cancel should fit");
+        && area.bottom <= cancel.top && cancel.bottom <= innerHeight
+        && area.bottom <= confirm.top && confirm.bottom <= innerHeight
+        && el.scrollWidth <= el.clientWidth + 1;
+    }), locale + " review hint, cancel and confirm should fit");
     await f.page.keyboard.press("Shift+Tab");
     const summary = dialog.locator(".safety-comparison summary:focus");
     assert.ok(await summary.evaluate(s => s.getBoundingClientRect().bottom
@@ -121,7 +130,7 @@ test("a narrow, enlarged result opens at the review instructions with cancel sti
     await dialog.waitFor({ state: "detached" });
   }
   assert.deepEqual(await f.export(), original);
-});
+}
 
 test("keyboard outlines fit the model review scroll area on desktop and an enlarged phone", { timeout: 60000 }, async t => {
   for (const touch of [false, true]) {
